@@ -281,6 +281,8 @@ data class KgTaxiUiState(
     // Meet & Greet Airport Sign, Courier Parcel Photo, Voice-to-Ride AI
     val meetAndGreetEnabled: Boolean = false,
     val meetAndGreetSignText: String = "",
+    /** Free text for the driver: luggage, child seat, where to drive in from. */
+    val passengerComment: String = "",
     val courierParcelPhotoUri: String? = null,
     val voiceOrderParsing: Boolean = false,
     val lastVoiceOrderSummary: String? = null,
@@ -2330,6 +2332,8 @@ class KgTaxiViewModel(
     }
 
     /** Where exactly the driver should come (entrance, side of the street). Goes into the order. */
+    fun setPassengerComment(text: String) = _uiState.update { it.copy(passengerComment = text.take(80)) }
+
     fun setPickupNote(text: String) = _uiState.update { it.copy(selectedPickupSpot = text.take(80).ifBlank { null }) }
 
     fun setDestinationFromMap(point: GeoPoint) {
@@ -2857,7 +2861,9 @@ class KgTaxiViewModel(
             "${s.selectedIntercityRoute.fromCity} → ${s.selectedIntercityRoute.toCity}"
         } else s.selectedTariff.nameRu
         val pin = (1000 + Random.nextInt(9000)).toString()
-        val comment = listOfNotNull(
+        val commentBody = listOfNotNull(
+            s.passengerComment.trim().takeIf { it.isNotBlank() }?.let { "Комментарий: $it" },
+            if (s.meetAndGreetEnabled) "Табличка: " + s.meetAndGreetSignText.ifBlank { s.profile.displayName }.take(40) else null,
             s.selectedPickupSpot?.let { "Подъезд/место: $it" },
             if (s.bookingForOther) "Для: ${s.recipientName} ${s.recipientPhone}".trim() else null,
             listOfNotNull(
@@ -2870,9 +2876,10 @@ class KgTaxiViewModel(
                 .takeIf { it.isNotEmpty() }?.joinToString(", ", prefix = "Нужна помощь: "),
             s.waypoints.takeIf { it.isNotEmpty() && !isIntercity }?.joinToString("; ", prefix = "Остановки: ") { it.name.take(60) },
             PRIORITY_MARK.takeIf { !isIntercity && s.pickupSpeed == PickupSpeed.PRIORITY },
-            WAIT_SAVE_MARK.takeIf { !isIntercity && s.pickupSpeed == PickupSpeed.WAIT_AND_SAVE },
-            "PIN $pin"
+            WAIT_SAVE_MARK.takeIf { !isIntercity && s.pickupSpeed == PickupSpeed.WAIT_AND_SAVE }
         ).joinToString(" • ")
+        // The database keeps 400 characters: shorten the text, never the PIN.
+        val comment = listOfNotNull(commentBody.take(380).takeIf { it.isNotBlank() }, "PIN $pin").joinToString(" • ")
 
         val departure = if (isIntercity) s.intercityDepartureMillis else s.taxiScheduledMillis
         if (departure != null && departure > System.currentTimeMillis() + 30 * 60_000L) {
@@ -3551,9 +3558,11 @@ class KgTaxiViewModel(
             paymentMethodLabel = if (paymentMethod == "CARD") "Оплата по карте" else "Наличные или QR",
             passengerPin = pin.ifBlank { "—" },
             passengerPhone = passengerPhone,
-            meetAndGreetSign = comment?.substringBefore(" • PIN")?.takeIf { it.isNotBlank() && !it.startsWith("PIN") },
+            // Only a real airport meet-and-greet gives the long free waiting; other comments do not.
+            meetAndGreetSign = comment?.split(" • ")?.firstOrNull { it.startsWith("Табличка: ") }?.removePrefix("Табличка: "),
             passengerWishes = comment?.split(" • ")?.filter {
-                it.startsWith("Пожелания:") || it.startsWith("Нужна помощь:") || it.startsWith("Остановки:") ||
+                it.startsWith("Комментарий:") || it.startsWith("Подъезд/место:") || it.startsWith("Для:") ||
+                    it.startsWith("Пожелания:") || it.startsWith("Нужна помощь:") || it.startsWith("Остановки:") ||
                     it.startsWith("Купить") || it.startsWith("Где купить:") || it.startsWith("Покупки") ||
                     it.startsWith(PRIORITY_MARK) || it.startsWith(WAIT_SAVE_MARK)
             }

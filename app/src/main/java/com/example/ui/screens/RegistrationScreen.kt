@@ -232,6 +232,7 @@ fun RegistrationScreen(
                         RegField(license, { license = it.uppercase().take(30) }, "Номер водительского удостоверения (ВУ)", "reg_license")
                         PhotoSlot(RegPhoto.LICENSE, photos[RegPhoto.LICENSE]) { photos[RegPhoto.LICENSE] = it }
                         PhotoSlot(RegPhoto.LICENSE_BACK, photos[RegPhoto.LICENSE_BACK]) { photos[RegPhoto.LICENSE_BACK] = it }
+                        PhotoSlot(RegPhoto.TECH_PASSPORT, photos[RegPhoto.TECH_PASSPORT]) { photos[RegPhoto.TECH_PASSPORT] = it }
                         PhotoSlot(RegPhoto.INSURANCE, photos[RegPhoto.INSURANCE]) { photos[RegPhoto.INSURANCE] = it }
                         RegField(insuranceUntil, { insuranceUntil = formatRuDateInput(it) }, "ОСАГО действует до (ДД.ММ.ГГГГ)", "reg_insurance_until", KeyboardType.Number)
                         if (insuranceUntil.length == 10 && (parseRuDate(insuranceUntil) ?: 0L) < System.currentTimeMillis()) {

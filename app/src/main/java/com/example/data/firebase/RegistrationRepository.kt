@@ -25,6 +25,7 @@ enum class RegPhoto(val id: String, val title: String) {
     DRIVER_FACE("driver_face", "Ваше фото (лицо) — его увидят пассажиры"),
     LICENSE("license", "Водительское удостоверение — лицевая сторона"),
     LICENSE_BACK("license_back", "Водительское удостоверение — обратная сторона"),
+    TECH_PASSPORT("tech_passport", "Техпаспорт авто (свидетельство о регистрации)"),
     INSURANCE("insurance", "Полис ОСАГО (страховка авто)"),
     NO_CRIMINAL("no_criminal", "Справка о несудимости (МВД / Тундук)"),
     CAR_FRONT("car_front", "Авто спереди (виден номер)"),
@@ -35,7 +36,7 @@ enum class RegPhoto(val id: String, val title: String) {
 
     companion object {
         val PASSENGER = listOf(PASSPORT, PASSPORT_BACK, SELFIE_DOC)
-        val DRIVER_DOCS = listOf(DRIVER_FACE, PASSPORT, PASSPORT_BACK, SELFIE_DOC, LICENSE, LICENSE_BACK, INSURANCE, NO_CRIMINAL)
+        val DRIVER_DOCS = listOf(DRIVER_FACE, PASSPORT, PASSPORT_BACK, SELFIE_DOC, LICENSE, LICENSE_BACK, TECH_PASSPORT, INSURANCE, NO_CRIMINAL)
         /** Monthly photo check: the car from all sides and the driver's face. */
         val PHOTO_CHECK = listOf(DRIVER_FACE, CAR_FRONT, CAR_BACK, CAR_LEFT, CAR_RIGHT, CAR_INTERIOR)
         val CAR = listOf(CAR_FRONT, CAR_BACK, CAR_LEFT, CAR_RIGHT, CAR_INTERIOR)

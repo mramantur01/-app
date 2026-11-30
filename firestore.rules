@@ -405,7 +405,7 @@ service cloud.firestore {
       match /photos/{kind} {
         allow read: if isOwner(uid) || isAdmin();
         allow create, update: if isOwner(uid) &&
-                                 kind in ['passport', 'passport_back', 'selfie_passport', 'license', 'license_back', 'insurance', 'no_criminal', 'driver_face', 'car_front', 'car_back', 'car_left', 'car_right', 'car_interior'] &&
+                                 kind in ['passport', 'passport_back', 'selfie_passport', 'license', 'license_back', 'tech_passport', 'insurance', 'no_criminal', 'driver_face', 'car_front', 'car_back', 'car_left', 'car_right', 'car_interior'] &&
                                  incoming().keys().hasOnly(['kind', 'data', 'createdAt']) &&
                                  incoming().kind == kind &&
                                  incoming().data is string && incoming().data.size() > 100 && incoming().data.size() < 900000 &&

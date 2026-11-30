@@ -1044,6 +1044,7 @@ private fun PassengerControlSheet(
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
         if (state.serviceType == ServiceType.TAXI) ScheduleRow(scheduled = state.taxiScheduledMillis, onSet = viewModel::setTaxiSchedule)
+        DriverCommentRow(comment = state.passengerComment, onChange = viewModel::setPassengerComment)
         PaymentMethodRow(selected = state.ridePayment, onSelect = viewModel::setRidePayment)
         // Bottom CTA Row: Bidding ("Предложить цену") + Primary Uber Black Order CTA
         Row(
@@ -1474,6 +1475,47 @@ private fun PickupPointDialog(
 
 
 /** "Оплата: Наличные или QR — Изменить" above the order button. */
+/** Short note to the driver: luggage, child seat, where to drive in from. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun DriverCommentRow(comment: String, onChange: (String) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    TextButton(onClick = { open = true }, contentPadding = PaddingValues(horizontal = 12.dp), modifier = Modifier.fillMaxWidth().height(36.dp).testTag("driver_comment_row")) {
+        Icon(Icons.Default.ChatBubbleOutline, contentDescription = null, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(8.dp))
+        Text(
+            if (comment.isBlank()) com.example.i18n.t("Комментарий водителю", "Айдоочуга комментарий") else comment,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f)
+        )
+    }
+    if (open) {
+        var draft by remember { mutableStateOf(comment) }
+        AlertDialog(
+            onDismissRequest = { open = false },
+            title = { Text(com.example.i18n.t("Комментарий водителю", "Айдоочуга комментарий")) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = draft,
+                        onValueChange = { draft = it.take(80) },
+                        placeholder = { Text("Заезд со стороны двора, 2 подъезд") },
+                        modifier = Modifier.fillMaxWidth().testTag("driver_comment_field")
+                    )
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf("Буду с багажом", "Нужно детское кресло", "Позвоните, когда подъедете").forEach { hint ->
+                            AssistChip(onClick = { draft = listOf(draft.trim(), hint).filter { it.isNotBlank() }.joinToString(", ").take(80) }, label = { Text(hint) })
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { onChange(draft.trim()); open = false }) { Text(com.example.i18n.t("Готово", "Даяр")) } },
+            dismissButton = { TextButton(onClick = { open = false }) { Text(com.example.i18n.t("Отмена", "Жокко чыгаруу")) } }
+        )
+    }
+}
+
 @Composable
 private fun PaymentMethodRow(selected: String, onSelect: (String) -> Unit) {
     var open by remember { mutableStateOf(false) }

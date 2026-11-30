@@ -448,6 +448,24 @@ fun ActiveTripCard(
                 }
             }
 
+            // Direct call to the assigned driver (courier).
+            val callPhone = ride.driverPayPhone
+            if (ride.status != TripStatus.SEARCHING && !callPhone.isNullOrBlank()) {
+                OutlinedButton(
+                    onClick = {
+                        runCatching {
+                            context.startActivity(android.content.Intent(android.content.Intent.ACTION_DIAL, android.net.Uri.parse("tel:$callPhone")))
+                        }
+                    },
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth().height(46.dp).testTag("call_driver_button")
+                ) {
+                    Icon(Icons.Default.Call, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(if (ride.serviceType == ServiceType.FOOD) "Позвонить курьеру" else "Позвонить водителю", fontWeight = FontWeight.Bold, maxLines = 1)
+                }
+            }
+
             // Driver Chat + AI Auto-Translate Button
             FilledTonalButton(
                 onClick = onOpenDriverChat,
