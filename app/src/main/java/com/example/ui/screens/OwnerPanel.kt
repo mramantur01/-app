@@ -159,8 +159,12 @@ private fun PricesEditor(state: KgTaxiUiState, onSave: (com.example.data.firebas
     val cfg = state.appConfig
     val ids = com.example.data.model.KgGeoCatalog.taxiTariffs.map { it.id }.filter { it in com.example.FeatureFlags.ENABLED_TARIFF_IDS }
     val defaults = com.example.data.model.KgGeoCatalog.taxiTariffs.associateBy { it.id }
-    val base = remember(cfg) { mutableStateMapOf<String, String>().apply { ids.forEach { put(it, (cfg.tariffs[it]?.baseSom ?: defaults[it]?.baseSom ?: 0).toString()) } } }
-    val perKm = remember(cfg) { mutableStateMapOf<String, String>().apply { ids.forEach { put(it, (cfg.tariffs[it]?.perKmSom ?: defaults[it]?.perKmSom ?: 0).toString()) } } }
+    // "" = prices for all cities; otherwise the prices that differ in this city.
+    var cityScope by remember { mutableStateOf("") }
+    fun common(id: String) = cfg.tariffs[id] ?: com.example.data.firebase.TariffPrice(defaults[id]?.baseSom ?: 0, defaults[id]?.perKmSom ?: 0)
+    fun shown(id: String) = cfg.cityTariffs[cityScope]?.get(id) ?: common(id)
+    val base = remember(cfg, cityScope) { mutableStateMapOf<String, String>().apply { ids.forEach { put(it, shown(it).baseSom.toString()) } } }
+    val perKm = remember(cfg, cityScope) { mutableStateMapOf<String, String>().apply { ids.forEach { put(it, shown(it).perKmSom.toString()) } } }
     var commission by remember(cfg) { mutableStateOf((cfg.commissionPercent ?: state.ownerBankConfig.commissionPercent).toString()) }
     var promoCode by remember(cfg) { mutableStateOf(cfg.promoCode) }
     var promoPercent by remember(cfg) { mutableStateOf(cfg.promoPercent.takeIf { it > 0 }?.toString() ?: "20") }
@@ -174,6 +178,21 @@ private fun PricesEditor(state: KgTaxiUiState, onSave: (com.example.data.firebas
 
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("Цены тарифов (сом)", fontWeight = FontWeight.Bold, color = KgInk)
+        CityField("Город", cityScope, "все города", "owner_price_city") { cityScope = it }
+        Text(
+            if (cityScope.isBlank()) "Общие цены. Для отдельного города выберите его выше."
+            else "Цены только для города $cityScope. То, что совпадает с общими, будет меняться вместе с ними. Не сохранённые правки пропадут при смене города.",
+            style = MaterialTheme.typography.bodySmall,
+            color = KgInk.copy(alpha = 0.6f)
+        )
+        val withOwnPrices = cfg.cityTariffs.keys.sorted()
+        if (withOwnPrices.isNotEmpty()) Text("Свои цены: " + withOwnPrices.joinToString(", "), style = MaterialTheme.typography.bodySmall, color = KgInk)
+        if (cityScope in cfg.cityTariffs) {
+            OutlinedButton(
+                onClick = { onSave(cfg.copy(commissionPercent = cfg.commissionPercent ?: state.ownerBankConfig.commissionPercent, cityTariffs = cfg.cityTariffs - cityScope)) },
+                modifier = Modifier.testTag("owner_reset_city_prices")
+            ) { Text("Вернуть общие цены для города") }
+        }
         ids.forEach { id ->
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(CarCatalog.tariffLabel(id), modifier = Modifier.width(84.dp), color = KgInk)
@@ -217,12 +236,21 @@ private fun PricesEditor(state: KgTaxiUiState, onSave: (com.example.data.firebas
         }
         Button(
             onClick = {
+                val entered = ids.associateWith { id ->
+                    com.example.data.firebase.TariffPrice(base[id]?.toIntOrNull() ?: 0, perKm[id]?.toIntOrNull() ?: 0)
+                }
+                // For a city keep only what differs from the common prices.
+                val own = entered.filter { (id, p) -> p != common(id) }
+                val cityPrices = when {
+                    cityScope.isBlank() -> cfg.cityTariffs
+                    own.isEmpty() -> cfg.cityTariffs - cityScope
+                    else -> cfg.cityTariffs + (cityScope to own)
+                }
                 onSave(
                     com.example.data.firebase.AppConfig(
                         commissionPercent = commission.toIntOrNull() ?: 14,
-                        tariffs = ids.associateWith { id ->
-                            com.example.data.firebase.TariffPrice(base[id]?.toIntOrNull() ?: 0, perKm[id]?.toIntOrNull() ?: 0)
-                        },
+                        tariffs = if (cityScope.isBlank()) entered else cfg.tariffs,
+                        cityTariffs = cityPrices,
                         promoCode = promoCode,
                         promoPercent = promoPercent.toIntOrNull() ?: 0,
                         promoActive = promoActive && promoCode.isNotBlank(),

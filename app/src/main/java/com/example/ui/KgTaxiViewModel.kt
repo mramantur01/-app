@@ -367,9 +367,10 @@ data class KgTaxiUiState(
     fun pricedRoute(r: IntercityRoute): IntercityRoute =
         appConfig.intercity[r.id]?.let { r.copy(seatPriceSom = it) } ?: r
 
-    /** Tariff with the owner's current prices (from the owner panel), if set. */
+    /** Tariff with the owner's current prices: the price of the passenger's city wins over the common one. */
     fun priced(t: TaxiTariff): TaxiTariff =
-        appConfig.tariffs[t.id]?.let { t.copy(baseSom = it.baseSom, perKmSom = it.perKmSom) } ?: t
+        (appConfig.cityTariffs[selectedCity.name]?.get(t.id) ?: appConfig.tariffs[t.id])
+            ?.let { t.copy(baseSom = it.baseSom, perKmSom = it.perKmSom) } ?: t
 
     val priceBreakdown: PriceBreakdown
         get() {

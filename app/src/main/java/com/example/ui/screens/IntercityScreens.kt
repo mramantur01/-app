@@ -77,7 +77,7 @@ private fun FullPage(title: String, tag: String, onDismiss: () -> Unit, bottom: 
 
 /** Button-like field that opens a searchable list of every city and settlement of Kyrgyzstan. */
 @Composable
-private fun CityField(label: String, value: String, emptyText: String, tag: String, onPick: (String) -> Unit) {
+internal fun CityField(label: String, value: String, emptyText: String, tag: String, onPick: (String) -> Unit) {
     var open by remember { mutableStateOf(false) }
     OutlinedButton(onClick = { open = true }, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth().height(50.dp).testTag(tag)) {
         Text("$label: ${value.ifBlank { emptyText }}", modifier = Modifier.weight(1f), maxLines = 1)

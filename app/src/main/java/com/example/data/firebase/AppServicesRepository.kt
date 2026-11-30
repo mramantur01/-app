@@ -27,6 +27,8 @@ data class TariffPrice(val baseSom: Int, val perKmSom: Int)
 data class AppConfig(
     val commissionPercent: Int? = null,
     val tariffs: Map<String, TariffPrice> = emptyMap(),
+    /** Prices that differ in one city: city name -> tariff id -> price. Other tariffs use [tariffs]. */
+    val cityTariffs: Map<String, Map<String, TariffPrice>> = emptyMap(),
     val promoCode: String = "",
     val promoPercent: Int = 0,
     val promoActive: Boolean = false,
@@ -69,9 +71,19 @@ class AppConfigRepository(context: Context) {
                         val perKm = (m["perKmSom"] as? Number)?.toInt() ?: return@mapNotNull null
                         id to TariffPrice(base, perKm)
                     }.toMap()
+                val cityTariffs = (snap.get("cityTariffs") as? Map<*, *>).orEmpty().mapNotNull { (city, list) ->
+                    val prices = (list as? Map<*, *>).orEmpty().mapNotNull { (id, m) ->
+                        val p = m as? Map<*, *>
+                        val base = (p?.get("baseSom") as? Number)?.toInt()
+                        val perKm = (p?.get("perKmSom") as? Number)?.toInt()
+                        if (id is String && base != null && perKm != null) id to TariffPrice(base, perKm) else null
+                    }.toMap()
+                    if (city is String && prices.isNotEmpty()) city to prices else null
+                }.toMap()
                 AppConfig(
                     commissionPercent = snap.getLong("commissionPercent")?.toInt(),
                     tariffs = tariffs,
+                    cityTariffs = cityTariffs,
                     promoCode = snap.getString("promoCode").orEmpty(),
                     promoPercent = snap.getLong("promoPercent")?.toInt() ?: 0,
                     promoActive = snap.getBoolean("promoActive") == true,
@@ -94,6 +106,9 @@ class AppConfigRepository(context: Context) {
                 "commissionPercent" to (config.commissionPercent ?: 14).coerceIn(0, 50),
                 "tariffs" to config.tariffs.mapValues { (_, p) ->
                     mapOf("baseSom" to p.baseSom.coerceIn(0, 5000), "perKmSom" to p.perKmSom.coerceIn(0, 500))
+                },
+                "cityTariffs" to config.cityTariffs.mapValues { (_, list) ->
+                    list.mapValues { (_, p) -> mapOf("baseSom" to p.baseSom.coerceIn(0, 5000), "perKmSom" to p.perKmSom.coerceIn(0, 500)) }
                 },
                 "promoCode" to config.promoCode.trim().uppercase().take(20),
                 "promoPercent" to config.promoPercent.coerceIn(0, 90),
