@@ -1089,6 +1089,7 @@ private fun DriverBalanceCard(state: KgTaxiUiState) {
                 color = if (debt > 0) UberRed else KgTurquoiseDark
             )
             BalanceLine("Комиссия с поездок за наличные", "${b.commissionSom} сом")
+            if (b.intercityCommissionSom > 0) BalanceLine("Комиссия с мест в межгороде", "${b.intercityCommissionSom} сом")
             if (b.cardPayoutSom > 0) BalanceLine("Вам за поездки по карте", "−${b.cardPayoutSom} сом")
             if (b.bonusSom > 0) BalanceLine("Бонусы за цели (${b.bonusDays} дн.)", "−${b.bonusSom} сом")
             BalanceLine("Уже оплачено", "−${b.paidSom} сом")

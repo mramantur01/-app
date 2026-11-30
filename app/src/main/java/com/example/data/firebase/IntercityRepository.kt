@@ -86,6 +86,12 @@ class IntercityRepository(
             .map { qs -> qs.documents.mapNotNull { IntercityTrip.from(it) }.filter { it.status == IntercityTrip.OPEN }.upcoming() }
             .catch { emit(emptyList()) }
 
+    /** Every trip of the driver, past ones too: used to count the commission. */
+    fun observeAllDriverTrips(driverId: String): Flow<List<IntercityTrip>> =
+        trips.whereEqualTo("driverId", driverId).limit(2000).snapshots()
+            .map { qs -> qs.documents.mapNotNull { IntercityTrip.from(it) } }
+            .catch { emit(emptyList()) }
+
     /** Trips where this passenger holds seats (also cancelled ones, so they learn about it). */
     fun observeMyBookedTrips(passengerId: String): Flow<List<IntercityTrip>> =
         trips.whereArrayContains("bookedIds", passengerId).limit(50).snapshots()

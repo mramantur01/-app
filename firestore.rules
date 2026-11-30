@@ -700,6 +700,7 @@ service cloud.firestore {
       allow update: if isSignedIn() && isValidTimestamp(incoming().updatedAt) && (
         // The driver cancels the trip.
         (existing().driverId == request.auth.uid &&
+         existing().departureAt > request.time &&
          incoming().status == 'cancelled' &&
          onlyChanged(['status', 'updatedAt'])) ||
         // A passenger books: the seats taken must match the new booking.
@@ -713,6 +714,7 @@ service cloud.firestore {
         // A passenger cancels: exactly the booked seats are returned.
         (onlyChanged(['seatsLeft', 'bookedIds', 'updatedAt']) &&
          request.auth.uid in existing().bookedIds &&
+         existing().departureAt > request.time &&
          incoming().bookedIds == existing().bookedIds.removeAll([request.auth.uid]) &&
          !existsAfter(/databases/$(database)/documents/intercity_trips/$(tripId)/bookings/$(request.auth.uid)) &&
          incoming().seatsLeft == existing().seatsLeft +

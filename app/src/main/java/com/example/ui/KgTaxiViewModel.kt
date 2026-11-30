@@ -1049,10 +1049,15 @@ class KgTaxiViewModel(
     private var driverPaidJob: Job? = null
     private var driverOnlineTickJob: Job? = null
 
+    private var driverIntercityCache: List<com.example.data.firebase.IntercityTrip> = emptyList()
+    private var driverIntercityJob: Job? = null
+
     private fun recomputeDriverBalance() {
         val s = _uiState.value
         val b = com.example.data.model.DriverBalance.compute(
             driverHistoryCache, s.ownerBankConfig.commissionPercent, s.appConfig.goalTrips, s.appConfig.goalBonusSom, driverPaidSom
+        ).copy(
+            intercityCommissionSom = com.example.data.model.DriverBalance.intercityCommission(driverIntercityCache, s.ownerBankConfig.commissionPercent)
         )
         val mine = driverHistoryCache.filter { it.status != RideStatus.SEARCHING && it.status != RideStatus.BOOKED }.take(100)
         val byDriver = mine.count { it.status == RideStatus.CANCELLED && it.cancelReason?.startsWith("Водитель") == true }
@@ -1254,6 +1259,17 @@ class KgTaxiViewModel(
                 driverOnlineMinutes24h = DriverWorkPrefs.onlineMinutes24h(c),
                 driverRestUntil = DriverWorkPrefs.restUntil(c)
             )
+        }
+        if (driverIntercityJob == null) {
+            val repo = com.example.data.firebase.IntercityRepository(appContext)
+            repo.uid?.let { me ->
+                driverIntercityJob = viewModelScope.launch {
+                    repo.observeAllDriverTrips(me).collect { list ->
+                        driverIntercityCache = list
+                        recomputeDriverBalance()
+                    }
+                }
+            }
         }
         if (driverPaidJob == null) {
             driverPaidJob = viewModelScope.launch {
@@ -3377,6 +3393,8 @@ class KgTaxiViewModel(
     fun toggleDriverOnline() {
         val goingOnline = !_uiState.value.driverOnline
         if (goingOnline) detectCityByGps()
+        // An intercity trip may have left since the last update: count its commission before the debt check.
+        if (goingOnline) recomputeDriverBalance()
         if (goingOnline) {
             val rest = DriverWorkPrefs.restUntil(appContext)
             if (rest != null) {

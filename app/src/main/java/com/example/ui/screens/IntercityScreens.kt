@@ -164,7 +164,7 @@ fun IntercityTripsScreen(state: KgTaxiUiState, onDismiss: () -> Unit, onOrderCar
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             val p = phone
                             if (!p.isNullOrBlank()) Button(onClick = { dial(context, p) }, modifier = Modifier.testTag("trip_call_driver")) { Text("Позвонить водителю") }
-                            OutlinedButton(
+                            if (trip.departureMillis > System.currentTimeMillis()) OutlinedButton(
                                 onClick = { scope.launch { repo.cancelBooking(trip.id).onFailure { message = "Не удалось отменить бронь: ${it.message}" }.onSuccess { message = "Бронь отменена" } } },
                                 modifier = Modifier.testTag("trip_cancel_booking")
                             ) { Text("Отменить бронь") }
@@ -288,7 +288,11 @@ fun DriverIntercityScreen(state: KgTaxiUiState, viewModel: KgTaxiViewModel, onDi
                             if (b.phone.isNotBlank()) TextButton(onClick = { dial(context, b.phone) }, modifier = Modifier.testTag("trip_call_passenger")) { Text("Позвонить") }
                         }
                     }
-                    OutlinedButton(onClick = { cancelling = trip }, modifier = Modifier.testTag("driver_cancel_trip")) { Text("Отменить поездку") }
+                    if (trip.departureMillis > System.currentTimeMillis()) {
+                        OutlinedButton(onClick = { cancelling = trip }, modifier = Modifier.testTag("driver_cancel_trip")) { Text("Отменить поездку") }
+                    } else {
+                        Text("Выезд прошёл — комиссия с занятых мест добавлена во вкладке «Деньги»", style = MaterialTheme.typography.bodySmall)
+                    }
                 }
             }
         }
@@ -393,6 +397,7 @@ private fun NewTripScreen(
                 value = price,
                 onValueChange = { v -> price = v.filter { it.isDigit() }.take(5) },
                 label = { Text("Цена за одно место, сом") },
+                supportingText = { Text("Комиссия сервиса ${state.ownerBankConfig.commissionPercent}% с занятых мест — после выезда") },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 modifier = Modifier.fillMaxWidth().testTag("trip_price")

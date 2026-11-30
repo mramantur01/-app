@@ -75,9 +75,11 @@ data class DriverBalance(
     val cardPayoutSom: Int = 0,
     val bonusSom: Int = 0,
     val bonusDays: Int = 0,
-    val paidSom: Int = 0
+    val paidSom: Int = 0,
+    /** Commission from seats sold on the driver's own intercity trips. */
+    val intercityCommissionSom: Int = 0
 ) {
-    val debtSom: Int get() = commissionSom - cardPayoutSom - bonusSom - paidSom
+    val debtSom: Int get() = commissionSom + intercityCommissionSom - cardPayoutSom - bonusSom - paidSom
 
     companion object {
         /**
@@ -100,6 +102,21 @@ data class DriverBalance(
             } else 0
             return DriverBalance(commission, cardPayout, days * goalBonusSom, days, paidSom)
         }
+
+        /**
+         * Seats booked on the driver's intercity trips are paid in cash, so the driver owes the commission.
+         * Charged once the departure time has passed; cancelled trips are free.
+         */
+        fun intercityCommission(
+            trips: List<com.example.data.firebase.IntercityTrip>,
+            commissionPercent: Int,
+            now: Long = System.currentTimeMillis()
+        ): Int = trips
+            .filter { it.status != com.example.data.firebase.IntercityTrip.CANCELLED && it.departureMillis <= now }
+            .sumOf { t ->
+                val gross = (t.seatsTotal - t.seatsLeft).coerceAtLeast(0) * t.pricePerSeat
+                if (gross == 0) 0 else gross - OwnerPayoutGatewayClient.calculateOrderSplit(gross, commissionPercent).driverNetSom
+            }
 
         fun dayKey(millis: Long): Int {
             val c = java.util.Calendar.getInstance().apply { timeInMillis = millis }

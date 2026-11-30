@@ -190,7 +190,10 @@ class OwnerRepository(context: Context) {
         val rides = db.collection("rides").whereEqualTo("driverId", uid).whereEqualTo("status", RideStatus.COMPLETED)
             .limit(2000).get().await().documents.mapNotNull { SharedRide.from(it) }
         val paid = db.collection("driver_balances").document(uid).get().await().getLong("paidSom")?.toInt() ?: 0
+        val intercity = db.collection("intercity_trips").whereEqualTo("driverId", uid).limit(2000).get().await()
+            .documents.mapNotNull { IntercityTrip.from(it) }
         com.example.data.model.DriverBalance.compute(rides, commissionPercent, goalTrips, goalBonusSom, paid)
+            .copy(intercityCommissionSom = com.example.data.model.DriverBalance.intercityCommission(intercity, commissionPercent))
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
