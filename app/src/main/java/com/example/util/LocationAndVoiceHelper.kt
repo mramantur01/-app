@@ -88,11 +88,15 @@ object LocationAndVoiceHelper {
                     val first = results?.firstOrNull()
                     val thoroughfare = first?.thoroughfare
                     val feature = first?.subThoroughfare ?: first?.featureName
+                    // The settlement of THIS point, not the passenger's city (a Bishkek address must not say "Кант").
+                    val place = first?.locality?.takeIf { it.isNotBlank() }
+                        ?: com.example.data.model.KgSettlements.nearest(point)?.name
+                        ?: city.name
                     if (!thoroughfare.isNullOrBlank()) {
                         return@withContext if (!feature.isNullOrBlank() && feature != thoroughfare) {
-                            "$thoroughfare, $feature, ${city.name}"
+                            "$thoroughfare, $feature, $place"
                         } else {
-                            "$thoroughfare, ${city.name}"
+                            "$thoroughfare, $place"
                         }
                     }
                 }
