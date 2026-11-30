@@ -669,5 +669,79 @@ service cloud.firestore {
       return isSignedIn() &&
              (ride.passengerId == request.auth.uid || ride.driverId == request.auth.uid);
     }
+
+    // Intercity trips posted by drivers: seats are booked one by one.
+    function tripPath(tripId) {
+      return /databases/$(database)/documents/intercity_trips/$(tripId);
+    }
+
+    match /intercity_trips/{tripId} {
+      allow read: if isSignedIn();
+      allow create: if isDriver() &&
+                       incoming().keys().hasOnly(['driverId', 'driverName', 'driverCar', 'driverPlate', 'fromCity', 'toCity',
+                                                  'departureAt', 'seatsTotal', 'seatsLeft', 'pricePerSeat', 'comment', 'status',
+                                                  'bookedIds', 'createdAt', 'updatedAt']) &&
+                       incoming().driverId == request.auth.uid &&
+                       incoming().status == 'open' &&
+                       incoming().bookedIds == [] &&
+                       incoming().fromCity is string && incoming().fromCity.size() >= 2 && incoming().fromCity.size() <= 50 &&
+                       incoming().toCity is string && incoming().toCity.size() >= 2 && incoming().toCity.size() <= 50 &&
+                       incoming().driverName is string && incoming().driverName.size() <= 80 &&
+                       incoming().driverCar is string && incoming().driverCar.size() <= 80 &&
+                       incoming().driverPlate is string && incoming().driverPlate.size() <= 20 &&
+                       incoming().comment is string && incoming().comment.size() <= 120 &&
+                       incoming().seatsTotal is int && incoming().seatsTotal >= 1 && incoming().seatsTotal <= 8 &&
+                       incoming().seatsLeft == incoming().seatsTotal &&
+                       incoming().pricePerSeat is int && incoming().pricePerSeat >= 50 && incoming().pricePerSeat <= 20000 &&
+                       incoming().departureAt is timestamp && incoming().departureAt > request.time &&
+                       incoming().departureAt < request.time + duration.value(31, 'd') &&
+                       isValidTimestamp(incoming().createdAt);
+
+      allow update: if isSignedIn() && isValidTimestamp(incoming().updatedAt) && (
+        // The driver cancels the trip.
+        (existing().driverId == request.auth.uid &&
+         incoming().status == 'cancelled' &&
+         onlyChanged(['status', 'updatedAt'])) ||
+        // A passenger books: the seats taken must match the new booking.
+        (onlyChanged(['seatsLeft', 'bookedIds', 'updatedAt']) &&
+         existing().status == 'open' && existing().departureAt > request.time &&
+         !(request.auth.uid in existing().bookedIds) &&
+         incoming().bookedIds == existing().bookedIds.concat([request.auth.uid]) &&
+         incoming().seatsLeft >= 0 && incoming().seatsLeft < existing().seatsLeft &&
+         getAfter(/databases/$(database)/documents/intercity_trips/$(tripId)/bookings/$(request.auth.uid)).data.seats ==
+           existing().seatsLeft - incoming().seatsLeft) ||
+        // A passenger cancels: exactly the booked seats are returned.
+        (onlyChanged(['seatsLeft', 'bookedIds', 'updatedAt']) &&
+         request.auth.uid in existing().bookedIds &&
+         incoming().bookedIds == existing().bookedIds.removeAll([request.auth.uid]) &&
+         !existsAfter(/databases/$(database)/documents/intercity_trips/$(tripId)/bookings/$(request.auth.uid)) &&
+         incoming().seatsLeft == existing().seatsLeft +
+           get(/databases/$(database)/documents/intercity_trips/$(tripId)/bookings/$(request.auth.uid)).data.seats));
+
+      match /bookings/{passengerId} {
+        allow read: if isSignedIn() &&
+                       (passengerId == request.auth.uid || get(tripPath(tripId)).data.driverId == request.auth.uid || isDispatcher());
+        allow create: if isSignedIn() && passengerId == request.auth.uid &&
+                         incoming().keys().hasOnly(['passengerId', 'passengerName', 'passengerPhone', 'seats', 'createdAt']) &&
+                         incoming().passengerId == request.auth.uid &&
+                         incoming().passengerName is string && incoming().passengerName.size() <= 80 &&
+                         incoming().passengerPhone is string && incoming().passengerPhone.size() <= 20 &&
+                         incoming().seats is int && incoming().seats >= 1 &&
+                         get(tripPath(tripId)).data.seatsLeft - getAfter(tripPath(tripId)).data.seatsLeft == incoming().seats;
+        allow delete: if isSignedIn() && passengerId == request.auth.uid &&
+                         getAfter(tripPath(tripId)).data.seatsLeft - get(tripPath(tripId)).data.seatsLeft == existing().seats;
+      }
+
+      // The driver phone: only the driver, booked passengers and dispatchers.
+      match /private/{doc} {
+        allow read: if isSignedIn() &&
+                       (get(tripPath(tripId)).data.driverId == request.auth.uid ||
+                        request.auth.uid in get(tripPath(tripId)).data.bookedIds || isDispatcher());
+        allow create: if isSignedIn() && doc == 'contact' &&
+                         getAfter(tripPath(tripId)).data.driverId == request.auth.uid &&
+                         incoming().keys().hasOnly(['phone']) &&
+                         incoming().phone is string && incoming().phone.size() <= 20;
+      }
+    }
   }
 }

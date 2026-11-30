@@ -66,6 +66,14 @@ fun PassengerHomeMenu(
     if (showMyRides) {
         MyRidesSheet(state = state, viewModel = viewModel, recent = recent, onDismiss = { showMyRides = false })
     }
+    var showIntercity by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+    if (showIntercity) {
+        IntercityTripsScreen(
+            state = state,
+            onDismiss = { showIntercity = false },
+            onOrderCar = { showIntercity = false; viewModel.openPassengerOrder(ServiceType.INTERCITY) }
+        )
+    }
     var showFood by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
     if (showFood) {
         FoodOrderScreen(state = state, viewModel = viewModel, onDismiss = { showFood = false })
@@ -136,11 +144,11 @@ fun PassengerHomeMenu(
             HomeTile(
                 icon = Icons.Default.Route,
                 title = com.example.i18n.t("Межгород", "Шаар аралык"),
-                subtitle = com.example.i18n.t("Ош, Иссык-Куль", "Ош, Ысык-Көл"),
+                subtitle = com.example.i18n.t("места и машины", "орундар жана унаалар"),
                 highlighted = false,
                 tag = "home_tile_intercity",
                 modifier = Modifier.weight(1f)
-            ) { viewModel.openPassengerOrder(ServiceType.INTERCITY) }
+            ) { showIntercity = true }
         }
         // "Мои поездки" moved from the tiles to a row under them.
         RecentRow(

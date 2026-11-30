@@ -55,6 +55,10 @@ fun DriverCabinScreen(
     onRequestVoiceCommand: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    var showIntercityTrips by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+    if (showIntercityTrips) {
+        DriverIntercityScreen(state = state, viewModel = viewModel, onDismiss = { showIntercityTrips = false })
+    }
     var activeTab by remember { mutableStateOf(DriverCabinTab.LINE) }
     var showAddMaintDialog by remember { mutableStateOf(false) }
     var showDriverQrDialog by remember { mutableStateOf(false) }
@@ -107,6 +111,7 @@ fun DriverCabinScreen(
                     onSetMinTripKm = viewModel::setDriverMinTripKm,
                     onSetDeaf = viewModel::setDriverDeafMode,
                     onSetTakesDelivery = viewModel::setDriverTakesDelivery,
+                    onOpenIntercityTrips = { showIntercityTrips = true },
                     onTakeOrder = viewModel::acceptNextDriverOrder
                 )
 

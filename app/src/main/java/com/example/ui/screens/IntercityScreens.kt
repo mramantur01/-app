@@ -1,0 +1,409 @@
+package com.example.ui.screens
+
+import android.app.DatePickerDialog
+import android.app.TimePickerDialog
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import com.example.data.firebase.IntercityRepository
+import com.example.data.firebase.IntercityTrip
+import com.example.data.firebase.SeatBooking
+import com.example.data.model.KgSettlements
+import com.example.ui.KgTaxiUiState
+import com.example.ui.KgTaxiViewModel
+import com.example.ui.theme.KgTurquoise
+import com.example.ui.theme.KgTurquoiseDark
+import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Locale
+
+private fun tripTime(millis: Long): String {
+    val now = Calendar.getInstance()
+    val t = Calendar.getInstance().apply { timeInMillis = millis }
+    val time = SimpleDateFormat("HH:mm", Locale.US).format(millis)
+    val days = t.get(Calendar.DAY_OF_YEAR) - now.get(Calendar.DAY_OF_YEAR)
+    return when {
+        t.get(Calendar.YEAR) == now.get(Calendar.YEAR) && days == 0 -> "сегодня $time"
+        t.get(Calendar.YEAR) == now.get(Calendar.YEAR) && days == 1 -> "завтра $time"
+        else -> SimpleDateFormat("EE, d MMMM", Locale("ru")).format(millis) + " $time"
+    }
+}
+
+private fun dial(context: Context, phone: String) {
+    runCatching { context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$phone")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+}
+
+/** Full-screen page with a title and a back arrow. */
+@Composable
+private fun FullPage(title: String, tag: String, onDismiss: () -> Unit, bottom: @Composable (ColumnScope.() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Surface(modifier = Modifier.fillMaxSize().testTag(tag), color = MaterialTheme.colorScheme.background) {
+            Column(Modifier.fillMaxSize()) {
+                Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = onDismiss) { Icon(Icons.Default.ArrowBack, contentDescription = "Назад") }
+                    Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                }
+                Column(Modifier.weight(1f).fillMaxWidth(), content = content)
+                if (bottom != null) Surface(shadowElevation = 8.dp) {
+                    Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 52.dp), content = bottom)
+                }
+            }
+        }
+    }
+}
+
+/** Button-like field that opens a searchable list of every city and settlement of Kyrgyzstan. */
+@Composable
+private fun CityField(label: String, value: String, emptyText: String, tag: String, onPick: (String) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    OutlinedButton(onClick = { open = true }, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth().height(50.dp).testTag(tag)) {
+        Text("$label: ${value.ifBlank { emptyText }}", modifier = Modifier.weight(1f), maxLines = 1)
+        Icon(Icons.Default.ArrowDropDown, contentDescription = null)
+    }
+    if (open) {
+        var query by remember { mutableStateOf("") }
+        val names = remember { KgSettlements.all.map { it.name }.distinct() }
+        val shown = remember(query) { names.filter { it.contains(query.trim(), ignoreCase = true) } }
+        AlertDialog(
+            onDismissRequest = { open = false },
+            title = { Text(label) },
+            text = {
+                Column {
+                    OutlinedTextField(value = query, onValueChange = { query = it }, singleLine = true, placeholder = { Text("Поиск") }, modifier = Modifier.fillMaxWidth().testTag("city_search"))
+                    LazyColumn(Modifier.heightIn(max = 320.dp)) {
+                        if (query.isBlank()) item {
+                            Text(emptyText, modifier = Modifier.fillMaxWidth().clickable { onPick(""); open = false }.padding(vertical = 12.dp), color = KgTurquoiseDark)
+                        }
+                        items(shown) { name ->
+                            Text(name, modifier = Modifier.fillMaxWidth().clickable { onPick(name); open = false }.padding(vertical = 12.dp))
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { open = false }) { Text("Закрыть") } }
+        )
+    }
+}
+
+@Composable
+private fun TripCard(trip: IntercityTrip, extra: @Composable ColumnScope.() -> Unit) {
+    Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.fillMaxWidth().testTag("trip_card")) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text("${trip.fromCity} → ${trip.toCity}", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+            Text("${tripTime(trip.departureMillis)} • свободно ${trip.seatsLeft} из ${trip.seatsTotal}")
+            Text("${trip.pricePerSeat} сом за место", fontWeight = FontWeight.Bold, color = KgTurquoiseDark)
+            if (trip.comment.isNotBlank()) Text(trip.comment, style = MaterialTheme.typography.bodySmall)
+            extra()
+        }
+    }
+}
+
+/** Passenger: trips published by drivers; book seats, call the driver, cancel. */
+@Composable
+fun IntercityTripsScreen(state: KgTaxiUiState, onDismiss: () -> Unit, onOrderCar: () -> Unit) {
+    val context = LocalContext.current
+    val repo = remember { IntercityRepository(context) }
+    val scope = rememberCoroutineScope()
+    val me = state.signedInUid
+    val open by remember { repo.observeOpenTrips() }.collectAsState(initial = null)
+    val booked by remember(me) { me?.let { repo.observeMyBookedTrips(it) } ?: kotlinx.coroutines.flow.flowOf(emptyList()) }.collectAsState(initial = emptyList())
+    var from by remember { mutableStateOf(state.selectedCity.name) }
+    var to by remember { mutableStateOf("") }
+    var booking by remember { mutableStateOf<IntercityTrip?>(null) }
+    var message by remember { mutableStateOf<String?>(null) }
+
+    val list = open.orEmpty().filter {
+        (from.isBlank() || it.fromCity == from) && (to.isBlank() || it.toCity == to) && it.seatsLeft > 0 && me !in it.bookedIds
+    }
+
+    FullPage(
+        title = "Межгород",
+        tag = "intercity_screen",
+        onDismiss = onDismiss,
+        bottom = {
+            OutlinedButton(onClick = onOrderCar, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth().height(50.dp).testTag("intercity_order_car")) {
+                Text("Заказать машину целиком", fontWeight = FontWeight.Bold)
+            }
+        }
+    ) {
+        LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            item { CityField("Откуда", from, "любой город", "trips_from") { from = it } }
+            item { CityField("Куда", to, "все направления", "trips_to") { to = it } }
+            message?.let { m -> item { Text(m, color = KgTurquoiseDark) } }
+            if (booked.isNotEmpty()) {
+                item { Text("Ваши брони", fontWeight = FontWeight.Bold) }
+                items(booked, key = { "b" + it.id }) { trip ->
+                    var phone by remember(trip.id) { mutableStateOf<String?>(null) }
+                    LaunchedEffect(trip.id) { phone = repo.driverPhone(trip.id) }
+                    TripCard(trip) {
+                        if (trip.status == IntercityTrip.CANCELLED) Text("Водитель отменил поездку", color = Color(0xFFC62828), fontWeight = FontWeight.Bold)
+                        Text("${trip.driverName} • ${trip.driverCar} ${trip.driverPlate}".trim(), style = MaterialTheme.typography.bodySmall)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            val p = phone
+                            if (!p.isNullOrBlank()) Button(onClick = { dial(context, p) }, modifier = Modifier.testTag("trip_call_driver")) { Text("Позвонить водителю") }
+                            OutlinedButton(
+                                onClick = { scope.launch { repo.cancelBooking(trip.id).onFailure { message = "Не удалось отменить бронь: ${it.message}" }.onSuccess { message = "Бронь отменена" } } },
+                                modifier = Modifier.testTag("trip_cancel_booking")
+                            ) { Text("Отменить бронь") }
+                        }
+                    }
+                }
+            }
+            item { Text("Поездки водителей", fontWeight = FontWeight.Bold) }
+            when {
+                open == null -> item { Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() } }
+                list.isEmpty() -> item {
+                    Text("По этому направлению поездок пока нет. Выберите другой город или закажите машину целиком.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                else -> items(list, key = { it.id }) { trip ->
+                    TripCard(trip) {
+                        Text("${trip.driverName} • ${trip.driverCar}".trim(), style = MaterialTheme.typography.bodySmall)
+                        Button(
+                            onClick = { if (me == null) message = "Войдите в аккаунт, чтобы забронировать" else booking = trip },
+                            colors = ButtonDefaults.buttonColors(containerColor = KgTurquoise, contentColor = Color.White),
+                            modifier = Modifier.fillMaxWidth().testTag("trip_book")
+                        ) { Text("Забронировать") }
+                    }
+                }
+            }
+            item { Spacer(Modifier.height(8.dp)) }
+        }
+    }
+
+    booking?.let { trip ->
+        var seats by remember(trip.id) { mutableStateOf(1) }
+        var phone by remember(trip.id) { mutableStateOf(state.profile.phone) }
+        var busy by remember(trip.id) { mutableStateOf(false) }
+        AlertDialog(
+            onDismissRequest = { if (!busy) booking = null },
+            title = { Text("${trip.fromCity} → ${trip.toCity}") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(tripTime(trip.departureMillis))
+                    Stepper("Мест", seats, 1, trip.seatsLeft) { seats = it }
+                    OutlinedTextField(
+                        value = phone,
+                        onValueChange = { v -> phone = v.filter { it.isDigit() || it == '+' }.take(20) },
+                        label = { Text("Ваш телефон (увидит водитель)") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                        modifier = Modifier.testTag("trip_phone")
+                    )
+                    Text("Итого: ${seats * trip.pricePerSeat} сом — водителю при посадке", fontWeight = FontWeight.Bold)
+                }
+            },
+            confirmButton = {
+                Button(
+                    enabled = !busy && phone.count { it.isDigit() } >= 9,
+                    onClick = {
+                        busy = true
+                        scope.launch {
+                            repo.book(trip.id, seats, state.profile.displayName, phone)
+                                .onSuccess { message = "Места забронированы" }
+                                .onFailure { message = "Не удалось забронировать: ${it.message}" }
+                            booking = null
+                        }
+                    },
+                    modifier = Modifier.testTag("trip_confirm")
+                ) { Text("Забронировать") }
+            },
+            dismissButton = { TextButton(onClick = { booking = null }, enabled = !busy) { Text("Отмена") } }
+        )
+    }
+}
+
+@Composable
+private fun Stepper(label: String, value: Int, min: Int, max: Int, onChange: (Int) -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+        Text(label, modifier = Modifier.weight(1f))
+        OutlinedButton(onClick = { onChange((value - 1).coerceAtLeast(min)) }, contentPadding = PaddingValues(0.dp), modifier = Modifier.size(44.dp)) { Text("−") }
+        Text("$value", fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 14.dp))
+        OutlinedButton(onClick = { onChange((value + 1).coerceAtMost(max)) }, contentPadding = PaddingValues(0.dp), modifier = Modifier.size(44.dp).testTag("stepper_plus")) { Text("+") }
+    }
+}
+
+/** Driver: own intercity trips with passengers, publish a new one, cancel. */
+@Composable
+fun DriverIntercityScreen(state: KgTaxiUiState, viewModel: KgTaxiViewModel, onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    val repo = remember { IntercityRepository(context) }
+    val scope = rememberCoroutineScope()
+    val me = state.signedInUid
+    val mine by remember(me) { me?.let { repo.observeMyDriverTrips(it) } ?: kotlinx.coroutines.flow.flowOf(emptyList()) }.collectAsState(initial = emptyList())
+    var creating by remember { mutableStateOf(false) }
+    var cancelling by remember { mutableStateOf<IntercityTrip?>(null) }
+    var message by remember { mutableStateOf<String?>(null) }
+
+    if (creating) {
+        NewTripScreen(state, viewModel, repo, onDone = { creating = false; message = it }, onDismiss = { creating = false })
+        return
+    }
+    FullPage(
+        title = "Мои межгород поездки",
+        tag = "driver_intercity_screen",
+        onDismiss = onDismiss,
+        bottom = {
+            Button(
+                onClick = { creating = true },
+                colors = ButtonDefaults.buttonColors(containerColor = KgTurquoise, contentColor = Color.White),
+                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier.fillMaxWidth().height(52.dp).testTag("driver_new_trip")
+            ) { Text("Новая поездка", fontWeight = FontWeight.Bold) }
+        }
+    ) {
+        LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            message?.let { m -> item { Text(m, color = KgTurquoiseDark) } }
+            if (mine.isEmpty()) item {
+                Text("Поездок пока нет. Опубликуйте маршрут — пассажиры забронируют места.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            items(mine, key = { it.id }) { trip ->
+                val bookings by remember(trip.id) { repo.observeBookings(trip.id) }.collectAsState(initial = emptyList<SeatBooking>())
+                TripCard(trip) {
+                    bookings.forEach { b ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("${b.name} • ${b.seats} мест.", modifier = Modifier.weight(1f))
+                            if (b.phone.isNotBlank()) TextButton(onClick = { dial(context, b.phone) }, modifier = Modifier.testTag("trip_call_passenger")) { Text("Позвонить") }
+                        }
+                    }
+                    OutlinedButton(onClick = { cancelling = trip }, modifier = Modifier.testTag("driver_cancel_trip")) { Text("Отменить поездку") }
+                }
+            }
+        }
+    }
+    cancelling?.let { trip ->
+        AlertDialog(
+            onDismissRequest = { cancelling = null },
+            title = { Text("Отменить поездку?") },
+            text = { Text("${trip.fromCity} → ${trip.toCity}, ${tripTime(trip.departureMillis)}. Позвоните пассажирам, если места уже забронированы.") },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        cancelling = null
+                        scope.launch { repo.cancelTrip(trip.id).onSuccess { message = "Поездка отменена" }.onFailure { message = "Не удалось отменить: ${it.message}" } }
+                    },
+                    modifier = Modifier.testTag("driver_cancel_trip_confirm")
+                ) { Text("Отменить поездку") }
+            },
+            dismissButton = { TextButton(onClick = { cancelling = null }) { Text("Назад") } }
+        )
+    }
+}
+
+@Composable
+private fun NewTripScreen(
+    state: KgTaxiUiState,
+    viewModel: KgTaxiViewModel,
+    repo: IntercityRepository,
+    onDone: (String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var from by remember { mutableStateOf(state.selectedCity.name) }
+    var to by remember { mutableStateOf("") }
+    var departure by remember {
+        mutableStateOf(Calendar.getInstance().apply { add(Calendar.DAY_OF_YEAR, 1); set(Calendar.HOUR_OF_DAY, 8); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0) }.timeInMillis)
+    }
+    var seats by remember { mutableStateOf(4) }
+    var price by remember { mutableStateOf("") }
+    var comment by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    val now = System.currentTimeMillis()
+    val priceSom = price.toIntOrNull() ?: 0
+    val problem = when {
+        from.isBlank() || to.isBlank() -> "Выберите, откуда и куда едете"
+        from == to -> "Города должны быть разными"
+        departure <= now -> "Время выезда уже прошло"
+        departure > now + 30L * 24 * 60 * 60 * 1000 -> "Можно не дальше чем на 30 дней вперёд"
+        priceSom !in 50..20000 -> "Укажите цену за место: от 50 до 20000 сом"
+        else -> null
+    }
+
+    fun pickDate() {
+        val c = Calendar.getInstance().apply { timeInMillis = departure }
+        DatePickerDialog(context, { _, y, m, d -> departure = (c.clone() as Calendar).apply { set(y, m, d) }.timeInMillis }, c.get(Calendar.YEAR), c.get(Calendar.MONTH), c.get(Calendar.DAY_OF_MONTH)).show()
+    }
+    fun pickTime() {
+        val c = Calendar.getInstance().apply { timeInMillis = departure }
+        TimePickerDialog(context, { _, h, min -> departure = (c.clone() as Calendar).apply { set(Calendar.HOUR_OF_DAY, h); set(Calendar.MINUTE, min) }.timeInMillis }, c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE), true).show()
+    }
+
+    FullPage(
+        title = "Новая поездка",
+        tag = "new_trip_screen",
+        onDismiss = onDismiss,
+        bottom = {
+            val text = error ?: problem
+            if (text != null) Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 6.dp))
+            Button(
+                enabled = problem == null && !busy,
+                onClick = {
+                    busy = true
+                    error = null
+                    scope.launch {
+                        val d = viewModel.driverTripIdentity()
+                        repo.createTrip(d.name, d.car, d.plate, d.phone, from, to, departure, seats, priceSom, comment)
+                            .onSuccess { onDone("Поездка опубликована") }
+                            .onFailure { error = "Не удалось опубликовать: ${it.message}"; busy = false }
+                    }
+                },
+                colors = ButtonDefaults.buttonColors(containerColor = KgTurquoise, contentColor = Color.White),
+                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier.fillMaxWidth().height(52.dp).testTag("trip_publish")
+            ) { Text("Опубликовать", fontWeight = FontWeight.Bold) }
+        }
+    ) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            CityField("Откуда", from, "не выбрано", "new_trip_from") { from = it }
+            CityField("Куда", to, "не выбрано", "new_trip_to") { to = it }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = ::pickDate, shape = RoundedCornerShape(12.dp), modifier = Modifier.weight(1f).height(50.dp).testTag("trip_date")) {
+                    Text(SimpleDateFormat("EE, d MMM", Locale("ru")).format(departure))
+                }
+                OutlinedButton(onClick = ::pickTime, shape = RoundedCornerShape(12.dp), modifier = Modifier.weight(1f).height(50.dp).testTag("trip_time")) {
+                    Text(SimpleDateFormat("HH:mm", Locale.US).format(departure))
+                }
+            }
+            Stepper("Свободных мест", seats, 1, 8) { seats = it }
+            OutlinedTextField(
+                value = price,
+                onValueChange = { v -> price = v.filter { it.isDigit() }.take(5) },
+                label = { Text("Цена за одно место, сом") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                modifier = Modifier.fillMaxWidth().testTag("trip_price")
+            )
+            OutlinedTextField(
+                value = comment,
+                onValueChange = { comment = it.take(120) },
+                label = { Text("Комментарий (необязательно)") },
+                placeholder = { Text("Выезжаю от автовокзала, беру багаж") },
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+    }
+}

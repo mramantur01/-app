@@ -2332,6 +2332,14 @@ class KgTaxiViewModel(
     }
 
     /** Where exactly the driver should come (entrance, side of the street). Goes into the order. */
+    /** What passengers see on the driver's intercity trips. */
+    data class TripDriver(val name: String, val car: String, val plate: String, val phone: String)
+
+    fun driverTripIdentity(): TripDriver {
+        val s = _uiState.value
+        return TripDriver(s.profile.displayName, s.driverCar, s.driverPlate, verifiedDriverPayPhone.ifBlank { s.profile.phone })
+    }
+
     fun setPassengerComment(text: String) = _uiState.update { it.copy(passengerComment = text.take(80)) }
 
     fun setPickupNote(text: String) = _uiState.update { it.copy(selectedPickupSpot = text.take(80).ifBlank { null }) }

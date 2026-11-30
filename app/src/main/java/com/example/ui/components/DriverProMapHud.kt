@@ -88,6 +88,7 @@ fun DriverLineMapCockpit(
     onSetMinTripKm: (Int) -> Unit = {},
     onSetDeaf: (Boolean) -> Unit = {},
     onSetTakesDelivery: (Boolean) -> Unit = {},
+    onOpenIntercityTrips: () -> Unit = {},
     /** Take an order from the list (or as the next one while on a trip). */
     onTakeOrder: (DriverIncomingOrder) -> Unit = onAcceptOrder,
     modifier: Modifier = Modifier
@@ -413,6 +414,10 @@ fun DriverLineMapCockpit(
             ) {
                 DriverDemandFab(on = state.driverShowDemand, count = state.driverDemandPoints.size, onClick = onToggleDemand)
                 DriverPreordersFab(state = state, onClick = { showPreorders = true })
+                // The driver's own intercity trips: publish a route and sell seats.
+                DriverRoundHudButton(onClick = onOpenIntercityTrips, modifier = Modifier.size(54.dp).testTag("driver_intercity_button")) {
+                    Icon(Icons.Default.AirlineSeatReclineNormal, contentDescription = "Мои межгород поездки", tint = KgTurquoiseDark, modifier = Modifier.size(26.dp))
+                }
             }
         }
 
