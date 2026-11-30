@@ -78,7 +78,7 @@ data class KgTaxiUiState(
     val pickupPoint: GeoPoint = GeoPoint(42.8764, 74.6037),
     val dropoffPoint: GeoPoint = GeoPoint(42.8559, 74.5855),
     val pickupAddress: String = "Площадь Ала-Тоо, Бишкек",
-    val dropoffAddress: String = "ТРЦ Asia Mall, пр. Ч. Айтматова 3",
+    val dropoffAddress: String = "",
     val waypoints: List<KgPlace> = emptyList(),
     val selectedPickupSpot: String? = null,
     val showSurgeHeatmap: Boolean = false,
@@ -234,6 +234,8 @@ data class KgTaxiUiState(
     val postTripReceipt: LocalTripEntity? = null,
     // Wallet, Referral & Onboarding
     val showOnboarding: Boolean = false,
+    /** Saved settings are read: until then the app shows only the splash background (no flash of the home screen). */
+    val prefsLoaded: Boolean = false,
     val walletBalanceSom: Int = 0,
     val referralClaimed: Boolean = false,
     val walletTransactions: List<WalletTransaction> = emptyList(),
@@ -342,7 +344,9 @@ data class KgTaxiUiState(
         get() = when (serviceType) {
             ServiceType.INTERCITY -> selectedIntercityRoute.distanceKm
             ServiceType.HOURLY -> selectedExcursion?.distanceKm ?: (hourlyHours * 18.0)
-            else -> liveRouteDistanceKm ?: KgGeoCatalog.haversineKm(pickupPoint, dropoffPoint)
+            // No destination yet: tariffs show their starting price, not a price to a made-up point.
+            else -> if (serviceType == ServiceType.TAXI && dropoffAddress.isBlank()) 0.0
+            else liveRouteDistanceKm ?: KgGeoCatalog.haversineKm(pickupPoint, dropoffPoint)
         }
 
     val routeDurationMin: Int
@@ -539,6 +543,7 @@ class KgTaxiViewModel(
                 _uiState.update {
                     it.copy(
                         showOnboarding = !snap.onboardingSeen,
+                        prefsLoaded = true,
                         walletBalanceSom = snap.walletBalanceSom,
                         referralClaimed = snap.referralClaimed,
                         displayCurrency = DisplayCurrency.fromCode(snap.displayCurrencyCode),
@@ -568,13 +573,21 @@ class KgTaxiViewModel(
         }
 
         viewModelScope.launch {
-            dao.observeProfile().filterNotNull().collect { profile ->
+            dao.observeProfile().filterNotNull().collect { stored ->
+                // Older versions filled the profile with made-up values (a fake phone went to drivers with every order).
+                val profile = stored.copy(
+                    phone = stored.phone.takeUnless { it == "+996 555 010 996" }.orEmpty(),
+                    homeAddress = stored.homeAddress.takeUnless { it == "пр. Чуй 155, Бишкек" }.orEmpty(),
+                    workAddress = stored.workAddress.takeUnless { it == "ТРЦ Asia Mall, пр. Ч. Айтматова 3" }.orEmpty()
+                )
                 val city = KgGeoCatalog.cityByName(profile.preferredCity)
                 _uiState.update { state ->
                     state.copy(
                         profile = profile,
                         language = AppLanguage.fromCode(profile.language),
                         darkTheme = profile.darkTheme,
+                        // The saved choice decides the theme after a restart ("Авто" stays as chosen in this session).
+                        themeMode = if (state.themeMode == AppThemeMode.SYSTEM) state.themeMode else if (profile.darkTheme) AppThemeMode.DARK else AppThemeMode.LIGHT,
                         soundEnabled = profile.soundEnabled,
                         selectedCity = if (!cityFromGps && state.selectedCity.name != city.name) city else state.selectedCity
                     )
@@ -797,7 +810,8 @@ class KgTaxiViewModel(
                 signedInUid = null,
                 role = AppRole.PASSENGER,
                 allowedRoles = setOf(AppRole.PASSENGER),
-                statusBanner = "Вы вышли из аккаунта. Локальные данные сохранены."
+                // On start Firebase has not restored the session yet: say nothing unless the user really was signed in.
+                statusBanner = if (it.isSignedIn) "Вы вышли из аккаунта. Локальные данные сохранены." else it.statusBanner
             )
         }
     }
@@ -2072,9 +2086,10 @@ class KgTaxiViewModel(
     }
 
     fun toggleDarkTheme() {
-        val nextDark = !_uiState.value.darkTheme
+        val nextDark = _uiState.value.themeMode != AppThemeMode.DARK
         _uiState.update {
             it.copy(
+                darkTheme = nextDark,
                 themeMode = if (nextDark) AppThemeMode.DARK else AppThemeMode.LIGHT,
                 mapLayerStyle = if (nextDark && it.mapLayerStyle == MapLayerStyle.STANDARD) MapLayerStyle.NIGHT else if (!nextDark && it.mapLayerStyle == MapLayerStyle.NIGHT) MapLayerStyle.STANDARD else it.mapLayerStyle
             )
@@ -2177,6 +2192,11 @@ class KgTaxiViewModel(
         routeFetchJob = viewModelScope.launch {
             delay(180)
             val s = _uiState.value
+            // No destination yet: no route and no price to a made-up point.
+            if (s.serviceType == ServiceType.TAXI && s.dropoffAddress.isBlank()) {
+                _uiState.update { it.copy(routePolyline = emptyList(), liveRouteDistanceKm = null, liveRouteDurationMin = null) }
+                return@launch
+            }
             val result = KyrgyzstanRoutingClient.fetchRoadRoute(
                 pickup = s.pickupPoint,
                 dropoff = s.dropoffPoint,

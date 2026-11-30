@@ -178,7 +178,8 @@ private fun PassengerControlSheet(
     if (pickStopOnMapForDest) {
         com.example.ui.components.MapPointPickerDialog(
             title = "Куда едем?",
-            start = state.dropoffPoint,
+            // No destination yet: open the map where the passenger is, not at an old default point.
+            start = if (state.dropoffAddress.isBlank()) state.pickupPoint else state.dropoffPoint,
             pinColor = UberRed,
             onPicked = { p -> pickStopOnMapForDest = false; viewModel.setDestinationFromMap(p) },
             onDismiss = { pickStopOnMapForDest = false }
@@ -482,8 +483,9 @@ private fun PassengerControlSheet(
             )
         }
 
-        // Route length and time (was on the map).
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        // Route length and time (was on the map) — only once the destination is chosen.
+        val noDestination = state.serviceType == ServiceType.TAXI && state.dropoffAddress.isBlank()
+        if (!noDestination) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Icon(Icons.Default.Route, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
             Text(
                 "${String.format(java.util.Locale.US, "%.1f", state.routeDistanceKm)} км • ${state.routeDurationMin} мин в пути",
@@ -1080,7 +1082,8 @@ private fun PassengerControlSheet(
                     .testTag("primary_order_ride_button")
             ) {
                 Text(
-                    text = (if (state.serviceType == ServiceType.INTERCITY && state.intercityDepartureMillis != null) "Предзаказать" else strings.orderRide) +
+                    text = if (state.serviceType == ServiceType.TAXI && state.dropoffAddress.isBlank()) com.example.i18n.t("Укажите, куда едем", "Кайда барасыз?")
+                    else (if (state.serviceType == ServiceType.INTERCITY && state.intercityDepartureMillis != null) "Предзаказать" else strings.orderRide) +
                         " • ${state.displayCurrency.formatSom(pb.finalTotalSom)}",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.ExtraBold,

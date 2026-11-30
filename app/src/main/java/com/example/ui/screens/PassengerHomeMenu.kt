@@ -83,7 +83,7 @@ fun PassengerHomeMenu(
             if (firstName != null) "$greeting, $firstName" else greeting,
             style = MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.Bold,
-            color = KgInk
+            color = MaterialTheme.colorScheme.onBackground
         )
 
         // Search: opens the order screen.
@@ -109,7 +109,7 @@ fun PassengerHomeMenu(
             HomeTile(
                 icon = Icons.Default.DirectionsCar,
                 title = "Такси",
-                subtitle = econom?.let { "от ${it.baseSom} сом" } ?: "по городу",
+                subtitle = econom?.let { com.example.i18n.t("от ${it.baseSom} сом", "${it.baseSom} сомдон") } ?: com.example.i18n.t("по городу", "шаар ичинде"),
                 highlighted = true,
                 tag = "home_tile_taxi",
                 modifier = Modifier.weight(1f)
@@ -146,13 +146,13 @@ fun PassengerHomeMenu(
         RecentRow(
             icon = Icons.Default.History,
             title = com.example.i18n.t("Мои поездки", "Менин сапарларым"),
-            subtitle = if (state.passengerRides.isEmpty()) "пока пусто" else "история и повтор заказа",
+            subtitle = if (state.passengerRides.isEmpty()) com.example.i18n.t("пока пусто", "азырынча бош") else com.example.i18n.t("история и повтор заказа", "тарых жана кайра заказ кылуу"),
             onClick = { showMyRides = true }
         )
 
         // Pre-orders waiting for departure.
         if (state.passengerPreorders.isNotEmpty()) {
-            Text(com.example.i18n.t("Ваши предзаказы", "Алдын ала заказдарыңыз"), fontWeight = FontWeight.Bold, color = KgInk)
+            Text(com.example.i18n.t("Ваши предзаказы", "Алдын ала заказдарыңыз"), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground)
             state.passengerPreorders.forEach { r ->
                 RecentRow(
                     icon = Icons.Default.Event,
@@ -165,7 +165,7 @@ fun PassengerHomeMenu(
         }
 
         // Open map with "where I am" (instead of the recent list at the top).
-        Text(com.example.i18n.t("Вы здесь", "Сиз бул жердесиз"), fontWeight = FontWeight.Bold, color = KgInk)
+        Text(com.example.i18n.t("Вы здесь", "Сиз бул жердесиз"), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground)
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -250,7 +250,7 @@ fun PassengerHomeMenu(
 /** Places for advertising at the bottom of the home page; the format is chosen later. */
 @Composable
 private fun HomeAdSlots() {
-    Text(com.example.i18n.t("Партнёры", "Өнөктөштөр"), fontWeight = FontWeight.Bold, color = KgInk)
+    Text(com.example.i18n.t("Партнёры", "Өнөктөштөр"), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground)
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.testTag("home_ad_slots")) {
         repeat(2) {
             Surface(

@@ -823,7 +823,7 @@ private fun InfoSection() {
     fun open(url: String) = runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url))) }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("KG Taxi • версия ${com.example.BuildConfig.VERSION_NAME}", fontWeight = FontWeight.Bold)
-        Text("Такси и межгород по Кыргызстану.", style = MaterialTheme.typography.bodySmall)
+        Text("Такси, межгород и доставка по Кыргызстану.", style = MaterialTheme.typography.bodySmall)
         ProfileMenuGroup {
             ProfileMenuItem(Icons.Default.Policy, "Политика конфиденциальности", null) { open("https://mramantur-site.vercel.app/privacy.html") }
             ProfileMenuItem(Icons.Default.Language, "Сайт и последняя версия", null) { open("https://mramantur-site.vercel.app/") }

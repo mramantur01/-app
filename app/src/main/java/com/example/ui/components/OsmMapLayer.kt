@@ -146,11 +146,16 @@ fun OsmMapLayer(
         }
     }
 
+    // Rebuild the overlays only when their inputs change; recomposition alone must not redo them (it caused jank and ANR).
+    val overlayInputs = listOf<Any?>(route, pins, heat, darkTheme, routeColor)
+    val overlayHolder = remember { OverlayHolder() }
     AndroidView(
         factory = { mapView },
         // The map view must not draw over the header above it.
         modifier = modifier.clipToBounds(),
         update = { mv ->
+            if (overlayHolder.last == overlayInputs) return@AndroidView
+            overlayHolder.last = overlayInputs
             mv.overlays.clear()
             mv.overlays.add(eventsOverlay)
             mv.overlayManager.tilesOverlay.setColorFilter(if (darkTheme) TilesOverlay.INVERT_COLORS else null)
@@ -223,4 +228,9 @@ private fun pinIcon(context: Context, color: Int, label: String, small: Boolean)
         c.drawText(label, r, y, paint)
     }
     return BitmapDrawable(context.resources, bmp)
+}
+
+/** Remembers the last inputs the map overlays were built from. */
+private class OverlayHolder {
+    var last: Any? = null
 }
