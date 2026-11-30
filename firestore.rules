@@ -671,6 +671,22 @@ service cloud.firestore {
              (ride.passengerId == request.auth.uid || ride.driverId == request.auth.uid);
     }
 
+    // Live positions of drivers on the line: the driver writes his own, the owner and dispatchers read.
+    match /driver_locations/{uid} {
+      allow read: if isDispatcher() || (isSignedIn() && request.auth.uid == uid);
+      allow create, update: if isDriver() && request.auth.uid == uid &&
+                               incoming().keys().hasOnly(['lat', 'lng', 'city', 'name', 'car', 'plate', 'busy', 'updatedAt']) &&
+                               incoming().lat is number && incoming().lat >= -90 && incoming().lat <= 90 &&
+                               incoming().lng is number && incoming().lng >= -180 && incoming().lng <= 180 &&
+                               incoming().city is string && incoming().city.size() <= 50 &&
+                               incoming().name is string && incoming().name.size() <= 80 &&
+                               incoming().car is string && incoming().car.size() <= 80 &&
+                               incoming().plate is string && incoming().plate.size() <= 20 &&
+                               incoming().busy is bool &&
+                               isValidTimestamp(incoming().updatedAt);
+      allow delete: if isSignedIn() && request.auth.uid == uid;
+    }
+
     // Intercity trips posted by drivers: seats are booked one by one.
     function tripPath(tripId) {
       return /databases/$(database)/documents/intercity_trips/$(tripId);

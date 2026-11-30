@@ -532,6 +532,7 @@ class KgTaxiViewModel(
         loadDriverDocs()
         checkForUpdate()
         startDriverNavigationLoop()
+        startDriverPresenceLoop()
         com.example.util.AppUpdater.scheduleDailyCheck(appContext)
         generateNearbyDrivers(_uiState.value.selectedCity)
         generateDriverIncomingOrders(_uiState.value.selectedCity)
@@ -1139,6 +1140,45 @@ class KgTaxiViewModel(
                         farSpoken = stepIdx
                         VoiceAnnouncer.speak(appContext, com.example.util.TurnByTurnNavigator.spoken(g, near = false))
                     }
+                }
+            }
+        }
+    }
+
+    /**
+     * Shows the car on the dispatcher's live map while the driver is on the line or on an order.
+     * Writes only when the car moved or once a minute, to stay inside the free database quota.
+     */
+    private fun startDriverPresenceLoop() {
+        viewModelScope.launch {
+            val repo = com.example.data.firebase.DriverLocationRepository(appContext)
+            var published = false
+            var lastPoint: GeoPoint? = null
+            var lastAt = 0L
+            var lastBusy = false
+            while (true) {
+                delay(15_000)
+                val s = _uiState.value
+                val active = s.isSignedIn && (s.driverOnline || s.driverAcceptedOrder != null)
+                if (!active) {
+                    if (published && repo.remove().isSuccess) published = false
+                    lastPoint = null
+                    continue
+                }
+                val gps = withTimeoutOrNull(7_000) {
+                    runCatching { LocationAndVoiceHelper.fetchCurrentLocation(appContext, s.selectedCity) }.getOrNull()
+                } ?: continue
+                if (!gps.fromRealGps) continue
+                val busy = s.driverAcceptedOrder != null
+                val now = System.currentTimeMillis()
+                val moved = lastPoint?.let { com.example.util.TurnByTurnNavigator.meters(it, gps.point) > 60.0 } ?: true
+                if (!moved && busy == lastBusy && now - lastAt < 60_000) continue
+                val sent = repo.publish(gps.point.lat, gps.point.lng, gps.matchedCityName, s.profile.displayName, s.driverCar, s.driverPlate, busy)
+                if (sent.isSuccess) {
+                    published = true
+                    lastPoint = gps.point
+                    lastAt = now
+                    lastBusy = busy
                 }
             }
         }

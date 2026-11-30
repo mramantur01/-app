@@ -150,6 +150,8 @@ fun DispatcherDashboardScreen(
             return@Column
         }
 
+        com.example.ui.components.LiveCarsCard(darkTheme = state.darkTheme)
+
         // KPI Grid
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             KpiCard(
