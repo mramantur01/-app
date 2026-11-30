@@ -326,12 +326,13 @@ service cloud.firestore {
       allow get: if isSignedIn();
       allow list: if false;
       allow write: if isAdmin() && docId == 'app' &&
-                      incoming().keys().hasOnly(['commissionPercent', 'tariffs', 'cityTariffs', 'promoCode', 'promoPercent',
+                      incoming().keys().hasOnly(['commissionPercent', 'tariffs', 'cityTariffs', 'hiddenOptions', 'promoCode', 'promoPercent',
                                                  'promoActive', 'intercity', 'referralPercent',
                                                  'goalTrips', 'goalBonusSom', 'debtLimitSom', 'updatedAt']) &&
                       incoming().commissionPercent is int && incoming().commissionPercent >= 0 && incoming().commissionPercent <= 50 &&
                       incoming().tariffs is map &&
                       (!('cityTariffs' in incoming()) || incoming().cityTariffs is map) &&
+                      (!('hiddenOptions' in incoming()) || (incoming().hiddenOptions is list && incoming().hiddenOptions.size() <= 20)) &&
                       incoming().promoCode is string && incoming().promoCode.size() <= 20 &&
                       incoming().promoPercent is int && incoming().promoPercent >= 0 && incoming().promoPercent <= 90 &&
                       incoming().promoActive is bool;

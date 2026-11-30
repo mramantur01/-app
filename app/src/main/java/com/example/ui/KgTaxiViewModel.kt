@@ -1780,6 +1780,20 @@ class KgTaxiViewModel(
 
     // --- OWNER SETTINGS (prices, commission, promo) ---
 
+    /** An option the owner switched off must not stay applied to the next order. */
+    private fun KgTaxiUiState.dropHiddenOptions(): KgTaxiUiState {
+        fun off(key: String) = key in appConfig.hiddenOptions
+        val opt = com.example.data.model.OrderOptions
+        return copy(
+            taxiScheduledMillis = if (off(opt.SCHEDULE)) null else taxiScheduledMillis,
+            passengerComment = if (off(opt.COMMENT)) "" else passengerComment,
+            pickupSpeed = if (off(opt.SPEED)) PickupSpeed.STANDARD else pickupSpeed,
+            preferences = if (off(opt.PREFS)) preferences.copy(quietRide = false, climateAc = true, luggageHelp = false, petFriendly = false) else preferences,
+            bookingForOther = if (off(opt.OTHER)) false else bookingForOther,
+            waypoints = if (off(opt.STOP)) emptyList() else waypoints
+        )
+    }
+
     private fun startAppConfig() {
         configJob?.cancel()
         configJob = viewModelScope.launch {
@@ -1788,8 +1802,9 @@ class KgTaxiViewModel(
                     it.copy(
                         appConfig = cfg,
                         ownerBankConfig = cfg.commissionPercent?.let { pct -> it.ownerBankConfig.copy(commissionPercent = pct) } ?: it.ownerBankConfig
-                    )
+                    ).dropHiddenOptions()
                 }
+                refreshLiveRoadRoute()
             }
         }
     }

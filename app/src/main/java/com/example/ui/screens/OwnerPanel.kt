@@ -175,6 +175,7 @@ private fun PricesEditor(state: KgTaxiUiState, onSave: (com.example.data.firebas
     var goalTrips by remember(cfg) { mutableStateOf(cfg.goalTrips.toString()) }
     var goalBonus by remember(cfg) { mutableStateOf(cfg.goalBonusSom.toString()) }
     var debtLimit by remember(cfg) { mutableStateOf(cfg.debtLimitSom.toString()) }
+    var hidden by remember(cfg) { mutableStateOf(cfg.hiddenOptions.toSet()) }
 
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("Цены тарифов (сом)", fontWeight = FontWeight.Bold, color = KgInk)
@@ -219,6 +220,18 @@ private fun PricesEditor(state: KgTaxiUiState, onSave: (com.example.data.firebas
         }
         NumField(debtLimit, { debtLimit = it }, "Макс. долг для выхода на линию, сом (0 — без лимита)", Modifier.fillMaxWidth())
         HorizontalDivider()
+        Text("Страница заказа: что видят пассажиры", fontWeight = FontWeight.Bold, color = KgInk)
+        com.example.data.model.OrderOptions.ALL.forEach { (key, title) ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(title, modifier = Modifier.weight(1f), color = KgInk)
+                Switch(
+                    checked = key !in hidden,
+                    onCheckedChange = { on -> hidden = if (on) hidden - key else hidden + key },
+                    modifier = Modifier.testTag("owner_option_$key")
+                )
+            }
+        }
+        HorizontalDivider()
         Text("Промокод на первую поездку", fontWeight = FontWeight.Bold, color = KgInk)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedTextField(
@@ -251,6 +264,7 @@ private fun PricesEditor(state: KgTaxiUiState, onSave: (com.example.data.firebas
                         commissionPercent = commission.toIntOrNull() ?: 14,
                         tariffs = if (cityScope.isBlank()) entered else cfg.tariffs,
                         cityTariffs = cityPrices,
+                        hiddenOptions = hidden.toList(),
                         promoCode = promoCode,
                         promoPercent = promoPercent.toIntOrNull() ?: 0,
                         promoActive = promoActive && promoCode.isNotBlank(),

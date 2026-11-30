@@ -29,6 +29,8 @@ data class AppConfig(
     val tariffs: Map<String, TariffPrice> = emptyMap(),
     /** Prices that differ in one city: city name -> tariff id -> price. Other tariffs use [tariffs]. */
     val cityTariffs: Map<String, Map<String, TariffPrice>> = emptyMap(),
+    /** Order page extras the owner switched off (keys from OrderOptions). */
+    val hiddenOptions: List<String> = emptyList(),
     val promoCode: String = "",
     val promoPercent: Int = 0,
     val promoActive: Boolean = false,
@@ -84,6 +86,7 @@ class AppConfigRepository(context: Context) {
                     commissionPercent = snap.getLong("commissionPercent")?.toInt(),
                     tariffs = tariffs,
                     cityTariffs = cityTariffs,
+                    hiddenOptions = (snap.get("hiddenOptions") as? List<*>).orEmpty().filterIsInstance<String>(),
                     promoCode = snap.getString("promoCode").orEmpty(),
                     promoPercent = snap.getLong("promoPercent")?.toInt() ?: 0,
                     promoActive = snap.getBoolean("promoActive") == true,
@@ -110,6 +113,7 @@ class AppConfigRepository(context: Context) {
                 "cityTariffs" to config.cityTariffs.mapValues { (_, list) ->
                     list.mapValues { (_, p) -> mapOf("baseSom" to p.baseSom.coerceIn(0, 5000), "perKmSom" to p.perKmSom.coerceIn(0, 500)) }
                 },
+                "hiddenOptions" to config.hiddenOptions.take(20),
                 "promoCode" to config.promoCode.trim().uppercase().take(20),
                 "promoPercent" to config.promoPercent.coerceIn(0, 90),
                 "promoActive" to config.promoActive,
