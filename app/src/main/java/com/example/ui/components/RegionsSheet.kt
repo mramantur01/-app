@@ -1,5 +1,6 @@
 package com.example.ui.components
 
+import com.example.i18n.t
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -41,15 +42,15 @@ fun RegionsSheet(currentCity: String, onDismiss: () -> Unit) {
     var openRegion by remember { mutableStateOf<String?>(KgSettlements.byName(currentCity)?.region) }
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 16.dp)) {
-            Text("Регионы и города", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold)
+            Text(t("Регионы и города", "Аймактар жана шаарлар"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold)
             Surface(shape = RoundedCornerShape(14.dp), color = KgTurquoise.copy(alpha = 0.12f), modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
                 Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Default.MyLocation, contentDescription = null, tint = KgTurquoiseDark)
                     Spacer(Modifier.width(8.dp))
                     Column {
-                        Text("Вы здесь: $currentCity", fontWeight = FontWeight.Bold)
+                        Text(t("Вы здесь: $currentCity", "Сиз бул жердесиз: $currentCity"), fontWeight = FontWeight.Bold)
                         Text(
-                            "Город определяется автоматически по геолокации телефона — заказы и водители рядом с вами.",
+                            t("Город определяется автоматически по геолокации телефона — заказы и водители рядом с вами.", "Шаар телефондун геолокациясы боюнча өзү аныкталат — буйрутмалар жана айдоочулар жаныңызда."),
                             style = MaterialTheme.typography.bodySmall
                         )
                     }
@@ -58,7 +59,7 @@ fun RegionsSheet(currentCity: String, onDismiss: () -> Unit) {
             OutlinedTextField(
                 value = query,
                 onValueChange = { query = it },
-                placeholder = { Text("Поиск: город, район, село") },
+                placeholder = { Text(t("Поиск: город, район, село", "Издөө: шаар, район, айыл")) },
                 singleLine = true,
                 leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
                 modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp).testTag("regions_search")
@@ -69,7 +70,7 @@ fun RegionsSheet(currentCity: String, onDismiss: () -> Unit) {
                     val found = KgSettlements.all.filter {
                         it.name.contains(q, ignoreCase = true) || it.district.contains(q, ignoreCase = true) || it.region.contains(q, ignoreCase = true)
                     }
-                    if (found.isEmpty()) item { Text("Ничего не найдено", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    if (found.isEmpty()) item { Text(t("Ничего не найдено", "Эч нерсе табылган жок"), color = MaterialTheme.colorScheme.onSurfaceVariant) }
                     items(found) { s -> SettlementRow(s.name, typeLabel(s.type, s.districtCenter), "${s.region}${if (s.district.isNotBlank()) " • ${s.district}" else ""}", s.name == currentCity) }
                 } else {
                     items(KgSettlements.regions) { r ->
@@ -81,7 +82,7 @@ fun RegionsSheet(currentCity: String, onDismiss: () -> Unit) {
                                     Column(Modifier.weight(1f)) {
                                         Text(r.name, fontWeight = FontWeight.Bold)
                                         Text(
-                                            "Центр: ${r.center}${if (r.districts.isNotEmpty()) " • районов: ${r.districts.size}" else ""} • пунктов: ${inRegion.size}",
+                                            t("Центр: ${r.center}${if (r.districts.isNotEmpty()) t(" • районов: ${r.districts.size}", " • райондор: ${r.districts.size}") else ""} • пунктов: ${inRegion.size}", "Борбору: ${r.center}${if (r.districts.isNotEmpty()) t(" • районов: ${r.districts.size}", " • райондор: ${r.districts.size}") else ""} • пунктов: ${inRegion.size}"),
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
@@ -91,12 +92,12 @@ fun RegionsSheet(currentCity: String, onDismiss: () -> Unit) {
                             }
                             if (expanded) {
                                 if (r.districts.isNotEmpty()) {
-                                    Text("Районы", style = MaterialTheme.typography.labelLarge, color = KgTurquoiseDark, modifier = Modifier.padding(start = 8.dp, top = 4.dp))
+                                    Text(t("Районы", "Райондор"), style = MaterialTheme.typography.labelLarge, color = KgTurquoiseDark, modifier = Modifier.padding(start = 8.dp, top = 4.dp))
                                     r.districts.forEach { d ->
-                                        Text("• ${d.name} — центр ${d.center}", style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(start = 12.dp, top = 2.dp))
+                                        Text(t("• ${d.name} — центр ${d.center}", "• ${d.name} — борбору ${d.center}"), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(start = 12.dp, top = 2.dp))
                                     }
                                 }
-                                Text("Города и посёлки", style = MaterialTheme.typography.labelLarge, color = KgTurquoiseDark, modifier = Modifier.padding(start = 8.dp, top = 8.dp))
+                                Text(t("Города и посёлки", "Шаарлар жана кыштактар"), style = MaterialTheme.typography.labelLarge, color = KgTurquoiseDark, modifier = Modifier.padding(start = 8.dp, top = 8.dp))
                                 inRegion.sortedBy { it.type.ordinal }.forEach { s ->
                                     SettlementRow(s.name, typeLabel(s.type, s.districtCenter), s.district, s.name == currentCity)
                                 }
@@ -111,7 +112,7 @@ fun RegionsSheet(currentCity: String, onDismiss: () -> Unit) {
 }
 
 private fun typeLabel(t: SettlementType, dc: Boolean): String =
-    if (dc && t != SettlementType.DISTRICT_CENTER) "${t.label}, районный центр" else t.label
+    if (dc && t != SettlementType.DISTRICT_CENTER) t("${t.label}, районный центр", "${t.label}, район борбору") else t.label
 
 @Composable
 private fun SettlementRow(name: String, type: String, place: String, current: Boolean) {
@@ -124,7 +125,7 @@ private fun SettlementRow(name: String, type: String, place: String, current: Bo
         )
         Spacer(Modifier.width(8.dp))
         Column(Modifier.weight(1f)) {
-            Text(if (current) "$name — вы здесь" else name, fontWeight = if (current) FontWeight.Bold else FontWeight.Normal)
+            Text(if (current) t("$name — вы здесь", "$name — сиз бул жердесиз") else name, fontWeight = if (current) FontWeight.Bold else FontWeight.Normal)
             Text(listOf(type, place).filter { it.isNotBlank() }.joinToString(" • "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
@@ -137,7 +138,7 @@ fun RegionsBrowser(currentCity: String) {
     var openRegion by remember { mutableStateOf<String?>(null) }
     Column(Modifier.fillMaxWidth().testTag("regions_browser")) {
         Text(
-            "Вы здесь: $currentCity — город определяется по геолокации.",
+            t("Вы здесь: $currentCity — город определяется по геолокации.", "Сиз бул жердесиз: $currentCity — шаар геолокация боюнча аныкталат."),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -149,22 +150,22 @@ fun RegionsBrowser(currentCity: String) {
                     Column(Modifier.weight(1f)) {
                         Text(r.name, fontWeight = FontWeight.SemiBold)
                         Text(
-                            "Центр: ${r.center}${if (r.districts.isNotEmpty()) " • районов: ${r.districts.size}" else ""} • пунктов: ${inRegion.size}",
+                            t("Центр: ${r.center}${if (r.districts.isNotEmpty()) t(" • районов: ${r.districts.size}", " • райондор: ${r.districts.size}") else ""} • пунктов: ${inRegion.size}", "Борбору: ${r.center}${if (r.districts.isNotEmpty()) t(" • районов: ${r.districts.size}", " • райондор: ${r.districts.size}") else ""} • пунктов: ${inRegion.size}"),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                    Icon(if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore, contentDescription = if (expanded) "Свернуть" else "Развернуть")
+                    Icon(if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore, contentDescription = if (expanded) t("Свернуть", "Жыйноо") else t("Развернуть", "Жайып көрсөтүү"))
                 }
             }
             if (expanded) {
                 if (r.districts.isNotEmpty()) {
-                    Text("Районы", style = MaterialTheme.typography.labelLarge, color = KgTurquoiseDark, modifier = Modifier.padding(start = 8.dp))
+                    Text(t("Районы", "Райондор"), style = MaterialTheme.typography.labelLarge, color = KgTurquoiseDark, modifier = Modifier.padding(start = 8.dp))
                     r.districts.forEach { d ->
-                        Text("• ${d.name} — центр ${d.center}", style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(start = 12.dp, top = 2.dp))
+                        Text(t("• ${d.name} — центр ${d.center}", "• ${d.name} — борбору ${d.center}"), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(start = 12.dp, top = 2.dp))
                     }
                 }
-                Text("Города и посёлки", style = MaterialTheme.typography.labelLarge, color = KgTurquoiseDark, modifier = Modifier.padding(start = 8.dp, top = 8.dp))
+                Text(t("Города и посёлки", "Шаарлар жана кыштактар"), style = MaterialTheme.typography.labelLarge, color = KgTurquoiseDark, modifier = Modifier.padding(start = 8.dp, top = 8.dp))
                 inRegion.sortedBy { it.type.ordinal }.forEach { st ->
                     SettlementRow(st.name, typeLabel(st.type, st.districtCenter), st.district, st.name == currentCity)
                 }

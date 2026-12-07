@@ -1,5 +1,6 @@
 package com.example.ui.components
 
+import com.example.i18n.t
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
@@ -176,7 +177,7 @@ fun DriverBackToBackBanner(
                 ) {
                     Surface(shape = RoundedCornerShape(6.dp), color = UberGreen) {
                         Text(
-                            text = "ПО ЦЕПОЧКЕ",
+                            text = t("ПО ЦЕПОЧКЕ", "ЧЫНЖЫР БОЮНЧА"),
                             color = Color.White,
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Black,
@@ -184,7 +185,7 @@ fun DriverBackToBackBanner(
                         )
                     }
                     Text(
-                        text = "Рядом с высадкой • ${nextOffer.tariffName}",
+                        text = t("Рядом с высадкой • ${nextOffer.tariffName}", "Түшүрүү жеринин жанында • ${nextOffer.tariffName}"),
                         color = Color.White.copy(alpha = 0.82f),
                         style = MaterialTheme.typography.labelSmall
                     )
@@ -211,7 +212,7 @@ fun DriverBackToBackBanner(
                     shape = RoundedCornerShape(10.dp),
                     modifier = Modifier.height(40.dp).testTag("driver_chain_decline")
                 ) {
-                    Text("Не брать", style = MaterialTheme.typography.labelMedium)
+                    Text(t("Не брать", "Албайм"), style = MaterialTheme.typography.labelMedium)
                 }
                 Button(
                     onClick = onAcceptChain,
@@ -219,7 +220,7 @@ fun DriverBackToBackBanner(
                     shape = RoundedCornerShape(10.dp),
                     modifier = Modifier.weight(1f).height(40.dp).testTag("driver_chain_accept")
                 ) {
-                    Text("Взять следующим", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge)
+                    Text(t("Взять следующим", "Кийинки катары алуу"), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge)
                 }
             }
         }
@@ -247,12 +248,12 @@ fun DriverShiftPassCard(
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Icon(Icons.Default.ConfirmationNumber, contentDescription = null, tint = UberBlue)
-                    Text("Покупка смены (0% комиссии)", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                    Text(t("Покупка смены (0% комиссии)", "Смена сатып алуу (0% комиссия)"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                 }
                 if (activePass != DriverShiftPass.NONE) {
                     Surface(shape = RoundedCornerShape(8.dp), color = UberGreen) {
                         Text(
-                            text = "0% АКТИВНА",
+                            text = t("0% АКТИВНА", "0% ИШТЕП ЖАТАТ"),
                             color = Color.White,
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,
@@ -262,7 +263,7 @@ fun DriverShiftPassCard(
                 }
             }
             Text(
-                text = "Как в Яндекс Про: выберите смену без комиссии сервиса или платите стандартные 14% с заказа.",
+                text = t("Как в Яндекс Про: выберите смену без комиссии сервиса или платите стандартные 14% с заказа.", "Кызмат комиссиясы жок смена тандаңыз же ар бир буйрутмадан стандарттык 14% төлөңүз."),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -332,9 +333,9 @@ fun DriverHourlyDemandChartCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("Прогноз спроса по часам (${city.name})", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                    Text(t("Прогноз спроса по часам (${city.name})", "Саат боюнча суроо-талап божомолу (${city.name})"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                     Text(
-                        text = "Пик в ${peak.hourLabel} (${peak.surgeLabel}) • ${peak.hotDistrict}",
+                        text = t("Пик в ${peak.hourLabel} (${peak.surgeLabel}) • ${peak.hotDistrict}", "Эң көп ${peak.hourLabel} (${peak.surgeLabel}) • ${peak.hotDistrict}"),
                         style = MaterialTheme.typography.bodySmall,
                         color = UberPurple,
                         fontWeight = FontWeight.SemiBold
@@ -385,7 +386,7 @@ fun DriverHourlyDemandChartCard(
                         ExternalMapNavigator.openTurnByTurnNavigation(
                             context = context,
                             destination = peakZone.center,
-                            label = "Зона пика: ${peakZone.name}",
+                            label = t("Зона пика: ${peakZone.name}", "Эң көп талап: ${peakZone.name}"),
                             preferredProvider = "2GIS"
                         )
                     },
@@ -393,7 +394,7 @@ fun DriverHourlyDemandChartCard(
                 ) {
                     Icon(Icons.Default.Navigation, contentDescription = null, tint = UberPurple, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Маршрут к зоне пика: ${peakZone.name} (x${peakZone.multiplier})", fontWeight = FontWeight.Bold)
+                    Text(t("Маршрут к зоне пика: ${peakZone.name} (x${peakZone.multiplier})", "Эң көп талап зонасына маршрут: ${peakZone.name} (x${peakZone.multiplier})"), fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -431,9 +432,9 @@ fun DriverFatigueAndCoffeeBreakCard(
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Icon(Icons.Default.LocalCafe, contentDescription = null, tint = if (coffeeBreakActive) UberAmber else UberBlue)
                     Column {
-                        Text("Отдых и контроль усталости", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                        Text(t("Отдых и контроль усталости", "Эс алуу жана чарчоону көзөмөлдөө"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                         Text(
-                            text = "За рулём: ${hrs}ч ${mins}м • Осталось ${remMins / 60}ч ${remMins % 60}м из 12ч",
+                            text = t("За рулём: ${hrs}ч ${mins}м • Осталось ${remMins / 60}ч ${remMins % 60}м из 12ч", "Рулда: ${hrs}с ${mins}м • 12 сааттан ${remMins / 60}с ${remMins % 60}м калды"),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -447,7 +448,7 @@ fun DriverFatigueAndCoffeeBreakCard(
                     modifier = Modifier.testTag("driver_coffee_break_toggle")
                 ) {
                     Text(
-                        text = if (coffeeBreakActive) "С паузы" else "Кофе-брейк",
+                        text = if (coffeeBreakActive) t("С паузы", "Тыныгуудан") else t("Кофе-брейк", "Кофе тыныгуусу"),
                         color = if (coffeeBreakActive) Color.Black else MaterialTheme.colorScheme.onSurface,
                         fontWeight = FontWeight.Bold,
                         style = MaterialTheme.typography.labelSmall
@@ -468,8 +469,8 @@ fun DriverFatigueAndCoffeeBreakCard(
             ) {
                 listOf(
                     Triple("АЗС Газпром / Red", Icons.Default.LocalGasStation, GeoPoint(city.center.lat + 0.008, city.center.lng - 0.005)),
-                    Triple("Зарядка EV (60 кВт)", Icons.Default.EvStation, GeoPoint(city.center.lat - 0.006, city.center.lng + 0.009)),
-                    Triple("Кофейня 24/7", Icons.Default.Coffee, GeoPoint(city.center.lat + 0.004, city.center.lng + 0.006))
+                    Triple(t("Зарядка EV (60 кВт)", "EV кубаттоо (60 кВт)"), Icons.Default.EvStation, GeoPoint(city.center.lat - 0.006, city.center.lng + 0.009)),
+                    Triple(t("Кофейня 24/7", "Кофейня 24/7"), Icons.Default.Coffee, GeoPoint(city.center.lat + 0.004, city.center.lng + 0.006))
                 ).forEach { (label, icon, pt) ->
                     AssistChip(
                         onClick = {
@@ -501,9 +502,9 @@ fun DriverSidePassengerChatOverlay(
     BackHandler { onDismiss() }
     var input by remember { mutableStateOf("") }
     val driverTemplates = listOf(
-        "Подъезжаю, буду через 2 мин",
-        "Стою у шлагбаума, включил аварийку",
-        "Я на месте, жду вас у входа",
+        t("Подъезжаю, буду через 2 мин", "Жакындап калдым, 2 мүнөттөн кийин келем"),
+        t("Стою у шлагбаума, включил аварийку", "Шлагбаумдун жанында турам, авариялык жарыкты күйгүздүм"),
+        t("Я на месте, жду вас у входа", "Жеттим, кире бериште күтүп турам"),
         "Жетип калдым, күтүп турам"
     )
 
@@ -530,8 +531,8 @@ fun DriverSidePassengerChatOverlay(
                         Icon(Icons.Default.Close, contentDescription = "Close", tint = MaterialTheme.colorScheme.onPrimary)
                     }
                     Column {
-                        Text("Чат с пассажиром: $passengerName", color = MaterialTheme.colorScheme.onPrimary, fontWeight = FontWeight.Bold)
-                        Text("Быстрые шаблоны + AI перевод RU/KG/EN", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.72f))
+                        Text(t("Чат с пассажиром: $passengerName", "Жүргүнчү менен чат: $passengerName"), color = MaterialTheme.colorScheme.onPrimary, fontWeight = FontWeight.Bold)
+                        Text(t("Быстрые шаблоны + AI перевод RU/KG/EN", "Даяр шаблондор + AI котормо RU/KG/EN"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.72f))
                     }
                 }
                 FilledTonalButton(onClick = onTranslateAll, enabled = !isTranslating) {
@@ -547,7 +548,7 @@ fun DriverSidePassengerChatOverlay(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                Text("Перевод:", style = MaterialTheme.typography.labelSmall)
+                Text(t("Перевод:", "Котормо:"), style = MaterialTheme.typography.labelSmall)
                 listOf("RU", "KG", "EN").forEach { code ->
                     FilterChip(
                         selected = translateTargetLang == code,
@@ -615,7 +616,7 @@ fun DriverSidePassengerChatOverlay(
                 OutlinedTextField(
                     value = input,
                     onValueChange = { input = it },
-                    placeholder = { Text("Написать пассажиру...") },
+                    placeholder = { Text(t("Написать пассажиру...", "Жүргүнчүгө жазуу...")) },
                     singleLine = true,
                     modifier = Modifier.weight(1f).testTag("driver_side_chat_input")
                 )

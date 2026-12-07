@@ -117,7 +117,7 @@ fun PassengerHomeMenu(
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             HomeTile(
                 icon = Icons.Default.DirectionsCar,
-                title = "Такси",
+                title = t("Такси", "Такси"),
                 subtitle = econom?.let { com.example.i18n.t("от ${it.baseSom} сом", "${it.baseSom} сомдон") } ?: com.example.i18n.t("по городу", "шаар ичинде"),
                 highlighted = true,
                 tag = "home_tile_taxi",
@@ -390,7 +390,7 @@ private fun MyRidesSheet(
                     Text("${ride.pickupAddress} → ${ride.dropoffAddress}", style = MaterialTheme.typography.bodySmall)
                     Text(t("Что не так?", "Эмне туура эмес?"), style = MaterialTheme.typography.labelMedium)
                     Row(Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        listOf("Цена выше обычной", t("Водитель", "Айдоочу"), "Машина", "Маршрут", "Забыл вещи", "Безопасность").forEach { r ->
+                        listOf(t("Цена выше обычной", "Баа кадимкиден жогору"), t("Водитель", "Айдоочу"), t("Машина", "Унаа"), t("Маршрут", "Маршрут"), t("Забыл вещи", "Буюмумду унутуп калдым"), t("Безопасность", "Коопсуздук")).forEach { r ->
                             FilterChip(selected = reason == r, onClick = { reason = r }, label = { Text(r) })
                         }
                     }

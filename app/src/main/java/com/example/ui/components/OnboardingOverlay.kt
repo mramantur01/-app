@@ -1,5 +1,6 @@
 package com.example.ui.components
 
+import com.example.i18n.t
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -42,23 +43,23 @@ fun OnboardingOverlay(
     val slides = remember {
         listOf(
             OnboardingSlide(
-                title = "KG Taxi — весь Кыргызстан в одном приложении",
-                subtitle = "Такси по городу и поездки между городами Кыргызстана. Водители проверены, цена известна до поездки.",
-                badge = "ВЕСЬ КЫРГЫЗСТАН",
+                title = t("KG Taxi — весь Кыргызстан в одном приложении", "KG Taxi — бүт Кыргызстан бир тиркемеде"),
+                subtitle = t("Такси по городу и поездки между городами Кыргызстана. Водители проверены, цена известна до поездки.", "Шаар ичинде такси жана Кыргызстандын шаарларынын ортосунда сапарлар. Айдоочулар текшерилген, баа сапарга чейин белгилүү."),
+                badge = t("ВЕСЬ КЫРГЫЗСТАН", "БҮТ КЫРГЫЗСТАН"),
                 icon = Icons.Default.DirectionsCar,
                 imageRes = R.drawable.img_uber_black_sedan_1795421299011
             ),
             OnboardingSlide(
-                title = "Честная цена и живой статус",
-                subtitle = "Видите цену заранее, имя водителя, машину и номер. Уведомим, когда водитель примет заказ и когда подъедет.",
-                badge = "ПРОЗРАЧНО",
+                title = t("Честная цена и живой статус", "Так баа жана тирүү абал"),
+                subtitle = t("Видите цену заранее, имя водителя, машину и номер. Уведомим, когда водитель примет заказ и когда подъедет.", "Бааны, айдоочунун атын, унааны жана номерин алдын ала көрөсүз. Айдоочу буйрутманы алганда жана келгенде кабарлайбыз."),
+                badge = t("ПРОЗРАЧНО", "АЧЫК"),
                 icon = Icons.Default.AutoAwesome,
                 imageRes = R.drawable.img_kyrgyzstan_tour_1795421299618
             ),
             OnboardingSlide(
-                title = "Безопасность: PIN, SOS 112 и оплата наличными",
-                subtitle = "4-значный PIN посадки, кнопка SOS (звонок 112 и SMS близким), «Поделиться поездкой» и оплата наличными водителю.",
-                badge = "БЕЗОПАСНОСТЬ",
+                title = t("Безопасность: PIN, SOS 112 и оплата наличными", "Коопсуздук: PIN, SOS 112 жана накталай төлөм"),
+                subtitle = t("4-значный PIN посадки, кнопка SOS (звонок 112 и SMS близким), «Поделиться поездкой» и оплата наличными водителю.", "Отургузуудагы 4 сандуу PIN, SOS баскычы (112ге чалуу жана жакындарга SMS), «Сапарды бөлүшүү» жана айдоочуга накталай төлөө."),
+                badge = t("БЕЗОПАСНОСТЬ", "КООПСУЗДУК"),
                 icon = Icons.Default.Shield,
                 imageRes = R.drawable.img_kg_food_hero_1795421299190
             )
@@ -95,7 +96,7 @@ fun OnboardingOverlay(
                     onClick = onComplete,
                     modifier = Modifier.testTag("onboarding_skip_button")
                 ) {
-                    Text("Пропустить", color = Color.White.copy(alpha = 0.75f))
+                    Text(t("Пропустить", "Өткөрүп жиберүү"), color = Color.White.copy(alpha = 0.75f))
                 }
             }
 
@@ -171,7 +172,7 @@ fun OnboardingOverlay(
                         .testTag("onboarding_next_button")
                 ) {
                     Text(
-                        text = if (page < slides.lastIndex) "Далее" else "Начать поездки",
+                        text = if (page < slides.lastIndex) t("Далее", "Кийинки") else t("Начать поездки", "Сапарларды баштоо"),
                         fontWeight = FontWeight.ExtraBold,
                         fontSize = 16.sp
                     )

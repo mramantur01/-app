@@ -1,5 +1,6 @@
 package com.example.ui.components
 
+import com.example.i18n.t
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
@@ -92,10 +93,10 @@ fun SignInDialog(
                 onDismiss()
             } catch (e: FirebaseAuthInvalidCredentialsException) {
                 busy = false
-                error = "Неверный код. Проверьте SMS и попробуйте ещё раз."
+                error = t("Неверный код. Проверьте SMS и попробуйте ещё раз.", "Код туура эмес. SMSти текшерип, кайра аракет кылыңыз.")
             } catch (e: Exception) {
                 busy = false
-                error = "Не удалось войти: ${e.message ?: "нет интернета"}"
+                error = t("Не удалось войти: ${e.message ?: t("нет интернета", "интернет жок")}", "Кирүү мүмкүн болгон жок: ${e.message ?: t("нет интернета", "интернет жок")}")
             }
         }
     }
@@ -103,12 +104,12 @@ fun SignInDialog(
     fun sendCode(resend: Boolean) {
         val phone = normalizeKgPhone(phoneInput)
         if (phone == null) {
-            error = "Введите номер в формате 0555 123 456 или +996 555 123 456"
+            error = t("Введите номер в формате 0555 123 456 или +996 555 123 456", "Номерди 0555 123 456 же +996 555 123 456 түрүндө жазыңыз")
             return
         }
         val activity = context.findActivity()
         if (activity == null) {
-            error = "Не удалось открыть проверку номера"
+            error = t("Не удалось открыть проверку номера", "Номерди текшерүүнү ачуу мүмкүн болгон жок")
             return
         }
         busy = true
@@ -122,9 +123,9 @@ fun SignInDialog(
             override fun onVerificationFailed(e: FirebaseException) {
                 busy = false
                 error = when (e) {
-                    is FirebaseTooManyRequestsException -> "Слишком много попыток. Попробуйте позже."
-                    is FirebaseAuthInvalidCredentialsException -> "Неверный номер телефона."
-                    else -> "Не удалось отправить SMS: ${e.message ?: "ошибка"}"
+                    is FirebaseTooManyRequestsException -> t("Слишком много попыток. Попробуйте позже.", "Аракет өтө көп болду. Кийинчерээк аракет кылыңыз.")
+                    is FirebaseAuthInvalidCredentialsException -> t("Неверный номер телефона.", "Телефон номери туура эмес.")
+                    else -> t("Не удалось отправить SMS: ${e.message ?: t("ошибка", "ката")}", "SMS жөнөтүү мүмкүн болгон жок: ${e.message ?: t("ошибка", "ката")}")
                 }
             }
 
@@ -147,23 +148,23 @@ fun SignInDialog(
 
     AlertDialog(
         onDismissRequest = { if (!busy) onDismiss() },
-        title = { Text(if (verificationId == null) "Вход в KG Taxi" else "Код из SMS") },
+        title = { Text(if (verificationId == null) t("Вход в KG Taxi", "KG Taxi'ге кирүү") else t("Код из SMS", "SMSтеги код")) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (verificationId == null && !SMS_SIGN_IN) {
-                    Text("Войдите через Google — это быстро и без SMS. Номер телефона укажете при регистрации.", style = MaterialTheme.typography.bodyMedium)
+                    Text(t("Войдите через Google — это быстро и без SMS. Номер телефона укажете при регистрации.", "Google аркылуу кириңиз — тез жана SMSсиз. Телефон номерин каттоодо көрсөтөсүз."), style = MaterialTheme.typography.bodyMedium)
                     Button(
                         onClick = {
                             onDismiss()
                             onSignInWithGoogle()
                         },
                         modifier = Modifier.fillMaxWidth().testTag("sign_in_google")
-                    ) { Text("Войти через Google") }
+                    ) { Text(t("Войти через Google", "Google аркылуу кирүү")) }
                 } else if (verificationId == null) {
                     OutlinedTextField(
                         value = phoneInput,
                         onValueChange = { phoneInput = it.take(20); error = null },
-                        label = { Text("Номер телефона") },
+                        label = { Text(t("Номер телефона", "Телефон номери")) },
                         placeholder = { Text("0555 123 456") },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
@@ -173,7 +174,7 @@ fun SignInDialog(
                         onClick = { sendCode(resend = false) },
                         enabled = !busy && phoneInput.isNotBlank(),
                         modifier = Modifier.fillMaxWidth().testTag("send_sms_code")
-                    ) { Text("Получить код по SMS") }
+                    ) { Text(t("Получить код по SMS", "SMS менен код алуу")) }
                     HorizontalDivider()
                     OutlinedButton(
                         onClick = {
@@ -182,16 +183,16 @@ fun SignInDialog(
                         },
                         enabled = !busy,
                         modifier = Modifier.fillMaxWidth().testTag("sign_in_google")
-                    ) { Text("Войти через Google") }
+                    ) { Text(t("Войти через Google", "Google аркылуу кирүү")) }
                 } else {
                     Text(
-                        "Мы отправили код на ${normalizeKgPhone(phoneInput) ?: phoneInput}",
+                        t("Мы отправили код на ${normalizeKgPhone(phoneInput) ?: phoneInput}", "Кодду ${normalizeKgPhone(phoneInput) ?: phoneInput} номерине жөнөттүк"),
                         style = MaterialTheme.typography.bodySmall
                     )
                     OutlinedTextField(
                         value = codeInput,
                         onValueChange = { codeInput = it.filter { c -> c.isDigit() }.take(6); error = null },
-                        label = { Text("6 цифр из SMS") },
+                        label = { Text(t("6 цифр из SMS", "SMSтеги 6 сан")) },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
                         modifier = Modifier.fillMaxWidth().testTag("sms_code_input")
@@ -203,12 +204,12 @@ fun SignInDialog(
                         },
                         enabled = !busy && codeInput.length == 6,
                         modifier = Modifier.fillMaxWidth().testTag("confirm_sms_code")
-                    ) { Text("Войти") }
+                    ) { Text(t("Войти", "Кирүү")) }
                     TextButton(onClick = { sendCode(resend = true) }, enabled = !busy) {
-                        Text("Отправить код ещё раз")
+                        Text(t("Отправить код ещё раз", "Кодду кайра жөнөтүү"))
                     }
                     TextButton(onClick = { verificationId = null; codeInput = "" }, enabled = !busy) {
-                        Text("Изменить номер")
+                        Text(t("Изменить номер", "Номерди өзгөртүү"))
                     }
                 }
                 if (busy) CircularProgressIndicator()
@@ -217,7 +218,7 @@ fun SignInDialog(
         },
         confirmButton = {},
         dismissButton = {
-            TextButton(onClick = onDismiss, enabled = !busy) { Text("Закрыть") }
+            TextButton(onClick = onDismiss, enabled = !busy) { Text(t("Закрыть", "Жабуу")) }
         }
     )
 }

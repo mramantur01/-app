@@ -292,7 +292,7 @@ fun DriverLineMapCockpit(
                     ) {
                         Icon(Icons.Default.Home, contentDescription = null, tint = Color.White, modifier = Modifier.size(14.dp))
                         Text(
-                            text = if (state.driverHomeFilterEnabled) "Домой: ${state.driverHomeTargetDistrict}" else "По пути",
+                            text = if (state.driverHomeFilterEnabled) t("Домой: ${state.driverHomeTargetDistrict}", "Үйгө: ${state.driverHomeTargetDistrict}") else t("По пути", "Жолдо"),
                             color = Color.White,
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold
@@ -315,7 +315,7 @@ fun DriverLineMapCockpit(
                     ) {
                         Icon(Icons.Default.FlashAuto, contentDescription = null, tint = Color.White, modifier = Modifier.size(14.dp))
                         Text(
-                            text = if (state.driverAutoAccept) "Автоприём ВКЛ" else "Автоприём",
+                            text = if (state.driverAutoAccept) t("Автоприём ВКЛ", "Авто кабыл алуу КҮЙҮК") else t("Автоприём", "Авто кабыл алуу"),
                             color = Color.White,
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold
@@ -343,7 +343,7 @@ fun DriverLineMapCockpit(
                             modifier = Modifier.size(14.dp)
                         )
                         Text(
-                            text = if (state.driverCoffeeBreakActive) "Пауза ВКЛ" else "Кофе",
+                            text = if (state.driverCoffeeBreakActive) t("Пауза ВКЛ", "Тыныгуу КҮЙҮК") else t("Кофе", "Кофе"),
                             color = if (state.driverCoffeeBreakActive) Color.Black else Color.White,
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold
@@ -359,7 +359,7 @@ fun DriverLineMapCockpit(
                         color = UberGreen
                     ) {
                         Text(
-                            text = "Смена 0%",
+                            text = t("Смена 0%", "Смена 0%"),
                             color = Color.White,
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,
@@ -402,7 +402,7 @@ fun DriverLineMapCockpit(
                     color = Color(0xFF141414).copy(alpha = 0.85f)
                 ) {
                     Text(
-                        text = "Сменить город ↻",
+                        text = t("Сменить город ↻", "Шаарды алмаштыруу ↻"),
                         color = Color.White,
                         style = MaterialTheme.typography.labelSmall,
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
@@ -454,7 +454,7 @@ fun DriverLineMapCockpit(
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Text(
-                                text = "Следующий заказ в цепочке: ${state.driverQueuedNextOrder.pickupAddress} (+${state.driverQueuedNextOrder.upfrontNetEarningsSom} с)",
+                                text = t("Следующий заказ в цепочке: ${state.driverQueuedNextOrder.pickupAddress} (+${state.driverQueuedNextOrder.upfrontNetEarningsSom} с)", "Чынжырдагы кийинки буйрутма: ${state.driverQueuedNextOrder.pickupAddress} (+${state.driverQueuedNextOrder.upfrontNetEarningsSom} с)"),
                                 color = Color.White,
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.Bold,
@@ -736,7 +736,7 @@ private fun DriverIncomingOfferSheet(
                     if (isOnTheWayHome) {
                         Surface(shape = RoundedCornerShape(8.dp), color = UberGreen) {
                             Text(
-                                text = "По пути",
+                                text = t("По пути", "Жолдо"),
                                 color = Color.White,
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Bold,
@@ -746,7 +746,7 @@ private fun DriverIncomingOfferSheet(
                     }
                 }
                 Text(
-                    text = if (autoAcceptOn) "АВТО" else "${secondsLeft}с",
+                    text = if (autoAcceptOn) t("АВТО", "АВТО") else "${secondsLeft}с",
                     fontFamily = JetBrainsMono,
                     fontWeight = FontWeight.Black,
                     color = urgentColor,

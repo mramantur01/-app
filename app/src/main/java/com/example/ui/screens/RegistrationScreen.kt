@@ -55,7 +55,7 @@ private enum class RegStep { CHOICE, PASSENGER, COURIER_DOCS, DRIVER_DOCS, DRIVE
 
 /** A courier delivers food and groceries: only a passport is needed, no licence and no car. */
 const val MIN_COURIER_AGE = 18
-private val COURIER_TRANSPORT = listOf("Пешком", "Велосипед", "Самокат", "Мотоцикл", "Авто")
+private val COURIER_TRANSPORT = listOf("Пешком", "Велосипед", "Самокат", "Мотоцикл", t("Авто", "Унаа"))
 
 private fun choiceLabel(value: String) = when (value) {
     "Пешком" -> t(value, "Жөө")
@@ -364,14 +364,14 @@ fun RegistrationScreen(
                                             licenseNumber = t("НЕ ТРЕБУЕТСЯ", "ТАЛАП КЫЛЫНБАЙТ"),
                                             experienceYears = 0,
                                             payPhone = payPhone,
-                                            carMake = "Курьер",
+                                            carMake = t("Курьер", "Курьер"),
                                             carModel = courierTransport,
                                             carYear = 0,
                                             carColor = "",
                                             plate = "КУРЬЕР",
                                             tariffs = listOf("courier"),
                                             birthDate = birthDate,
-                                            workType = "Курьер"
+                                            workType = t("Курьер", "Курьер")
                                         ),
                                         RegPhoto.PASSENGER.associateWith { photos.getValue(it) }
                                     )

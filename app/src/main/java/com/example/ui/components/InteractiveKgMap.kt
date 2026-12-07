@@ -1,5 +1,6 @@
 package com.example.ui.components
 
+import com.example.i18n.t
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -101,8 +102,8 @@ fun InteractiveKgMap(
             val pins = buildList {
                 nearbyDrivers.forEach { d -> add(OsmPin(d.point, "", 0xFF3B82F6.toInt(), "KG Taxi", small = true)) }
                 waypoints.forEachIndexed { i, wp -> add(OsmPin(wp.point, "${i + 1}", 0xFFFF9500.toInt(), wp.name)) }
-                add(OsmPin(pickupPoint, "A", 0xFF0097A7.toInt(), "Подача"))
-                add(OsmPin(dropoffPoint, "B", 0xFF1F2D30.toInt(), "Куда"))
+                add(OsmPin(pickupPoint, "A", 0xFF0097A7.toInt(), t("Подача", "Отургузуу")))
+                add(OsmPin(dropoffPoint, "B", 0xFF1F2D30.toInt(), t("Куда", "Кайда")))
                 activeRide?.driverPoint?.let { add(OsmPin(it, "", 0xFF05944F.toInt(), activeRide.driverName, small = true)) }
             }
             OsmMapLayer(
@@ -268,12 +269,12 @@ fun InteractiveKgMap(
                     ) {
                         Icon(
                             imageVector = Icons.Default.Traffic,
-                            contentDescription = "Пробки",
+                            contentDescription = t("Пробки", "Тыгындар"),
                             tint = if (showTrafficOverlay) Color.White else UberGreen,
                             modifier = Modifier.size(15.dp)
                         )
                         Text(
-                            text = "Пробки",
+                            text = t("Пробки", "Тыгындар"),
                             style = MaterialTheme.typography.labelSmall,
                             color = if (showTrafficOverlay) Color.White else MaterialTheme.colorScheme.onSurface,
                             fontWeight = FontWeight.Bold
@@ -391,7 +392,7 @@ fun InteractiveKgMap(
                         modifier = Modifier.size(13.dp)
                     )
                     Text(
-                        text = if (mapPickModeIsDropoff) "Тап: Точка Б" else "Тап: Точка А",
+                        text = if (mapPickModeIsDropoff) t("Тап: Точка Б", "Таптоо: Б чекити") else t("Тап: Точка А", "Таптоо: А чекити"),
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Bold,
                         color = if (mapPickModeIsDropoff) MaterialTheme.colorScheme.onSurface else Color.White
@@ -427,7 +428,7 @@ fun InteractiveKgMap(
                     modifier = Modifier.clickable { if (hasValidMapsKey) forceVectorMap = !forceVectorMap }
                 ) {
                     Text(
-                        text = if (useGoogleMaps) "Google Maps" else if (offlineMode) "Офлайн КР" else "Карта КР",
+                        text = if (useGoogleMaps) "Google Maps" else if (offlineMode) t("Офлайн КР", "Офлайн КР") else t("Карта КР", "КР картасы"),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
@@ -483,17 +484,17 @@ private fun RealGoogleMapsLayer(
     ) {
         Marker(
             state = MarkerState(position = LatLng(pickupPoint.lat, pickupPoint.lng)),
-            title = "Подача (A)"
+            title = t("Подача (A)", "Отургузуу (A)")
         )
         waypoints.forEachIndexed { idx, wp ->
             Marker(
                 state = MarkerState(position = LatLng(wp.point.lat, wp.point.lng)),
-                title = "Остановка ${idx + 1}: ${wp.name}"
+                title = t("Остановка ${idx + 1}: ${wp.name}", "${idx + 1}-аялдама: ${wp.name}")
             )
         }
         Marker(
             state = MarkerState(position = LatLng(dropoffPoint.lat, dropoffPoint.lng)),
-            title = "Назначение (B)"
+            title = t("Назначение (B)", "Барчу жер (B)")
         )
         Polyline(
             points = polyPoints,

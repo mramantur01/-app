@@ -375,7 +375,9 @@ fun KgTaxiAppRoot() {
                     onSelectTranslateLang = viewModel::setChatTranslateLang,
                     onTranslateAll = viewModel::translateAllDriverChat,
                     onSendMessage = viewModel::sendDriverChatMessage,
-                    onDismiss = { showDriverChat = false }
+                    onDismiss = { showDriverChat = false },
+                    status = activeRideForChat.status,
+                    etaMin = activeRideForChat.driverEtaMin
                 )
             }
 

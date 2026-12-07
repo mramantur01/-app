@@ -1,5 +1,6 @@
 package com.example.ui.components
 
+import com.example.i18n.t
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -47,9 +48,9 @@ fun DriverDestinationFilterCard(
                         tint = if (enabled) UberGreen else MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Column {
-                        Text("Фильтр «По пути домой»", fontWeight = FontWeight.Bold)
+                        Text(t("Фильтр «По пути домой»", "«Үйгө жолдо» чыпкасы"), fontWeight = FontWeight.Bold)
                         Text(
-                            text = if (enabled) "Приоритет заказов в район: $targetDistrict" else "Подсвечивает попутные заказы в конце смены",
+                            text = if (enabled) t("Приоритет заказов в район: $targetDistrict", "Буйрутмалардын артыкчылыгы районго: $targetDistrict") else t("Подсвечивает попутные заказы в конце смены", "Сменанын аягында жолдогу буйрутмаларды белгилейт"),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -109,7 +110,7 @@ fun DriverRatingsTipsAndPayoutSection(
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Icon(Icons.Default.AccountBalanceWallet, contentDescription = null, tint = UberGreen)
-                        Text("Мгновенный вывод средств", fontWeight = FontWeight.Bold)
+                        Text(t("Мгновенный вывод средств", "Акчаны дароо чыгаруу"), fontWeight = FontWeight.Bold)
                     }
                     Text(
                         text = "$availableBalanceSom сом",
@@ -133,7 +134,7 @@ fun DriverRatingsTipsAndPayoutSection(
                 OutlinedTextField(
                     value = targetAccount,
                     onValueChange = { targetAccount = it },
-                    label = { Text("Номер телефона / карты ($selectedBank)") },
+                    label = { Text(t("Номер телефона / карты ($selectedBank)", "Телефон / карта номери ($selectedBank)")) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -152,7 +153,7 @@ fun DriverRatingsTipsAndPayoutSection(
                     Icon(Icons.Default.Send, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
                     Text(
-                        text = if (availableBalanceSom >= 500) "Вывести $availableBalanceSom сом на $selectedBank" else "Минимум 500 сом для вывода",
+                        text = if (availableBalanceSom >= 500) t("Вывести $availableBalanceSom сом на $selectedBank", "$availableBalanceSom сомду $selectedBank чыгаруу") else t("Минимум 500 сом для вывода", "Чыгаруу үчүн кеминде 500 сом"),
                         fontWeight = FontWeight.Bold
                     )
                 }
@@ -181,9 +182,9 @@ fun DriverRatingsTipsAndPayoutSection(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("Рейтинг и чаевые", fontWeight = FontWeight.Bold)
+                    Text(t("Рейтинг и чаевые", "Рейтинг жана чайпулдар"), fontWeight = FontWeight.Bold)
                     Text(
-                        text = "+${tips.sumOf { it.amountSom }} с чаевых",
+                        text = t("+${tips.sumOf { it.amountSom }} с чаевых", "+${tips.sumOf { it.amountSom }} с чайпул"),
                         fontFamily = JetBrainsMono,
                         color = UberGreen,
                         fontWeight = FontWeight.Bold,

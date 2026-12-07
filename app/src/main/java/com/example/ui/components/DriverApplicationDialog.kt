@@ -1,5 +1,6 @@
 package com.example.ui.components
 
+import com.example.i18n.t
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -44,20 +45,20 @@ fun DriverApplicationDialog(
 ) {
     AlertDialog(
         onDismissRequest = { if (!sending) onDismiss() },
-        title = { Text("Стать водителем KG Taxi") },
+        title = { Text(t("Стать водителем KG Taxi", "KG Taxi айдоочусу болуу")) },
         text = {
             when (status) {
                 "pending" -> Text(
-                    "Ваша заявка на проверке. Мы свяжемся с вами по телефону. " +
-                        "После одобрения войдите в приложение «KG Водитель»."
+                    t("Ваша заявка на проверке. Мы свяжемся с вами по телефону. ", "Арызыңыз текшерилүүдө. Сиз менен телефон аркылуу байланышабыз.") +
+                        t("После одобрения войдите в приложение «KG Водитель».", "Жактырылгандан кийин «KG Водитель» тиркемесине кириңиз.")
                 )
-                "rejected" -> Text("Заявка отклонена. Свяжитесь с поддержкой KG Taxi, чтобы узнать причину.")
-                "approved" -> Text("Заявка одобрена! Войдите в приложение «KG Водитель».")
+                "rejected" -> Text(t("Заявка отклонена. Свяжитесь с поддержкой KG Taxi, чтобы узнать причину.", "Арыз четке кагылды. Себебин билүү үчүн KG Taxi колдоосу менен байланышыңыз."))
+                "approved" -> Text(t("Заявка одобрена! Войдите в приложение «KG Водитель».", "Арыз жактырылды! «KG Водитель» тиркемесине кириңиз."))
                 else -> ApplicationForm(sending, defaultName, defaultPhone, defaultCity, onSubmit)
             }
         },
         confirmButton = {},
-        dismissButton = { TextButton(onClick = onDismiss, enabled = !sending) { Text("Закрыть") } }
+        dismissButton = { TextButton(onClick = onDismiss, enabled = !sending) { Text(t("Закрыть", "Жабуу")) } }
     )
 }
 
@@ -88,23 +89,23 @@ private fun ApplicationForm(
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Text(
-            "Заполните анкету. Документы (права, техпаспорт) покажете при проверке.",
+            t("Заполните анкету. Документы (права, техпаспорт) покажете при проверке.", "Анкетаны толтуруңуз. Документтерди (күбөлүк, техпаспорт) текшерүүдө көрсөтөсүз."),
             style = MaterialTheme.typography.bodySmall
         )
-        Field("ФИО", fullName, { fullName = it }, "app_full_name", KeyboardCapitalization.Words)
+        Field(t("ФИО", "Аты-жөнү"), fullName, { fullName = it }, "app_full_name", KeyboardCapitalization.Words)
         Field("Телефон", phone, { phone = it }, "app_phone", keyboardType = KeyboardType.Phone)
-        Field("Город", city, { city = it }, "app_city", KeyboardCapitalization.Words)
-        Field("Машина: марка, модель, цвет", car, { car = it }, "app_car", KeyboardCapitalization.Sentences)
-        Field("Госномер", plate, { plate = it.uppercase() }, "app_plate", KeyboardCapitalization.Characters)
-        Field("Номер водительского удостоверения", license, { license = it }, "app_license", KeyboardCapitalization.Characters)
-        Field("Стаж вождения, лет", experience, { experience = it.filter { c -> c.isDigit() }.take(2) }, "app_experience",
+        Field(t("Город", "Шаар"), city, { city = it }, "app_city", KeyboardCapitalization.Words)
+        Field(t("Машина: марка, модель, цвет", "Унаа: маркасы, модели, түсү"), car, { car = it }, "app_car", KeyboardCapitalization.Sentences)
+        Field(t("Госномер", "Мамлекеттик номери"), plate, { plate = it.uppercase() }, "app_plate", KeyboardCapitalization.Characters)
+        Field(t("Номер водительского удостоверения", "Айдоочулук күбөлүктүн номери"), license, { license = it }, "app_license", KeyboardCapitalization.Characters)
+        Field(t("Стаж вождения, лет", "Айдоо стажы, жыл"), experience, { experience = it.filter { c -> c.isDigit() }.take(2) }, "app_experience",
             keyboardType = KeyboardType.Number)
-        Field("Номер MBank / O!Деньги для оплаты (необязательно)", payPhone, { payPhone = it }, "app_pay_phone",
+        Field(t("Номер MBank / O!Деньги для оплаты (необязательно)", "Төлөм үчүн MBank / O!Деньги номери (милдеттүү эмес)"), payPhone, { payPhone = it }, "app_pay_phone",
             keyboardType = KeyboardType.Phone)
         Row(verticalAlignment = Alignment.CenterVertically) {
             Checkbox(checked = agree, onCheckedChange = { agree = it }, modifier = Modifier.testTag("app_agree"))
             Text(
-                "Согласен на проверку документов и хранение этих данных KG Taxi",
+                t("Согласен на проверку документов и хранение этих данных KG Taxi", "Документтерди текшерүүгө жана бул маалыматты KG Taxi сактоосуна макулмун"),
                 style = MaterialTheme.typography.bodySmall
             )
         }
@@ -126,7 +127,7 @@ private fun ApplicationForm(
             enabled = valid && !sending,
             modifier = Modifier.fillMaxWidth().testTag("app_submit")
         ) {
-            if (sending) CircularProgressIndicator(modifier = Modifier.padding0()) else Text("Отправить заявку")
+            if (sending) CircularProgressIndicator(modifier = Modifier.padding0()) else Text(t("Отправить заявку", "Арыз жөнөтүү"))
         }
     }
 }

@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import com.example.i18n.t
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -39,10 +40,10 @@ fun AiRouteChatOverlay(
     var input by remember { mutableStateOf("") }
 
     val quickPrompts = listOf(
-        "Спланируй маршрут Бишкек → Иссык-Куль",
-        "Сколько ехать до Аэропорта Манас (FRU)?",
-        "Лучшая экскурсия в Ала-Арчу на 4 часа",
-        "Где вкусно поесть плов в Бишкеке?"
+        t("Спланируй маршрут Бишкек → Иссык-Куль", "Бишкек → Ысык-Көл маршрутун түзүп бер"),
+        t("Сколько ехать до Аэропорта Манас (FRU)?", "Манас аэропортуна (FRU) чейин канча жүрөт?"),
+        t("Лучшая экскурсия в Ала-Арчу на 4 часа", "Ала-Арчага 4 сааттык эң жакшы экскурсия"),
+        t("Где вкусно поесть плов в Бишкеке?", "Бишкекте даамдуу палоону кайдан жесе болот?")
     )
 
     Surface(
@@ -71,7 +72,7 @@ fun AiRouteChatOverlay(
                     Icon(Icons.Default.AutoAwesome, contentDescription = null, tint = UberBlue)
                     Column {
                         Text(strings.aiAssistant, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                        Text("Планирование маршрутов по Кыргызстану", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(t("Планирование маршрутов по Кыргызстану", "Кыргызстан боюнча маршрут пландоо"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
@@ -110,7 +111,7 @@ fun AiRouteChatOverlay(
                                 .padding(12.dp)
                         ) {
                             Text(
-                                text = if (msg.isStreaming && msg.text.isBlank()) "Думаю над маршрутом..." else msg.text,
+                                text = if (msg.isStreaming && msg.text.isBlank()) t("Думаю над маршрутом...", "Маршрут жөнүндө ойлонуп жатам...") else msg.text,
                                 color = if (msg.fromUser) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
                                 style = MaterialTheme.typography.bodyMedium
                             )
@@ -122,7 +123,7 @@ fun AiRouteChatOverlay(
                                     onApplySuggestedPlace(msg.suggestedDestination)
                                     onDismiss()
                                 },
-                                label = { Text("Построить маршрут: ${msg.suggestedDestination}") }
+                                label = { Text(t("Построить маршрут: ${msg.suggestedDestination}", "Маршрут түзүү: ${msg.suggestedDestination}")) }
                             )
                         }
                     }

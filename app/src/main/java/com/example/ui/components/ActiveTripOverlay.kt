@@ -919,7 +919,7 @@ fun PostTripReceiptDialog(
                     ) {
                         Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(15.dp))
                         Spacer(Modifier.width(3.dp))
-                        Text("Чек", maxLines = 1, style = MaterialTheme.typography.labelSmall)
+                        Text(t("Чек", "Чек"), maxLines = 1, style = MaterialTheme.typography.labelSmall)
                     }
                     OutlinedButton(
                         onClick = { showLostItem = !showLostItem },
@@ -971,7 +971,7 @@ fun PostTripReceiptDialog(
 /** Human label for a stored payment code. */
 private fun paymentLabelRu(code: String): String = when (code.uppercase()) {
     "CASH" -> t("наличные или QR", "накталай же QR")
-    "CARD" -> "карта"
+    "CARD" -> t("карта", "карта")
     else -> code
 }
 

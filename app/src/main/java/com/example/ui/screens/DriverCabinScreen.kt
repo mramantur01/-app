@@ -42,10 +42,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import java.util.Locale
 
 private enum class DriverCabinTab(private val ru: String, private val kg: String) {
-    LINE("Заказы", "Буйрутма"),
-    EARNINGS("Деньги", "Акча"),
-    VEHICLE("Авто", "Унаа"),
-    PRO("Профиль", "Профиль");
+    LINE(t("Заказы", "Буйрутма"), "Буйрутма"),
+    EARNINGS(t("Деньги", "Акча"), "Акча"),
+    VEHICLE(t("Авто", "Унаа"), "Унаа"),
+    PRO(t("Профиль", "Профиль"), t("Профиль", "Профиль"));
 
     val label: String get() = t(ru, kg)
 }
@@ -172,7 +172,7 @@ fun DriverCabinScreen(
             NavigationBarItem(
                 selected = activeTab == DriverCabinTab.PRO,
                 onClick = { activeTab = DriverCabinTab.PRO },
-                icon = { Icon(Icons.Default.Person, contentDescription = "Профиль") },
+                icon = { Icon(Icons.Default.Person, contentDescription = t("Профиль", "Профиль")) },
                 label = { Text(DriverCabinTab.PRO.label) },
                 modifier = Modifier.testTag("driver_tab_pro")
             )
@@ -669,7 +669,7 @@ private fun DriverProStatusTabContent(
     onOpenMeetGreetPlacard: () -> Unit
 ) {
     val tierName = when {
-        state.driverPriorityPoints >= 14 -> "Платина"
+        state.driverPriorityPoints >= 14 -> t("Платина", "Платина")
         state.driverPriorityPoints >= 9 -> t("Золото", "Алтын")
         else -> t("Серебро", "Күмүш")
     }
@@ -802,7 +802,7 @@ private fun DriverProStatusTabContent(
                         modifier = Modifier.weight(1f)
                     ) {
                         Column(modifier = Modifier.padding(12.dp)) {
-                            Text("Фотоконтроль", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.75f))
+                            Text(t("Фотоконтроль", "Фотоконтроль"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.75f))
                             Text(
                                 text = if (state.driverPhotoControlVerified) t("Пройден ✓", "Өттү ✓") else t("Требуется", "Талап кылынат"),
                                 fontWeight = FontWeight.ExtraBold,
@@ -851,7 +851,7 @@ private fun DriverProStatusTabContent(
                     if (com.example.FeatureFlags.isServiceEnabled(com.example.data.model.ServiceType.COURIER)) FilterChip(
                         selected = "courier" in state.driverEnabledTariffs,
                         onClick = { viewModel.toggleDriverTariff("courier") },
-                        label = { Text("Курьер") }
+                        label = { Text(t("Курьер", "Курьер")) }
                     )
                 }
             }
@@ -904,7 +904,7 @@ private fun DriverProStatusTabContent(
             ) {
                 Icon(Icons.Default.CameraAlt, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))
-                Text("Фотоконтроль", maxLines = 1)
+                Text(t("Фотоконтроль", "Фотоконтроль"), maxLines = 1)
             }
             OutlinedButton(
                 onClick = onOpenMeetGreetPlacard,
@@ -978,7 +978,7 @@ private fun DriverDocDatesCard(osagoUntil: Long?, inspectionUntil: Long?, onSet:
 private val WEEK_DAYS_KG = mapOf("Пн" to "Дш", "Вт" to "Шш", "Ср" to "Шр", "Чт" to "Бш", "Пт" to "Жм", "Сб" to "Иш", "Вс" to "Жк")
 
 private enum class EarningsPeriod(private val ru: String, private val kg: String) {
-    DAY("День", "Күн"), WEEK("Неделя", "Апта"), MONTH("Месяц", "Ай"), DATE("Дата", "Дата");
+    DAY(t("День", "Күн"), "Күн"), WEEK(t("Неделя", "Апта"), "Апта"), MONTH(t("Месяц", "Ай"), "Ай"), DATE(t("Дата", "Күнү"), t("Дата", "Күнү"));
 
     val label: String get() = t(ru, kg)
 }
@@ -1224,7 +1224,7 @@ private fun DriverPhotoCheckCard(state: KgTaxiUiState, viewModel: KgTaxiViewMode
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Default.PhotoCamera, contentDescription = null, tint = if (overdue) UberRed else KgTurquoiseDark)
                 Spacer(Modifier.width(8.dp))
-                Text("Фотоконтроль", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                Text(t("Фотоконтроль", "Фотоконтроль"), fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
             }
             Text(
                 when {
@@ -1252,7 +1252,7 @@ private fun DriverPhotoCheckCard(state: KgTaxiUiState, viewModel: KgTaxiViewMode
                 Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
                     Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         IconButton(onClick = { open = false }, enabled = !state.driverPhotoCheckSending) { Icon(Icons.Default.Close, contentDescription = t("Закрыть", "Жабуу")) }
-                        Text("Фотоконтроль", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Text(t("Фотоконтроль", "Фотоконтроль"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     }
                     Column(
                         Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),

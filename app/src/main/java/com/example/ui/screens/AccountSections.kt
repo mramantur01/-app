@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import com.example.i18n.t
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -35,10 +36,10 @@ fun AccountExtrasSection(state: KgTaxiUiState, viewModel: KgTaxiViewModel, onClo
         modifier = Modifier.fillMaxWidth().testTag("my_rides_section")
     ) {
         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("Мои поездки", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Text(t("Мои поездки", "Менин сапарларым"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             val rides = state.passengerRides
             if (rides.isEmpty()) {
-                Text("Здесь появятся ваши заказы.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(t("Здесь появятся ваши заказы.", "Буйрутмаларыңыз ушул жерде чыгат."), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             (if (showAll) rides else rides.take(5)).forEach { r ->
                 RideRow(
@@ -48,7 +49,7 @@ fun AccountExtrasSection(state: KgTaxiUiState, viewModel: KgTaxiViewModel, onClo
                 )
             }
             if (rides.size > 5 && !showAll) {
-                TextButton(onClick = { showAll = true }) { Text("Показать все (${rides.size})") }
+                TextButton(onClick = { showAll = true }) { Text(t("Показать все (${rides.size})", "Баарын көрсөтүү (${rides.size})")) }
             }
         }
     }
@@ -60,7 +61,7 @@ fun AccountExtrasSection(state: KgTaxiUiState, viewModel: KgTaxiViewModel, onClo
         ) {
             Icon(Icons.Default.SupportAgent, contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(6.dp))
-            Text("Поддержка")
+            Text(t("Поддержка", "Колдоо"))
         }
         OutlinedButton(
             onClick = { showDelete = true },
@@ -69,7 +70,7 @@ fun AccountExtrasSection(state: KgTaxiUiState, viewModel: KgTaxiViewModel, onClo
         ) {
             Icon(Icons.Default.DeleteForever, contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(6.dp))
-            Text("Удалить аккаунт", maxLines = 1)
+            Text(t("Удалить аккаунт", "Аккаунтту өчүрүү"), maxLines = 1)
         }
     }
 
@@ -85,11 +86,11 @@ fun AccountExtrasSection(state: KgTaxiUiState, viewModel: KgTaxiViewModel, onClo
         AlertDialog(
             onDismissRequest = { if (!state.accountDeleting) showDelete = false },
             icon = { Icon(Icons.Default.Warning, contentDescription = null, tint = Color(0xFFC62828)) },
-            title = { Text("Удалить аккаунт навсегда?") },
+            title = { Text(t("Удалить аккаунт навсегда?", "Аккаунтту биротоло өчүрөсүзбү?")) },
             text = {
                 Text(
-                    "Удалим профиль, телефон, адреса, регистрацию, фото документов и заявку водителя. " +
-                        "Это нельзя отменить. Записи о выполненных поездках остаются у второй стороны поездки."
+                    t("Удалим профиль, телефон, адреса, регистрацию, фото документов и заявку водителя. ", "Профилди, телефонду, даректерди, каттоону, документтердин сүрөттөрүн жана айдоочунун арызын өчүрөбүз.") +
+                        t("Это нельзя отменить. Записи о выполненных поездках остаются у второй стороны поездки.", "Муну кайтаруу мүмкүн эмес. Аткарылган сапарлар тууралуу жазуулар сапардын экинчи тарабында калат.")
                 )
             },
             confirmButton = {
@@ -98,21 +99,21 @@ fun AccountExtrasSection(state: KgTaxiUiState, viewModel: KgTaxiViewModel, onClo
                     enabled = !state.accountDeleting,
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFC62828)),
                     modifier = Modifier.testTag("confirm_delete_account")
-                ) { Text(if (state.accountDeleting) "Удаляем…" else "Удалить") }
+                ) { Text(if (state.accountDeleting) t("Удаляем…", "Өчүрүлүүдө…") else t("Удалить", "Өчүрүү")) }
             },
             dismissButton = {
-                TextButton(onClick = { showDelete = false }, enabled = !state.accountDeleting) { Text("Отмена") }
+                TextButton(onClick = { showDelete = false }, enabled = !state.accountDeleting) { Text(t("Отмена", "Жокко чыгаруу")) }
             }
         )
     }
 }
 
 private fun statusText(s: String) = when (s) {
-    RideStatus.COMPLETED -> "Выполнен"
-    RideStatus.CANCELLED -> "Отменён"
-    RideStatus.BOOKED -> "Предзаказ принят"
-    RideStatus.SEARCHING -> "Ищем водителя"
-    else -> "В пути"
+    RideStatus.COMPLETED -> t("Выполнен", "Аткарылды")
+    RideStatus.CANCELLED -> t("Отменён", "Жокко чыгарылды")
+    RideStatus.BOOKED -> t("Предзаказ принят", "Алдын ала буйрутма кабыл алынды")
+    RideStatus.SEARCHING -> t("Ищем водителя", "Айдоочу изделүүдө")
+    else -> t("В пути", "Жолдо")
 }
 
 @Composable
@@ -141,13 +142,13 @@ private fun RideRow(ride: SharedRide, onRepeat: () -> Unit, onComplain: () -> Un
                 TextButton(onClick = onRepeat, contentPadding = PaddingValues(horizontal = 8.dp)) {
                     Icon(Icons.Default.Replay, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(4.dp))
-                    Text("Повторить")
+                    Text(t("Повторить", "Кайталоо"))
                 }
                 if (ride.status == RideStatus.COMPLETED || ride.status == RideStatus.CANCELLED) {
                     TextButton(onClick = onComplain, contentPadding = PaddingValues(horizontal = 8.dp)) {
                         Icon(Icons.Default.ReportProblem, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(4.dp))
-                        Text("Пожаловаться")
+                        Text(t("Пожаловаться", "Даттануу"))
                     }
                 }
             }
@@ -160,7 +161,7 @@ private fun SupportDialog(ride: SharedRide?, sending: Boolean, onSend: (String) 
     var text by remember { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (ride != null) "Жалоба на поездку" else "Написать в поддержку") },
+        title = { Text(if (ride != null) t("Жалоба на поездку", "Сапарга даттануу") else t("Написать в поддержку", "Колдоого жазуу")) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (ride != null) {
@@ -169,12 +170,12 @@ private fun SupportDialog(ride: SharedRide?, sending: Boolean, onSend: (String) 
                 OutlinedTextField(
                     value = text,
                     onValueChange = { text = it.take(1000) },
-                    label = { Text("Опишите, что случилось") },
+                    label = { Text(t("Опишите, что случилось", "Эмне болгонун жазыңыз")) },
                     minLines = 4,
                     modifier = Modifier.fillMaxWidth().testTag("support_text")
                 )
                 Text(
-                    "Ответим в ближайшее время. Если опасно — звоните 112.",
+                    t("Ответим в ближайшее время. Если опасно — звоните 112.", "Жакын арада жооп беребиз. Коркунучтуу болсо — 112ге чалыңыз."),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -182,9 +183,9 @@ private fun SupportDialog(ride: SharedRide?, sending: Boolean, onSend: (String) 
         },
         confirmButton = {
             Button(onClick = { onSend(text) }, enabled = text.isNotBlank() && !sending, modifier = Modifier.testTag("support_send")) {
-                Text("Отправить")
+                Text(t("Отправить", "Жөнөтүү"))
             }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Отмена") } }
+        dismissButton = { TextButton(onClick = onDismiss) { Text(t("Отмена", "Жокко чыгаруу")) } }
     )
 }

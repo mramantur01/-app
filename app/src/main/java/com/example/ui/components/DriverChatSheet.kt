@@ -1,5 +1,6 @@
 package com.example.ui.components
 
+import com.example.i18n.t
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -35,16 +36,19 @@ fun DriverChatOverlay(
     onSelectTranslateLang: (String) -> Unit,
     onTranslateAll: () -> Unit,
     onSendMessage: (String) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    /** Where the ride is now, shown above the messages ("Водитель едет к вам"). */
+    status: com.example.data.model.TripStatus? = null,
+    etaMin: Int = 0
 ) {
     BackHandler { onDismiss() }
     var input by remember { mutableStateOf("") }
 
     val quickPhrases = listOf(
-        "Выхожу через 2 мин",
-        "Я у главного входа",
-        "Остановитесь у шлагбаума",
-        "Спасибо, уже иду!"
+        t("Выхожу через 2 мин", "2 мүнөттөн кийин чыгам"),
+        t("Я у главного входа", "Башкы кире бериштемин"),
+        t("Остановитесь у шлагбаума", "Шлагбаумдун жанына токтоңуз"),
+        t("Спасибо, уже иду!", "Рахмат, азыр барам!")
     )
 
     Surface(
@@ -95,7 +99,7 @@ fun DriverChatOverlay(
                 ) {
                     Icon(Icons.Default.Translate, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(4.dp))
-                    Text(if (isTranslating) "..." else "ИИ → $translateTargetLang")
+                    Text(if (isTranslating) "..." else t("ИИ → $translateTargetLang", "ИИ → $translateTargetLang"))
                 }
             }
 
@@ -108,7 +112,7 @@ fun DriverChatOverlay(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Text("Автоперевод чата:", style = MaterialTheme.typography.labelMedium)
+                Text(t("Автоперевод чата:", "Чатты автоматтык которуу:"), style = MaterialTheme.typography.labelMedium)
                 listOf("RU", "KG", "EN").forEach { code ->
                     FilterChip(
                         selected = translateTargetLang == code,
@@ -117,6 +121,26 @@ fun DriverChatOverlay(
                         modifier = Modifier.testTag("chat_lang_$code")
                     )
                 }
+            }
+
+            val statusText = when (status) {
+                com.example.data.model.TripStatus.ASSIGNED -> if (etaMin > 0) t("Водитель едет к вам • ~$etaMin мин", "Айдоочу сизге келе жатат • ~$etaMin мүн") else t("Водитель едет к вам", "Айдоочу сизге келе жатат")
+                com.example.data.model.TripStatus.ARRIVED -> t("Водитель на месте и ждёт вас", "Айдоочу жетти, сизди күтүп турат")
+                com.example.data.model.TripStatus.IN_PROGRESS -> t("Вы в пути", "Сиз жолдосуз")
+                com.example.data.model.TripStatus.SEARCHING -> t("Ищем водителя…", "Айдоочу изделүүдө…")
+                else -> null
+            }
+            if (statusText != null) Surface(
+                color = MaterialTheme.colorScheme.primaryContainer,
+                modifier = Modifier.fillMaxWidth().testTag("chat_ride_status")
+            ) {
+                Text(
+                    statusText,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+                )
             }
 
             // Messages
@@ -153,7 +177,7 @@ fun DriverChatOverlay(
                                     color = if (msg.fromPassenger) Color.White.copy(alpha = 0.25f) else MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)
                                 )
                                 Text(
-                                    text = "ИИ-перевод: ${msg.translatedText}",
+                                    text = t("ИИ-перевод: ${msg.translatedText}", "ИИ котормосу: ${msg.translatedText}"),
                                     style = MaterialTheme.typography.labelMedium,
                                     color = if (msg.fromPassenger) Color(0xFFB3D4FF) else UberBlue,
                                     fontWeight = FontWeight.Medium
@@ -196,7 +220,7 @@ fun DriverChatOverlay(
                 OutlinedTextField(
                     value = input,
                     onValueChange = { input = it },
-                    placeholder = { Text("Написать водителю...") },
+                    placeholder = { Text(t("Написать водителю...", "Айдоочуга жазуу...")) },
                     singleLine = true,
                     shape = RoundedCornerShape(16.dp),
                     modifier = Modifier.weight(1f).testTag("driver_chat_input")
