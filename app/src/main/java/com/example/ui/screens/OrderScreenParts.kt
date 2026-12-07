@@ -74,9 +74,8 @@ fun OrderRouteMap(state: KgTaxiUiState, onBack: () -> Unit, modifier: Modifier =
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = t("Главная", "Башкы бет"))
             }
         }
-        // The chip has no background of its own, and map labels showed through it.
-        Surface(shape = RoundedCornerShape(10.dp), color = MaterialTheme.colorScheme.surface, shadowElevation = 4.dp, modifier = Modifier.align(Alignment.TopEnd).padding(10.dp)) {
-            com.example.ui.components.DetectedCityChip(state.selectedCity.name, Modifier.testTag("order_city_picker"))
+        Box(Modifier.align(Alignment.TopEnd).padding(10.dp)) {
+            com.example.ui.components.DetectedCityChip(state.selectedCity.name, Modifier.testTag("order_city_picker"), onMap = true)
         }
     }
 }
