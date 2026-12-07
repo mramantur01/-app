@@ -436,6 +436,13 @@ fun KgTaxiAppRoot() {
                 OnboardingOverlay(onComplete = viewModel::completeOnboarding)
             }
 
+            // A driver is asked right away to let the app work without battery limits.
+            if (state.role == AppRole.DRIVER && !state.showOnboarding && state.updateAvailable == null &&
+                state.driverAcceptedOrder == null
+            ) {
+                com.example.ui.components.BatteryUnrestrictedPrompt()
+            }
+
             // New version on the website (installs outside Google Play).
             state.updateAvailable?.let { upd ->
                 val downloading = state.updateProgress in 0..99
