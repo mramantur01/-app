@@ -247,7 +247,8 @@ private fun PassengerControlSheet(
                 routeRequestStatus = state.passengerRouteRequestStatus,
                 closePhones = state.passengerPeople.filter { it.shareTrips }.map { it.phone },
                 onRaisePrice = if (com.example.FeatureFlags.REAL_RIDES) { price -> viewModel.raiseSearchingPrice(price) } else null,
-                trackingLink = if (com.example.FeatureFlags.REAL_RIDES) viewModel::trackingLink else null
+                trackingLink = if (com.example.FeatureFlags.REAL_RIDES) viewModel::trackingLink else null,
+                lateCancelSom = state.appConfig.lateCancelSom
             )
             return@Column
         }
@@ -812,7 +813,7 @@ private fun PassengerControlSheet(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("Предложения водителей (ваша цена ${state.userBidSom}с)", fontWeight = FontWeight.Bold, color = UberBlue)
+                        Text(t("Предложения водителей (ваша цена ${state.userBidSom}с)", "Айдоочулардын сунуштары (сиздин баа ${state.userBidSom}с)"), fontWeight = FontWeight.Bold, color = UberBlue)
                         IconButton(onClick = viewModel::closeBidding, modifier = Modifier.size(28.dp)) {
                             Icon(Icons.Default.Close, contentDescription = "Close bidding")
                         }
@@ -829,7 +830,7 @@ private fun PassengerControlSheet(
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text("${offer.driverName} ★ ${offer.rating}", fontWeight = FontWeight.Bold)
-                                Text("${offer.carModel} • ${offer.etaMin} мин", style = MaterialTheme.typography.bodySmall)
+                                Text(t("${offer.carModel} • ${offer.etaMin} мин", "${offer.carModel} • ${offer.etaMin} мүн"), style = MaterialTheme.typography.bodySmall)
                             }
                             Button(
                                 onClick = { viewModel.acceptBidOffer(offer) },
@@ -900,7 +901,7 @@ private fun PassengerControlSheet(
                 ) {
                     Icon(Icons.Default.Gavel, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(4.dp))
-                    Text("Своя цена", fontWeight = FontWeight.Bold)
+                    Text(t("Своя цена", "Өз баам"), fontWeight = FontWeight.Bold)
                 }
             }
 
@@ -940,11 +941,11 @@ private fun PassengerControlSheet(
             title = { Text(strings.bidYourPrice, fontWeight = FontWeight.Bold) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Рекомендуемая цена: ${state.priceBreakdown.finalTotalSom} ${strings.currencySom}")
+                    Text(t("Рекомендуемая цена: ${state.priceBreakdown.finalTotalSom} ${strings.currencySom}", "Сунушталган баа: ${state.priceBreakdown.finalTotalSom} ${strings.currencySom}"))
                     OutlinedTextField(
                         value = bidInput,
                         onValueChange = { bidInput = it.filter { ch -> ch.isDigit() } },
-                        label = { Text("Ваша цена (${strings.currencySom})") },
+                        label = { Text(t("Ваша цена (${strings.currencySom})", "Сиздин баа (${strings.currencySom})")) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -956,7 +957,7 @@ private fun PassengerControlSheet(
                     viewModel.startBidding(offer)
                     showBidDialog = false
                 }) {
-                    Text("Отправить водителям")
+                    Text(t("Отправить водителям", "Айдоочуларга жөнөтүү"))
                 }
             },
             dismissButton = {
@@ -979,12 +980,12 @@ private fun PassengerControlSheet(
                     modifier = Modifier.verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Text("Выберите время подачи:", style = MaterialTheme.typography.titleSmall)
+                    Text(t("Выберите время подачи:", "Келүү убактысын тандаңыз:"), style = MaterialTheme.typography.titleSmall)
                     Row(
                         modifier = Modifier.horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        listOf("Через 1 час", "Сегодня, 18:30", "Завтра, 06:00", "Завтра, 09:00").forEach { slot ->
+                        listOf(t("Через 1 час", "1 сааттан кийин"), "Сегодня, 18:30", "Завтра, 06:00", "Завтра, 09:00").forEach { slot ->
                             FilterChip(
                                 selected = pickedSlot == slot,
                                 onClick = { pickedSlot = slot },
@@ -992,7 +993,7 @@ private fun PassengerControlSheet(
                             )
                         }
                     }
-                    Text("Отслеживание авиарейса (FRU / OSS):", style = MaterialTheme.typography.titleSmall)
+                    Text(t("Отслеживание авиарейса (FRU / OSS):", "Авиарейске көз салуу (FRU / OSS):"), style = MaterialTheme.typography.titleSmall)
                     KgGeoCatalog.flights.forEach { flight ->
                         val selected = pickedFlight?.code == flight.code
                         Surface(
@@ -1008,7 +1009,7 @@ private fun PassengerControlSheet(
                             ) {
                                 Column {
                                     Text("${flight.code} (${flight.airport}) • ${flight.origin}", fontWeight = FontWeight.Bold)
-                                    Text("Прилёт ${flight.etaTime} • ${flight.status}", style = MaterialTheme.typography.bodySmall)
+                                    Text(t("Прилёт ${flight.etaTime} • ${flight.status}", "Конуу ${flight.etaTime} • ${flight.status}"), style = MaterialTheme.typography.bodySmall)
                                 }
                                 if (selected) Icon(Icons.Default.CheckCircle, contentDescription = null, tint = UberBlue)
                             }
@@ -1022,9 +1023,9 @@ private fun PassengerControlSheet(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("Встреча с табличкой (Meet & Greet)", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge)
+                            Text(t("Встреча с табличкой (Meet & Greet)", "Тактайча менен тосуп алуу (Meet & Greet)"), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge)
                             Text(
-                                text = if (state.profile.kgOneActive) "45 мин ожидания • Бесплатно с KG One" else "45 мин ожидания после посадки (+150 сом)",
+                                text = if (state.profile.kgOneActive) t("45 мин ожидания • Бесплатно с KG One", "45 мүн күтүү • KG One менен акысыз") else t("45 мин ожидания после посадки (+150 сом)", "Конгондон кийин 45 мүн күтүү (+150 сом)"),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -1035,7 +1036,7 @@ private fun PassengerControlSheet(
                         OutlinedTextField(
                             value = meetGreetText,
                             onValueChange = { meetGreetText = it },
-                            label = { Text("Текст на табличке (имя гостя / компания)") },
+                            label = { Text(t("Текст на табличке (имя гостя / компания)", "Тактайчадагы текст (коноктун аты / компания)")) },
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth()
                         )
@@ -1627,14 +1628,15 @@ private fun TripOptionsSheet(
                         PriceRow(t("Базовая подача / тариф", "Негизги тариф"), "${pb.baseSom} ${strings.currencySom}")
                         if (pb.distanceSom > 0) PriceRow(t("Километраж / доставка", "Аралык / жеткирүү"), "${pb.distanceSom} ${strings.currencySom}")
                         if (pb.waypointsSom > 0) PriceRow(t("Промежуточные остановки (${state.waypoints.size})", "Аралык аялдамалар (${state.waypoints.size})"), "+${pb.waypointsSom} ${strings.currencySom}", UberAmber)
-                        if (pb.meetAndGreetSom > 0) PriceRow("Встреча с табличкой (Meet & Greet)", "+${pb.meetAndGreetSom} ${strings.currencySom}", UberBlue)
+                        if (pb.meetAndGreetSom > 0) PriceRow(t("Встреча с табличкой (Meet & Greet)", "Тактайча менен тосуп алуу (Meet & Greet)"), "+${pb.meetAndGreetSom} ${strings.currencySom}", UberBlue)
+                        if (pb.timeSurchargeSom > 0) PriceRow(t("Ночной / праздничный тариф (+${pb.timeSurchargePercent}%)", "Түнкү / майрамдык тариф (+${pb.timeSurchargePercent}%)"), "+${pb.timeSurchargeSom} ${strings.currencySom}", UberAmber)
                         if (pb.surgeSom > 0) PriceRow(t("Коэффициент спроса (x${state.selectedCity.effectiveSurge})", "Суроо-талап коэффициенти (x${state.selectedCity.effectiveSurge})"), "+${pb.surgeSom} ${strings.currencySom}", UberAmber)
                         if (pb.speedDeltaSom != 0) PriceRow(t("Скорость подачи", "Жетүү ылдамдыгы"), "${if (pb.speedDeltaSom > 0) "+" else ""}${pb.speedDeltaSom} ${strings.currencySom}")
-                        if (pb.carpoolDiscountSom > 0) PriceRow("Попутчик «Вместе» (-30%)", "-${pb.carpoolDiscountSom} ${strings.currencySom}", UberGreen)
-                        if (pb.kgOneDiscountSom > 0) PriceRow("Подписка KG Plus (-7% + защита спроса)", "-${pb.kgOneDiscountSom} ${strings.currencySom}", UberGreen)
+                        if (pb.carpoolDiscountSom > 0) PriceRow(t("Попутчик «Вместе» (-30%)", "«Бирге» жолдош (-30%)"), "-${pb.carpoolDiscountSom} ${strings.currencySom}", UberGreen)
+                        if (pb.kgOneDiscountSom > 0) PriceRow(t("Подписка KG Plus (-7% + защита спроса)", "KG Plus жазылуусу (-7% + суроо-талаптан коргоо)"), "-${pb.kgOneDiscountSom} ${strings.currencySom}", UberGreen)
                         if (pb.promoDiscountSom > 0) PriceRow("Промокод (-${state.appliedPromoPercent}%)", "-${pb.promoDiscountSom} ${strings.currencySom}", UberGreen)
                         if (pb.bonusUsedSom > 0) PriceRow(t("Списано бонусов", "Бонустар колдонулду"), "-${pb.bonusUsedSom} ${strings.currencySom}", UberGreen)
-                        if (FeatureFlags.WALLET && pb.kgPlusCashbackSom > 0) PriceRow(if (state.profile.kgOneActive) "Кэшбэк KG Plus (10%)" else "Кэшбэк баллами (5%)", "+${pb.kgPlusCashbackSom} б.", UberBlue)
+                        if (FeatureFlags.WALLET && pb.kgPlusCashbackSom > 0) PriceRow(if (state.profile.kgOneActive) t("Кэшбэк KG Plus (10%)", "KG Plus кэшбэги (10%)") else t("Кэшбэк баллами (5%)", "Упай менен кэшбэк (5%)"), t("+${pb.kgPlusCashbackSom} б.", "+${pb.kgPlusCashbackSom} уп."), UberBlue)
                         if (pb.splitCount > 1) PriceRow("Split Fare (÷${pb.splitCount})", t("${pb.perPersonSom} ${strings.currencySom}/чел", "${pb.perPersonSom} ${strings.currencySom}/киши"), UberBlue)
 
                         // Promo code + Bonus toggle

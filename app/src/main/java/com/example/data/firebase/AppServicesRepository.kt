@@ -45,8 +45,27 @@ data class AppConfig(
     val debtLimitSom: Int = 0,
     /** Where drivers send the commission: a phone number (MBank etc.) and the name it shows. */
     val payPhone: String = "",
-    val payName: String = ""
-)
+    val payName: String = "",
+    /** Night tariff: +[nightPercent]% for taxi from [nightFromHour]:00 to [nightToHour]:00. 0 = off. */
+    val nightPercent: Int = 0,
+    val nightFromHour: Int = 23,
+    val nightToHour: Int = 6,
+    /** Holiday surcharge for taxi, switched on by the owner for the day. 0 = off. */
+    val holidayPercent: Int = 0,
+    /** What the passenger pays the driver for a call when cancelling after the driver arrived. 0 = off. */
+    val lateCancelSom: Int = 0
+) {
+    /** Surcharge in percent that applies at [millis] (night + holiday). */
+    fun timeSurchargePercent(millis: Long = System.currentTimeMillis()): Int {
+        val hour = java.util.Calendar.getInstance().apply { timeInMillis = millis }.get(java.util.Calendar.HOUR_OF_DAY)
+        val night = nightPercent > 0 && nightFromHour != nightToHour && if (nightFromHour < nightToHour) {
+            hour in nightFromHour until nightToHour
+        } else {
+            hour >= nightFromHour || hour < nightToHour
+        }
+        return (if (night) nightPercent else 0) + holidayPercent
+    }
+}
 
 /** A message to support or a complaint about a ride. */
 data class SupportTicket(
@@ -100,7 +119,12 @@ class AppConfigRepository(context: Context) {
                     goalBonusSom = snap.getLong("goalBonusSom")?.toInt() ?: 0,
                     debtLimitSom = snap.getLong("debtLimitSom")?.toInt() ?: 0,
                     payPhone = snap.getString("payPhone").orEmpty(),
-                    payName = snap.getString("payName").orEmpty()
+                    payName = snap.getString("payName").orEmpty(),
+                    nightPercent = snap.getLong("nightPercent")?.toInt() ?: 0,
+                    nightFromHour = snap.getLong("nightFromHour")?.toInt() ?: 23,
+                    nightToHour = snap.getLong("nightToHour")?.toInt() ?: 6,
+                    holidayPercent = snap.getLong("holidayPercent")?.toInt() ?: 0,
+                    lateCancelSom = snap.getLong("lateCancelSom")?.toInt() ?: 0
                 )
             }
             .catch { e ->
@@ -112,6 +136,16 @@ class AppConfigRepository(context: Context) {
         // Only sent when filled in, so saving prices works the same as before without them.
         val payment = mapOf("payPhone" to config.payPhone.trim().take(20), "payName" to config.payName.trim().take(60))
             .filterValues { it.isNotEmpty() }
+        // Also only sent when switched on, so prices can be saved before the new rules are published.
+        val extras = buildMap<String, Any> {
+            if (config.nightPercent > 0) {
+                put("nightPercent", config.nightPercent.coerceIn(0, 200))
+                put("nightFromHour", config.nightFromHour.coerceIn(0, 23))
+                put("nightToHour", config.nightToHour.coerceIn(0, 23))
+            }
+            if (config.holidayPercent > 0) put("holidayPercent", config.holidayPercent.coerceIn(0, 200))
+            if (config.lateCancelSom > 0) put("lateCancelSom", config.lateCancelSom.coerceIn(0, 5000))
+        }
         doc.set(
             mapOf<String, Any>(
                 "commissionPercent" to (config.commissionPercent ?: 14).coerceIn(0, 50),
@@ -131,7 +165,7 @@ class AppConfigRepository(context: Context) {
                 "goalBonusSom" to config.goalBonusSom.coerceIn(0, 100000),
                 "debtLimitSom" to config.debtLimitSom.coerceIn(0, 1000000),
                 "updatedAt" to FieldValue.serverTimestamp()
-            ) + payment
+            ) + payment + extras
         ).await()
         Result.success(Unit)
     } catch (e: CancellationException) {

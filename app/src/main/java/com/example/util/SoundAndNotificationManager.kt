@@ -1,5 +1,6 @@
 package com.example.util
 
+import com.example.i18n.t
 import android.Manifest
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -38,24 +39,24 @@ object SoundAndNotificationManager {
             val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
             val tripChannel = NotificationChannel(
                 CHANNEL_TRIPS,
-                "KG Taxi — Поездки и заказы",
+                t("KG Taxi — Поездки и заказы", "KG Taxi — Сапарлар жана буйрутмалар"),
                 NotificationManager.IMPORTANCE_HIGH
             ).apply {
-                description = "Уведомления о назначении водителя, подаче и маршруте"
+                description = t("Уведомления о назначении водителя, подаче и маршруте", "Айдоочу дайындалганы, келиши жана маршрут тууралуу билдирмелер")
             }
             val alertChannel = NotificationChannel(
                 CHANNEL_ALERTS,
-                "KG Taxi — Пробки, скидки и ТО",
+                t("KG Taxi — Пробки, скидки и ТО", "KG Taxi — Тыгындар, арзандатуулар жана ТО"),
                 NotificationManager.IMPORTANCE_DEFAULT
             ).apply {
-                description = "Оповещения о пробках, акциях и техобслуживании авто"
+                description = t("Оповещения о пробках, акциях и техобслуживании авто", "Тыгындар, акциялар жана унаа тейлөө тууралуу кабарлар")
             }
             val orderChannel = NotificationChannel(
                 CHANNEL_NEW_ORDER,
-                "KG Taxi — Новый заказ (громко)",
+                t("KG Taxi — Новый заказ (громко)", "KG Taxi — Жаңы буйрутма (катуу)"),
                 NotificationManager.IMPORTANCE_HIGH
             ).apply {
-                description = "Громкий сигнал и экран нового заказа, даже на заблокированном телефоне"
+                description = t("Громкий сигнал и экран нового заказа, даже на заблокированном телефоне", "Жаңы буйрутманын катуу сигналы жана экраны, бөгөттөлгөн телефондо да")
                 enableVibration(true)
                 vibrationPattern = longArrayOf(0, 400, 200, 400, 200, 600)
                 lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC

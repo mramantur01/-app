@@ -1,5 +1,6 @@
 package com.example.util
 
+import com.example.i18n.t
 import java.util.Calendar
 import java.util.Locale
 
@@ -9,9 +10,9 @@ fun formatDeparture(millis: Long, now: Long = System.currentTimeMillis()): Strin
     val today = Calendar.getInstance().apply { timeInMillis = now }
     val time = String.format(Locale.US, "%02d:%02d", c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE))
     return when (daysBetween(today, c)) {
-        0 -> "сегодня $time"
-        1 -> "завтра $time"
-        2 -> "послезавтра $time"
+        0 -> t("сегодня $time", "бүгүн $time")
+        1 -> t("завтра $time", "эртең $time")
+        2 -> t("послезавтра $time", "бүрсүгүнү $time")
         else -> String.format(
             Locale.US, "%02d.%02d %s",
             c.get(Calendar.DAY_OF_MONTH), c.get(Calendar.MONTH) + 1, time

@@ -150,7 +150,10 @@ data class PriceBreakdown(
     val waypointsSom: Int = 0,
     val meetAndGreetSom: Int = 0,
     val carpoolDiscountSom: Int = 0,
-    val kgPlusCashbackSom: Int = 0
+    val kgPlusCashbackSom: Int = 0,
+    /** Night tariff or holiday surcharge set by the owner. */
+    val timeSurchargeSom: Int = 0,
+    val timeSurchargePercent: Int = 0
 ) {
     val perPersonSom: Int get() = if (splitCount > 1) (finalTotalSom + splitCount - 1) / splitCount else finalTotalSom
 }

@@ -116,7 +116,7 @@ fun TariffStrip(state: KgTaxiUiState, onSelect: (String) -> Unit) {
             tariffs.forEach { tariff ->
                 val selected = state.selectedTariffId == tariff.id
                 val priced = state.priced(tariff)
-                val price = ((priced.baseSom + state.routeDistanceKm * priced.perKmSom) * state.selectedCity.effectiveSurge).roundToInt()
+                val price = ((priced.baseSom + state.routeDistanceKm * priced.perKmSom) * state.selectedCity.effectiveSurge * (1 + state.appConfig.timeSurchargePercent() / 100.0)).roundToInt()
                 val name = when (state.language) {
                     AppLanguage.RU -> tariff.nameRu
                     AppLanguage.KG -> tariff.nameKg

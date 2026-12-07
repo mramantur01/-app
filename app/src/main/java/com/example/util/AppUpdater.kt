@@ -1,5 +1,6 @@
 package com.example.util
 
+import com.example.i18n.t
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -119,8 +120,8 @@ class UpdateCheckWorker(context: Context, params: WorkerParameters) : CoroutineW
         if (prefs.getInt("notified", 0) == info.versionCode) return Result.success()
         SoundAndNotificationManager.postNotification(
             applicationContext,
-            "Новая версия KG Taxi ${info.versionName}",
-            "Откройте приложение и нажмите «Обновить». ${info.notes}".trim(),
+            t("Новая версия KG Taxi ${info.versionName}", "KG Taxi жаңы версиясы ${info.versionName}"),
+            t("Откройте приложение и нажмите «Обновить». ${info.notes}", "Тиркемени ачып, «Жаңыртуу» басыңыз. ${info.notes}").trim(),
             isHighPriority = false
         )
         prefs.edit().putInt("notified", info.versionCode).apply()

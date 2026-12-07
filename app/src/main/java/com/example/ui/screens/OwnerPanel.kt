@@ -29,6 +29,7 @@ import com.example.ui.KgTaxiUiState
 import com.example.ui.theme.KgInk
 import com.example.ui.theme.KgTurquoise
 import com.example.ui.theme.KgTurquoiseLight
+import kotlinx.coroutines.launch
 
 /**
  * Owner panel (role "admin"): today's numbers, driver applications with document and car photos
@@ -103,6 +104,7 @@ fun OwnerPanel(
                     }
                 }
             }
+            OwnerMissingCarsMap(state)
             OutlinedButton(onClick = onExportCsv, modifier = Modifier.fillMaxWidth().testTag("owner_export_csv")) {
                 Icon(Icons.Default.TableChart, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))
@@ -179,6 +181,11 @@ private fun PricesEditor(state: KgTaxiUiState, onSave: (com.example.data.firebas
     var payPhone by remember(cfg) { mutableStateOf(cfg.payPhone) }
     var payName by remember(cfg) { mutableStateOf(cfg.payName) }
     var hidden by remember(cfg) { mutableStateOf(cfg.hiddenOptions.toSet()) }
+    var nightPercent by remember(cfg) { mutableStateOf(cfg.nightPercent.toString()) }
+    var nightFrom by remember(cfg) { mutableStateOf(cfg.nightFromHour.toString()) }
+    var nightTo by remember(cfg) { mutableStateOf(cfg.nightToHour.toString()) }
+    var holidayPercent by remember(cfg) { mutableStateOf(cfg.holidayPercent.toString()) }
+    var lateCancel by remember(cfg) { mutableStateOf(cfg.lateCancelSom.toString()) }
 
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("Цены тарифов (сом)", fontWeight = FontWeight.Bold, color = KgInk)
@@ -205,6 +212,20 @@ private fun PricesEditor(state: KgTaxiUiState, onSave: (com.example.data.firebas
             }
         }
         NumField(commission, { commission = it }, "Комиссия сервиса, %", Modifier.fillMaxWidth())
+        HorizontalDivider()
+        Text("Ночной и праздничный тариф", fontWeight = FontWeight.Bold, color = KgInk)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            NumField(nightPercent, { nightPercent = it }, "Ночью +%", Modifier.weight(1f))
+            NumField(nightFrom, { nightFrom = it }, "С (час)", Modifier.weight(1f))
+            NumField(nightTo, { nightTo = it }, "До (час)", Modifier.weight(1f))
+        }
+        NumField(holidayPercent, { holidayPercent = it }, "Праздник сегодня: +% (0 — выключено)", Modifier.fillMaxWidth())
+        Text(
+            "Например, ночью +20% с 23 до 6. Праздничную надбавку включайте в день праздника и выключайте (0) после.",
+            style = MaterialTheme.typography.bodySmall,
+            color = KgInk.copy(alpha = 0.6f)
+        )
+        NumField(lateCancel, { lateCancel = it }, "Отмена после приезда водителя: плата водителю, сом (0 — нет)", Modifier.fillMaxWidth())
         HorizontalDivider()
         Text("Межгород: цена за место (сом)", fontWeight = FontWeight.Bold, color = KgInk)
         routes.forEach { r ->
@@ -291,7 +312,12 @@ private fun PricesEditor(state: KgTaxiUiState, onSave: (com.example.data.firebas
                         goalBonusSom = goalBonus.toIntOrNull() ?: 0,
                         debtLimitSom = debtLimit.toIntOrNull() ?: 0,
                         payPhone = payPhone,
-                        payName = payName
+                        payName = payName,
+                        nightPercent = nightPercent.toIntOrNull() ?: 0,
+                        nightFromHour = (nightFrom.toIntOrNull() ?: 23).coerceIn(0, 23),
+                        nightToHour = (nightTo.toIntOrNull() ?: 6).coerceIn(0, 23),
+                        holidayPercent = holidayPercent.toIntOrNull() ?: 0,
+                        lateCancelSom = lateCancel.toIntOrNull() ?: 0
                     )
                 )
             },
@@ -404,6 +430,8 @@ private fun DriverRow(
 ) {
     var payOpen by remember { mutableStateOf(false) }
     var amount by remember { mutableStateOf("") }
+    var docsOpen by remember { mutableStateOf(false) }
+    if (docsOpen) DriverDocsDialog(d) { docsOpen = false }
     if (payOpen) {
         AlertDialog(
             onDismissRequest = { payOpen = false },
@@ -434,6 +462,8 @@ private fun DriverRow(
                 fontWeight = FontWeight.Bold,
                 color = if (balance.debtSom > 0) Color(0xFFC62828) else KgTurquoise
             )
+            DocLine("ОСАГО", d.insuranceUntil)
+            DocLine("Техосмотр", d.inspectionUntil)
         }
         if (d.blocked) {
             TextButton(onClick = { onSetBlocked(d.uid, false) }) { Text("Разблокировать") }
@@ -443,8 +473,75 @@ private fun DriverRow(
             }
         }
     }
-    if (balance != null && balance.debtSom > 0) TextButton(onClick = { payOpen = true }, modifier = Modifier.testTag("owner_driver_pay_${d.uid}")) { Text("Принять оплату") }
+    Row {
+        if (balance != null && balance.debtSom > 0) TextButton(onClick = { payOpen = true }, modifier = Modifier.testTag("owner_driver_pay_${d.uid}")) { Text("Принять оплату") }
+        TextButton(onClick = { docsOpen = true }, modifier = Modifier.testTag("owner_driver_docs_${d.uid}")) { Text("Сроки документов") }
     }
+    }
+}
+
+/** "ОСАГО до 01.03.2027", red when it ends within two weeks or has ended. */
+@Composable
+private fun DocLine(name: String, date: String) {
+    if (date.isBlank()) {
+        Text("$name: срок не указан", style = MaterialTheme.typography.bodySmall, color = KgInk.copy(alpha = 0.5f))
+        return
+    }
+    val left = com.example.util.DocExpiry.daysLeft(date)
+    val text = when {
+        left == null -> "$name до $date"
+        left < 0 -> "$name закончился $date"
+        left <= com.example.util.DocExpiry.WARN_DAYS -> "$name до $date — осталось $left дн."
+        else -> "$name до $date"
+    }
+    val soon = left != null && left <= com.example.util.DocExpiry.WARN_DAYS
+    Text(text, style = MaterialTheme.typography.bodySmall, fontWeight = if (soon) FontWeight.Bold else FontWeight.Normal,
+        color = if (soon) Color(0xFFC62828) else KgInk.copy(alpha = 0.7f))
+}
+
+/** Owner enters the ОСАГО and техосмотр end dates of one driver. */
+@Composable
+private fun DriverDocsDialog(d: OwnerDriver, onClose: () -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var insurance by remember { mutableStateOf(d.insuranceUntil) }
+    var inspection by remember { mutableStateOf(d.inspectionUntil) }
+    var saving by remember { mutableStateOf(false) }
+    fun ok(s: String) = s.isEmpty() || parseRuDate(s) != null
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text("Сроки документов") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(d.name.ifBlank { d.uid.take(8) }, fontWeight = FontWeight.Bold)
+                OutlinedTextField(insurance, { insurance = formatRuDateInput(it) }, label = { Text("ОСАГО до (ДД.ММ.ГГГГ)") },
+                    singleLine = true, isError = !ok(insurance),
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number),
+                    modifier = Modifier.fillMaxWidth().testTag("owner_doc_insurance"))
+                OutlinedTextField(inspection, { inspection = formatRuDateInput(it) }, label = { Text("Техосмотр до (ДД.ММ.ГГГГ)") },
+                    singleLine = true, isError = !ok(inspection),
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number),
+                    modifier = Modifier.fillMaxWidth().testTag("owner_doc_inspection"))
+                Text("Водитель получит напоминание за ${com.example.util.DocExpiry.WARN_DAYS} дней до конца срока.",
+                    style = MaterialTheme.typography.bodySmall, color = KgInk.copy(alpha = 0.6f))
+            }
+        },
+        confirmButton = {
+            Button(
+                enabled = !saving && ok(insurance) && ok(inspection),
+                onClick = {
+                    saving = true
+                    scope.launch {
+                        val r = com.example.data.firebase.OwnerRepository(context).setDocDates(d.uid, insurance, inspection)
+                        saving = false
+                        android.widget.Toast.makeText(context, if (r.isSuccess) "Сохранено" else "Не удалось сохранить", android.widget.Toast.LENGTH_SHORT).show()
+                        if (r.isSuccess) onClose()
+                    }
+                }
+            ) { Text("Сохранить") }
+        },
+        dismissButton = { TextButton(onClick = onClose) { Text("Отмена") } }
+    )
 }
 
 @Composable
@@ -539,6 +636,53 @@ private fun PhotoPreview(title: String, base64: String) {
     }
 }
 
+/**
+ * Where cars were missing: orange spots are orders of the chosen period that were cancelled
+ * before any driver took them; small turquoise pins are cars on the line right now.
+ */
+@Composable
+private fun OwnerMissingCarsMap(state: KgTaxiUiState) {
+    val points = state.ownerStats.unserved
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val repo = remember { com.example.data.firebase.DriverLocationRepository(context) }
+    val all by remember { repo.observeAll() }.collectAsState(initial = emptyList())
+    val now = System.currentTimeMillis()
+    val cars = all.filter { now - it.updatedAtMillis < com.example.data.firebase.DriverLocationRepository.STALE_AFTER_MS }
+    Text("Где не хватило машин", fontWeight = FontWeight.Bold, color = KgInk)
+    if (points.isEmpty()) {
+        Text(
+            "За этот период нет заказов, которые отменились без водителя.",
+            style = MaterialTheme.typography.bodySmall,
+            color = KgInk.copy(alpha = 0.6f)
+        )
+        return
+    }
+    Text(
+        "Оранжевые пятна — заказы, к которым никто не приехал (${points.size}). Бирюзовые точки — машины на линии сейчас. Туда стоит звать водителей.",
+        style = MaterialTheme.typography.bodySmall,
+        color = KgInk.copy(alpha = 0.6f)
+    )
+    val center = remember(points) {
+        com.example.data.model.GeoPoint(points.map { it.lat }.average(), points.map { it.lng }.average())
+    }
+    val carColor = android.graphics.Color.rgb(0, 131, 143)
+    com.example.ui.components.OsmMapLayer(
+        center = center,
+        centerKey = "owner_missing_${points.size}",
+        pins = cars.map {
+            com.example.ui.components.OsmPin(com.example.data.model.GeoPoint(it.lat, it.lng), "", carColor, "Машина", small = true)
+        },
+        route = emptyList(),
+        routeColor = carColor,
+        darkTheme = false,
+        fitTo = points,
+        onTap = null,
+        heat = points,
+        bottomCovered = false,
+        modifier = Modifier.fillMaxWidth().height(260.dp).clip(RoundedCornerShape(14.dp)).testTag("owner_missing_map")
+    )
+}
+
 /** One glance: rides today, cars on the line now, money drivers owe. */
 @Composable
 private fun OwnerNowSummary(state: KgTaxiUiState, onLoadBalances: () -> Unit) {
@@ -573,6 +717,16 @@ private fun OwnerNowSummary(state: KgTaxiUiState, onLoadBalances: () -> Unit) {
                 OwnerStat("Выручка сегодня", "${today.revenueSom} сом", Modifier.weight(1f))
                 OwnerStat("Долги водителей", if (debt > 0) "$debt сом ($debtors)" else "нет", Modifier.weight(1f))
             }
+            val docsSoon = state.ownerDrivers.filter {
+                com.example.util.DocExpiry.isSoon(it.insuranceUntil) || com.example.util.DocExpiry.isSoon(it.inspectionUntil)
+            }
+            if (docsSoon.isNotEmpty()) Text(
+                "Документы заканчиваются: " + docsSoon.joinToString(", ") { it.name.ifBlank { it.uid.take(6) } } + " (вкладка «Водители»)",
+                style = MaterialTheme.typography.bodySmall,
+                fontWeight = FontWeight.Bold,
+                color = Color(0xFFC62828),
+                modifier = Modifier.testTag("owner_docs_soon")
+            )
         }
     }
 }

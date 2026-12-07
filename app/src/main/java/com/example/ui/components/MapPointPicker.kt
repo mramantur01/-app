@@ -1,5 +1,6 @@
 package com.example.ui.components
 
+import com.example.i18n.t
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -64,9 +65,9 @@ fun MapPointPickerDialog(
                     Row(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(title, fontWeight = FontWeight.Bold, color = KgInk)
-                            Text("Двигайте карту, чтобы булавка стояла на нужном месте", style = MaterialTheme.typography.bodySmall, color = KgInk.copy(alpha = 0.7f))
+                            Text(t("Двигайте карту, чтобы булавка стояла на нужном месте", "Төөнөгүч керектүү жерде турушу үчүн картаны жылдырыңыз"), style = MaterialTheme.typography.bodySmall, color = KgInk.copy(alpha = 0.7f))
                         }
-                        IconButton(onClick = onDismiss) { Icon(Icons.Default.Close, contentDescription = "Закрыть", tint = KgInk) }
+                        IconButton(onClick = onDismiss) { Icon(Icons.Default.Close, contentDescription = t("Закрыть", "Жабуу"), tint = KgInk) }
                     }
                 }
                 Button(

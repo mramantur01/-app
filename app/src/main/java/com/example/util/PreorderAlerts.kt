@@ -1,5 +1,6 @@
 package com.example.util
 
+import com.example.i18n.t
 import android.content.Context
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
@@ -69,8 +70,8 @@ object PreorderAlerts {
                 val whenText = r.scheduledAtMillis?.let { formatDeparture(it) }.orEmpty()
                 SoundAndNotificationManager.postNotification(
                     context,
-                    "Новый предзаказ: $whenText",
-                    "${r.city} → ${r.dropoffAddress} • ${r.priceSom} сом. Откройте KG Taxi, чтобы взять заказ."
+                    t("Новый предзаказ: $whenText", "Жаңы алдын ала буйрутма: $whenText"),
+                    t("${r.city} → ${r.dropoffAddress} • ${r.priceSom} сом. Откройте KG Taxi, чтобы взять заказ.", "${r.city} → ${r.dropoffAddress} • ${r.priceSom} сом. Буйрутманы алуу үчүн KG Taxi'ни ачыңыз.")
                 )
             }
         }

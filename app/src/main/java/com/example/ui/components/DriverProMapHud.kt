@@ -1329,6 +1329,7 @@ private fun DriverOfflineGo(state: KgTaxiUiState, onGoOnline: () -> Unit) {
         val warn = when {
             state.registration?.type == "driver" && (state.registration.photoCheckAt ?: Long.MAX_VALUE) < System.currentTimeMillis() - com.example.ui.PHOTO_CHECK_DAYS * 24 * 3600_000L ->
                 t("Пройдите фотоконтроль во вкладке «Авто»", "«Унаа» бөлүмүндө фотоконтролдон өтүңүз")
+            state.driverDocWarning != null -> state.driverDocWarning
             rest != null -> t("Отдых после 12 часов на линии до ", "Линияда 12 сааттан кийин эс алуу, чейин:") + java.text.SimpleDateFormat("HH:mm", Locale.US).format(java.util.Date(rest))
             limit > 0 && state.driverBalance.debtSom > limit -> t("Долг сервису ${state.driverBalance.debtSom} сом — оплатите, чтобы выйти на линию", "Кызматка карыз ${state.driverBalance.debtSom} сом — линияга чыгуу үчүн төлөңүз")
             else -> null

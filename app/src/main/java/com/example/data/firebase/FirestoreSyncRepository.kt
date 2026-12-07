@@ -283,7 +283,9 @@ class FirestoreSyncRepository(
                 car = snap.getString("car").orEmpty(),
                 plate = snap.getString("plate").orEmpty(),
                 payPhone = snap.getString("payPhone").orEmpty(),
-                tariffs = (snap.get("tariffs") as? List<*>)?.filterIsInstance<String>().orEmpty()
+                tariffs = (snap.get("tariffs") as? List<*>)?.filterIsInstance<String>().orEmpty(),
+                insuranceUntil = snap.getString("insuranceUntil").orEmpty(),
+                inspectionUntil = snap.getString("inspectionUntil").orEmpty()
             )
         } catch (e: CancellationException) {
             throw e
@@ -353,7 +355,10 @@ class FirestoreSyncRepository(
         val plate: String = "",
         val payPhone: String = "",
         /** Tariffs approved for the driver car by the owner. */
-        val tariffs: List<String> = emptyList()
+        val tariffs: List<String> = emptyList(),
+        /** Document end dates set by the owner, "ДД.ММ.ГГГГ". */
+        val insuranceUntil: String = "",
+        val inspectionUntil: String = ""
     )
 
     /**

@@ -56,7 +56,9 @@ fun ActiveTripCard(
     /** Real rides: no driver yet, the passenger offers a higher price. */
     onRaisePrice: ((Int) -> Unit)? = null,
     /** Real rides: link to the live tracking page for loved ones. */
-    trackingLink: (() -> String?)? = null
+    trackingLink: (() -> String?)? = null,
+    /** Owner's fee for cancelling after the driver arrived (paid to the driver), 0 = none. */
+    lateCancelSom: Int = 0
 ) {
     val context = LocalContext.current
     var showEditDestDialog by remember { mutableStateOf(false) }
@@ -725,6 +727,20 @@ fun ActiveTripCard(
                         else t("Укажите причину — это поможет нам стать лучше:", "Себебин көрсөтүңүз — бул жакшырууга жардам берет:"),
                         style = MaterialTheme.typography.bodySmall
                     )
+                    if (ride.status == TripStatus.ARRIVED && lateCancelSom > 0) {
+                        Surface(shape = RoundedCornerShape(10.dp), color = Color(0xFFFFF3E0), modifier = Modifier.testTag("late_cancel_fee")) {
+                            Text(
+                                t(
+                                    "Водитель уже приехал. По правилам сервиса за отмену сейчас нужно заплатить водителю $lateCancelSom сом за вызов.",
+                                    "Айдоочу келип калды. Кызматтын эрежеси боюнча азыр жокко чыгаруу үчүн айдоочуга $lateCancelSom сом төлөш керек."
+                                ),
+                                color = Color(0xFFE65100),
+                                fontWeight = FontWeight.SemiBold,
+                                style = MaterialTheme.typography.bodySmall,
+                                modifier = Modifier.padding(10.dp)
+                            )
+                        }
+                    }
                     reasons.forEach { r ->
                         OutlinedButton(
                             onClick = {

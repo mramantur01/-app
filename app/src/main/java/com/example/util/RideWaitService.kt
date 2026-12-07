@@ -1,5 +1,6 @@
 package com.example.util
 
+import com.example.i18n.t
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -79,8 +80,8 @@ class RideWaitService : Service() {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
                 nm.createNotificationChannel(
-                    NotificationChannel(CHANNEL_ID, "KG Taxi — Ваш заказ", NotificationManager.IMPORTANCE_LOW).apply {
-                        description = "Показывается, пока выполняется ваш заказ"
+                    NotificationChannel(CHANNEL_ID, t("KG Taxi — Ваш заказ", "KG Taxi — Буйрутмаңыз"), NotificationManager.IMPORTANCE_LOW).apply {
+                        description = t("Показывается, пока выполняется ваш заказ", "Буйрутмаңыз аткарылып жатканда көрсөтүлөт")
                     }
                 )
             }
@@ -91,8 +92,8 @@ class RideWaitService : Service() {
             )
             return NotificationCompat.Builder(context, CHANNEL_ID)
                 .setSmallIcon(R.mipmap.ic_launcher)
-                .setContentTitle("Ваш заказ активен")
-                .setContentText("Сообщим, когда водитель приедет.")
+                .setContentTitle(t("Ваш заказ активен", "Буйрутмаңыз активдүү"))
+                .setContentText(t("Сообщим, когда водитель приедет.", "Айдоочу келгенде кабарлайбыз."))
                 .setOngoing(true)
                 .setContentIntent(open)
                 .setCategory(NotificationCompat.CATEGORY_SERVICE)

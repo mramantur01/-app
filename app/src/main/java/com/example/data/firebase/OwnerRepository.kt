@@ -39,7 +39,10 @@ data class OwnerDriver(
     val car: String,
     val plate: String,
     val tariffs: List<String>,
-    val blocked: Boolean
+    val blocked: Boolean,
+    /** ОСАГО and техосмотр end dates, "ДД.ММ.ГГГГ" (empty = not set). */
+    val insuranceUntil: String = "",
+    val inspectionUntil: String = ""
 )
 
 data class OwnerDayStats(
@@ -52,7 +55,9 @@ data class OwnerDayStats(
     /** Why orders were cancelled in the period: reason to count. */
     val cancelReasons: List<Pair<String, Int>> = emptyList(),
     /** Rows for the spreadsheet export. */
-    val rows: List<OwnerRideRow> = emptyList()
+    val rows: List<OwnerRideRow> = emptyList(),
+    /** Pickup points of orders cancelled before any driver took them: where cars were missing. */
+    val unserved: List<com.example.data.model.GeoPoint> = emptyList()
 )
 
 data class OwnerRideRow(
@@ -151,6 +156,17 @@ class OwnerRepository(context: Context) {
             mapOf("status" to "approved", "reviewedAt" to FieldValue.serverTimestamp())
         )
         batch.commit().await()
+        // The ОСАГО date from the application, so reminders work from day one (best effort).
+        if (app.insuranceUntil.length == 10) {
+            runCatching { db.collection("roles").document(app.uid).update("insuranceUntil", app.insuranceUntil).await() }
+        }
+    }
+
+    /** Owner sets the ОСАГО and техосмотр end dates of a driver ("ДД.ММ.ГГГГ" or empty). */
+    suspend fun setDocDates(uid: String, insuranceUntil: String, inspectionUntil: String): Result<Unit> = write("roles/$uid") {
+        db.collection("roles").document(uid).update(
+            mapOf("insuranceUntil" to insuranceUntil.take(10), "inspectionUntil" to inspectionUntil.take(10))
+        ).await()
     }
 
     suspend fun reject(uid: String, reason: String): Result<Unit> = write("driver_applications/$uid") {
@@ -174,7 +190,9 @@ class OwnerRepository(context: Context) {
                         car = d.getString("car").orEmpty(),
                         plate = d.getString("plate").orEmpty(),
                         tariffs = (d.get("tariffs") as? List<String>).orEmpty(),
-                        blocked = d.getBoolean("blocked") == true
+                        blocked = d.getBoolean("blocked") == true,
+                        insuranceUntil = d.getString("insuranceUntil").orEmpty(),
+                        inspectionUntil = d.getString("inspectionUntil").orEmpty()
                     )
                 }
             }
@@ -257,6 +275,13 @@ class OwnerRepository(context: Context) {
                     cancelReasons = docs.filter { it.getString("status") == RideStatus.CANCELLED }
                         .groupingBy { it.getString("cancelReason")?.takeIf { r -> r.isNotBlank() } ?: "Без причины" }
                         .eachCount().toList().sortedByDescending { it.second },
+                    unserved = docs.filter {
+                        it.getString("status") == RideStatus.CANCELLED && it.getString("driverId").isNullOrBlank()
+                    }.mapNotNull { d ->
+                        val lat = d.getDouble("pickupLat") ?: return@mapNotNull null
+                        val lng = d.getDouble("pickupLng") ?: return@mapNotNull null
+                        if (lat == 0.0 && lng == 0.0) null else com.example.data.model.GeoPoint(lat, lng)
+                    },
                     rows = docs.map { d ->
                         OwnerRideRow(
                             createdAtMillis = d.getTimestamp("createdAt")?.toDate()?.time ?: 0L,

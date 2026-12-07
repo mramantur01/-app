@@ -317,7 +317,9 @@ service cloud.firestore {
                                request.auth.uid != uid &&
                                incoming().role in ['driver', 'driver_blocked', 'dispatcher', 'passenger'] &&
                                incoming().keys().hasOnly(['role', 'name', 'car', 'plate', 'payPhone', 'tariffs',
-                                                          'blocked', 'approvedAt']);
+                                                          'blocked', 'approvedAt', 'insuranceUntil', 'inspectionUntil']) &&
+                               (!('insuranceUntil' in incoming()) || (incoming().insuranceUntil is string && incoming().insuranceUntil.size() <= 10)) &&
+                               (!('inspectionUntil' in incoming()) || (incoming().inspectionUntil is string && incoming().inspectionUntil.size() <= 10));
       allow delete: if isAdmin() && request.auth.uid != uid;
     }
 
@@ -328,7 +330,13 @@ service cloud.firestore {
       allow write: if isAdmin() && docId == 'app' &&
                       incoming().keys().hasOnly(['commissionPercent', 'tariffs', 'cityTariffs', 'hiddenOptions', 'promoCode', 'promoPercent',
                                                  'promoActive', 'intercity', 'referralPercent',
-                                                 'goalTrips', 'goalBonusSom', 'debtLimitSom', 'payPhone', 'payName', 'updatedAt']) &&
+                                                 'goalTrips', 'goalBonusSom', 'debtLimitSom', 'payPhone', 'payName', 'updatedAt',
+                                                 'nightPercent', 'nightFromHour', 'nightToHour', 'holidayPercent', 'lateCancelSom']) &&
+                      (!('nightPercent' in incoming()) || (incoming().nightPercent is int && incoming().nightPercent >= 0 && incoming().nightPercent <= 200)) &&
+                      (!('nightFromHour' in incoming()) || (incoming().nightFromHour is int && incoming().nightFromHour >= 0 && incoming().nightFromHour <= 23)) &&
+                      (!('nightToHour' in incoming()) || (incoming().nightToHour is int && incoming().nightToHour >= 0 && incoming().nightToHour <= 23)) &&
+                      (!('holidayPercent' in incoming()) || (incoming().holidayPercent is int && incoming().holidayPercent >= 0 && incoming().holidayPercent <= 200)) &&
+                      (!('lateCancelSom' in incoming()) || (incoming().lateCancelSom is int && incoming().lateCancelSom >= 0 && incoming().lateCancelSom <= 5000)) &&
                       (!('payPhone' in incoming()) || (incoming().payPhone is string && incoming().payPhone.size() <= 20)) &&
                       (!('payName' in incoming()) || (incoming().payName is string && incoming().payName.size() <= 60)) &&
                       incoming().commissionPercent is int && incoming().commissionPercent >= 0 && incoming().commissionPercent <= 50 &&

@@ -1,5 +1,6 @@
 package com.example.util
 
+import com.example.i18n.t
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -33,13 +34,13 @@ object EmergencyHelper {
         driverName: String?
     ): String = buildString {
         append("SOS! ")
-        append(passengerName.ifBlank { "Пассажир KG Taxi" })
-        append(" нуждается в помощи.\n")
-        append("Где: ").append(address).append('\n')
+        append(passengerName.ifBlank { t("Пассажир KG Taxi", "KG Taxi жүргүнчүсү") })
+        append(t(" нуждается в помощи.\n", " жардамга муктаж.\n"))
+        append(t("Где: ", "Кайда: ")).append(address).append('\n')
         append(mapsLink(point)).append('\n')
-        if (!carInfo.isNullOrBlank()) append("Машина: ").append(carInfo).append('\n')
-        if (!driverName.isNullOrBlank()) append("Водитель: ").append(driverName).append('\n')
-        append("Экстренная служба: ").append(EMERGENCY_NUMBER)
+        if (!carInfo.isNullOrBlank()) append(t("Машина: ", "Унаа: ")).append(carInfo).append('\n')
+        if (!driverName.isNullOrBlank()) append(t("Водитель: ", "Айдоочу: ")).append(driverName).append('\n')
+        append(t("Экстренная служба: ", "Шашылыш кызмат: ")).append(EMERGENCY_NUMBER)
     }
 
     /** Opens the dialer with [number] filled in. Returns false if no dialer app exists. */

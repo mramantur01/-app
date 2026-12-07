@@ -1,5 +1,6 @@
 package com.example.ui.components
 
+import com.example.i18n.t
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -41,21 +42,21 @@ fun LiveCarsCard(darkTheme: Boolean, modifier: Modifier = Modifier) {
 
     Surface(shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surfaceVariant, modifier = modifier.fillMaxWidth().testTag("live_cars_card")) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Машины на линии: ${online.size}", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+            Text(t("Машины на линии: ${online.size}", "Линиядагы унаалар: ${online.size}"), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
             Text(
                 "Свободны: ${online.count { !it.busy }} • на заказе: ${online.count { it.busy }}",
                 style = MaterialTheme.typography.bodySmall
             )
             if (byCity.isNotEmpty()) {
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(selected = city.isBlank(), onClick = { city = "" }, label = { Text("Все (${online.size})") })
+                    FilterChip(selected = city.isBlank(), onClick = { city = "" }, label = { Text(t("Все (${online.size})", "Баары (${online.size})")) })
                     byCity.forEach { (name, count) ->
                         FilterChip(selected = city == name, onClick = { city = name }, label = { Text("$name ($count)") })
                     }
                 }
             }
             if (shown.isEmpty()) {
-                Text("Сейчас никого нет на линии.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(t("Сейчас никого нет на линии.", "Азыр линияда эч ким жок."), color = MaterialTheme.colorScheme.onSurfaceVariant)
             } else {
                 val center = GeoPoint(shown.map { it.lat }.average(), shown.map { it.lng }.average())
                 OsmMapLayer(

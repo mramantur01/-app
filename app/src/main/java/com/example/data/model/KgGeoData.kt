@@ -320,7 +320,17 @@ object KgGeoCatalog {
         IntercityRoute("ic3", "Бишкек", "Ош", 670.0, 620, 2200, 400),
         IntercityRoute("ic4", "Бишкек", "Талас", 300.0, 280, 900, 150),
         IntercityRoute("ic5", "Бишкек", "Нарын", 355.0, 320, 1000, 200),
-        IntercityRoute("ic6", "Ош", "Джалал-Абад", 105.0, 110, 450, 100)
+        IntercityRoute("ic6", "Ош", "Джалал-Абад", 105.0, 110, 450, 100),
+        // Estimated seat prices; the owner can change every one in the panel.
+        IntercityRoute("ic7", "Бишкек", "Балыкчы", 180.0, 150, 500, 100),
+        IntercityRoute("ic8", "Бишкек", "Токмок", 65.0, 70, 250, 50),
+        IntercityRoute("ic9", "Бишкек", "Кара-Балта", 60.0, 60, 250, 50),
+        IntercityRoute("ic10", "Бишкек", "Джалал-Абад", 570.0, 540, 2000, 400),
+        IntercityRoute("ic11", "Бишкек", "Кочкор", 200.0, 180, 650, 100),
+        IntercityRoute("ic12", "Ош", "Баткен", 240.0, 240, 800, 150),
+        IntercityRoute("ic13", "Ош", "Узген", 55.0, 60, 250, 50),
+        IntercityRoute("ic14", "Чолпон-Ата", "Каракол", 140.0, 150, 500, 100),
+        IntercityRoute("ic15", "Каракол", "Балыкчы", 220.0, 210, 650, 100)
     )
 
     val foodVenues: List<FoodVenue> = listOf(

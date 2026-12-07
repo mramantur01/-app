@@ -361,7 +361,7 @@ private fun DriverEarningsTabContent(
                     Text(strings.questsBonuses, fontWeight = FontWeight.Bold)
                     Text("+800 ${strings.currencySom}", color = UberGreen, fontFamily = JetBrainsMono, fontWeight = FontWeight.Bold)
                 }
-                Text("Выполнено ${state.driverQuestTripsDone} из ${state.driverQuestTarget} поездок на этой неделе", style = MaterialTheme.typography.bodySmall)
+                Text(t("Выполнено ${state.driverQuestTripsDone} из ${state.driverQuestTarget} поездок на этой неделе", "Бул аптада ${state.driverQuestTarget} сапардан ${state.driverQuestTripsDone} аткарылды"), style = MaterialTheme.typography.bodySmall)
                 LinearProgressIndicator(
                     progress = { (state.driverQuestTripsDone.toFloat() / state.driverQuestTarget.toFloat()).coerceIn(0f, 1f) },
                     modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)),

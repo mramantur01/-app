@@ -173,6 +173,8 @@ data class KgTaxiUiState(
     val intercityDepartureMillis: Long? = null,
     /** Passenger's intercity pre-orders that haven't started yet (searching or booked). */
     val passengerPreorders: List<SharedRide> = emptyList(),
+    /** Driver: ОСАГО or техосмотр ends soon (set by the owner); null when all is fine. */
+    val driverDocWarning: String? = null,
     /** Open intercity pre-orders in the driver's city. */
     val driverOpenPreorders: List<SharedRide> = emptyList(),
     /** Pre-orders this driver has booked. */
@@ -430,7 +432,11 @@ data class KgTaxiUiState(
             val meetAndGreetCost = if (meetAndGreetEnabled && serviceType == ServiceType.TAXI) {
                 if ((FeatureFlags.WALLET && profile.kgOneActive)) 0 else 150
             } else 0
-            val rawSubtotal = base + distCost + waypointsCost + meetAndGreetCost
+            val timePercent = if (serviceType == ServiceType.TAXI || serviceType == ServiceType.COURIER) {
+                appConfig.timeSurchargePercent(taxiScheduledMillis ?: System.currentTimeMillis())
+            } else 0
+            val timeExtra = ((base + distCost) * timePercent / 100.0).roundToInt()
+            val rawSubtotal = base + distCost + waypointsCost + meetAndGreetCost + timeExtra
             val surgeExtraRaw = if (serviceType == ServiceType.TAXI && selectedCity.effectiveSurge > 1.0) {
                 ((rawSubtotal * (selectedCity.effectiveSurge - 1.0))).roundToInt()
             } else 0
@@ -470,7 +476,9 @@ data class KgTaxiUiState(
                 waypointsSom = waypointsCost,
                 meetAndGreetSom = meetAndGreetCost,
                 carpoolDiscountSom = carpoolDisc,
-                kgPlusCashbackSom = cashback
+                kgPlusCashbackSom = cashback,
+                timeSurchargeSom = timeExtra,
+                timeSurchargePercent = timePercent
             )
         }
 }
@@ -844,6 +852,17 @@ class KgTaxiViewModel(
     private var rolesLoaded = false
     private var pendingRole: AppRole? = null
 
+    /** Driver app: dates the owner set win over the ones typed on the phone; then the usual daily reminder. */
+    private fun applyOwnerDocDates(insuranceUntil: String, inspectionUntil: String) {
+        if (!AppKind.isDriver) return
+        val osago = com.example.ui.screens.parseRuDate(insuranceUntil)
+        val insp = com.example.ui.screens.parseRuDate(inspectionUntil)
+        if (osago == null && insp == null) return
+        osago?.let { docPrefs.edit().putLong("osago", it).apply() }
+        insp?.let { docPrefs.edit().putLong("inspection", it).apply() }
+        loadDriverDocs()
+    }
+
     private fun refreshAllowedRoles() {
         viewModelScope.launch {
             val info = firestoreSync.fetchRoleInfo()
@@ -856,11 +875,13 @@ class KgTaxiViewModel(
                     driverPlate = info.plate,
                     isAdmin = info.role == "admin",
                     driverAllowedTariffs = info.tariffs.toSet(),
+                    driverDocWarning = if (info.role == "driver") com.example.util.DocExpiry.warning(info.insuranceUntil, info.inspectionUntil) else null,
                     isCourier = "courier" in info.tariffs,
                     driverEnabledTariffs = if (info.tariffs.isNotEmpty()) info.tariffs.toSet() else it.driverEnabledTariffs
                 )
             }
             if (info.role == "admin") startOwnerFeeds() else stopOwnerFeeds()
+            if (info.role == "driver") applyOwnerDocDates(info.insuranceUntil, info.inspectionUntil)
             if (AppKind.isDriver && (info.role == "driver" || info.role == "admin")) {
                 startDriverHistory()
                 startDriverPreorders(_uiState.value.selectedCity.name)
@@ -1002,6 +1023,16 @@ class KgTaxiViewModel(
                 val waiting = pre.filter { it.status == RideStatus.SEARCHING || it.status == RideStatus.BOOKED }
                     .sortedBy { it.scheduledAtMillis ?: 0L }
                 _uiState.update { it.copy(passengerPreorders = waiting) }
+                com.example.util.PreorderReminder.sync(
+                    appContext,
+                    waiting.filter { r -> r.scheduledAtMillis != null }.map { r ->
+                        com.example.util.PreorderReminder.Booked(
+                            r.id, r.scheduledAtMillis!!, "${r.pickupAddress} → ${r.dropoffAddress}",
+                            driverFound = r.status == RideStatus.BOOKED
+                        )
+                    },
+                    passenger = true
+                )
                 // Bring back an unfinished order after the app restarts (or a pre-order the driver started).
                 val started = list.firstOrNull {
                     it.status in setOf(RideStatus.ASSIGNED, RideStatus.ARRIVED, RideStatus.IN_PROGRESS) ||
@@ -2161,7 +2192,7 @@ class KgTaxiViewModel(
         )
         if (soon.isEmpty()) return
         docPrefs.edit().putLong("remindedDay", today).apply()
-        val text = "Скоро заканчивается: ${soon.joinToString(" и ")}. Продлите, чтобы работать без штрафов."
+        val text = t("Скоро заканчивается: ${soon.joinToString(" и ")}. Продлите, чтобы работать без штрафов.", "Жакында бүтөт: ${soon.joinToString(" и ")}. Айып пулсуз иштөө үчүн узартыңыз.")
         _uiState.update { it.copy(statusBanner = text) }
         SoundAndNotificationManager.postNotification(appContext, t("Документы водителя", "Айдоочунун документтери"), text, isHighPriority = false)
     }
@@ -2183,7 +2214,7 @@ class KgTaxiViewModel(
     fun startUpdate() {
         val info = _uiState.value.updateAvailable ?: return
         if (!com.example.util.AppUpdater.canInstall(appContext)) {
-            _uiState.update { it.copy(updateError = "Разрешите KG Taxi устанавливать обновления: включите переключатель и вернитесь назад.") }
+            _uiState.update { it.copy(updateError = t("Разрешите KG Taxi устанавливать обновления: включите переключатель и вернитесь назад.", "KG Taxi'ге жаңыртууларды орнотууга уруксат бериңиз: которгучту күйгүзүп, артка кайтыңыз.")) }
             com.example.util.AppUpdater.openInstallPermission(appContext)
             return
         }
@@ -2197,13 +2228,13 @@ class KgTaxiViewModel(
                 _uiState.update { it.copy(updateProgress = p) }
             }
             if (file == null) {
-                _uiState.update { it.copy(updateProgress = -1, updateError = "Не удалось скачать. Проверьте интернет и нажмите «Обновить» ещё раз.") }
+                _uiState.update { it.copy(updateProgress = -1, updateError = t("Не удалось скачать. Проверьте интернет и нажмите «Обновить» ещё раз.", "Жүктөлгөн жок. Интернетти текшерип, «Жаңыртуу» дагы бир жолу басыңыз.")) }
                 return@launch
             }
             updateFile = file
             _uiState.update { it.copy(updateProgress = 100) }
             runCatching { com.example.util.AppUpdater.install(appContext, file) }
-                .onFailure { _uiState.update { it.copy(updateError = "Не удалось открыть установщик. Скачайте с сайта: mramantur-site.vercel.app/download.html") } }
+                .onFailure { _uiState.update { it.copy(updateError = t("Не удалось открыть установщик. Скачайте с сайта: mramantur-site.vercel.app/download.html", "Орнотуучу ачылган жок. Сайттан жүктөңүз: mramantur-site.vercel.app/download.html")) } }
         }
     }
 
@@ -2253,10 +2284,10 @@ class KgTaxiViewModel(
             return
         }
         val message = when {
-            !s.isSignedIn -> "Войдите в аккаунт, чтобы открыть этот режим."
+            !s.isSignedIn -> t("Войдите в аккаунт, чтобы открыть этот режим.", "Бул режимди ачуу үчүн аккаунтка кириңиз.")
             !rolesLoaded -> {
                 pendingRole = role
-                "Проверяем ваш аккаунт…"
+                t("Проверяем ваш аккаунт…", "Аккаунтуңуз текшерилүүдө…")
             }
             role == AppRole.DRIVER -> {
                 openDriverApplication()
