@@ -154,6 +154,62 @@ fun IntercityTripsScreen(state: KgTaxiUiState, onDismiss: () -> Unit, onOrderCar
             item { CityField(t("Откуда", "Кайдан"), from, t("любой город", "каалаган шаар"), "trips_from") { from = it } }
             item { CityField(t("Куда", "Кайда"), to, t("все направления", "бардык багыттар"), "trips_to") { to = it } }
             message?.let { m -> item { Text(m, color = KgTurquoiseDark) } }
+            // Seat prices by direction (the owner's prices), routes from the chosen city first.
+            item {
+                val here = state.selectedCity.name
+                val all = com.example.data.model.KgGeoCatalog.intercityRoutes.map { state.pricedRoute(it) }
+                val matched = all.filter { r ->
+                    (from.isBlank() || r.fromCity == from || r.toCity == from) &&
+                        (to.isBlank() || r.fromCity == to || r.toCity == to)
+                }
+                // No prices for this city (for example Кант): show the main directions instead of an empty card.
+                val fallback = matched.isEmpty()
+                val routes = (if (fallback) all else matched)
+                    .sortedWith(compareByDescending<com.example.data.model.IntercityRoute> { it.fromCity == here || it.toCity == here }.thenBy { it.seatPriceSom })
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = com.example.ui.theme.KgTurquoiseBg,
+                    border = androidx.compose.foundation.BorderStroke(1.dp, com.example.ui.theme.KgTurquoiseLight),
+                    modifier = Modifier.fillMaxWidth().testTag("intercity_price_list")
+                ) {
+                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(t("Цены за место", "Бир орундун баасы"), fontWeight = FontWeight.Bold)
+                        if (fallback) {
+                            Text(
+                                t("Отдельных цен для этого направления нет. Цены по основным направлениям:", "Бул багытка өзүнчө баа жок. Негизги багыттардын баасы:"),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        routes.forEach { r ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        // Tap: show drivers' trips for this direction.
+                                        if (from == r.toCity) { to = r.fromCity } else { from = r.fromCity; to = r.toCity }
+                                    }
+                                    .padding(vertical = 8.dp)
+                                    .testTag("intercity_price_${r.id}"),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(Modifier.weight(1f)) {
+                                    Text("${r.fromCity} ↔ ${r.toCity}", fontWeight = FontWeight.SemiBold)
+                                    val h = r.durationMin / 60
+                                    val m = r.durationMin % 60
+                                    Text(
+                                        t("${r.distanceKm.toInt()} км • ~${h} ч${if (m > 0) " $m мин" else ""} • впереди +${r.frontSeatExtraSom} сом",
+                                            "${r.distanceKm.toInt()} км • ~${h} с${if (m > 0) " $m мүн" else ""} • алдыңкы орун +${r.frontSeatExtraSom} сом"),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                Text(t("${r.seatPriceSom} сом", "${r.seatPriceSom} сом"), fontWeight = FontWeight.Bold, color = KgTurquoiseDark)
+                            }
+                        }
+                    }
+                }
+            }
             if (booked.isNotEmpty()) {
                 item { Text(t("Ваши брони", "Сиздин брондор"), fontWeight = FontWeight.Bold) }
                 items(booked, key = { "b" + it.id }) { trip ->
