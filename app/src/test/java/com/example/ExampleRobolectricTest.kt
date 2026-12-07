@@ -16,6 +16,6 @@ class ExampleRobolectricTest {
   fun `read string from context`() {
     val context = ApplicationProvider.getApplicationContext<Context>()
     val appName = context.getString(R.string.app_name)
-    assertEquals("KG Taxi", appName)
+    assertEquals(if (BuildConfig.DRIVER_APP) "KG Taxi Водитель" else "KG Taxi", appName)
   }
 }

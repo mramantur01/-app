@@ -17,11 +17,25 @@ android {
     applicationId = "com.kgtaxi.app"
     minSdk = 24
     targetSdk = 36
-    versionCode = 26
-    versionName = "3.5"
+    versionCode = 27
+    versionName = "3.6"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     manifestPlaceholders["MAPS_API_KEY"] = "YOUR_GOOGLE_MAPS_API_KEY"
+  }
+
+  // Two apps from one code base: the passenger app keeps the old id, so installed copies just update.
+  flavorDimensions += "role"
+  productFlavors {
+    create("passenger") {
+      dimension = "role"
+      buildConfigField("boolean", "DRIVER_APP", "false")
+    }
+    create("driver") {
+      dimension = "role"
+      applicationId = "com.kgtaxi.driver"
+      buildConfigField("boolean", "DRIVER_APP", "true")
+    }
   }
 
   // Do not remove or modify these signingConfigs. They are necessary for building, installing,

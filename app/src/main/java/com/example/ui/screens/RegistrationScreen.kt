@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import com.example.util.AppKind
 import android.graphics.BitmapFactory
 import android.net.Uri
 import androidx.activity.compose.BackHandler
@@ -82,6 +83,8 @@ fun RegistrationScreen(
             }
         )
     }
+
+    val appContext = androidx.compose.ui.platform.LocalContext.current
 
     // Shared form state (kept across steps).
     var fullName by rememberSaveable { mutableStateOf(defaultName.takeIf { it != "Пассажир" && it != "Гость" }.orEmpty()) }
@@ -168,8 +171,9 @@ fun RegistrationScreen(
                 when (step) {
                     RegStep.CHOICE -> ChoiceStep(
                         onPassenger = { step = RegStep.PASSENGER },
-                        onDriver = { step = RegStep.DRIVER_DOCS },
-                        onCourier = { step = RegStep.COURIER_DOCS },
+                        // Drivers and couriers register in their own app.
+                        onDriver = { if (AppKind.isDriver) step = RegStep.DRIVER_DOCS else AppKind.openDriverApp(appContext) },
+                        onCourier = { if (AppKind.isDriver) step = RegStep.COURIER_DOCS else AppKind.openDriverApp(appContext) },
                         showPassenger = !startAsDriver
                     )
 

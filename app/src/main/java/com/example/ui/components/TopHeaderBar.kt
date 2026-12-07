@@ -259,8 +259,8 @@ fun TopHeaderBar(
                 }
             }
 
-            // Second Row: Stark Monochrome Role Switcher (Пассажир / Водитель / Диспетчер)
-            Row(
+            // Second row only for the owner and dispatchers: drivers have their own app.
+            if (showDispatcher) Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(12.dp))
@@ -278,14 +278,6 @@ fun TopHeaderBar(
                     modifier = Modifier.weight(1f, fill = false)
                 )
                 RolePill(
-                    label = strings.roleDriver,
-                    icon = Icons.Default.LocalTaxi,
-                    selected = role == AppRole.DRIVER,
-                    onClick = { onSelectRole(AppRole.DRIVER) },
-                    tag = "role_driver",
-                    modifier = Modifier.weight(1f, fill = false)
-                )
-                if (showDispatcher) RolePill(
                     label = strings.roleDispatcher,
                     icon = Icons.Default.Dashboard,
                     selected = role == AppRole.DISPATCHER,

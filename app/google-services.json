@@ -49,6 +49,35 @@
           ]
         }
       }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:97349031867:android:2eaa6732556f3cb157969e",
+        "android_client_info": {
+          "package_name": "com.kgtaxi.driver"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "97349031867-eob7hsb8j32h5hn4oj00kdbh5lf4f3r9.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyB6QIJaWdk4Mwn6OXlUNC3grufxeiXSEow"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "97349031867-eob7hsb8j32h5hn4oj00kdbh5lf4f3r9.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
     }
   ],
   "configuration_version": "1"

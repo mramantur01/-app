@@ -30,6 +30,7 @@ import com.example.i18n.AppLanguage
 import com.example.util.EmergencyHelper
 import com.example.util.KgWeatherAndPassesClient
 import com.example.util.KyrgyzstanRoutingClient
+import com.example.util.AppKind
 import com.example.util.LocationAndVoiceHelper
 import com.example.util.OwnerPayoutGatewayClient
 import com.example.util.SoundAndNotificationManager
@@ -633,7 +634,7 @@ class KgTaxiViewModel(
         }
         refreshAllowedRoles()
         syncPushToken()
-        startPassengerPreorders()
+        if (!AppKind.isDriver) startPassengerPreorders()
         refreshRegistration()
         startAppConfig()
         watchDriverApplication()
@@ -845,7 +846,7 @@ class KgTaxiViewModel(
                 )
             }
             if (info.role == "admin") startOwnerFeeds() else stopOwnerFeeds()
-            if (info.role == "driver" || info.role == "admin") {
+            if (AppKind.isDriver && (info.role == "driver" || info.role == "admin")) {
                 startDriverHistory()
                 startDriverPreorders(_uiState.value.selectedCity.name)
             } else stopDriverHistory()
@@ -859,7 +860,11 @@ class KgTaxiViewModel(
             _uiState.update {
                 it.copy(
                     allowedRoles = allowed,
-                    role = if (it.role in allowed) it.role else AppRole.PASSENGER
+                    role = when {
+                        AppKind.isDriver && AppRole.DRIVER in allowed -> AppRole.DRIVER
+                        it.role in allowed -> it.role
+                        else -> AppRole.PASSENGER
+                    }
                 )
             }
             rolesLoaded = true
@@ -875,7 +880,7 @@ class KgTaxiViewModel(
             PushTokenRegistry.update(
                 context = appContext,
                 city = s.selectedCity.name,
-                driverOnline = s.driverOnline && AppRole.DRIVER in s.allowedRoles
+                driverOnline = AppKind.isDriver && s.driverOnline && AppRole.DRIVER in s.allowedRoles
             )
         }
     }
@@ -1051,7 +1056,7 @@ class KgTaxiViewModel(
     }
 
     private fun keepPassengerOrderAlive() {
-        if (!FeatureFlags.REAL_RIDES) return
+        if (!FeatureFlags.REAL_RIDES || AppKind.isDriver) return
         viewModelScope.launch {
             _uiState.map { it.activeRide != null }.distinctUntilChanged().collect { waiting ->
                 if (waiting) com.example.util.RideWaitService.start(appContext)
@@ -1629,6 +1634,10 @@ class KgTaxiViewModel(
     }
 
     fun openRegistration(asDriver: Boolean) {
+        if (asDriver && !AppKind.isDriver) {
+            AppKind.openDriverApp(appContext)
+            return
+        }
         if (!_uiState.value.isSignedIn) {
             _uiState.update { it.copy(statusBanner = "Сначала войдите через Google") }
             return
@@ -1864,7 +1873,7 @@ class KgTaxiViewModel(
                         it.copy(
                             registration = it.registration?.copy(driverStatus = "approved"),
                             driverApplicationStatus = "approved",
-                            role = AppRole.DRIVER,
+                            role = if (AppKind.isDriver) AppRole.DRIVER else it.role,
                             statusBanner = "Вас одобрили! Вы водитель KG Taxi — нажмите GO"
                         )
                     }
@@ -2159,6 +2168,10 @@ class KgTaxiViewModel(
     // --- HEADER & GLOBAL SETTINGS ---
 
     fun setRole(role: AppRole) {
+        if (role == AppRole.DRIVER && !AppKind.isDriver) {
+            AppKind.openDriverApp(appContext)
+            return
+        }
         val s = _uiState.value
         if (role in s.allowedRoles) {
             _uiState.update { it.copy(role = role) }

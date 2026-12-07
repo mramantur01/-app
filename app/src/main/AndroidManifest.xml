@@ -19,6 +19,8 @@
 
     <!-- Lets the app open 2GIS / Yandex Navigator / Google Maps for turn-by-turn navigation (Android 11+). -->
     <queries>
+        <!-- The passenger app opens the driver app. -->
+        <package android:name="com.kgtaxi.driver" />
         <intent>
             <action android:name="android.intent.action.VIEW" />
             <data android:scheme="dgis" />

@@ -16,7 +16,7 @@ data class UpdateInfo(val versionCode: Int, val versionName: String, val url: St
  * tells if a newer APK is there. Google Play installs update through Play, so they are skipped.
  */
 object UpdateChecker {
-    const val VERSION_URL = "https://mramantur-site.vercel.app/version.json"
+    val VERSION_URL = "https://mramantur-site.vercel.app/" + if (AppKind.isDriver) "version-driver.json" else "version.json"
     const val SITE_URL = "https://mramantur-site.vercel.app/"
 
     private fun installedFromPlay(context: Context): Boolean = try {

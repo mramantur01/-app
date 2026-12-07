@@ -243,13 +243,20 @@ fun KgTaxiAppRoot() {
                     onToggleOffline = viewModel::toggleOfflineMode,
                     onOpenProfile = { showProfile = true },
                     onClickSignIn = triggerGoogleSignIn,
-                    showDispatcher = com.example.data.model.AppRole.DISPATCHER in state.allowedRoles
+                    showDispatcher = !com.example.util.AppKind.isDriver && com.example.data.model.AppRole.DISPATCHER in state.allowedRoles
                 )
                 }
 
                 Box(modifier = Modifier.weight(1f).fillMaxWidth().clipToBounds()) {
                     when (state.role) {
-                        AppRole.PASSENGER -> PassengerHomeScreen(
+                        AppRole.PASSENGER -> if (com.example.util.AppKind.isDriver) {
+                            com.example.ui.screens.DriverGateScreen(
+                                isSignedIn = state.isSignedIn,
+                                status = state.registration?.driverStatus,
+                                onSignIn = triggerGoogleSignIn,
+                                onApply = { viewModel.setRole(AppRole.DRIVER) }
+                            )
+                        } else PassengerHomeScreen(
                             strings = strings,
                             state = state,
                             viewModel = viewModel,
