@@ -59,8 +59,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onDestroy() {
         super.onDestroy()
-        // Closed for good: start fresh next time, unless a driver's shift is still running.
-        if (isFinishing && !com.example.util.DriverOnlineService.shiftActive) {
+        // Closed for good: start fresh next time, unless a driver's shift or a passenger's order is running.
+        if (isFinishing && !com.example.util.DriverOnlineService.shiftActive && !com.example.util.RideWaitService.active) {
             com.example.util.AppViewModelOwner.viewModelStore.clear()
         }
     }

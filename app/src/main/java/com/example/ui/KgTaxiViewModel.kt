@@ -534,6 +534,7 @@ class KgTaxiViewModel(
         checkForUpdate()
         startDriverNavigationLoop()
         startDriverPresenceLoop()
+        keepPassengerOrderAlive()
         com.example.util.AppUpdater.scheduleDailyCheck(appContext)
         generateNearbyDrivers(_uiState.value.selectedCity)
         generateDriverIncomingOrders(_uiState.value.selectedCity)
@@ -1049,6 +1050,16 @@ class KgTaxiViewModel(
         }
     }
 
+    private fun keepPassengerOrderAlive() {
+        if (!FeatureFlags.REAL_RIDES) return
+        viewModelScope.launch {
+            _uiState.map { it.activeRide != null }.distinctUntilChanged().collect { waiting ->
+                if (waiting) com.example.util.RideWaitService.start(appContext)
+                else com.example.util.RideWaitService.stop(appContext)
+            }
+        }
+    }
+
     private var driverHistoryCache: List<SharedRide> = emptyList()
     private var driverPaidSom = 0
     private var driverPaidJob: Job? = null
@@ -1160,6 +1171,7 @@ class KgTaxiViewModel(
             var lastPoint: GeoPoint? = null
             var lastAt = 0L
             var lastBusy = false
+            var otherCity = ""
             while (true) {
                 delay(15_000)
                 val s = _uiState.value
@@ -1175,6 +1187,20 @@ class KgTaxiViewModel(
                 } ?: continue
                 if (!gps.fromRealGps) continue
                 driverFix = gps.point
+                // Two readings in a row, so a car on the border of two places does not flip back and forth.
+                if (s.driverOnline && s.driverAcceptedOrder == null && gps.matchedCityName != s.selectedCity.name) {
+                    if (gps.matchedCityName == otherCity) {
+                        applyCity(KgGeoCatalog.cityByName(gps.matchedCityName))
+                        _uiState.update {
+                            it.copy(pickupPoint = gps.point, pickupAddress = gps.address, statusBanner = "Теперь заказы: ${gps.matchedCityName}")
+                        }
+                        otherCity = ""
+                    } else {
+                        otherCity = gps.matchedCityName
+                    }
+                } else {
+                    otherCity = ""
+                }
                 val busy = s.driverAcceptedOrder != null
                 val now = System.currentTimeMillis()
                 val moved = lastPoint?.let { com.example.util.TurnByTurnNavigator.meters(it, gps.point) > 60.0 } ?: true

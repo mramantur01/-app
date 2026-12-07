@@ -62,7 +62,13 @@ object SoundAndNotificationManager {
             } else {
                 @Suppress("DEPRECATION")
                 val v = context.getSystemService(Context.VIBRATOR_SERVICE) as? android.os.Vibrator
-                v?.vibrate(android.os.VibrationEffect.createWaveform(pattern, -1))
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    v?.vibrate(android.os.VibrationEffect.createWaveform(pattern, -1))
+                } else {
+                    // Android 7: no VibrationEffect.
+                    @Suppress("DEPRECATION")
+                    v?.vibrate(pattern, -1)
+                }
             }
         } catch (_: Exception) {
             // No vibrator: nothing to do.

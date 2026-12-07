@@ -286,7 +286,7 @@ fun ProfileWalletOverlay(
 
                 if (section == "payment") {
                 // KG Plus subscription: paid, so hidden until there is a real payment provider.
-                if (FeatureFlags.WALLET)
+                if (FeatureFlags.WALLET) {
                 Surface(
                     shape = RoundedCornerShape(18.dp),
                     color = if (state.profile.kgOneActive) UberGreen.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceVariant,
@@ -318,6 +318,7 @@ fun ProfileWalletOverlay(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
+                }
                 }
                 }
 
