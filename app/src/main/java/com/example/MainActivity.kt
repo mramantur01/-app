@@ -365,6 +365,7 @@ fun KgTaxiAppRoot() {
             // Full-Screen In-Trip Driver Chat + AI Auto-Translation (RU / KG / EN)
             val activeRideForChat = state.activeRide
             if (showDriverChat && activeRideForChat != null) {
+                androidx.compose.runtime.LaunchedEffect(state.driverChatMessages.size) { viewModel.markPassengerChatSeen() }
                 DriverChatOverlay(
                     driverName = activeRideForChat.driverName,
                     driverCar = activeRideForChat.driverCar,

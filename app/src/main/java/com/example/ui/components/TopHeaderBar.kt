@@ -92,7 +92,7 @@ fun TopHeaderBar(
                     }
                     Column {
                         Text(
-                            text = strings.appTitle,
+                            text = if (com.example.util.AppKind.isDriver) "Водитель" else strings.appTitle,
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.ExtraBold,
                             maxLines = 1

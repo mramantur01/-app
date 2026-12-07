@@ -315,6 +315,9 @@ data class KgTaxiUiState(
     val driverCoffeeBreakActive: Boolean = false,
     val driverDrivingMinutesToday: Int = 0,
     val driverActiveOrderMessages: List<DriverChatMessage> = emptyList(),
+    /** How many messages of the ride chat were already seen, for the "new messages" badge. */
+    val passengerChatSeen: Int = 0,
+    val driverChatSeen: Int = 0,
     val selectedIntercityTripId: String? = "ic1_dep2",
     val tourGuideTopic: String? = null,
     val tourGuideText: String? = null,
@@ -2461,6 +2464,10 @@ class KgTaxiViewModel(
         return TripDriver(s.profile.displayName, s.driverCar, s.driverPlate, verifiedDriverPayPhone.ifBlank { s.profile.phone })
     }
 
+    fun markPassengerChatSeen() = _uiState.update { it.copy(passengerChatSeen = it.driverChatMessages.size) }
+
+    fun markDriverChatSeen() = _uiState.update { it.copy(driverChatSeen = it.driverActiveOrderMessages.size) }
+
     fun setPassengerComment(text: String) = _uiState.update { it.copy(passengerComment = text.take(80)) }
 
     fun setPickupNote(text: String) = _uiState.update { it.copy(selectedPickupSpot = text.take(80).ifBlank { null }) }
@@ -3317,11 +3324,12 @@ class KgTaxiViewModel(
 
     private fun startPassengerChat(rideId: String) {
         passengerChatJob?.cancel()
-        var seen = 0
+        _uiState.update { it.copy(passengerChatSeen = 0) }
+        var seen = -1
         passengerChatJob = viewModelScope.launch {
             rides.observeMessages(rideId).collect { list ->
                 val ui = list.map { it.toUi(passengerSide = true) }
-                if (list.size > seen && seen > 0 && list.last().senderId != rides.currentUid) {
+                if (seen >= 0 && list.size > seen && list.last().senderId != rides.currentUid) {
                     SoundAndNotificationManager.postNotification(appContext, t("Сообщение от водителя", "Айдоочудан билдирүү"), list.last().text)
                 }
                 seen = list.size
@@ -3332,11 +3340,12 @@ class KgTaxiViewModel(
 
     private fun startDriverChat(rideId: String) {
         driverChatJob?.cancel()
-        var seen = 0
+        _uiState.update { it.copy(driverChatSeen = 0) }
+        var seen = -1
         driverChatJob = viewModelScope.launch {
             rides.observeMessages(rideId).collect { list ->
                 val ui = list.map { it.toUi(passengerSide = false) }
-                if (list.size > seen && seen > 0 && list.last().senderId != rides.currentUid) {
+                if (seen >= 0 && list.size > seen && list.last().senderId != rides.currentUid) {
                     SoundAndNotificationManager.postNotification(appContext, t("Сообщение от пассажира", "Жүргүнчүдөн билдирүү"), list.last().text)
                 }
                 seen = list.size

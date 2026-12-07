@@ -57,7 +57,7 @@ fun BatteryUnrestrictedPrompt() {
     )
 }
 
-private fun isUnrestricted(context: Context): Boolean {
+internal fun isUnrestricted(context: Context): Boolean {
     val power = context.getSystemService(Context.POWER_SERVICE) as? PowerManager ?: return true
     return power.isIgnoringBatteryOptimizations(context.packageName)
 }

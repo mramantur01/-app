@@ -474,7 +474,7 @@ fun DriverLineMapCockpit(
                         order = activeOrder,
                         stage = state.driverOrderStage,
                         waitingSeconds = state.driverOrderWaitingSeconds,
-                        chatCount = state.driverActiveOrderMessages.size,
+                        unreadMessages = state.driverActiveOrderMessages.drop(state.driverChatSeen).count { it.fromPassenger },
                         onAdvanceStage = onAdvanceStage,
                         onCancelOrder = { showCancelReasons = true },
                         onOpenChat = onOpenDriverPassengerChat,
@@ -723,7 +723,11 @@ private fun DriverIncomingOfferSheet(
                     }
                     Surface(shape = RoundedCornerShape(8.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
                         Text(
-                            text = order.paymentMethodLabel,
+                            text = when (order.paymentMethodLabel) {
+                                "Наличные или QR" -> t("Наличные или QR", "Накталай же QR")
+                                "Оплата по карте" -> t("Оплата по карте", "Карта менен төлөө")
+                                else -> order.paymentMethodLabel
+                            },
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.SemiBold,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
@@ -749,6 +753,8 @@ private fun DriverIncomingOfferSheet(
                     fontSize = 15.sp
                 )
             }
+
+            OrderTags(order)
 
             // Huge Upfront Net Earnings + Trip Distance/Time (Uber Driver Signature)
             Row(
@@ -861,7 +867,7 @@ private fun DriverActiveOrderExecutionSheet(
     order: DriverIncomingOrder,
     stage: DriverOrderStage,
     waitingSeconds: Int,
-    chatCount: Int,
+    unreadMessages: Int,
     onAdvanceStage: () -> Unit,
     onCancelOrder: () -> Unit,
     onOpenChat: () -> Unit,
@@ -1023,8 +1029,11 @@ private fun DriverActiveOrderExecutionSheet(
                 }
                 AssistChip(
                     onClick = onOpenChat,
-                    label = { Text("Чат ($chatCount)", style = MaterialTheme.typography.labelSmall) },
+                    label = { Text(t("Чат", "Чат"), style = MaterialTheme.typography.labelSmall) },
                     leadingIcon = { Icon(Icons.Default.Chat, contentDescription = null, tint = UberBlue, modifier = Modifier.size(14.dp)) },
+                    trailingIcon = if (unreadMessages > 0) ({
+                        Badge(containerColor = UberRed, contentColor = Color.White, modifier = Modifier.testTag("driver_chat_badge")) { Text("$unreadMessages") }
+                    }) else null,
                     modifier = Modifier.testTag("driver_open_passenger_chat_button")
                 )
                 if (order.passengerPhone.isNotBlank()) {
@@ -1903,6 +1912,42 @@ private fun DriverRouteRequestDialog(req: RouteRequest, oldPrice: Int?, onAnswer
 
 
 /** Passenger's wishes and special needs, shown to the driver. */
+private val ENTRANCE_TAG = Regex("Подъезд (\\d{1,3})")
+
+/** What the driver should notice before taking the order, taken from the passenger's note. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun OrderTags(order: DriverIncomingOrder) {
+    val note = order.passengerWishes.orEmpty()
+    fun has(word: String) = note.contains(word, ignoreCase = true)
+    val tags = listOfNotNull(
+        ENTRANCE_TAG.find(note)?.let { t("Подъезд ${it.groupValues[1]}", "${it.groupValues[1]}-подъезд") },
+        t("Шлагбаум", "Шлагбаум").takeIf { has("шлагбаум") },
+        t("Детское кресло", "Балдар отургучу").takeIf { has("детск") || has("балдар отургуч") },
+        t("Багаж", "Жүк").takeIf { has("багаж") || has("жүгүм") },
+        t("Есть остановки", "Аялдамалар бар").takeIf { has("Остановки:") },
+        t("Новый пассажир", "Жаңы жүргүнчү").takeIf { order.passengerTrips == 0 }
+    )
+    if (tags.isEmpty()) return
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = Modifier.testTag("driver_order_tags")
+    ) {
+        tags.forEach { tag ->
+            Surface(shape = RoundedCornerShape(8.dp), color = Color(0xFFFFF3C4)) {
+                Text(
+                    tag,
+                    color = Color(0xFF5D4037),
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                )
+            }
+        }
+    }
+}
+
 @Composable
 private fun DriverWishesNote(text: String) {
     Surface(shape = RoundedCornerShape(14.dp), color = Color(0xFFFFF8E1), modifier = Modifier.fillMaxWidth().testTag("driver_passenger_wishes")) {

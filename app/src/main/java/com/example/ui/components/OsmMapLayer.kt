@@ -33,7 +33,7 @@ import org.osmdroid.views.overlay.Polyline
 import org.osmdroid.views.overlay.TilesOverlay
 
 /** One point drawn on the street map. */
-data class OsmPin(val point: GeoPoint, val label: String, val color: Int, val title: String, val small: Boolean = false)
+data class OsmPin(val point: GeoPoint, val label: String, val color: Int, val title: String, val small: Boolean = false, val bubble: String? = null)
 
 /**
  * Free real street map (OpenStreetMap) used when there is no Google Maps key.
@@ -56,7 +56,9 @@ fun OsmMapLayer(
     /** Demand map: soft orange circles where passengers are waiting. */
     heat: List<GeoPoint> = emptyList(),
     /** Navigation: keep the map on this point (the driver) at street zoom. */
-    follow: GeoPoint? = null
+    follow: GeoPoint? = null,
+    /** True when a card covers the lower part of the map, so the route is kept in the upper half. */
+    bottomCovered: Boolean = true
 ) {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -135,8 +137,9 @@ fun OsmMapLayer(
             val margin = 0.004
             // The bottom part of the screen is covered by the order card: keep the route in the upper half.
             val span = (lats.max() - lats.min()).coerceAtLeast(0.005)
-            val box = BoundingBox(lats.max() + margin, lngs.max() + margin, lats.min() - margin - span * 1.1, lngs.min() - margin)
-            val pad = (64 * mapView.resources.displayMetrics.density).toInt()
+            val covered = if (bottomCovered) span * 1.1 else 0.0
+            val box = BoundingBox(lats.max() + margin, lngs.max() + margin, lats.min() - margin - covered, lngs.min() - margin)
+            val pad = ((if (bottomCovered) 64 else 52) * mapView.resources.displayMetrics.density).toInt()
             // The map may not be laid out yet: fit after the first layout, otherwise right away.
             if (mapView.width > 0 && mapView.height > 0) {
                 mapView.post { runCatching { mapView.zoomToBoundingBox(box, false, pad) } }
@@ -183,7 +186,9 @@ fun OsmMapLayer(
             pins.forEach { pin ->
                 val m = Marker(mv).apply {
                     position = org.osmdroid.util.GeoPoint(pin.point.lat, pin.point.lng)
-                    icon = pinIcon(mv.context, pin.color, pin.label, pin.small)
+                    icon = pinIcon(mv.context, pin.color, pin.label, pin.small).let { base ->
+                        pin.bubble?.let { withBubble(mv.context, base, it) } ?: base
+                    }
                     setAnchor(Marker.ANCHOR_CENTER, if (pin.small) Marker.ANCHOR_CENTER else Marker.ANCHOR_BOTTOM)
                     title = pin.title
                     setOnMarkerClickListener { marker, _ -> marker.showInfoWindow(); true }
@@ -227,6 +232,28 @@ private fun pinIcon(context: Context, color: Int, label: String, small: Boolean)
         val y = r - (paint.descent() + paint.ascent()) / 2
         c.drawText(label, r, y, paint)
     }
+    return BitmapDrawable(context.resources, bmp)
+}
+
+/** A white label ("12 мин") above a pin; the pin tip stays at the bottom middle. */
+private fun withBubble(context: Context, pin: BitmapDrawable, text: String): BitmapDrawable {
+    val density = context.resources.displayMetrics.density
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        typeface = Typeface.DEFAULT_BOLD
+        textSize = 14 * density
+        textAlign = Paint.Align.CENTER
+    }
+    val padX = 10 * density
+    val height = 26 * density
+    val gap = 4 * density
+    val width = maxOf(paint.measureText(text) + padX * 2, pin.bitmap.width.toFloat())
+    val bmp = Bitmap.createBitmap(width.toInt(), (height + gap).toInt() + pin.bitmap.height, Bitmap.Config.ARGB_8888)
+    val c = Canvas(bmp)
+    paint.color = android.graphics.Color.WHITE
+    c.drawRoundRect(0f, 0f, width, height, height / 2, height / 2, paint)
+    paint.color = android.graphics.Color.rgb(0x1F, 0x2D, 0x30)
+    c.drawText(text, width / 2, height / 2 - (paint.descent() + paint.ascent()) / 2, paint)
+    c.drawBitmap(pin.bitmap, (width - pin.bitmap.width) / 2, height + gap, null)
     return BitmapDrawable(context.resources, bmp)
 }
 

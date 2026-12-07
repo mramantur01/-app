@@ -291,6 +291,7 @@ fun DriverCabinScreen(
 
     val activeOrderForChat = state.driverAcceptedOrder
     if (showDriverPassengerChat && activeOrderForChat != null) {
+        androidx.compose.runtime.LaunchedEffect(state.driverActiveOrderMessages.size) { viewModel.markDriverChatSeen() }
         DriverSidePassengerChatOverlay(
             passengerName = activeOrderForChat.passengerName,
             messages = state.driverActiveOrderMessages,
@@ -748,6 +749,8 @@ private fun DriverProStatusTabContent(
                 }
             }
         }
+
+        com.example.ui.components.PhoneCheckCard()
 
         // Status card (tier, priority, photo control) was invented data: demo only.
         if (com.example.FeatureFlags.DEMO_EXTRAS) Surface(

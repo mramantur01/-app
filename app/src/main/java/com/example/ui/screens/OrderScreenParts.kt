@@ -1,0 +1,195 @@
+package com.example.ui.screens
+
+import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.example.FeatureFlags
+import com.example.i18n.AppLanguage
+import com.example.data.model.KgGeoCatalog
+import com.example.data.model.effectiveSurge
+import com.example.i18n.t
+import com.example.ui.KgTaxiUiState
+import com.example.ui.components.OsmMapLayer
+import com.example.ui.components.OsmPin
+import kotlin.math.roundToInt
+
+/** Top of the order screen: the route on the map, trip time at the destination, back and city. */
+@Composable
+fun OrderRouteMap(state: KgTaxiUiState, onBack: () -> Unit, modifier: Modifier = Modifier) {
+    val hasDestination = state.dropoffAddress.isNotBlank()
+    val pickup = state.pickupPoint
+    val dropoff = state.dropoffPoint
+    val pins = buildList {
+        state.nearbyDrivers.forEach { add(OsmPin(it.point, "", 0xFF3B82F6.toInt(), "KG Taxi", small = true)) }
+        state.waypoints.forEachIndexed { i, wp -> add(OsmPin(wp.point, "${i + 1}", 0xFFFF9500.toInt(), wp.name)) }
+        add(OsmPin(pickup, "A", 0xFF00838F.toInt(), t("Подача", "Отургузуу")))
+        if (hasDestination) add(
+            OsmPin(
+                dropoff, "B", 0xFF1F2D30.toInt(), state.dropoffAddress,
+                bubble = if (state.routeDurationMin > 0) t("${state.routeDurationMin} мин", "${state.routeDurationMin} мүн") else null
+            )
+        )
+    }
+    Box(modifier) {
+        OsmMapLayer(
+            center = pickup,
+            centerKey = "${pickup.lat},${pickup.lng},$hasDestination",
+            pins = pins,
+            route = if (!hasDestination) emptyList() else state.routePolyline.ifEmpty { listOf(pickup, dropoff) },
+            routeColor = 0xFF00838F.toInt(),
+            darkTheme = state.darkTheme,
+            fitTo = remember(pickup, dropoff, hasDestination) { if (hasDestination) listOf(pickup, dropoff) else emptyList() },
+            onTap = null,
+            zoom = 15.5,
+            bottomCovered = false,
+            modifier = Modifier.fillMaxSize()
+        )
+        Surface(
+            onClick = onBack,
+            shape = CircleShape,
+            color = MaterialTheme.colorScheme.surface,
+            shadowElevation = 4.dp,
+            modifier = Modifier.align(Alignment.TopStart).padding(10.dp).size(42.dp).testTag("order_back_home")
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = t("Главная", "Башкы бет"))
+            }
+        }
+        // The chip has no background of its own, and map labels showed through it.
+        Surface(shape = RoundedCornerShape(10.dp), color = MaterialTheme.colorScheme.surface, shadowElevation = 4.dp, modifier = Modifier.align(Alignment.TopEnd).padding(10.dp)) {
+            com.example.ui.components.DetectedCityChip(state.selectedCity.name, Modifier.testTag("order_city_picker"))
+        }
+    }
+}
+
+private fun tariffIcon(id: String): ImageVector = when (id) {
+    "minivan", "microbus" -> Icons.Default.AirportShuttle
+    "child" -> Icons.Default.ChildCare
+    "lady" -> Icons.Default.Woman
+    "green_ev" -> Icons.Default.ElectricCar
+    "courier" -> Icons.Default.Inventory2
+    "sober_driver" -> Icons.Default.Key
+    "cargo_15", "cargo_35" -> Icons.Default.LocalShipping
+    "cargo_5", "cargo_10" -> Icons.Default.FireTruck
+    "tow" -> Icons.Default.CarRepair
+    "business", "premium" -> Icons.Default.Star
+    "airport" -> Icons.Default.Flight
+    "hourly" -> Icons.Default.Schedule
+    "inva" -> Icons.Default.Accessible
+    "wedding" -> Icons.Default.Favorite
+    "cargo_loaders" -> Icons.Default.Groups
+    else -> Icons.Default.DirectionsCar
+}
+
+/** Tariffs in one row, four on the screen: car, name, price. */
+@Composable
+fun TariffStrip(state: KgTaxiUiState, onSelect: (String) -> Unit) {
+    val tariffs = KgGeoCatalog.taxiTariffs.filter { it.id in FeatureFlags.ENABLED_TARIFF_IDS }
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val gap = 6.dp
+        val cardWidth = ((maxWidth - gap * 3) / 4).coerceIn(80.dp, 112.dp)
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(gap)) {
+            tariffs.forEach { tariff ->
+                val selected = state.selectedTariffId == tariff.id
+                val priced = state.priced(tariff)
+                val price = ((priced.baseSom + state.routeDistanceKm * priced.perKmSom) * state.selectedCity.effectiveSurge).roundToInt()
+                val name = when (state.language) {
+                    AppLanguage.RU -> tariff.nameRu
+                    AppLanguage.KG -> tariff.nameKg
+                    AppLanguage.EN -> tariff.nameEn
+                }
+                Surface(
+                    onClick = { onSelect(tariff.id) },
+                    shape = RoundedCornerShape(14.dp),
+                    color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
+                    modifier = Modifier
+                        .width(cardWidth)
+                        .border(
+                            width = if (selected) 2.dp else 0.dp,
+                            color = if (selected) MaterialTheme.colorScheme.primary else Color.Transparent,
+                            shape = RoundedCornerShape(14.dp)
+                        )
+                        .testTag("tariff_${tariff.id}")
+                ) {
+                    Column(
+                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        Icon(
+                            tariffIcon(tariff.id),
+                            contentDescription = null,
+                            tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(28.dp)
+                        )
+                        Text(name, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+                        Text(state.displayCurrency.formatShort(price), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold, maxLines = 1)
+                    }
+                }
+            }
+        }
+    }
+}
+
+// Stored in the order in Russian, like other values the driver receives.
+private val ENTRANCE = Regex("^Подъезд (\\d{1,3})(, )?")
+
+/** "Подъезд" next to the pickup address: the number goes to the start of the note for the driver. */
+@Composable
+fun EntranceChip(comment: String, onChange: (String) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    val number = ENTRANCE.find(comment)?.groupValues?.get(1).orEmpty()
+    AssistChip(
+        onClick = { open = true },
+        label = {
+            Text(
+                if (number.isBlank()) t("Подъезд", "Подъезд") else t("Подъезд $number", "$number-подъезд"),
+                maxLines = 1
+            )
+        },
+        modifier = Modifier.testTag("pickup_entrance_chip")
+    )
+    if (open) {
+        var draft by remember { mutableStateOf(number) }
+        AlertDialog(
+            onDismissRequest = { open = false },
+            title = { Text(t("Номер подъезда", "Подъезддин номери")) },
+            text = {
+                OutlinedTextField(
+                    value = draft,
+                    onValueChange = { draft = it.filter(Char::isDigit).take(3) },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier.fillMaxWidth().testTag("pickup_entrance_field")
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val rest = comment.replaceFirst(ENTRANCE, "")
+                    onChange(listOf(if (draft.isBlank()) "" else "Подъезд $draft", rest).filter { it.isNotBlank() }.joinToString(", "))
+                    open = false
+                }) { Text(t("Готово", "Даяр")) }
+            },
+            dismissButton = { TextButton(onClick = { open = false }) { Text(t("Отмена", "Жокко чыгаруу")) } }
+        )
+    }
+}

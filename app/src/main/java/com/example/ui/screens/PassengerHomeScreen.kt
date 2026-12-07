@@ -19,6 +19,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
@@ -210,11 +211,19 @@ private fun PassengerControlSheet(
     var showVoiceDialog by remember { mutableStateOf(false) }
 
     val scrollState = rememberScrollState()
+    // The map is on top of the taxi order; it gives its place to the suggestions while "Куда" is typed.
+    var destinationFocused by remember { mutableStateOf(false) }
+    val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
+    val searching = destinationFocused || state.searchQuery.isNotBlank()
+    val showMap = state.activeRide == null && state.serviceType == ServiceType.TAXI && !searching
+    androidx.activity.compose.BackHandler(enabled = state.activeRide == null && destinationFocused) { focusManager.clearFocus() }
+    LaunchedEffect(state.dropoffAddress) { focusManager.clearFocus() }
+    val panelMaxHeight = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * 0.5f).dp
 
     Column(modifier = modifier.navigationBarsPadding()) {
+    if (showMap) OrderRouteMap(state, onBack = viewModel::backToPassengerHome, modifier = Modifier.weight(1f).fillMaxWidth())
     Column(
-        modifier = Modifier
-            .weight(1f)
+        modifier = (if (showMap) Modifier.heightIn(max = panelMaxHeight) else Modifier.weight(1f))
             .fillMaxWidth()
             .verticalScroll(scrollState)
             .padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 8.dp),
@@ -226,7 +235,7 @@ private fun PassengerControlSheet(
                 strings = strings,
                 ride = state.activeRide,
                 displayCurrency = state.displayCurrency,
-                chatMessageCount = state.driverChatMessages.size,
+                unreadMessages = state.driverChatMessages.drop(state.passengerChatSeen).count { !it.fromPassenger },
                 onOpenDriverChat = onOpenDriverChat,
                 onTriggerSos = { viewModel.triggerEmergencySos(fromActiveRide = true) },
                 onTriggerRideCheck = viewModel::triggerManualRideCheck,
@@ -242,8 +251,7 @@ private fun PassengerControlSheet(
         }
 
         // Back to the home menu + city picker (the map with city buttons is gone from this screen).
-        var cityMenuOpen by remember { mutableStateOf(false) }
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+        if (!showMap) Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
             TextButton(onClick = viewModel::backToPassengerHome, modifier = Modifier.testTag("order_back_home")) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))
@@ -288,10 +296,18 @@ private fun PassengerControlSheet(
                             .clickable { viewModel.openPickupDialog(true) }
                             .testTag("pickup_row")
                     ) {
+                        // Red hint until the exact spot is marked with the pin.
                         Text(
-                            if (state.pickupConfirmed) t("Точка подачи", "Отургузуу чекити") else t("Укажите точку подачи", "Отургузуу чекитин көрсөтүңүз"),
+                            when {
+                                pickupPinned -> t("✓ Место подачи отмечено", "✓ Отургузуу жери белгиленди")
+                                !state.pickupConfirmed -> t("Укажите точку подачи", "Отургузуу чекитин көрсөтүңүз")
+                                else -> t("Отметьте булавкой, где вас ждать", "Кайда күтөрүбүздү белгилеңиз")
+                            },
                             style = MaterialTheme.typography.labelSmall,
-                            color = if (state.pickupConfirmed) MaterialTheme.colorScheme.onSurfaceVariant else Color(0xFFC62828)
+                            color = if (pickupPinned) UberGreen else Color(0xFFC62828),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.testTag("pickup_pin_hint")
                         )
                         Text(
                             text = state.pickupAddress,
@@ -300,19 +316,13 @@ private fun PassengerControlSheet(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
-                        // Small red hint: mark the exact spot with the pin.
-                        Text(
-                            if (pickupPinned) t("✓ Место подачи отмечено", "✓ Отургузуу жери белгиленди") else t("Отметьте булавкой, где вас ждать", "Сизди кайда күтөрүбүздү төөнөгүч менен белгилеңиз"),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = if (pickupPinned) UberGreen else Color(0xFFC62828),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.testTag("pickup_pin_hint")
-                        )
                     }
                     // Pin right after the address of point A: opens the map to mark the exact spot.
                     IconButton(onClick = { pinPickupOnMap = true }, modifier = Modifier.size(36.dp).testTag("pickup_pin_button")) {
                         Icon(Icons.Default.PushPin, contentDescription = t("Отметить место подачи на карте", "Отургузуу жерин картадан белгилөө"), tint = Color(0xFFC62828), modifier = Modifier.size(22.dp))
+                    }
+                    if (OrderOptions.COMMENT !in state.appConfig.hiddenOptions) {
+                        EntranceChip(state.passengerComment, viewModel::setPassengerComment)
                     }
                     if (state.profile.businessProfileActive) {
                         Surface(shape = RoundedCornerShape(6.dp), color = UberBlue.copy(alpha = 0.16f)) {
@@ -338,6 +348,7 @@ private fun PassengerControlSheet(
                         placeholder = {
                             Text(
                                 text = state.dropoffAddress.ifBlank { strings.whereTo },
+                                color = if (state.dropoffAddress.isBlank()) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -349,10 +360,16 @@ private fun PassengerControlSheet(
                         ),
                         modifier = Modifier
                             .weight(1f)
+                            .onFocusChanged { destinationFocused = it.isFocused }
                             .testTag("destination_search_input")
                     )
                     IconButton(onClick = { pickStopOnMapForDest = true }, modifier = Modifier.testTag("pick_dropoff_on_map")) {
                         Icon(Icons.Default.Map, contentDescription = t("Указать на карте", "Картадан көрсөтүү"), tint = MaterialTheme.colorScheme.primary)
+                    }
+                    if (state.serviceType == ServiceType.TAXI && state.dropoffAddress.isNotBlank() && OrderOptions.STOP !in state.appConfig.hiddenOptions) {
+                        IconButton(onClick = { showWaypointDialog = true }, modifier = Modifier.testTag("add_stop_button")) {
+                            Icon(Icons.Default.Add, contentDescription = t("Добавить остановку по пути", "Жолдо аялдама кошуу"), tint = MaterialTheme.colorScheme.primary)
+                        }
                     }
                     if (FeatureFlags.DEMO_EXTRAS) IconButton(
                         onClick = viewModel::saveCurrentRouteOffline,
@@ -505,7 +522,7 @@ private fun PassengerControlSheet(
 
         // Route length and time (was on the map) — only once the destination is chosen.
         val noDestination = state.serviceType == ServiceType.TAXI && state.dropoffAddress.isBlank()
-        if (!noDestination) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        if (!noDestination && !showMap) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Icon(Icons.Default.Route, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
             Text(
                 t("${String.format(java.util.Locale.US, "%.1f", state.routeDistanceKm)} км • ${state.routeDurationMin} мин в пути", "${String.format(java.util.Locale.US, "%.1f", state.routeDistanceKm)} км • жолдо ${state.routeDurationMin} мүн"),
@@ -673,78 +690,7 @@ private fun PassengerControlSheet(
                     }
                 }
 
-                // Tariffs in one row of compact cards: name, price, car icon (like modern taxi apps).
-                Row(
-                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    KgGeoCatalog.taxiTariffs.filter { it.id in FeatureFlags.ENABLED_TARIFF_IDS }.forEach { tariff ->
-                        val selected = state.selectedTariffId == tariff.id
-                        val pricedTariff = state.priced(tariff)
-                        val estPrice = ((pricedTariff.baseSom + state.routeDistanceKm * pricedTariff.perKmSom) * state.selectedCity.effectiveSurge).roundToInt()
-                        val displayName = when (state.language) {
-                            AppLanguage.RU -> tariff.nameRu
-                            AppLanguage.KG -> tariff.nameKg
-                            AppLanguage.EN -> tariff.nameEn
-                        }
-                        Surface(
-                            onClick = { viewModel.selectTariff(tariff.id) },
-                            shape = RoundedCornerShape(16.dp),
-                            color = if (selected) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceVariant,
-                            shadowElevation = if (selected) 4.dp else 0.dp,
-                            modifier = Modifier
-                                .width(112.dp)
-                                .border(
-                                    width = if (selected) 2.dp else 0.dp,
-                                    color = if (selected) MaterialTheme.colorScheme.primary else Color.Transparent,
-                                    shape = RoundedCornerShape(16.dp)
-                                )
-                                .testTag("tariff_${tariff.id}")
-                        ) {
-                            Column(
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
-                                verticalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                Icon(
-                                    imageVector = when (tariff.id) {
-                                        "minivan", "microbus" -> Icons.Default.AirportShuttle
-                                        "child" -> Icons.Default.ChildCare
-                                        "lady" -> Icons.Default.Woman
-                                        "green_ev" -> Icons.Default.ElectricCar
-                                        "courier" -> Icons.Default.Inventory2
-                                        "sober_driver" -> Icons.Default.Key
-                                        "cargo_15", "cargo_35" -> Icons.Default.LocalShipping
-                                        "cargo_5", "cargo_10" -> Icons.Default.FireTruck
-                                        "tow" -> Icons.Default.CarRepair
-                                        "business", "premium" -> Icons.Default.Star
-                                        "airport" -> Icons.Default.Flight
-                                        "hourly" -> Icons.Default.Schedule
-                                        "inva" -> Icons.Default.Accessible
-                                        "wedding" -> Icons.Default.Favorite
-                                        "cargo_loaders" -> Icons.Default.Groups
-                                        else -> Icons.Default.DirectionsCar
-                                    },
-                                    contentDescription = displayName,
-                                    tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(30.dp)
-                                )
-                                Text(displayName, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, maxLines = 1)
-                                Text(
-                                    text = state.displayCurrency.formatShort(estPrice),
-                                    fontWeight = FontWeight.ExtraBold,
-                                    style = MaterialTheme.typography.titleMedium
-                                )
-                                Text(
-                                    text = tariff.shownSubtitle,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                        }
-                    }
-                }
+                TariffStrip(state, viewModel::selectTariff)
 
                 // Carpool / Share Mode ("Попутчик • Вместе -30%")
                 if (FeatureFlags.DEMO_EXTRAS) {
@@ -915,21 +861,23 @@ private fun PassengerControlSheet(
             color = MaterialTheme.colorScheme.primary,
             fontWeight = FontWeight.Bold
         )
-        PaymentMethodRow(selected = state.ridePayment, onSelect = viewModel::setRidePayment)
-        if (OrderOptions.ALL.any { it.first !in state.appConfig.hiddenOptions }) {
-            val chosen = listOf(
-                scheduled != null,
-                state.passengerComment.isNotBlank(),
-                state.pickupSpeed != PickupSpeed.STANDARD,
-                state.preferences.quietRide || !state.preferences.climateAc || state.preferences.luggageHelp || state.preferences.petFriendly,
-                state.bookingForOther,
-                state.waypoints.isNotEmpty()
-            ).count { it }
-            OutlinedButton(onClick = { showOptions = true }, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth().testTag("order_options_button")) {
-                Icon(Icons.Default.Tune, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(8.dp))
-                Text(com.example.i18n.t("Параметры поездки", "Сапардын параметрлери") + if (chosen > 0) " ($chosen)" else "")
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (OrderOptions.ALL.any { it.first !in state.appConfig.hiddenOptions }) {
+                val chosen = listOf(
+                    scheduled != null,
+                    state.passengerComment.isNotBlank(),
+                    state.pickupSpeed != PickupSpeed.STANDARD,
+                    state.preferences.quietRide || !state.preferences.climateAc || state.preferences.luggageHelp || state.preferences.petFriendly,
+                    state.bookingForOther,
+                    state.waypoints.isNotEmpty()
+                ).count { it }
+                OutlinedButton(onClick = { showOptions = true }, shape = RoundedCornerShape(14.dp), modifier = Modifier.weight(1f).height(48.dp).testTag("order_options_button")) {
+                    Icon(Icons.Default.Tune, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(t("Пожелания", "Каалоолор") + if (chosen > 0) " ($chosen)" else "", maxLines = 1)
+                }
             }
+            PaymentMethodRow(selected = state.ridePayment, onSelect = viewModel::setRidePayment, modifier = Modifier.weight(1f).height(48.dp))
         }
         // Bottom CTA Row: Bidding ("Предложить цену") + Primary Uber Black Order CTA
         Row(
@@ -964,12 +912,12 @@ private fun PassengerControlSheet(
                 ),
                 modifier = Modifier
                     .weight(1f)
-                    .height(54.dp)
+                    .height(56.dp)
                     .testTag("primary_order_ride_button")
             ) {
                 Text(
                     text = if (state.serviceType == ServiceType.TAXI && state.dropoffAddress.isBlank()) com.example.i18n.t("Укажите, куда едем", "Кайда барасыз?")
-                    else (if (state.serviceType == ServiceType.INTERCITY && state.intercityDepartureMillis != null) t("Предзаказать", "Алдын ала буйрутма") else strings.orderRide) +
+                    else (if (state.serviceType == ServiceType.INTERCITY && state.intercityDepartureMillis != null) t("Предзаказать", "Алдын ала буйрутма") else orderLabel(strings, state)) +
                         " • ${state.displayCurrency.formatSom(pb.finalTotalSom)}",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.ExtraBold,
@@ -1359,7 +1307,6 @@ private fun PickupPointDialog(
 }
 
 
-/** "Оплата: Наличные или QR — Изменить" above the order button. */
 /** Short note to the driver: luggage, child seat, where to drive in from. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -1389,7 +1336,7 @@ private fun DriverCommentRow(comment: String, onChange: (String) -> Unit) {
                         modifier = Modifier.fillMaxWidth().testTag("driver_comment_field")
                     )
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf(t("Буду с багажом", "Жүгүм бар"), t("Нужно детское кресло", "Балдар отургучу керек"), t("Позвоните, когда подъедете", "Келгенде чалыңыз")).forEach { hint ->
+                        listOf(t("Буду с багажом", "Жүгүм бар"), t("Нужно детское кресло", "Балдар отургучу керек"), t("Позвоните, когда подъедете", "Келгенде чалыңыз"), t("Заезд через шлагбаум", "Кирүү шлагбаум аркылуу")).forEach { hint ->
                             AssistChip(onClick = { draft = listOf(draft.trim(), hint).filter { it.isNotBlank() }.joinToString(", ").take(80) }, label = { Text(hint) })
                         }
                     }
@@ -1402,29 +1349,13 @@ private fun DriverCommentRow(comment: String, onChange: (String) -> Unit) {
 }
 
 @Composable
-private fun PaymentMethodRow(selected: String, onSelect: (String) -> Unit) {
+private fun PaymentMethodRow(selected: String, onSelect: (String) -> Unit, modifier: Modifier = Modifier) {
     var open by remember { mutableStateOf(false) }
     val isCard = selected == "CARD"
-    Surface(
-        onClick = { open = true },
-        shape = RoundedCornerShape(14.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant,
-        modifier = Modifier.fillMaxWidth().testTag("payment_row")
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Icon(if (isCard) Icons.Default.CreditCard else Icons.Default.Payments, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-            Text(
-                t("Оплата: ", "Төлөм:") + if (isCard) t("банковская карта", "банк картасы") else t("наличные или QR", "накталай же QR"),
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.Medium,
-                modifier = Modifier.weight(1f)
-            )
-            Text(com.example.i18n.t("Изменить", "Өзгөртүү"), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
-        }
+    OutlinedButton(onClick = { open = true }, shape = RoundedCornerShape(14.dp), modifier = modifier.testTag("payment_row")) {
+        Icon(if (isCard) Icons.Default.CreditCard else Icons.Default.Payments, contentDescription = null, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(8.dp))
+        Text(if (isCard) t("Карта", "Карта") else t("Наличные", "Накталай"), maxLines = 1)
     }
     if (open) {
         AlertDialog(
@@ -1487,6 +1418,17 @@ private fun PaymentOption(
 }
 
 
+/** "Заказать эконом": the button names the chosen taxi tariff. */
+private fun orderLabel(strings: KgStrings, state: KgTaxiUiState): String {
+    val tariff = KgGeoCatalog.taxiTariffs.firstOrNull { it.id == state.selectedTariffId }
+    if (state.serviceType != ServiceType.TAXI || tariff == null) return strings.orderRide
+    return when (state.language) {
+        AppLanguage.RU -> "Заказать ${tariff.nameRu.lowercase()}"
+        AppLanguage.KG -> "${tariff.nameKg} чакыруу"
+        AppLanguage.EN -> "Order ${tariff.nameEn}"
+    }
+}
+
 /** "Когда ехать": now or a chosen date and time (up to 30 days ahead). */
 @Composable
 private fun ScheduleRow(scheduled: Long?, onSet: (Long?) -> Unit) {
@@ -1548,7 +1490,7 @@ private fun TripOptionsSheet(
             modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp).testTag("order_options_sheet"),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Text(com.example.i18n.t("Параметры поездки", "Сапардын параметрлери"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            Text(t("Пожелания", "Каалоолор"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             if (taxi && on(OrderOptions.SCHEDULE)) ScheduleRow(scheduled = state.taxiScheduledMillis, onSet = viewModel::setTaxiSchedule)
             if (on(OrderOptions.COMMENT)) DriverCommentRow(comment = state.passengerComment, onChange = viewModel::setPassengerComment)
             if (taxi && on(OrderOptions.SPEED)) {

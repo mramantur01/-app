@@ -39,7 +39,7 @@ fun ActiveTripCard(
     strings: KgStrings,
     ride: ActiveRideState,
     displayCurrency: DisplayCurrency,
-    chatMessageCount: Int,
+    unreadMessages: Int,
     onOpenDriverChat: () -> Unit,
     onTriggerSos: () -> Unit,
     onTriggerRideCheck: () -> Unit,
@@ -475,7 +475,11 @@ fun ActiveTripCard(
             ) {
                 Icon(Icons.Default.Chat, contentDescription = null, modifier = Modifier.size(18.dp), tint = UberBlue)
                 Spacer(Modifier.width(8.dp))
-                Text((if (ride.serviceType == ServiceType.FOOD) t("Чат с курьером", "Курьер менен чат") else t("Чат с водителем", "Айдоочу менен чат")) + if (chatMessageCount > 0) " • $chatMessageCount" else "", fontWeight = FontWeight.Bold, maxLines = 1)
+                Text((if (ride.serviceType == ServiceType.FOOD) t("Чат с курьером", "Курьер менен чат") else t("Чат с водителем", "Айдоочу менен чат")), fontWeight = FontWeight.Bold, maxLines = 1)
+                if (unreadMessages > 0) {
+                    Spacer(Modifier.width(6.dp))
+                    Badge(containerColor = Color(0xFFD32F2F), contentColor = Color.White, modifier = Modifier.testTag("passenger_chat_badge")) { Text("$unreadMessages") }
+                }
             }
 
             // Turn-by-Turn External Navigation Strip (Google Maps, 2GIS, Yandex)
