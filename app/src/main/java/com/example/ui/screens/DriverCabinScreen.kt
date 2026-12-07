@@ -42,10 +42,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import java.util.Locale
 
 private enum class DriverCabinTab(private val ru: String, private val kg: String) {
-    LINE(t("Заказы", "Буйрутма"), "Буйрутма"),
-    EARNINGS(t("Деньги", "Акча"), "Акча"),
-    VEHICLE(t("Авто", "Унаа"), "Унаа"),
-    PRO(t("Профиль", "Профиль"), t("Профиль", "Профиль"));
+    LINE("Заказы", "Буйрутма"),
+    EARNINGS("Деньги", "Акча"),
+    VEHICLE("Авто", "Унаа"),
+    PRO("Профиль", "Профиль");
 
     val label: String get() = t(ru, kg)
 }
@@ -978,7 +978,7 @@ private fun DriverDocDatesCard(osagoUntil: Long?, inspectionUntil: Long?, onSet:
 private val WEEK_DAYS_KG = mapOf("Пн" to "Дш", "Вт" to "Шш", "Ср" to "Шр", "Чт" to "Бш", "Пт" to "Жм", "Сб" to "Иш", "Вс" to "Жк")
 
 private enum class EarningsPeriod(private val ru: String, private val kg: String) {
-    DAY(t("День", "Күн"), "Күн"), WEEK(t("Неделя", "Апта"), "Апта"), MONTH(t("Месяц", "Ай"), "Ай"), DATE(t("Дата", "Күнү"), t("Дата", "Күнү"));
+    DAY("День", "Күн"), WEEK("Неделя", "Апта"), MONTH("Месяц", "Ай"), DATE("Дата", "Күнү");
 
     val label: String get() = t(ru, kg)
 }

@@ -55,7 +55,7 @@ private enum class RegStep { CHOICE, PASSENGER, COURIER_DOCS, DRIVER_DOCS, DRIVE
 
 /** A courier delivers food and groceries: only a passport is needed, no licence and no car. */
 const val MIN_COURIER_AGE = 18
-private val COURIER_TRANSPORT = listOf("Пешком", "Велосипед", "Самокат", "Мотоцикл", t("Авто", "Унаа"))
+private val COURIER_TRANSPORT = listOf("Пешком", "Велосипед", "Самокат", "Мотоцикл", "Авто")
 
 private fun choiceLabel(value: String) = when (value) {
     "Пешком" -> t(value, "Жөө")
