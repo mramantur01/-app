@@ -527,6 +527,7 @@ class KgTaxiViewModel(
     init {
         _uiState.update { it.copy(passengerPeople = com.example.util.PassengerPeople.load(appContext)) }
         SoundAndNotificationManager.ensureChannels(appContext)
+        DriverWorkPrefs.closeStaleShift(appContext)
         seedAndObserveLocalDatabase()
         observePreferences()
         loadDriverDocs()
@@ -795,6 +796,8 @@ class KgTaxiViewModel(
     }
 
     fun onUserSignedOut() {
+        // Signing out ends the shift: otherwise "Вы на линии" would stay with no orders behind it.
+        if (_uiState.value.driverOnline) toggleDriverOnline()
         stopOwnerFeeds()
         configJob?.cancel(); configJob = null
         applicationWatchJob?.cancel(); applicationWatchJob = null
@@ -1050,6 +1053,7 @@ class KgTaxiViewModel(
     private var driverPaidSom = 0
     private var driverPaidJob: Job? = null
     private var driverOnlineTickJob: Job? = null
+    private var driverFix: GeoPoint? = null
 
     private var driverIntercityCache: List<com.example.data.firebase.IntercityTrip> = emptyList()
     private var driverIntercityJob: Job? = null
@@ -1163,12 +1167,14 @@ class KgTaxiViewModel(
                 if (!active) {
                     if (published && repo.remove().isSuccess) published = false
                     lastPoint = null
+                    driverFix = null
                     continue
                 }
                 val gps = withTimeoutOrNull(7_000) {
                     runCatching { LocationAndVoiceHelper.fetchCurrentLocation(appContext, s.selectedCity) }.getOrNull()
                 } ?: continue
                 if (!gps.fromRealGps) continue
+                driverFix = gps.point
                 val busy = s.driverAcceptedOrder != null
                 val now = System.currentTimeMillis()
                 val moved = lastPoint?.let { com.example.util.TurnByTurnNavigator.meters(it, gps.point) > 60.0 } ?: true
@@ -3507,6 +3513,7 @@ class KgTaxiViewModel(
         driverOnlineTickJob?.cancel()
         driverOnlineTickJob = viewModelScope.launch {
             while (_uiState.value.driverOnline) {
+                DriverWorkPrefs.beat(appContext)
                 val min = DriverWorkPrefs.onlineMinutes24h(appContext)
                 _uiState.update { it.copy(driverOnlineMinutes24h = min) }
                 if (min >= DriverWorkPrefs.MAX_ONLINE_MIN && _uiState.value.driverAcceptedOrder == null) {
@@ -3563,7 +3570,7 @@ class KgTaxiViewModel(
                 val myTariffs = _uiState.value.driverEnabledTariffs
                 val open = all.filterNot { it.isFuturePreorder }
                     .filter { r -> r.serviceType == "INTERCITY" || r.tariffId == null || r.tariffId in myTariffs }
-                val myPoint = _uiState.value.pickupPoint
+                val myPoint = driverFix ?: _uiState.value.pickupPoint
                 val st = _uiState.value
                 val home = st.driverHomePoint
                 val orders = open.map { it.toDriverOrder(myPoint) }
@@ -3594,11 +3601,14 @@ class KgTaxiViewModel(
                     if (_uiState.value.driverVoiceAnnounce && first != null) {
                         VoiceAnnouncer.speak(appContext, "Новый заказ. Подача ${first.pickupEtaMin} минут. ${first.grossFareSom} сом.")
                     }
-                    SoundAndNotificationManager.postNotification(
+                    SoundAndNotificationManager.postNewOrder(
                         appContext,
-                        "Новый заказ • ${orders.firstOrNull()?.grossFareSom ?: 0} сом",
-                        orders.firstOrNull()?.let { "${it.pickupAddress} → ${it.dropoffAddress}" } ?: ""
+                        "Новый заказ • ${first?.grossFareSom ?: 0} сом",
+                        first?.let { "${it.pickupAddress} → ${it.dropoffAddress}" } ?: ""
                     )
+                }
+                if (orders.isEmpty() || _uiState.value.driverAcceptedOrder != null) {
+                    SoundAndNotificationManager.clearNewOrder(appContext)
                 }
             }
         }
@@ -3607,6 +3617,7 @@ class KgTaxiViewModel(
     private fun stopDriverOrderFeed() {
         driverOpenRidesJob?.cancel()
         driverOpenRidesJob = null
+        SoundAndNotificationManager.clearNewOrder(appContext)
     }
 
     private fun SharedRide.toDriverOrder(driverPoint: GeoPoint): DriverIncomingOrder {
@@ -3745,6 +3756,7 @@ class KgTaxiViewModel(
     }
 
     private fun applyAcceptedDriverOrder(order: DriverIncomingOrder) {
+        SoundAndNotificationManager.clearNewOrder(appContext)
         driverWaitingTimerJob?.cancel()
         SoundAndNotificationManager.playCue(SoundCue.DRIVER_ASSIGNED, _uiState.value.soundEnabled)
         val effectiveOrder = if (_uiState.value.driverShiftPass != DriverShiftPass.NONE) {

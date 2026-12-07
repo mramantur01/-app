@@ -56,6 +56,14 @@ class MainActivity : ComponentActivity() {
             KgTaxiAppRoot()
         }
     }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        // Closed for good: start fresh next time, unless a driver's shift is still running.
+        if (isFinishing && !com.example.util.DriverOnlineService.shiftActive) {
+            com.example.util.AppViewModelOwner.viewModelStore.clear()
+        }
+    }
 }
 
 @Composable
@@ -65,6 +73,7 @@ fun KgTaxiAppRoot() {
     val credentialManager = remember { CredentialManager.create(context) }
 
     val viewModel: KgTaxiViewModel = viewModel(
+        viewModelStoreOwner = com.example.util.AppViewModelOwner,
         factory = remember(context) { KgTaxiViewModelFactory(context) }
     )
     val state by viewModel.uiState.collectAsStateWithLifecycle()

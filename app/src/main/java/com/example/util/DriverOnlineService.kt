@@ -20,6 +20,7 @@ import com.example.R
  * Keeps the app alive while the driver is on the line: an ongoing notification "Вы на линии"
  * and a partial wake lock, so new orders arrive (with sound and vibration) even with the screen off.
  * Started when the driver presses GO, stopped on "Уйти с линии".
+ * The orders themselves are listened to by the ViewModel kept in [AppViewModelOwner].
  */
 class DriverOnlineService : Service() {
     private var wakeLock: PowerManager.WakeLock? = null
@@ -46,7 +47,7 @@ class DriverOnlineService : Service() {
                 acquire(12 * 60 * 60 * 1000L) // at most 12 hours of a shift
             }
         }
-        return START_STICKY
+        return START_NOT_STICKY
     }
 
     override fun onDestroy() {
@@ -59,13 +60,20 @@ class DriverOnlineService : Service() {
         private const val CHANNEL_ID = "kg_taxi_driver_line"
         private const val NOTIFICATION_ID = 4242
 
+        /** True from GO until "Уйти с линии". */
+        @Volatile
+        var shiftActive = false
+            private set
+
         fun start(context: Context) {
+            shiftActive = true
             runCatching {
                 ContextCompat.startForegroundService(context, Intent(context, DriverOnlineService::class.java))
             }
         }
 
         fun stop(context: Context) {
+            shiftActive = false
             runCatching { context.stopService(Intent(context, DriverOnlineService::class.java)) }
         }
 

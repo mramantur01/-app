@@ -2,6 +2,7 @@ package com.example.ui.components
 
 import android.content.Intent
 import android.net.Uri
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.Canvas
@@ -116,12 +117,15 @@ fun DriverLineMapCockpit(
 
     // Live 15-second Uber / Yandex Pro offer countdown timer (paused during Coffee Break)
     var offerSecondsLeft by remember(currentOffer?.id, state.driverOnline, state.driverCoffeeBreakActive) { mutableIntStateOf(15) }
+    val offerLifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(currentOffer?.id, state.driverOnline, state.driverAcceptedOrder?.id, state.driverAutoAccept, state.driverCoffeeBreakActive) {
+        // The countdown runs only while the driver can see the offer: with the screen off it must not skip it.
+        offerLifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
         if (state.driverOnline && !state.driverCoffeeBreakActive && state.driverAcceptedOrder == null && currentOffer != null) {
             if (state.driverAutoAccept) {
                 delay(1800)
                 onAcceptOrder(currentOffer)
-                return@LaunchedEffect
+                return@repeatOnLifecycle
             }
             offerSecondsLeft = 15
             while (offerSecondsLeft > 0) {
@@ -129,6 +133,7 @@ fun DriverLineMapCockpit(
                 offerSecondsLeft -= 1
             }
             onSkipOrder(currentOffer)
+        }
         }
     }
 

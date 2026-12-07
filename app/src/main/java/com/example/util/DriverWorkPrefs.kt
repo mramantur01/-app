@@ -83,7 +83,19 @@ object DriverWorkPrefs {
     // --- time on the line ---
 
     fun startOnline(c: Context, now: Long = System.currentTimeMillis()) {
-        p(c).edit().putLong("online_since", now).apply()
+        p(c).edit().putLong("online_since", now).putLong("online_beat", now).apply()
+    }
+
+    /** Called every minute on the line, so a killed app does not count as time on the line. */
+    fun beat(c: Context, now: Long = System.currentTimeMillis()) {
+        p(c).edit().putLong("online_beat", now).apply()
+    }
+
+    /** On app start: ends a shift left open by a killed process at the last moment it was alive. */
+    fun closeStaleShift(c: Context) {
+        val pr = p(c)
+        val since = pr.getLong("online_since", 0L)
+        if (since > 0L) stopOnline(c, maxOf(since, pr.getLong("online_beat", 0L)))
     }
 
     fun stopOnline(c: Context, now: Long = System.currentTimeMillis()) {

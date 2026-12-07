@@ -3,7 +3,9 @@ package com.example.util
 import android.Manifest
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.app.PendingIntent
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.media.AudioManager
 import android.media.ToneGenerator
@@ -12,6 +14,7 @@ import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import com.example.MainActivity
 import com.example.R
 
 enum class SoundCue {
@@ -25,6 +28,7 @@ object SoundAndNotificationManager {
     private const val CHANNEL_TRIPS = "kg_taxi_trips"
     private const val CHANNEL_ALERTS = "kg_taxi_alerts"
     private var nextNotificationId = 1001
+    private const val NEW_ORDER_ID = 4243
 
     fun ensureChannels(context: Context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -80,11 +84,26 @@ object SoundAndNotificationManager {
         }
     }
 
+    /** One "new order" notification at a time: it is replaced by the next and removed when the order is gone. */
+    fun postNewOrder(context: Context, title: String, body: String) =
+        postNotification(context, title, body, notificationId = NEW_ORDER_ID)
+
+    fun clearNewOrder(context: Context) {
+        NotificationManagerCompat.from(context).cancel(NEW_ORDER_ID)
+    }
+
+    private fun openApp(context: Context): PendingIntent = PendingIntent.getActivity(
+        context, 0,
+        Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+    )
+
     fun postNotification(
         context: Context,
         title: String,
         body: String,
-        isHighPriority: Boolean = true
+        isHighPriority: Boolean = true,
+        notificationId: Int? = null
     ) {
         ensureChannels(context)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -103,8 +122,9 @@ object SoundAndNotificationManager {
                 .setStyle(NotificationCompat.BigTextStyle().bigText(body))
                 .setPriority(if (isHighPriority) NotificationCompat.PRIORITY_HIGH else NotificationCompat.PRIORITY_DEFAULT)
                 .setAutoCancel(true)
+                .setContentIntent(openApp(context))
 
-            NotificationManagerCompat.from(context).notify(nextNotificationId++, builder.build())
+            NotificationManagerCompat.from(context).notify(notificationId ?: nextNotificationId++, builder.build())
         } catch (e: SecurityException) {
             Log.w("SoundManager", "Notification permission missing: ${e.message}")
         }
