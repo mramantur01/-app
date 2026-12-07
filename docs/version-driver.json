@@ -1,6 +1,1 @@
-{
-  "versionCode": 27,
-  "versionName": "3.6",
-  "url": "https://mramantur-site.vercel.app/kgtaxi-driver.apk",
-  "notes": "Первая версия приложения для водителей."
-}
+{"versionCode":28,"versionName":"3.7","url":"https://mramantur-site.vercel.app/kgtaxi-driver.apk","notes":"Приложение называется «KG Водитель». Памятка для нового водителя, исправлен сброс языка, больше текста на кыргызском."}

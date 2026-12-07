@@ -667,7 +667,8 @@ class KgTaxiViewModel(
                 }
                 .collect { remote ->
                     if (remote != null) {
-                        val local = _uiState.value.profile
+                        // From the database: the screen state may still hold the defaults right after a start.
+                        val local = dao.getProfileOnce() ?: _uiState.value.profile
                         dao.upsertProfile(
                             local.copy(
                                 displayName = remote.displayName.ifBlank { local.displayName },
