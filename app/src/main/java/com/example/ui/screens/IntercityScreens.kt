@@ -338,9 +338,7 @@ fun DriverIntercityScreen(state: KgTaxiUiState, viewModel: KgTaxiViewModel, onDi
                     com.example.ui.components.DriverEmptyState(
                         Icons.Default.Route,
                         t("Опубликуйте поездку", "Сапар жарыялаңыз"),
-                        t("Укажите маршрут, время и цену за место. Пассажиры бронируют места, а вы видите их имена и телефоны.", "Маршрутту, убакытты жана орундун баасын жазыңыз. Жүргүнчүлөр орун брондошот, сиз алардын атын жана телефонун көрөсүз."),
-                        button = t("Новая поездка", "Жаңы сапар"),
-                        onButton = { creating = true }
+                        t("Укажите маршрут, время и цену за место. Пассажиры бронируют места, а вы видите их имена и телефоны.", "Маршрутту, убакытты жана орундун баасын жазыңыз. Жүргүнчүлөр орун брондошот, сиз алардын атын жана телефонун көрөсүз.")
                     )
                 }
                 // Current seat prices, so the driver knows what to ask; routes from the driver's city first.
