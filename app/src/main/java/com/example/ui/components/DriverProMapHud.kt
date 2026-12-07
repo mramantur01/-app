@@ -1655,10 +1655,13 @@ internal fun DriverLineSettingsSheet(
             onDismiss = { pickHome = false }
         )
     }
-    // Only the tariffs the owner approved for this driver (all of them while nothing is set yet).
+    // Only the tariffs the owner approved for this driver. While the owner has not approved any,
+    // show the main classes (plus whatever the driver already has on, so it can be switched off).
     val allowed = state.driverAllowedTariffs
+    val mainTariffs = setOf("econom", "economy", "comfort", "comfort_plus", "minivan")
     val myTariffs = KgGeoCatalog.taxiTariffs.filter {
-        it.id in com.example.FeatureFlags.ENABLED_TARIFF_IDS && (allowed.isEmpty() || it.id in allowed)
+        it.id in com.example.FeatureFlags.ENABLED_TARIFF_IDS &&
+            (if (allowed.isEmpty()) it.id in mainTariffs || it.id in state.driverEnabledTariffs else it.id in allowed)
     }
     val showCourier = com.example.FeatureFlags.isServiceEnabled(ServiceType.COURIER) && "courier" in allowed
     ModalBottomSheet(onDismissRequest = onDismiss) {
@@ -1674,7 +1677,7 @@ internal fun DriverLineSettingsSheet(
 
             DriverCard(
                 title = t("Мои тарифы", "Менин тарифтерим"),
-                subtitle = if (allowed.isEmpty()) t("Отметьте, по каким классам брать заказы", "Кайсы класстар боюнча буйрутма аларыңызды белгилеңиз")
+                subtitle = if (allowed.isEmpty()) t("Основные классы. Другие откроет владелец после проверки машины", "Негизги класстар. Башкаларын ээси унааны текшергенден кийин ачат")
                 else t("Только те, что одобрил владелец", "Ээси жактырган тарифтер гана")
             ) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {

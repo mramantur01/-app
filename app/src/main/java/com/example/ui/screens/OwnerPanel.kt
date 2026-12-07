@@ -250,6 +250,11 @@ private fun PricesEditor(state: KgTaxiUiState, onSave: (com.example.data.firebas
             singleLine = true,
             modifier = Modifier.fillMaxWidth().testTag("owner_pay_phone")
         )
+        if (payPhone.isBlank()) Text(
+            "Номер не указан — водители видят долг, но не знают, куда платить. Впишите номер и нажмите «Сохранить».",
+            style = MaterialTheme.typography.bodySmall,
+            color = Color(0xFFC62828)
+        )
         OutlinedTextField(
             value = payName,
             onValueChange = { payName = it.take(60) },

@@ -130,7 +130,8 @@ fun DriverCabinScreen(
                     strings = strings,
                     state = state,
                     onSelectShiftPass = viewModel::purchaseDriverShiftPass,
-                    onWithdrawEarnings = viewModel::withdrawDriverEarnings
+                    onWithdrawEarnings = viewModel::withdrawDriverEarnings,
+                    onSupport = { viewModel.sendSupportMessage(it, null) }
                 )
 
                 DriverCabinTab.VEHICLE -> DriverVehicleAndDocsTabContent(
@@ -322,7 +323,8 @@ private fun DriverEarningsTabContent(
     strings: KgStrings,
     state: KgTaxiUiState,
     onSelectShiftPass: (DriverShiftPass) -> Unit,
-    onWithdrawEarnings: (bankName: String, targetAccount: String, amountSom: Int) -> Unit
+    onWithdrawEarnings: (bankName: String, targetAccount: String, amountSom: Int) -> Unit,
+    onSupport: (String) -> Unit
 ) {
     Column(
         modifier = Modifier
@@ -333,7 +335,7 @@ private fun DriverEarningsTabContent(
     ) {
         DriverPageTitle(t("Деньги", "Акча"))
         DriverEarningsHero(state)
-        DriverBalanceCard(state = state)
+        DriverBalanceCard(state = state, onSupport = onSupport)
         DriverGoalCard(state = state)
         DriverHistorySection(state = state)
 
@@ -958,10 +960,11 @@ private fun DriverGoalCard(state: KgTaxiUiState) {
 
 /** What the driver owes the service (commission from cash trips); details fold away. */
 @Composable
-private fun DriverBalanceCard(state: KgTaxiUiState) {
+private fun DriverBalanceCard(state: KgTaxiUiState, onSupport: (String) -> Unit) {
     val b = state.driverBalance
     val debt = b.debtSom
     var details by remember { mutableStateOf(false) }
+    var askedPay by remember { mutableStateOf(false) }
     DriverCard(
         modifier = Modifier.testTag("driver_balance_card"),
         border = if (debt > 0) androidx.compose.foundation.BorderStroke(1.dp, UberRed.copy(alpha = 0.6f)) else null
@@ -993,7 +996,26 @@ private fun DriverBalanceCard(state: KgTaxiUiState) {
             color = if (debt > limit) UberRed else MaterialTheme.colorScheme.onSurfaceVariant
         )
         if (debt > 0 && state.appConfig.payPhone.isNotBlank()) PayCommission(state.appConfig.payPhone, state.appConfig.payName, debt, state.profile.displayName)
-        else if (debt > 0) Text(t("Оплатите владельцу сервиса — он отметит оплату в приложении.", "Кызмат ээсине төлөңүз — ал төлөмдү тиркемеде белгилейт."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        else if (debt > 0) {
+            Text(
+                t("Номер для оплаты ещё не указан. Напишите в поддержку — подскажем, куда перевести, и отметим оплату.", "Төлөм номери азырынча көрсөтүлгөн эмес. Колдоо кызматына жазыңыз — кайда которууну айтып, төлөмдү белгилейбиз."),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            OutlinedButton(
+                onClick = {
+                    onSupport(t("Мой долг по комиссии $debt сом. Подскажите номер, куда перевести.", "Комиссия боюнча карызым $debt сом. Кайда которууну айтып бериңизчи."))
+                    askedPay = true
+                },
+                enabled = !askedPay,
+                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier.fillMaxWidth().testTag("driver_ask_pay_number")
+            ) {
+                Icon(if (askedPay) Icons.Default.Check else Icons.Default.Chat, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(if (askedPay) t("Отправлено — ответим в поддержке", "Жөнөтүлдү — колдоодо жооп беребиз") else t("Спросить, куда платить", "Кайда төлөөнү суроо"))
+            }
+        }
         TextButton(onClick = { details = !details }, contentPadding = PaddingValues(0.dp), modifier = Modifier.testTag("driver_balance_details")) {
             Text(if (details) t("Скрыть подробности", "Майда-чүйдөсүн жашыруу") else t("Как посчитано", "Кантип эсептелди"), color = KgTurquoiseDark)
             Icon(if (details) Icons.Default.ExpandLess else Icons.Default.ExpandMore, contentDescription = null, tint = KgTurquoiseDark)
