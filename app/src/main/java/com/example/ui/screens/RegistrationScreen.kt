@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import com.example.i18n.t
 import com.example.util.AppKind
 import android.graphics.BitmapFactory
 import android.net.Uri
@@ -55,6 +56,15 @@ private enum class RegStep { CHOICE, PASSENGER, COURIER_DOCS, DRIVER_DOCS, DRIVE
 /** A courier delivers food and groceries: only a passport is needed, no licence and no car. */
 const val MIN_COURIER_AGE = 18
 private val COURIER_TRANSPORT = listOf("Пешком", "Велосипед", "Самокат", "Мотоцикл", "Авто")
+
+private fun choiceLabel(value: String) = when (value) {
+    "Пешком" -> t(value, "Жөө")
+    "Авто" -> t(value, "Унаа")
+    "Самозанятый" -> t(value, "Өз алдынча")
+    "ИП" -> t(value, "ЖИ")
+    "Через таксопарк" -> t(value, "Таксопарк аркылуу")
+    else -> value
+}
 
 /**
  * Registration after the first Google sign-in: "Кто вы?" → passenger (passport) or
@@ -132,19 +142,19 @@ fun RegistrationScreen(
                 IconButton(onClick = back, enabled = !sending) {
                     Icon(
                         if (step == RegStep.CHOICE || step == RegStep.DRIVER_STATUS) Icons.Default.Close else Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = "Назад",
+                        contentDescription = t("Назад", "Артка"),
                         tint = KgInk
                     )
                 }
                 Text(
                     when (step) {
-                        RegStep.CHOICE -> "Регистрация"
-                        RegStep.PASSENGER -> "Регистрация пассажира"
-                        RegStep.COURIER_DOCS -> "Регистрация курьера"
-                        RegStep.DRIVER_DOCS -> "Водитель • 1 из 3: документы"
-                        RegStep.DRIVER_CAR -> "Водитель • 2 из 3: автомобиль"
-                        RegStep.DRIVER_PHOTOS -> "Водитель • 3 из 3: фотоконтроль"
-                        RegStep.DRIVER_STATUS -> "Заявка водителя"
+                        RegStep.CHOICE -> t("Регистрация", "Катталуу")
+                        RegStep.PASSENGER -> t("Регистрация пассажира", "Жүргүнчүнү каттоо")
+                        RegStep.COURIER_DOCS -> t("Регистрация курьера", "Курьерди каттоо")
+                        RegStep.DRIVER_DOCS -> t("Водитель • 1 из 3: документы", "Айдоочу • 1/3: документтер")
+                        RegStep.DRIVER_CAR -> t("Водитель • 2 из 3: автомобиль", "Айдоочу • 2/3: унаа")
+                        RegStep.DRIVER_PHOTOS -> t("Водитель • 3 из 3: фотоконтроль", "Айдоочу • 3/3: фотоконтроль")
+                        RegStep.DRIVER_STATUS -> t("Заявка водителя", "Айдоочунун арызы")
                     },
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
@@ -179,108 +189,108 @@ fun RegistrationScreen(
 
                     RegStep.PASSENGER -> {
                         Text(
-                            "Для безопасности поездок нужен паспорт. Его видит только администрация KG Taxi.",
+                            t("Для безопасности поездок нужен паспорт. Его видит только администрация KG Taxi.", "Сапарлардын коопсуздугу үчүн паспорт керек. Аны KG Taxi администрациясы гана көрөт."),
                             color = KgInk.copy(alpha = 0.75f)
                         )
-                        RegField(fullName, { fullName = it }, "ФИО", "reg_full_name")
+                        RegField(fullName, { fullName = it }, t("ФИО", "Аты-жөнү"), "reg_full_name")
                         RegField(phone, { phone = it.filter { c -> c.isDigit() || c == '+' } }, "Телефон", "reg_phone", KeyboardType.Phone)
-                        RegField(passport, { passport = it.uppercase().take(20) }, "Номер паспорта (ID-карты)", "reg_passport")
+                        RegField(passport, { passport = it.uppercase().take(20) }, t("Номер паспорта (ID-карты)", "Паспорттун (ID-картанын) номери"), "reg_passport")
                         CameraOnlyNote()
                         RegPhoto.PASSENGER.forEach { k -> PhotoSlot(k, photos[k]) { photos[k] = it } }
                     }
 
                     RegStep.COURIER_DOCS -> {
                         Text(
-                            "Курьер доставляет еду и продукты. Нужен только паспорт — права и машина не нужны. Документы видит только администрация.",
+                            t("Курьер доставляет еду и продукты. Нужен только паспорт — права и машина не нужны. Документы видит только администрация.", "Курьер тамак жана азык-түлүк жеткирет. Паспорт гана керек — күбөлүк менен унаанын кереги жок. Документтерди администрация гана көрөт."),
                             color = KgInk.copy(alpha = 0.75f)
                         )
-                        RegField(fullName, { fullName = it }, "ФИО (как в паспорте)", "reg_full_name")
+                        RegField(fullName, { fullName = it }, t("ФИО (как в паспорте)", "Аты-жөнү (паспорттогудай)"), "reg_full_name")
                         RegField(phone, { phone = it.filter { c -> c.isDigit() || c == '+' } }, "Телефон", "reg_phone", KeyboardType.Phone)
-                        RegField(birthDate, { birthDate = formatRuDateInput(it) }, "Дата рождения (ДД.ММ.ГГГГ)", "reg_birth", KeyboardType.Number)
+                        RegField(birthDate, { birthDate = formatRuDateInput(it) }, t("Дата рождения (ДД.ММ.ГГГГ)", "Туулган күнү (КК.АА.ЖЖЖЖ)"), "reg_birth", KeyboardType.Number)
                         val cAge = ageFromRuDate(birthDate)
                         if (birthDate.length == 10 && (cAge == null || cAge < MIN_COURIER_AGE)) {
-                            Text("Курьером можно стать с $MIN_COURIER_AGE лет", color = Color(0xFFC62828), style = MaterialTheme.typography.bodySmall)
+                            Text(t("Курьером можно стать с $MIN_COURIER_AGE лет", "Курьер болууга $MIN_COURIER_AGE жаштан тартып болот"), color = Color(0xFFC62828), style = MaterialTheme.typography.bodySmall)
                         }
-                        Text("Город работы", fontWeight = FontWeight.SemiBold, color = KgInk)
+                        Text(t("Город работы", "Иштөө шаары"), fontWeight = FontWeight.SemiBold, color = KgInk)
                         ChipRow(KgGeoCatalog.cities.map { it.name }, city) { city = it }
-                        Text("Как доставляете", fontWeight = FontWeight.SemiBold, color = KgInk)
-                        ChipRow(COURIER_TRANSPORT, courierTransport) { courierTransport = it }
-                        RegField(passport, { passport = it.uppercase().take(20) }, "Номер паспорта (ID-карты)", "reg_passport")
+                        Text(t("Как доставляете", "Кантип жеткиресиз"), fontWeight = FontWeight.SemiBold, color = KgInk)
+                        ChipRow(COURIER_TRANSPORT, courierTransport, ::choiceLabel) { courierTransport = it }
+                        RegField(passport, { passport = it.uppercase().take(20) }, t("Номер паспорта (ID-карты)", "Паспорттун (ID-картанын) номери"), "reg_passport")
                         CameraOnlyNote()
                         RegPhoto.PASSENGER.forEach { k -> PhotoSlot(k, photos[k]) { photos[k] = it } }
-                        RegField(payPhone, { payPhone = it.filter { c -> c.isDigit() || c == '+' } }, "Номер для переводов (MBank / O!Деньги), необязательно", "reg_pay_phone", KeyboardType.Phone)
+                        RegField(payPhone, { payPhone = it.filter { c -> c.isDigit() || c == '+' } }, t("Номер для переводов (MBank / O!Деньги), необязательно", "Которуу номери (MBank / O!Деньги), милдеттүү эмес"), "reg_pay_phone", KeyboardType.Phone)
                     }
 
                     RegStep.DRIVER_DOCS -> {
                         Text(
-                            "Нужны паспорт и водительское удостоверение (ВУ). Документы видит только администрация.",
+                            t("Нужны паспорт и водительское удостоверение (ВУ). Документы видит только администрация.", "Паспорт жана айдоочулук күбөлүк керек. Документтерди администрация гана көрөт."),
                             color = KgInk.copy(alpha = 0.75f)
                         )
-                        RegField(fullName, { fullName = it }, "ФИО (как в паспорте)", "reg_full_name")
+                        RegField(fullName, { fullName = it }, t("ФИО (как в паспорте)", "Аты-жөнү (паспорттогудай)"), "reg_full_name")
                         RegField(phone, { phone = it.filter { c -> c.isDigit() || c == '+' } }, "Телефон", "reg_phone", KeyboardType.Phone)
-                        RegField(birthDate, { birthDate = formatRuDateInput(it) }, "Дата рождения (ДД.ММ.ГГГГ)", "reg_birth", KeyboardType.Number)
+                        RegField(birthDate, { birthDate = formatRuDateInput(it) }, t("Дата рождения (ДД.ММ.ГГГГ)", "Туулган күнү (КК.АА.ЖЖЖЖ)"), "reg_birth", KeyboardType.Number)
                         val age = ageFromRuDate(birthDate)
                         if (birthDate.length == 10 && (age == null || age < MIN_DRIVER_AGE)) {
-                            Text("Водителем можно стать с $MIN_DRIVER_AGE лет", color = Color(0xFFC62828), style = MaterialTheme.typography.bodySmall)
+                            Text(t("Водителем можно стать с $MIN_DRIVER_AGE лет", "Айдоочу болууга $MIN_DRIVER_AGE жаштан тартып болот"), color = Color(0xFFC62828), style = MaterialTheme.typography.bodySmall)
                         }
-                        Text("Как вы работаете", fontWeight = FontWeight.SemiBold, color = KgInk)
-                        ChipRow(listOf("Самозанятый", "ИП", "Через таксопарк"), workType) { workType = it }
-                        Text("Город работы", fontWeight = FontWeight.SemiBold, color = KgInk)
+                        Text(t("Как вы работаете", "Кантип иштейсиз"), fontWeight = FontWeight.SemiBold, color = KgInk)
+                        ChipRow(listOf("Самозанятый", "ИП", "Через таксопарк"), workType, ::choiceLabel) { workType = it }
+                        Text(t("Город работы", "Иштөө шаары"), fontWeight = FontWeight.SemiBold, color = KgInk)
                         ChipRow(KgGeoCatalog.cities.map { it.name }, city) { city = it }
                         CameraOnlyNote()
                         PhotoSlot(RegPhoto.DRIVER_FACE, photos[RegPhoto.DRIVER_FACE]) { photos[RegPhoto.DRIVER_FACE] = it }
-                        RegField(passport, { passport = it.uppercase().take(20) }, "Номер паспорта (ID-карты)", "reg_passport")
+                        RegField(passport, { passport = it.uppercase().take(20) }, t("Номер паспорта (ID-карты)", "Паспорттун (ID-картанын) номери"), "reg_passport")
                         PhotoSlot(RegPhoto.PASSPORT, photos[RegPhoto.PASSPORT]) { photos[RegPhoto.PASSPORT] = it }
                         PhotoSlot(RegPhoto.PASSPORT_BACK, photos[RegPhoto.PASSPORT_BACK]) { photos[RegPhoto.PASSPORT_BACK] = it }
                         PhotoSlot(RegPhoto.SELFIE_DOC, photos[RegPhoto.SELFIE_DOC]) { photos[RegPhoto.SELFIE_DOC] = it }
-                        RegField(license, { license = it.uppercase().take(30) }, "Номер водительского удостоверения (ВУ)", "reg_license")
+                        RegField(license, { license = it.uppercase().take(30) }, t("Номер водительского удостоверения (ВУ)", "Айдоочулук күбөлүктүн номери"), "reg_license")
                         PhotoSlot(RegPhoto.LICENSE, photos[RegPhoto.LICENSE]) { photos[RegPhoto.LICENSE] = it }
                         PhotoSlot(RegPhoto.LICENSE_BACK, photos[RegPhoto.LICENSE_BACK]) { photos[RegPhoto.LICENSE_BACK] = it }
                         PhotoSlot(RegPhoto.TECH_PASSPORT, photos[RegPhoto.TECH_PASSPORT]) { photos[RegPhoto.TECH_PASSPORT] = it }
                         PhotoSlot(RegPhoto.INSURANCE, photos[RegPhoto.INSURANCE]) { photos[RegPhoto.INSURANCE] = it }
-                        RegField(insuranceUntil, { insuranceUntil = formatRuDateInput(it) }, "ОСАГО действует до (ДД.ММ.ГГГГ)", "reg_insurance_until", KeyboardType.Number)
+                        RegField(insuranceUntil, { insuranceUntil = formatRuDateInput(it) }, t("ОСАГО действует до (ДД.ММ.ГГГГ)", "ОСАГО мөөнөтү (КК.АА.ЖЖЖЖ)"), "reg_insurance_until", KeyboardType.Number)
                         if (insuranceUntil.length == 10 && (parseRuDate(insuranceUntil) ?: 0L) < System.currentTimeMillis()) {
-                            Text("Срок ОСАГО закончился — продлите полис", color = Color(0xFFC62828), style = MaterialTheme.typography.bodySmall)
+                            Text(t("Срок ОСАГО закончился — продлите полис", "ОСАГО мөөнөтү бүткөн — полисти узартыңыз"), color = Color(0xFFC62828), style = MaterialTheme.typography.bodySmall)
                         }
                         PhotoSlot(RegPhoto.NO_CRIMINAL, photos[RegPhoto.NO_CRIMINAL]) { photos[RegPhoto.NO_CRIMINAL] = it }
-                        RegField(experience, { experience = it.filter { c -> c.isDigit() }.take(2) }, "Стаж вождения, лет", "reg_experience", KeyboardType.Number)
+                        RegField(experience, { experience = it.filter { c -> c.isDigit() }.take(2) }, t("Стаж вождения, лет", "Айдоо стажы, жыл"), "reg_experience", KeyboardType.Number)
                         if (experience.isNotBlank() && (experience.toIntOrNull() ?: 0) < MIN_DRIVER_EXPERIENCE) {
-                            Text("Нужен стаж от $MIN_DRIVER_EXPERIENCE лет", color = Color(0xFFC62828), style = MaterialTheme.typography.bodySmall)
+                            Text(t("Нужен стаж от $MIN_DRIVER_EXPERIENCE лет", "Кеминде $MIN_DRIVER_EXPERIENCE жыл стаж керек"), color = Color(0xFFC62828), style = MaterialTheme.typography.bodySmall)
                         }
-                        RegField(payPhone, { payPhone = it.filter { c -> c.isDigit() || c == '+' } }, "Номер для переводов (MBank / O!Деньги), необязательно", "reg_pay_phone", KeyboardType.Phone)
+                        RegField(payPhone, { payPhone = it.filter { c -> c.isDigit() || c == '+' } }, t("Номер для переводов (MBank / O!Деньги), необязательно", "Которуу номери (MBank / O!Деньги), милдеттүү эмес"), "reg_pay_phone", KeyboardType.Phone)
                     }
 
                     RegStep.DRIVER_CAR -> {
-                        Text("Тип машины", fontWeight = FontWeight.SemiBold, color = KgInk)
+                        Text(t("Тип машины", "Унаанын түрү"), fontWeight = FontWeight.SemiBold, color = KgInk)
                         ChipFlow(com.example.data.model.VehicleType.entries.map { it.label }, vehicleType.label) { label ->
                             val t = com.example.data.model.VehicleType.entries.first { it.label == label }
                             if (t != vehicleType) { vehicleType = t; make = ""; model = "" }
                         }
-                        Text("Марка", fontWeight = FontWeight.SemiBold, color = KgInk)
+                        Text(t("Марка", "Маркасы"), fontWeight = FontWeight.SemiBold, color = KgInk)
                         ChipFlow(CarCatalog.makesFor(vehicleType).map { it.name }, make) { make = it; model = "" }
                         if (make.isNotBlank()) {
-                            Text(if (vehicleType == com.example.data.model.VehicleType.TRUCK) "Модель и грузоподъёмность" else "Модель", fontWeight = FontWeight.SemiBold, color = KgInk)
+                            Text(if (vehicleType == com.example.data.model.VehicleType.TRUCK) t("Модель и грузоподъёмность", "Модели жана жүк көтөрүмдүүлүгү") else t("Модель", "Модели"), fontWeight = FontWeight.SemiBold, color = KgInk)
                             ChipFlow(CarCatalog.modelsOf(make, vehicleType).map { it.name }, model) { model = it }
                         }
-                        Text("Год выпуска", fontWeight = FontWeight.SemiBold, color = KgInk)
+                        Text(t("Год выпуска", "Чыгарылган жылы"), fontWeight = FontWeight.SemiBold, color = KgInk)
                         ChipRow(CarCatalog.years.map { it.toString() }, year?.toString().orEmpty()) { year = it.toInt() }
-                        Text("Цвет", fontWeight = FontWeight.SemiBold, color = KgInk)
+                        Text(t("Цвет", "Түсү"), fontWeight = FontWeight.SemiBold, color = KgInk)
                         ChipFlow(CarCatalog.colors, color) { color = it }
-                        RegField(plate, { plate = it.uppercase().take(12) }, "Госномер (например 01KG123ABC)", "reg_plate")
+                        RegField(plate, { plate = it.uppercase().take(12) }, t("Госномер (например 01KG123ABC)", "Мамлекеттик номер (мисалы 01KG123ABC)"), "reg_plate")
                         // Options that add tariffs.
                         if (vehicleType == com.example.data.model.VehicleType.CAR || vehicleType == com.example.data.model.VehicleType.BUS) {
-                            Text("Дополнительно", fontWeight = FontWeight.SemiBold, color = KgInk)
-                            OptionCheck("Есть детское кресло — тариф «Детский»", childSeat) { childSeat = it }
-                            OptionCheck("Я женщина-водитель — тариф «Леди-такси»", ladyDriver) { ladyDriver = it }
-                            OptionCheck("Беру курьерские заказы — тариф «Курьер»", courier) { courier = it }
-                            OptionCheck("Есть рампа или подъёмник для коляски — «Инва-такси»", wheelchair) { wheelchair = it }
+                            Text(t("Дополнительно", "Кошумча"), fontWeight = FontWeight.SemiBold, color = KgInk)
+                            OptionCheck(t("Есть детское кресло — тариф «Детский»", "Балдар отургучу бар — «Балдар» тарифи"), childSeat) { childSeat = it }
+                            OptionCheck(t("Я женщина-водитель — тариф «Леди-такси»", "Мен аял айдоочумун — «Леди-такси» тарифи"), ladyDriver) { ladyDriver = it }
+                            OptionCheck(t("Беру курьерские заказы — тариф «Курьер»", "Курьердик буйрутма алам — «Курьер» тарифи"), courier) { courier = it }
+                            OptionCheck(t("Есть рампа или подъёмник для коляски — «Инва-такси»", "Коляска үчүн пандус же көтөргүч бар — «Инва-такси»"), wheelchair) { wheelchair = it }
                             if (vehicleType == com.example.data.model.VehicleType.CAR) {
-                                OptionCheck("Стаж от 3 лет, готов быть трезвым водителем", soberDriver) { soberDriver = it }
+                                OptionCheck(t("Стаж от 3 лет, готов быть трезвым водителем", "Стажым 3 жылдан ашык, соо айдоочу болууга даярмын"), soberDriver) { soberDriver = it }
                             }
                         }
                         if (vehicleType == com.example.data.model.VehicleType.TRUCK) {
-                            Text("Дополнительно", fontWeight = FontWeight.SemiBold, color = KgInk)
-                            OptionCheck("Работаю с грузчиками — тариф «Грузчики»", loaders) { loaders = it }
+                            Text(t("Дополнительно", "Кошумча"), fontWeight = FontWeight.SemiBold, color = KgInk)
+                            OptionCheck(t("Работаю с грузчиками — тариф «Грузчики»", "Жүк ташуучулар менен иштейм — «Жүк ташуучулар» тарифи"), loaders) { loaders = it }
                         }
                         val y = year
                         if (make.isNotBlank() && model.isNotBlank() && y != null) {
@@ -291,7 +301,7 @@ fun RegistrationScreen(
 
                     RegStep.DRIVER_PHOTOS -> {
                         Text(
-                            "Сфотографируйте автомобиль со всех сторон при хорошем свете. Номер должен быть виден спереди и сзади.",
+                            t("Сфотографируйте автомобиль со всех сторон при хорошем свете. Номер должен быть виден спереди и сзади.", "Унааны жакшы жарыкта бардык тарабынан тартыңыз. Номер алдынан жана артынан көрүнүшү керек."),
                             color = KgInk.copy(alpha = 0.75f)
                         )
                         RegPhoto.CAR.forEach { kind ->
@@ -328,12 +338,12 @@ fun RegistrationScreen(
                         if (!canContinue && !sending) {
                             Text(
                                 when (step) {
-                                    RegStep.DRIVER_PHOTOS -> "Нужны все 5 фото"
-                                    RegStep.PASSENGER -> "Заполните поля и снимите паспорт с двух сторон и селфи с паспортом"
-                                    RegStep.COURIER_DOCS -> "Нужно: возраст от $MIN_COURIER_AGE лет, паспорт с двух сторон и селфи с паспортом"
-                                    RegStep.DRIVER_DOCS -> "Нужно: возраст от $MIN_DRIVER_AGE лет, стаж от $MIN_DRIVER_EXPERIENCE лет, действующее ОСАГО и фото всех документов"
-                                    RegStep.DRIVER_CAR -> "Выберите марку, модель, год, цвет и введите номер"
-                                    else -> "Заполните все поля и добавьте фото документов"
+                                    RegStep.DRIVER_PHOTOS -> t("Нужны все 5 фото", "5 сүрөттүн баары керек")
+                                    RegStep.PASSENGER -> t("Заполните поля и снимите паспорт с двух сторон и селфи с паспортом", "Талааларды толтуруп, паспортту эки тарабынан жана паспорт кармаган селфини тартыңыз")
+                                    RegStep.COURIER_DOCS -> t("Нужно: возраст от $MIN_COURIER_AGE лет, паспорт с двух сторон и селфи с паспортом", "Керек: $MIN_COURIER_AGE жаштан өйдө, паспорттун эки тарабы жана паспорт менен селфи")
+                                    RegStep.DRIVER_DOCS -> t("Нужно: возраст от $MIN_DRIVER_AGE лет, стаж от $MIN_DRIVER_EXPERIENCE лет, действующее ОСАГО и фото всех документов", "Керек: $MIN_DRIVER_AGE жаштан өйдө, $MIN_DRIVER_EXPERIENCE жылдан ашык стаж, жарактуу ОСАГО жана бардык документтердин сүрөтү")
+                                    RegStep.DRIVER_CAR -> t("Выберите марку, модель, год, цвет и введите номер", "Марканы, моделди, жылды, түстү тандап, номерди жазыңыз")
+                                    else -> t("Заполните все поля и добавьте фото документов", "Бардык талааларды толтуруп, документтердин сүрөтүн кошуңуз")
                                 },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = KgInk.copy(alpha = 0.6f),
@@ -351,7 +361,7 @@ fun RegistrationScreen(
                                             phone = phone,
                                             city = city,
                                             passportNumber = passport,
-                                            licenseNumber = "НЕ ТРЕБУЕТСЯ",
+                                            licenseNumber = t("НЕ ТРЕБУЕТСЯ", "ТАЛАП КЫЛЫНБАЙТ"),
                                             experienceYears = 0,
                                             payPhone = payPhone,
                                             carMake = "Курьер",
@@ -399,14 +409,14 @@ fun RegistrationScreen(
                             if (sending) {
                                 CircularProgressIndicator(color = Color.White, strokeWidth = 2.dp, modifier = Modifier.size(22.dp))
                                 Spacer(Modifier.width(10.dp))
-                                Text("Отправляем…")
+                                Text(t("Отправляем…", "Жөнөтүлүүдө…"))
                             } else {
                                 Text(
                                     when (step) {
-                                        RegStep.PASSENGER -> "Завершить регистрацию"
-                                        RegStep.COURIER_DOCS -> "Отправить на проверку"
-                                        RegStep.DRIVER_PHOTOS -> "Отправить на проверку"
-                                        else -> "Далее"
+                                        RegStep.PASSENGER -> t("Завершить регистрацию", "Каттоону аяктоо")
+                                        RegStep.COURIER_DOCS -> t("Отправить на проверку", "Текшерүүгө жөнөтүү")
+                                        RegStep.DRIVER_PHOTOS -> t("Отправить на проверку", "Текшерүүгө жөнөтүү")
+                                        else -> t("Далее", "Кийинки")
                                     },
                                     fontWeight = FontWeight.Bold
                                 )
@@ -431,7 +441,7 @@ private fun ChoiceStep(onPassenger: () -> Unit, onDriver: () -> Unit, onCourier:
         modifier = Modifier.fillMaxWidth()
     )
     Text(
-        "Выберите, как будете пользоваться KG Taxi",
+        t("Выберите, как будете пользоваться KG Taxi", "KG Taxi тиркемесин кантип колдоносуз, тандаңыз"),
         color = KgInk.copy(alpha = 0.7f),
         textAlign = TextAlign.Center,
         modifier = Modifier.fillMaxWidth()
@@ -440,7 +450,7 @@ private fun ChoiceStep(onPassenger: () -> Unit, onDriver: () -> Unit, onCourier:
     if (showPassenger) RoleCard(
         icon = Icons.Default.Person,
         title = com.example.i18n.t("Пассажир", "Жүргүнчү"),
-        subtitle = "Заказываю такси и межгород.\nНужен только паспорт.",
+        subtitle = t("Заказываю такси и межгород.\nНужен только паспорт.", "Такси жана шаар аралык буйрутма берем.\nПаспорт гана керек."),
         filled = true,
         tag = "reg_choice_passenger",
         onClick = onPassenger
@@ -448,7 +458,7 @@ private fun ChoiceStep(onPassenger: () -> Unit, onDriver: () -> Unit, onCourier:
     RoleCard(
         icon = Icons.Default.DirectionsCar,
         title = com.example.i18n.t("Водитель", "Айдоочу"),
-        subtitle = "Зарабатываю на своём авто.\nНужны паспорт, ВУ и фото машины.",
+        subtitle = t("Зарабатываю на своём авто.\nНужны паспорт, ВУ и фото машины.", "Өз унаам менен акча табам.\nПаспорт, күбөлүк жана унаанын сүрөтү керек."),
         filled = false,
         tag = "reg_choice_driver",
         onClick = onDriver
@@ -456,7 +466,7 @@ private fun ChoiceStep(onPassenger: () -> Unit, onDriver: () -> Unit, onCourier:
     RoleCard(
         icon = Icons.Default.DeliveryDining,
         title = com.example.i18n.t("Курьер", "Курьер"),
-        subtitle = "Доставляю еду и продукты.\nНужен только паспорт.",
+        subtitle = t("Доставляю еду и продукты.\nНужен только паспорт.", "Тамак жана азык-түлүк жеткирем.\nПаспорт гана керек."),
         filled = false,
         tag = "reg_choice_courier",
         onClick = onCourier
@@ -534,7 +544,7 @@ private fun RegField(
 }
 
 @Composable
-private fun ChipRow(items: List<String>, selected: String, onSelect: (String) -> Unit) {
+private fun ChipRow(items: List<String>, selected: String, label: (String) -> String = { it }, onSelect: (String) -> Unit) {
     Row(
         modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -543,7 +553,7 @@ private fun ChipRow(items: List<String>, selected: String, onSelect: (String) ->
             FilterChip(
                 selected = item == selected,
                 onClick = { onSelect(item) },
-                label = { Text(item) },
+                label = { Text(label(item)) },
                 colors = FilterChipDefaults.filterChipColors(
                     selectedContainerColor = KgTurquoise,
                     selectedLabelColor = Color.White,
@@ -586,10 +596,10 @@ private fun TariffResultCard(tariffs: List<String>) {
     ) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             if (tariffs.isEmpty()) {
-                Text("Авто не подходит", fontWeight = FontWeight.Bold, color = Color(0xFFC62828))
-                Text("Принимаем легковые от ${CarCatalog.MIN_YEAR} года, грузовые и эвакуаторы от ${CarCatalog.MIN_YEAR_TRUCK} года.", color = KgInk)
+                Text(t("Авто не подходит", "Унаа туура келбейт"), fontWeight = FontWeight.Bold, color = Color(0xFFC62828))
+                Text(t("Принимаем легковые от ${CarCatalog.MIN_YEAR} года, грузовые и эвакуаторы от ${CarCatalog.MIN_YEAR_TRUCK} года.", "Жеңил унаалар ${CarCatalog.MIN_YEAR}-жылдан, жүк ташуучу жана эвакуаторлор ${CarCatalog.MIN_YEAR_TRUCK}-жылдан кабыл алынат."), color = KgInk)
             } else {
-                Text("Ваше авто подходит для тарифов:", fontWeight = FontWeight.Bold, color = KgInk)
+                Text(t("Ваше авто подходит для тарифов:", "Унааңыз төмөнкү тарифтерге туура келет:"), fontWeight = FontWeight.Bold, color = KgInk)
                 Text(
                     tariffs.joinToString(" • ") { CarCatalog.tariffLabel(it) },
                     style = MaterialTheme.typography.titleLarge,
@@ -597,7 +607,7 @@ private fun TariffResultCard(tariffs: List<String>) {
                     color = KgTurquoise
                 )
                 Text(
-                    "Тарифы выбраны автоматически по типу машины, модели и году: Комфорт — с ${CarCatalog.COMFORT_MIN_YEAR}, Комфорт+ — с ${CarCatalog.COMFORT_PLUS_MIN_YEAR}, Бизнес — с ${CarCatalog.BUSINESS_MIN_YEAR}, Премиум — с ${CarCatalog.PREMIUM_MIN_YEAR} года. Грузовые — по грузоподъёмности.",
+                    t("Тарифы выбраны автоматически по типу машины, модели и году: Комфорт — с ${CarCatalog.COMFORT_MIN_YEAR}, Комфорт+ — с ${CarCatalog.COMFORT_PLUS_MIN_YEAR}, Бизнес — с ${CarCatalog.BUSINESS_MIN_YEAR}, Премиум — с ${CarCatalog.PREMIUM_MIN_YEAR} года. Грузовые — по грузоподъёмности.", "Тарифтер унаанын түрү, модели жана жылы боюнча автоматтык тандалды: Комфорт — ${CarCatalog.COMFORT_MIN_YEAR}-жылдан, Комфорт+ — ${CarCatalog.COMFORT_PLUS_MIN_YEAR}, Бизнес — ${CarCatalog.BUSINESS_MIN_YEAR}, Премиум — ${CarCatalog.PREMIUM_MIN_YEAR}-жылдан. Жүк унаалары — жүк көтөрүмдүүлүгү боюнча."),
                     style = MaterialTheme.typography.bodySmall,
                     color = KgInk.copy(alpha = 0.7f)
                 )
@@ -610,9 +620,9 @@ private fun TariffResultCard(tariffs: List<String>) {
 private fun DriverStatusStep(status: String?, rejectReason: String?, onReapply: () -> Unit) {
     Spacer(Modifier.height(24.dp))
     val (icon, title, text) = when (status) {
-        "approved" -> Triple(Icons.Default.CheckCircle, "Вы водитель KG Taxi", "Откройте вкладку «Водитель» и нажмите GO, чтобы выйти на линию.")
-        "rejected" -> Triple(Icons.Default.Cancel, "Заявка отклонена", rejectReason ?: "Документы не прошли проверку.")
-        else -> Triple(Icons.Default.HourglassTop, "Заявка на проверке", "Администрация проверит документы и фото авто. Мы сообщим, когда откроется экран водителя.")
+        "approved" -> Triple(Icons.Default.CheckCircle, t("Вы водитель KG Taxi", "Сиз KG Taxi айдоочусусуз"), t("Откройте приложение «KG Taxi Водитель» и нажмите GO, чтобы выйти на линию.", "«KG Taxi Айдоочу» тиркемесин ачып, линияга чыгуу үчүн GO басыңыз."))
+        "rejected" -> Triple(Icons.Default.Cancel, t("Заявка отклонена", "Арыз четке кагылды"), rejectReason ?: t("Документы не прошли проверку.", "Документтер текшерүүдөн өткөн жок."))
+        else -> Triple(Icons.Default.HourglassTop, t("Заявка на проверке", "Арыз текшерилүүдө"), t("Администрация проверит документы и фото авто. Мы сообщим, когда откроется экран водителя.", "Администрация документтерди жана унаанын сүрөтүн текшерет. Айдоочу экраны ачылганда кабарлайбыз."))
     }
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         Icon(icon, contentDescription = null, tint = KgTurquoise, modifier = Modifier.size(72.dp))
@@ -625,7 +635,7 @@ private fun DriverStatusStep(status: String?, rejectReason: String?, onReapply: 
             onClick = onReapply,
             colors = ButtonDefaults.buttonColors(containerColor = KgTurquoise),
             modifier = Modifier.fillMaxWidth().height(52.dp)
-        ) { Text("Подать заново") }
+        ) { Text(t("Подать заново", "Кайра тапшыруу")) }
     }
 }
 
@@ -637,7 +647,7 @@ private fun CameraOnlyNote() {
             Icon(Icons.Default.PhotoCamera, contentDescription = null, tint = KgTurquoise, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
             Text(
-                "Фото делаются только камерой, прямо сейчас — так мы убеждаемся, что документы ваши.",
+                t("Фото делаются только камерой, прямо сейчас — так мы убеждаемся, что документы ваши.", "Сүрөттөр азыр гана камера менен тартылат — документтер сиздики экенине ушинтип ишенебиз."),
                 style = MaterialTheme.typography.bodySmall,
                 color = KgInk
             )
@@ -689,7 +699,7 @@ internal fun PhotoSlot(kind: RegPhoto, uri: Uri?, onPicked: (Uri) -> Unit) {
             }
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    if (uri != null) Icon(Icons.Default.CheckCircle, contentDescription = "Готово", tint = KgTurquoise, modifier = Modifier.size(18.dp))
+                    if (uri != null) Icon(Icons.Default.CheckCircle, contentDescription = t("Готово", "Даяр"), tint = KgTurquoise, modifier = Modifier.size(18.dp))
                     Text(kind.title, fontWeight = FontWeight.SemiBold, color = KgInk)
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -706,7 +716,7 @@ internal fun PhotoSlot(kind: RegPhoto, uri: Uri?, onPicked: (Uri) -> Unit) {
                     ) {
                         Icon(Icons.Default.PhotoCamera, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(4.dp))
-                        Text(if (uri == null) "Снять" else "Переснять")
+                        Text(if (uri == null) t("Снять", "Тартуу") else t("Переснять", "Кайра тартуу"))
                     }
                 }
             }

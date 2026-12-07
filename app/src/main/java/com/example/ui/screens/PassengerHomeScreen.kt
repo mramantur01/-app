@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import com.example.i18n.t
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -176,7 +177,7 @@ private fun PassengerControlSheet(
     var pickupPinned by remember { mutableStateOf(false) }
     if (pinPickupOnMap) {
         com.example.ui.components.MapPointPickerDialog(
-            title = "Где вас ждать? Подвиньте карту к точному месту",
+            title = t("Где вас ждать? Подвиньте карту к точному месту", "Сизди кайда күтөлү? Картаны так жерге жылдырыңыз"),
             start = state.pickupPoint,
             pinColor = Color(0xFFC62828),
             onPicked = { p ->
@@ -189,7 +190,7 @@ private fun PassengerControlSheet(
     }
     if (pickStopOnMapForDest) {
         com.example.ui.components.MapPointPickerDialog(
-            title = "Куда едем?",
+            title = t("Куда едем?", "Кайда барабыз?"),
             // No destination yet: open the map where the passenger is, not at an old default point.
             start = if (state.dropoffAddress.isBlank()) state.pickupPoint else state.dropoffPoint,
             pinColor = UberRed,
@@ -199,7 +200,7 @@ private fun PassengerControlSheet(
     }
     if (pickStopOnMap) {
         com.example.ui.components.MapPointPickerDialog(
-            title = "Где остановиться по пути?",
+            title = t("Где остановиться по пути?", "Жолдо кайда токтойбуз?"),
             start = state.dropoffPoint,
             pinColor = UberAmber,
             onPicked = { p -> pickStopOnMap = false; viewModel.addWaypointPoint(p) },
@@ -288,7 +289,7 @@ private fun PassengerControlSheet(
                             .testTag("pickup_row")
                     ) {
                         Text(
-                            if (state.pickupConfirmed) "Точка подачи" else "Укажите точку подачи",
+                            if (state.pickupConfirmed) t("Точка подачи", "Отургузуу чекити") else t("Укажите точку подачи", "Отургузуу чекитин көрсөтүңүз"),
                             style = MaterialTheme.typography.labelSmall,
                             color = if (state.pickupConfirmed) MaterialTheme.colorScheme.onSurfaceVariant else Color(0xFFC62828)
                         )
@@ -301,7 +302,7 @@ private fun PassengerControlSheet(
                         )
                         // Small red hint: mark the exact spot with the pin.
                         Text(
-                            if (pickupPinned) "✓ Место подачи отмечено" else "Отметьте булавкой, где вас ждать",
+                            if (pickupPinned) t("✓ Место подачи отмечено", "✓ Отургузуу жери белгиленди") else t("Отметьте булавкой, где вас ждать", "Сизди кайда күтөрүбүздү төөнөгүч менен белгилеңиз"),
                             style = MaterialTheme.typography.labelSmall,
                             color = if (pickupPinned) UberGreen else Color(0xFFC62828),
                             maxLines = 1,
@@ -311,7 +312,7 @@ private fun PassengerControlSheet(
                     }
                     // Pin right after the address of point A: opens the map to mark the exact spot.
                     IconButton(onClick = { pinPickupOnMap = true }, modifier = Modifier.size(36.dp).testTag("pickup_pin_button")) {
-                        Icon(Icons.Default.PushPin, contentDescription = "Отметить место подачи на карте", tint = Color(0xFFC62828), modifier = Modifier.size(22.dp))
+                        Icon(Icons.Default.PushPin, contentDescription = t("Отметить место подачи на карте", "Отургузуу жерин картадан белгилөө"), tint = Color(0xFFC62828), modifier = Modifier.size(22.dp))
                     }
                     if (state.profile.businessProfileActive) {
                         Surface(shape = RoundedCornerShape(6.dp), color = UberBlue.copy(alpha = 0.16f)) {
@@ -351,7 +352,7 @@ private fun PassengerControlSheet(
                             .testTag("destination_search_input")
                     )
                     IconButton(onClick = { pickStopOnMapForDest = true }, modifier = Modifier.testTag("pick_dropoff_on_map")) {
-                        Icon(Icons.Default.Map, contentDescription = "Указать на карте", tint = MaterialTheme.colorScheme.primary)
+                        Icon(Icons.Default.Map, contentDescription = t("Указать на карте", "Картадан көрсөтүү"), tint = MaterialTheme.colorScheme.primary)
                     }
                     if (FeatureFlags.DEMO_EXTRAS) IconButton(
                         onClick = viewModel::saveCurrentRouteOffline,
@@ -359,7 +360,7 @@ private fun PassengerControlSheet(
                     ) {
                         Icon(
                             Icons.Default.BookmarkAdd,
-                            contentDescription = "Сохранить маршрут офлайн",
+                            contentDescription = t("Сохранить маршрут офлайн", "Маршрутту офлайн сактоо"),
                             tint = UberBlue
                         )
                     }
@@ -418,7 +419,7 @@ private fun PassengerControlSheet(
                     Column(modifier = Modifier.fillMaxWidth().testTag("destination_suggestions")) {
                         if (matchingPlaces.isEmpty()) {
                             Text(
-                                if (state.searchQuery.trim().length < 2) "Введите ещё пару букв…" else "Ищем адрес…",
+                                if (state.searchQuery.trim().length < 2) t("Введите ещё пару букв…", "Дагы бир-эки тамга жазыңыз…") else t("Ищем адрес…", "Дарек изделүүдө…"),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.padding(start = 30.dp, top = 4.dp, bottom = 4.dp)
@@ -444,7 +445,7 @@ private fun PassengerControlSheet(
                         TextButton(onClick = { pickStopOnMapForDest = true }, modifier = Modifier.padding(start = 18.dp)) {
                             Icon(Icons.Default.Map, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text("Нет в списке — указать на карте")
+                            Text(t("Нет в списке — указать на карте", "Тизмеде жок — картадан көрсөтүү"))
                         }
                     }
                 }
@@ -494,7 +495,7 @@ private fun PassengerControlSheet(
         }
         pickOnMap?.let { isDropoff ->
             com.example.ui.components.MapPointPickerDialog(
-                title = if (isDropoff) "Куда поедем?" else "Откуда вас забрать?",
+                title = if (isDropoff) t("Куда поедем?", "Кайда барабыз?") else t("Откуда вас забрать?", "Сизди кайдан алып кетели?"),
                 start = if (isDropoff) state.dropoffPoint else state.pickupPoint,
                 pinColor = if (isDropoff) Color(0xFF1F2D30) else MaterialTheme.colorScheme.primary,
                 onPicked = { p -> viewModel.onMapTapPickPoint(p, isDropoff); pickOnMap = null },
@@ -507,7 +508,7 @@ private fun PassengerControlSheet(
         if (!noDestination) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Icon(Icons.Default.Route, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
             Text(
-                "${String.format(java.util.Locale.US, "%.1f", state.routeDistanceKm)} км • ${state.routeDurationMin} мин в пути",
+                t("${String.format(java.util.Locale.US, "%.1f", state.routeDistanceKm)} км • ${state.routeDurationMin} мин в пути", "${String.format(java.util.Locale.US, "%.1f", state.routeDistanceKm)} км • жолдо ${state.routeDurationMin} мүн"),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -552,7 +553,7 @@ private fun PassengerControlSheet(
                     ) {
                         Icon(Icons.Default.Replay, contentDescription = null, tint = UberBlue, modifier = Modifier.size(18.dp))
                         Column {
-                            Text("Повторить поездку (${lastTrip.tariffName})", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                            Text(t("Повторить поездку (${lastTrip.tariffName})", "Сапарды кайталоо (${lastTrip.tariffName})"), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
                             Text("${lastTrip.pickupAddress} → ${lastTrip.dropoffAddress}", style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
@@ -664,7 +665,7 @@ private fun PassengerControlSheet(
                         contentAlignment = Alignment.BottomStart
                     ) {
                         Text(
-                            text = if (state.profile.kgOneActive) "KG One активен • -7% на все тарифы" else "Быстрая подача по всему Кыргызстану",
+                            text = if (state.profile.kgOneActive) t("KG One активен • -7% на все тарифы", "KG One иштеп жатат • бардык тарифтерге -7%") else t("Быстрая подача по всему Кыргызстану", "Бүт Кыргызстан боюнча тез жетүү"),
                             color = Color.White,
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.Bold
@@ -734,7 +735,7 @@ private fun PassengerControlSheet(
                                     style = MaterialTheme.typography.titleMedium
                                 )
                                 Text(
-                                    text = tariff.subtitle,
+                                    text = tariff.shownSubtitle,
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 2,
@@ -822,7 +823,7 @@ private fun PassengerControlSheet(
             FilterChip(
                 selected = state.bookingForOther,
                 onClick = { showForOtherDialog = true },
-                label = { Text(if (state.bookingForOther && state.recipientName.isNotBlank()) "Для: ${state.recipientName}" else "Заказать другому человеку") },
+                label = { Text(if (state.bookingForOther && state.recipientName.isNotBlank()) t("Для: ${state.recipientName}", "Кимге: ${state.recipientName}") else t("Заказать другому человеку", "Башка адамга буйрутма")) },
                 leadingIcon = { Icon(Icons.Default.PersonAdd, contentDescription = null, modifier = Modifier.size(16.dp)) },
                 modifier = Modifier.testTag("book_for_other_chip")
             )
@@ -909,7 +910,7 @@ private fun PassengerControlSheet(
             ) {
         val scheduled = state.taxiScheduledMillis.takeIf { state.serviceType == ServiceType.TAXI }
         if (scheduled != null) Text(
-            "Заказ на " + com.example.util.formatDeparture(scheduled),
+            t("Заказ на ", "Буйрутма убактысы") + com.example.util.formatDeparture(scheduled),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.primary,
             fontWeight = FontWeight.Bold
@@ -968,7 +969,7 @@ private fun PassengerControlSheet(
             ) {
                 Text(
                     text = if (state.serviceType == ServiceType.TAXI && state.dropoffAddress.isBlank()) com.example.i18n.t("Укажите, куда едем", "Кайда барасыз?")
-                    else (if (state.serviceType == ServiceType.INTERCITY && state.intercityDepartureMillis != null) "Предзаказать" else strings.orderRide) +
+                    else (if (state.serviceType == ServiceType.INTERCITY && state.intercityDepartureMillis != null) t("Предзаказать", "Алдын ала буйрутма") else strings.orderRide) +
                         " • ${state.displayCurrency.formatSom(pb.finalTotalSom)}",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.ExtraBold,
@@ -1105,7 +1106,7 @@ private fun PassengerControlSheet(
                     viewModel.setReserveSchedule(null, null)
                     viewModel.setMeetAndGreet(false, "")
                     showReserveDialog = false
-                }) { Text("Сбросить") }
+                }) { Text(t("Сбросить", "Тазалоо")) }
             }
         )
     }
@@ -1127,7 +1128,7 @@ private fun PassengerControlSheet(
     if (showWaypointDialog) {
         AlertDialog(
             onDismissRequest = { showWaypointDialog = false },
-            title = { Text("Добавить остановку по пути (+45 сом)", fontWeight = FontWeight.Bold) },
+            title = { Text(t("Добавить остановку по пути (+45 сом)", "Жолдо аялдама кошуу (+45 сом)"), fontWeight = FontWeight.Bold) },
             text = {
                 Column(
                     modifier = Modifier.verticalScroll(rememberScrollState()),
@@ -1139,9 +1140,9 @@ private fun PassengerControlSheet(
                     ) {
                         Icon(Icons.Default.Map, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("Указать остановку на карте")
+                        Text(t("Указать остановку на карте", "Аялдаманы картадан көрсөтүү"))
                     }
-                    Text("Или выберите место в г. ${state.selectedCity.name} (до 2 остановок):", style = MaterialTheme.typography.bodySmall)
+                    Text(t("Или выберите место в г. ${state.selectedCity.name} (до 2 остановок):", "Же ${state.selectedCity.name} шаарынан жер тандаңыз (2 аялдамага чейин):"), style = MaterialTheme.typography.bodySmall)
                     state.selectedCity.landmarks.forEach { place ->
                         val added = state.waypoints.any { it.id == place.id }
                         Surface(
@@ -1187,16 +1188,16 @@ private fun PassengerControlSheet(
             title = { Text(com.example.i18n.t("Заказать другому человеку", "Башка адамга заказ берүү"), fontWeight = FontWeight.Bold) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Водитель увидит имя получателя, а PIN безопасности можно переслать ему в 1 клик.", style = MaterialTheme.typography.bodySmall)
+                    Text(t("Водитель увидит имя получателя, а PIN безопасности можно переслать ему в 1 клик.", "Айдоочу алуучунун атын көрөт, ал эми коопсуздук PIN-кодун ага бир басуу менен жөнөтсө болот."), style = MaterialTheme.typography.bodySmall)
                     if (state.passengerPeople.isNotEmpty()) {
-                        Text("Близкие", style = MaterialTheme.typography.labelMedium)
+                        Text(t("Близкие", "Жакындар"), style = MaterialTheme.typography.labelMedium)
                         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             state.passengerPeople.forEach { p ->
                                 AssistChip(onClick = { rName = p.name; rPhone = p.phone }, label = { Text(p.name.ifBlank { p.phone }) })
                             }
                         }
                     }
-                    OutlinedTextField(value = rName, onValueChange = { rName = it }, label = { Text("Имя получателя") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = rName, onValueChange = { rName = it }, label = { Text(t("Имя получателя", "Алуучунун аты")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(value = rPhone, onValueChange = { rPhone = it }, label = { Text("Телефон (+996...)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 }
             },
@@ -1210,7 +1211,7 @@ private fun PassengerControlSheet(
                 TextButton(onClick = {
                     viewModel.setBookingForOther(false, "", "")
                     showForOtherDialog = false
-                }) { Text("Отменить") }
+                }) { Text(t("Отменить", "Жокко чыгаруу")) }
             }
         )
     }
@@ -1241,7 +1242,7 @@ private fun PassengerPreordersCard(
         modifier = Modifier.fillMaxWidth().testTag("passenger_preorders_card")
     ) {
         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("Мои предзаказы", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+            Text(t("Мои предзаказы", "Менин алдын ала буйрутмаларым"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
             preorders.forEach { r ->
                 val booked = r.status == com.example.data.firebase.RideStatus.BOOKED
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -1252,12 +1253,12 @@ private fun PassengerPreordersCard(
                     )
                     Text(
                         "${r.scheduledAtMillis?.let { com.example.util.formatDeparture(it) }.orEmpty()} • " +
-                            listOfNotNull(if (r.serviceType == "INTERCITY") "${r.seats ?: 1} мест." else r.tariffName, "${r.priceSom} сом").joinToString(" • "),
+                            listOfNotNull(if (r.serviceType == "INTERCITY") t("${r.seats ?: 1} мест.", "${r.seats ?: 1} орун") else r.tariffName, "${r.priceSom} сом").joinToString(" • "),
                         style = MaterialTheme.typography.bodyMedium
                     )
                     Text(
-                        if (booked) "Водитель: ${r.driverName.orEmpty()} • ${r.driverCar.orEmpty()} ${r.driverPlate.orEmpty()}".trim()
-                        else "Ищем водителя…",
+                        if (booked) t("Водитель: ${r.driverName.orEmpty()} • ${r.driverCar.orEmpty()} ${r.driverPlate.orEmpty()}", "Айдоочу: ${r.driverName.orEmpty()} • ${r.driverCar.orEmpty()} ${r.driverPlate.orEmpty()}").trim()
+                        else t("Ищем водителя…", "Айдоочу изделүүдө…"),
                         style = MaterialTheme.typography.bodySmall,
                         color = if (booked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -1275,10 +1276,10 @@ private fun PassengerPreordersCard(
                             }) {
                                 Icon(Icons.Default.Call, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(4.dp))
-                                Text("Позвонить")
+                                Text(t("Позвонить", "Чалуу"))
                             }
                         }
-                        TextButton(onClick = { confirmId = r.id }) { Text("Отменить") }
+                        TextButton(onClick = { confirmId = r.id }) { Text(t("Отменить", "Жокко чыгаруу")) }
                     }
                 }
             }
@@ -1287,12 +1288,12 @@ private fun PassengerPreordersCard(
     confirmId?.let { id ->
         AlertDialog(
             onDismissRequest = { confirmId = null },
-            title = { Text("Отменить предзаказ?") },
-            text = { Text("Заказ пропадёт у водителя, поездки не будет.") },
+            title = { Text(t("Отменить предзаказ?", "Алдын ала буйрутманы жокко чыгарасызбы?")) },
+            text = { Text(t("Заказ пропадёт у водителя, поездки не будет.", "Буйрутма айдоочудан өчөт, сапар болбойт.")) },
             confirmButton = {
-                TextButton(onClick = { onCancel(id); confirmId = null }) { Text("Отменить предзаказ") }
+                TextButton(onClick = { onCancel(id); confirmId = null }) { Text(t("Отменить предзаказ", "Алдын ала буйрутманы жокко чыгаруу")) }
             },
-            dismissButton = { TextButton(onClick = { confirmId = null }) { Text("Оставить") } }
+            dismissButton = { TextButton(onClick = { confirmId = null }) { Text(t("Оставить", "Калтыруу")) } }
         )
     }
 }
@@ -1314,7 +1315,7 @@ private fun PickupPointDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.verticalScroll(rememberScrollState())) {
                 Text(
-                    "Где вас будет ждать водитель? Можно указать другой адрес, если заказываете для другого человека.",
+                    t("Где вас будет ждать водитель? Можно указать другой адрес, если заказываете для другого человека.", "Айдоочу сизди кайдан күтөт? Башка адамга буйрутма берсеңиз, башка дарек көрсөтсөңүз болот."),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -1384,11 +1385,11 @@ private fun DriverCommentRow(comment: String, onChange: (String) -> Unit) {
                     OutlinedTextField(
                         value = draft,
                         onValueChange = { draft = it.take(80) },
-                        placeholder = { Text("Заезд со стороны двора, 2 подъезд") },
+                        placeholder = { Text(t("Заезд со стороны двора, 2 подъезд", "Короо тараптан кириңиз, 2-подъезд")) },
                         modifier = Modifier.fillMaxWidth().testTag("driver_comment_field")
                     )
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf("Буду с багажом", "Нужно детское кресло", "Позвоните, когда подъедете").forEach { hint ->
+                        listOf(t("Буду с багажом", "Жүгүм бар"), t("Нужно детское кресло", "Балдар отургучу керек"), t("Позвоните, когда подъедете", "Келгенде чалыңыз")).forEach { hint ->
                             AssistChip(onClick = { draft = listOf(draft.trim(), hint).filter { it.isNotBlank() }.joinToString(", ").take(80) }, label = { Text(hint) })
                         }
                     }
@@ -1417,7 +1418,7 @@ private fun PaymentMethodRow(selected: String, onSelect: (String) -> Unit) {
         ) {
             Icon(if (isCard) Icons.Default.CreditCard else Icons.Default.Payments, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
             Text(
-                "Оплата: " + if (isCard) "банковская карта" else "наличные или QR",
+                t("Оплата: ", "Төлөм:") + if (isCard) t("банковская карта", "банк картасы") else t("наличные или QR", "накталай же QR"),
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.Medium,
                 modifier = Modifier.weight(1f)
@@ -1434,7 +1435,7 @@ private fun PaymentMethodRow(selected: String, onSelect: (String) -> Unit) {
                     PaymentOption(
                         icon = Icons.Default.Payments,
                         title = com.example.i18n.t("Наличные или QR", "Накталай же QR"),
-                        subtitle = "Наличными водителю или по QR / переводом на его номер",
+                        subtitle = t("Наличными водителю или по QR / переводом на его номер", "Айдоочуга накталай же QR / анын номерине которуу"),
                         selected = !isCard,
                         enabled = true,
                         tag = "payment_cash"
@@ -1442,8 +1443,8 @@ private fun PaymentMethodRow(selected: String, onSelect: (String) -> Unit) {
                     PaymentOption(
                         icon = Icons.Default.CreditCard,
                         title = com.example.i18n.t("Банковская карта", "Банк картасы"),
-                        subtitle = if (FeatureFlags.ONLINE_PAYMENTS) "Спишем с привязанной карты после поездки"
-                        else "Привязка карты появится после подключения платёжной системы",
+                        subtitle = if (FeatureFlags.ONLINE_PAYMENTS) t("Спишем с привязанной карты после поездки", "Сапардан кийин байланган картадан алынат")
+                        else t("Привязка карты появится после подключения платёжной системы", "Картаны байлоо төлөм системасы туташкандан кийин пайда болот"),
                         selected = isCard,
                         enabled = FeatureFlags.ONLINE_PAYMENTS,
                         tag = "payment_card"
@@ -1498,8 +1499,8 @@ private fun ScheduleRow(scheduled: Long?, onSet: (Long?) -> Unit) {
                 val t = c.timeInMillis
                 val now = System.currentTimeMillis()
                 when {
-                    t < now + 30 * 60_000L -> android.widget.Toast.makeText(context, "Выберите время минимум через 30 минут", android.widget.Toast.LENGTH_LONG).show()
-                    t > now + 30L * 24 * 3600_000L -> android.widget.Toast.makeText(context, "Заказать можно не дальше чем на 30 дней", android.widget.Toast.LENGTH_LONG).show()
+                    t < now + 30 * 60_000L -> android.widget.Toast.makeText(context, t("Выберите время минимум через 30 минут", "Кеминде 30 мүнөттөн кийинки убакытты тандаңыз"), android.widget.Toast.LENGTH_LONG).show()
+                    t > now + 30L * 24 * 3600_000L -> android.widget.Toast.makeText(context, t("Заказать можно не дальше чем на 30 дней", "30 күндөн ары эмес убакытка гана буйрутма берилет"), android.widget.Toast.LENGTH_LONG).show()
                     else -> onSet(t)
                 }
             }, cal.get(java.util.Calendar.HOUR_OF_DAY), cal.get(java.util.Calendar.MINUTE), true).show()
@@ -1518,12 +1519,12 @@ private fun ScheduleRow(scheduled: Long?, onSet: (Long?) -> Unit) {
             Icon(Icons.Default.Schedule, contentDescription = null, tint = KgTurquoiseDark)
             Spacer(Modifier.width(10.dp))
             Text(
-                if (scheduled == null) "Когда: сейчас" else "Когда: ${com.example.util.formatDeparture(scheduled)}",
+                if (scheduled == null) t("Когда: сейчас", "Качан: азыр") else t("Когда: ${com.example.util.formatDeparture(scheduled)}", "Качан: ${com.example.util.formatDeparture(scheduled)}"),
                 fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.weight(1f)
             )
-            if (scheduled != null) TextButton(onClick = { onSet(null) }) { Text("Сейчас") }
-            else Text("Запланировать", color = KgTurquoiseDark, fontWeight = FontWeight.Bold)
+            if (scheduled != null) TextButton(onClick = { onSet(null) }) { Text(t("Сейчас", "Азыр")) }
+            else Text(t("Запланировать", "Пландоо"), color = KgTurquoiseDark, fontWeight = FontWeight.Bold)
         }
     }
 }
@@ -1552,7 +1553,7 @@ private fun TripOptionsSheet(
             if (on(OrderOptions.COMMENT)) DriverCommentRow(comment = state.passengerComment, onChange = viewModel::setPassengerComment)
             if (taxi && on(OrderOptions.SPEED)) {
                 // Pickup speed: "Подождать" (cheaper, drivers see it 3 min later) / "Обычно" / "Приоритет" (shown to drivers first).
-                Text("Скорость подачи", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(t("Скорость подачи", "Жетүү ылдамдыгы"), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 run {
                 Row(
                     modifier = Modifier.horizontalScroll(rememberScrollState()),
@@ -1609,7 +1610,7 @@ private fun TripOptionsSheet(
             }
             if (taxi && on(OrderOptions.ACCESS)) {
                 // Special needs: the driver sees them in the order.
-                Text("Нужна помощь водителя?", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(t("Нужна помощь водителя?", "Айдоочунун жардамы керекпи?"), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Row(
                     modifier = Modifier.horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -1634,12 +1635,12 @@ private fun TripOptionsSheet(
             if (on(OrderOptions.OTHER)) OutlinedButton(onClick = onForOther, modifier = Modifier.fillMaxWidth().testTag("book_for_other_option")) {
                 Icon(Icons.Default.PersonAdd, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
-                Text(if (state.bookingForOther && state.recipientName.isNotBlank()) "Для: ${state.recipientName}" else "Заказать другому человеку")
+                Text(if (state.bookingForOther && state.recipientName.isNotBlank()) t("Для: ${state.recipientName}", "Кимге: ${state.recipientName}") else t("Заказать другому человеку", "Башка адамга буйрутма"))
             }
             if (taxi && on(OrderOptions.STOP)) OutlinedButton(onClick = onAddStop, modifier = Modifier.fillMaxWidth().testTag("add_waypoint_button")) {
                 Icon(Icons.Default.AddLocationAlt, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
-                Text(if (state.waypoints.isEmpty()) "Добавить остановку по пути" else "Остановок: ${state.waypoints.size} — добавить ещё")
+                Text(if (state.waypoints.isEmpty()) t("Добавить остановку по пути", "Жолдо аялдама кошуу") else t("Остановок: ${state.waypoints.size} — добавить ещё", "Аялдамалар: ${state.waypoints.size} — дагы кошуу"))
             }
             if (on(OrderOptions.BREAKDOWN)) {
         // Expandable Transparent Price Breakdown Card
@@ -1679,18 +1680,18 @@ private fun TripOptionsSheet(
                 AnimatedVisibility(visible = breakdownExpanded) {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         HorizontalDivider()
-                        PriceRow("Базовая подача / тариф", "${pb.baseSom} ${strings.currencySom}")
-                        if (pb.distanceSom > 0) PriceRow("Километраж / доставка", "${pb.distanceSom} ${strings.currencySom}")
-                        if (pb.waypointsSom > 0) PriceRow("Промежуточные остановки (${state.waypoints.size})", "+${pb.waypointsSom} ${strings.currencySom}", UberAmber)
+                        PriceRow(t("Базовая подача / тариф", "Негизги тариф"), "${pb.baseSom} ${strings.currencySom}")
+                        if (pb.distanceSom > 0) PriceRow(t("Километраж / доставка", "Аралык / жеткирүү"), "${pb.distanceSom} ${strings.currencySom}")
+                        if (pb.waypointsSom > 0) PriceRow(t("Промежуточные остановки (${state.waypoints.size})", "Аралык аялдамалар (${state.waypoints.size})"), "+${pb.waypointsSom} ${strings.currencySom}", UberAmber)
                         if (pb.meetAndGreetSom > 0) PriceRow("Встреча с табличкой (Meet & Greet)", "+${pb.meetAndGreetSom} ${strings.currencySom}", UberBlue)
-                        if (pb.surgeSom > 0) PriceRow("Коэффициент спроса (x${state.selectedCity.effectiveSurge})", "+${pb.surgeSom} ${strings.currencySom}", UberAmber)
-                        if (pb.speedDeltaSom != 0) PriceRow("Скорость подачи", "${if (pb.speedDeltaSom > 0) "+" else ""}${pb.speedDeltaSom} ${strings.currencySom}")
+                        if (pb.surgeSom > 0) PriceRow(t("Коэффициент спроса (x${state.selectedCity.effectiveSurge})", "Суроо-талап коэффициенти (x${state.selectedCity.effectiveSurge})"), "+${pb.surgeSom} ${strings.currencySom}", UberAmber)
+                        if (pb.speedDeltaSom != 0) PriceRow(t("Скорость подачи", "Жетүү ылдамдыгы"), "${if (pb.speedDeltaSom > 0) "+" else ""}${pb.speedDeltaSom} ${strings.currencySom}")
                         if (pb.carpoolDiscountSom > 0) PriceRow("Попутчик «Вместе» (-30%)", "-${pb.carpoolDiscountSom} ${strings.currencySom}", UberGreen)
                         if (pb.kgOneDiscountSom > 0) PriceRow("Подписка KG Plus (-7% + защита спроса)", "-${pb.kgOneDiscountSom} ${strings.currencySom}", UberGreen)
                         if (pb.promoDiscountSom > 0) PriceRow("Промокод (-${state.appliedPromoPercent}%)", "-${pb.promoDiscountSom} ${strings.currencySom}", UberGreen)
-                        if (pb.bonusUsedSom > 0) PriceRow("Списано бонусов", "-${pb.bonusUsedSom} ${strings.currencySom}", UberGreen)
+                        if (pb.bonusUsedSom > 0) PriceRow(t("Списано бонусов", "Бонустар колдонулду"), "-${pb.bonusUsedSom} ${strings.currencySom}", UberGreen)
                         if (FeatureFlags.WALLET && pb.kgPlusCashbackSom > 0) PriceRow(if (state.profile.kgOneActive) "Кэшбэк KG Plus (10%)" else "Кэшбэк баллами (5%)", "+${pb.kgPlusCashbackSom} б.", UberBlue)
-                        if (pb.splitCount > 1) PriceRow("Split Fare (÷${pb.splitCount})", "${pb.perPersonSom} ${strings.currencySom}/чел", UberBlue)
+                        if (pb.splitCount > 1) PriceRow("Split Fare (÷${pb.splitCount})", t("${pb.perPersonSom} ${strings.currencySom}/чел", "${pb.perPersonSom} ${strings.currencySom}/киши"), UberBlue)
 
                         // Promo code + Bonus toggle
                         Row(

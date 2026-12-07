@@ -39,6 +39,24 @@ data class KgCity(
     val surgeZones: List<SurgeZone>
 )
 
+private val TARIFF_SUBTITLES_KG = mapOf(
+    "econom" to "Күнүмдүк ылдам берүү",
+    "econom_plus" to "Жаңыраак жана кененирээк унаалар",
+    "comfort" to "Кенен седан, кондиционер",
+    "comfort_plus" to "Жаңы седандар, орун көбүрөөк",
+    "minivan" to "7 жүргүнчүгө чейин жана чоң жүк",
+    "microbus" to "15–18 орунга чейин: топтор, тойлор",
+    "airport" to "Трансфер, тактайча менен тосуп алуу",
+    "hourly" to "Айдоочусу бар унаа: 2 саат",
+    "child" to "Балдар отургучу менен",
+    "lady" to "Айдоочу — аял киши",
+    "green_ev" to "BYD, Tesla, Zeekr электромобилдери",
+    "inva" to "Майыптар арабасындагы жүргүнчү үчүн",
+    "courier" to "20 кг чейинки документ жана посылка",
+    "sober_driver" to "Сизди өз унааңыз менен жеткиребиз",
+    "wedding" to "Бизнес жана Премиум, 3 сааттан"
+)
+
 data class TaxiTariff(
     val id: String,
     val nameRu: String,
@@ -52,7 +70,10 @@ data class TaxiTariff(
     val ecoGreen: Boolean = false,
     val ladyOnly: Boolean = false,
     val soberDriver: Boolean = false
-)
+) {
+    /** The description in the chosen language. Car models stay as they are. */
+    val shownSubtitle: String get() = com.example.i18n.t(subtitle, TARIFF_SUBTITLES_KG[id] ?: subtitle)
+}
 
 data class ExcursionPreset(
     val id: String,

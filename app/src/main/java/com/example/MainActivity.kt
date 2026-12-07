@@ -1,5 +1,6 @@
 package com.example
 
+import com.example.i18n.t
 import android.Manifest
 import android.app.Activity
 import android.os.Build
@@ -193,7 +194,7 @@ fun KgTaxiAppRoot() {
 
     val launchVoice: () -> Unit = launchVoice@{
         if (!FeatureFlags.VOICE_COMMANDS) {
-            viewModel.showComingSoon("Голосовые команды")
+            viewModel.showComingSoon(t("Голосовые команды", "Үн буйруктары"))
             return@launchVoice
         }
         try {
@@ -264,7 +265,7 @@ fun KgTaxiAppRoot() {
                             onRequestVoice = launchVoice,
                             onOpenAiChat = {
                                 if (FeatureFlags.AI_ASSISTANT) showAiChat = true
-                                else viewModel.showComingSoon("ИИ-помощник")
+                                else viewModel.showComingSoon(t("ИИ-помощник", "ЖИ-жардамчы"))
                             },
                             onOpenDriverChat = { showDriverChat = true },
                             onOpenMyRides = { showProfile = true }
@@ -439,12 +440,13 @@ fun KgTaxiAppRoot() {
             }
 
             // First-Launch Interactive Onboarding Guide
-            if (state.showOnboarding) {
+            // The introduction is about ordering rides: the driver app starts with its own sign-in screen.
+            if (state.showOnboarding && !com.example.util.AppKind.isDriver) {
                 OnboardingOverlay(onComplete = viewModel::completeOnboarding)
             }
 
             // A driver is asked right away to let the app work without battery limits.
-            if (state.role == AppRole.DRIVER && !state.showOnboarding && state.updateAvailable == null &&
+            if (state.role == AppRole.DRIVER && (com.example.util.AppKind.isDriver || !state.showOnboarding) && state.updateAvailable == null &&
                 state.driverAcceptedOrder == null
             ) {
                 com.example.ui.components.BatteryUnrestrictedPrompt()
@@ -455,24 +457,24 @@ fun KgTaxiAppRoot() {
                 val downloading = state.updateProgress in 0..99
                 AlertDialog(
                     onDismissRequest = { if (!downloading) viewModel.dismissUpdate() },
-                    title = { Text("Новая версия ${upd.versionName}") },
+                    title = { Text(t("Новая версия ${upd.versionName}", "Жаңы версия ${upd.versionName}")) },
                     text = {
                         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Text(upd.notes.ifBlank { "Исправления и новые функции." })
-                            Text("Обновление ставится поверх — ваши данные и вход сохранятся.", style = MaterialTheme.typography.bodySmall)
+                            Text(upd.notes.ifBlank { t("Исправления и новые функции.", "Оңдоолор жана жаңы мүмкүнчүлүктөр.") })
+                            Text(t("Обновление ставится поверх — ваши данные и вход сохранятся.", "Жаңыртуу үстүнөн орнотулат — маалыматыңыз жана кирүү сакталат."), style = MaterialTheme.typography.bodySmall)
                             if (state.updateProgress >= 0) {
                                 LinearProgressIndicator(progress = { state.updateProgress / 100f }, modifier = Modifier.fillMaxWidth())
-                                Text(if (state.updateProgress < 100) "Скачиваем… ${state.updateProgress}%" else "Готово — нажмите «Установить» в окне Android", style = MaterialTheme.typography.bodySmall)
+                                Text(if (state.updateProgress < 100) t("Скачиваем… ${state.updateProgress}%", "Жүктөлүүдө… ${state.updateProgress}%") else t("Готово — нажмите «Установить» в окне Android", "Даяр — Android терезесинде «Орнотуу» басыңыз"), style = MaterialTheme.typography.bodySmall)
                             }
                             state.updateError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
                         }
                     },
                     confirmButton = {
                         Button(onClick = viewModel::startUpdate, enabled = !downloading) {
-                            Text(if (state.updateProgress == 100) "Установить" else "Обновить")
+                            Text(if (state.updateProgress == 100) t("Установить", "Орнотуу") else t("Обновить", "Жаңыртуу"))
                         }
                     },
-                    dismissButton = { if (!downloading) TextButton(onClick = viewModel::dismissUpdate) { Text("Позже") } }
+                    dismissButton = { if (!downloading) TextButton(onClick = viewModel::dismissUpdate) { Text(t("Позже", "Кийинчерээк")) } }
                 )
             }
 

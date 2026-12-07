@@ -681,9 +681,11 @@ class KgTaxiViewModel(
                                 companyEmail = remote.companyEmail,
                                 bonusPoints = remote.bonusPoints.toInt(),
                                 preferredCity = remote.preferredCity,
-                                language = remote.language,
-                                darkTheme = remote.darkTheme,
-                                soundEnabled = remote.soundEnabled
+                                // Language, theme and sound stay as chosen in this app: the passenger and driver
+                                // apps share one cloud profile and would overwrite each other.
+                                language = local.language,
+                                darkTheme = local.darkTheme,
+                                soundEnabled = local.soundEnabled
                             )
                         )
                     }
@@ -2158,7 +2160,7 @@ class KgTaxiViewModel(
                     driverApplicationSending = false,
                     driverApplicationStatus = if (res.isSuccess) "pending" else it.driverApplicationStatus,
                     driverApplicationOpen = res.isFailure,
-                    statusBanner = if (res.isSuccess) "Заявка отправлена. После проверки откроется режим водителя."
+                    statusBanner = if (res.isSuccess) "Заявка отправлена. После проверки войдите в приложение «KG Taxi Водитель»."
                     else "Не удалось отправить заявку: проверьте поля и интернет."
                 )
             }

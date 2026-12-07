@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import com.example.i18n.t
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.horizontalScroll
@@ -166,7 +167,7 @@ fun PassengerHomeMenu(
                     icon = Icons.Default.Event,
                     title = "${r.city} → ${r.dropoffAddress}",
                     subtitle = (r.scheduledAtMillis?.let { com.example.util.formatDeparture(it) } ?: "") +
-                        if (r.status == RideStatus.BOOKED) " • водитель найден" else " • ищем водителя",
+                        if (r.status == RideStatus.BOOKED) t(" • водитель найден", " • айдоочу табылды") else t(" • ищем водителя", " • айдоочу изделүүдө"),
                     onClick = { viewModel.openPassengerOrder(ServiceType.INTERCITY) }
                 )
             }
@@ -190,7 +191,7 @@ fun PassengerHomeMenu(
                         state.nearbyDrivers.forEach { d ->
                             add(com.example.ui.components.OsmPin(d.point, "", 0xFF3B82F6.toInt(), "KG Taxi", small = true))
                         }
-                        add(com.example.ui.components.OsmPin(me, "Я", 0xFF0097A7.toInt(), state.pickupAddress))
+                        add(com.example.ui.components.OsmPin(me, t("Я", "Мен"), 0xFF0097A7.toInt(), state.pickupAddress))
                     },
                     route = emptyList(),
                     routeColor = 0xFF0097A7.toInt(),
@@ -202,7 +203,7 @@ fun PassengerHomeMenu(
                 )
             } else {
                 Box(Modifier.fillMaxSize().background(KgTurquoiseLight), contentAlignment = Alignment.Center) {
-                    Text("Нет интернета — карта недоступна", color = KgInk)
+                    Text(t("Нет интернета — карта недоступна", "Интернет жок — карта жеткиликсиз"), color = KgInk)
                 }
             }
             // Address of the current place and "my location" button.
@@ -223,7 +224,7 @@ fun PassengerHomeMenu(
                 containerColor = KgTurquoise,
                 contentColor = Color.White,
                 modifier = Modifier.align(Alignment.BottomEnd).padding(12.dp).testTag("home_locate_me")
-            ) { Icon(Icons.Default.GpsFixed, contentDescription = "Моё местоположение") }
+            ) { Icon(Icons.Default.GpsFixed, contentDescription = t("Моё местоположение", "Менин турган жерим")) }
         }
 
         // AI guide: stories about places of Kyrgyzstan (moved here from the intercity screen).
@@ -347,20 +348,20 @@ private fun MyRidesSheet(
             RecentRow(
                 icon = Icons.Default.Home,
                 title = com.example.i18n.t("Дом", "Үй"),
-                subtitle = state.profile.homeAddress.ifBlank { "Укажите адрес в профиле" },
-                onClick = { onDismiss(); viewModel.goToSavedAddress("Дом", state.profile.homeAddress) }
+                subtitle = state.profile.homeAddress.ifBlank { t("Укажите адрес в профиле", "Даректи профилден көрсөтүңүз") },
+                onClick = { onDismiss(); viewModel.goToSavedAddress(t("Дом", "Үй"), state.profile.homeAddress) }
             )
             RecentRow(
                 icon = Icons.Default.Work,
                 title = com.example.i18n.t("Работа", "Жумуш"),
-                subtitle = state.profile.workAddress.ifBlank { "Укажите адрес в профиле" },
-                onClick = { onDismiss(); viewModel.goToSavedAddress("Работа", state.profile.workAddress) }
+                subtitle = state.profile.workAddress.ifBlank { t("Укажите адрес в профиле", "Даректи профилден көрсөтүңүз") },
+                onClick = { onDismiss(); viewModel.goToSavedAddress(t("Работа", "Жумуш"), state.profile.workAddress) }
             )
             recent.forEach { r ->
                 RecentRow(
                     icon = Icons.Default.Schedule,
                     title = r.dropoffAddress,
-                    subtitle = "из: ${r.pickupAddress}",
+                    subtitle = t("из: ${r.pickupAddress}", "кайдан: ${r.pickupAddress}"),
                     onClick = { onDismiss(); viewModel.goToRecentDestination(r) }
                 )
             }
@@ -383,17 +384,17 @@ private fun MyRidesSheet(
         var reason by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
         AlertDialog(
             onDismissRequest = { complainRide = null },
-            title = { Text("Жалоба на поездку") },
+            title = { Text(t("Жалоба на поездку", "Сапар боюнча даттануу")) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("${ride.pickupAddress} → ${ride.dropoffAddress}", style = MaterialTheme.typography.bodySmall)
-                    Text("Что не так?", style = MaterialTheme.typography.labelMedium)
+                    Text(t("Что не так?", "Эмне туура эмес?"), style = MaterialTheme.typography.labelMedium)
                     Row(Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        listOf("Цена выше обычной", "Водитель", "Машина", "Маршрут", "Забыл вещи", "Безопасность").forEach { r ->
+                        listOf("Цена выше обычной", t("Водитель", "Айдоочу"), "Машина", "Маршрут", "Забыл вещи", "Безопасность").forEach { r ->
                             FilterChip(selected = reason == r, onClick = { reason = r }, label = { Text(r) })
                         }
                     }
-                    OutlinedTextField(value = text, onValueChange = { text = it.take(1000) }, label = { Text("Что случилось?") }, minLines = 3, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = text, onValueChange = { text = it.take(1000) }, label = { Text(t("Что случилось?", "Эмне болду?")) }, minLines = 3, modifier = Modifier.fillMaxWidth())
                 }
             },
             confirmButton = {
@@ -410,11 +411,11 @@ private fun RideHistoryRow(ride: com.example.data.firebase.SharedRide, onRepeat:
         if (ride.createdAtMillis > 0) java.text.SimpleDateFormat("dd.MM HH:mm", java.util.Locale.US).format(java.util.Date(ride.createdAtMillis)) else ""
     }
     val status = when (ride.status) {
-        RideStatus.COMPLETED -> "Выполнен"
-        RideStatus.CANCELLED -> "Отменён"
-        RideStatus.BOOKED -> "Предзаказ принят"
-        RideStatus.SEARCHING -> "Ищем водителя"
-        else -> "В пути"
+        RideStatus.COMPLETED -> t("Выполнен", "Аткарылды")
+        RideStatus.CANCELLED -> t("Отменён", "Жокко чыгарылды")
+        RideStatus.BOOKED -> t("Предзаказ принят", "Алдын ала буйрутма кабыл алынды")
+        RideStatus.SEARCHING -> t("Ищем водителя", "Айдоочу изделүүдө")
+        else -> t("В пути", "Жолдо")
     }
     Surface(shape = RoundedCornerShape(14.dp), color = com.example.ui.theme.KgTurquoiseBg, border = androidx.compose.foundation.BorderStroke(1.dp, KgTurquoiseLight), modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -481,7 +482,7 @@ private fun InfoCardFrame(
                     ) {
                         Icon(
                             if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
-                            contentDescription = if (expanded) "Свернуть" else "Развернуть",
+                            contentDescription = if (expanded) t("Свернуть", "Жыйноо") else t("Развернуть", "Жайып көрсөтүү"),
                             tint = KgTurquoise
                         )
                     }
@@ -528,10 +529,10 @@ private fun SafetyCard() {
 /** Invitation to drive with KG Taxi (hidden for drivers and the owner). */
 @Composable
 private fun BecomeDriverCard(isDriver: Boolean, status: String?, onStart: () -> Unit, onOpenDriverMode: () -> Unit) {
-    InfoCardFrame(Icons.Default.DirectionsCar, com.example.i18n.t(if (isDriver) "Стать водителем" else "Стать водителем или курьером", if (isDriver) "Айдоочу болуу" else "Айдоочу же курьер болуу"), collapseKey = "driver_invite_expanded") {
+    InfoCardFrame(Icons.Default.DirectionsCar, com.example.i18n.t(if (isDriver) "Водителю" else "Стать водителем или курьером", if (isDriver) "Айдоочуга" else "Айдоочу же курьер болуу"), collapseKey = "driver_invite_expanded") {
         if (isDriver) {
             Text(
-                com.example.i18n.t("Вы уже водитель KG Taxi. Откройте режим водителя и нажмите GO, чтобы выйти на линию.", "Сиз KG Taxi айдоочусусуз. Айдоочу режимин ачып, линияга чыгуу үчүн GO басыңыз."),
+                com.example.i18n.t("Вы водитель KG Taxi. Для работы есть отдельное приложение «KG Taxi Водитель».", "Сиз KG Taxi айдоочусусуз. Иштөө үчүн өзүнчө «KG Taxi Айдоочу» тиркемеси бар."),
                 style = MaterialTheme.typography.bodyMedium,
                 color = KgInk
             )
@@ -539,7 +540,7 @@ private fun BecomeDriverCard(isDriver: Boolean, status: String?, onStart: () -> 
                 onClick = onOpenDriverMode,
                 colors = ButtonDefaults.buttonColors(containerColor = KgTurquoise, contentColor = Color.White),
                 modifier = Modifier.fillMaxWidth().testTag("home_driver_mode")
-            ) { Text(com.example.i18n.t("Режим водителя", "Айдоочу режими")) }
+            ) { Text(com.example.i18n.t("Открыть KG Taxi Водитель", "KG Taxi Айдоочуну ачуу")) }
             return@InfoCardFrame
         }
         Text(
@@ -560,7 +561,7 @@ private fun BecomeDriverCard(isDriver: Boolean, status: String?, onStart: () -> 
                 when (status) {
                     "pending" -> com.example.i18n.t("Статус заявки", "Арыздын абалы")
                     "rejected" -> com.example.i18n.t("Подать заново", "Кайра тапшыруу")
-                    else -> "Начать"
+                    else -> t("Начать", "Баштоо")
                 }
             )
         }
@@ -630,12 +631,12 @@ private fun InviteFriendCard(code: String, percent: Int) {
         }
         Button(
             onClick = {
-                val text = "Еду с KG Taxi. Скачай приложение: https://mramantur-site.vercel.app/ и введи мой код $code — скидка $percent% на первую поездку."
+                val text = t("Еду с KG Taxi. Скачай приложение: https://mramantur-site.vercel.app/ и введи мой код $code — скидка $percent% на первую поездку.", "KG Taxi менен жүрөм. Тиркемени жүктө: https://mramantur-site.vercel.app/ жана $code кодумду киргиз — биринчи сапарга $percent% арзандатуу.")
                 val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
                     type = "text/plain"
                     putExtra(android.content.Intent.EXTRA_TEXT, text)
                 }
-                runCatching { context.startActivity(android.content.Intent.createChooser(send, "Пригласить друга")) }
+                runCatching { context.startActivity(android.content.Intent.createChooser(send, t("Пригласить друга", "Досту чакыруу"))) }
             },
             colors = ButtonDefaults.buttonColors(containerColor = KgTurquoise, contentColor = Color.White),
             modifier = Modifier.fillMaxWidth().testTag("invite_share")

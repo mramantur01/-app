@@ -1,5 +1,6 @@
 package com.example.ui.components
 
+import com.example.i18n.t
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.background
@@ -61,24 +62,24 @@ fun ActiveTripCard(
 
     val statusText = if (ride.serviceType == ServiceType.FOOD) {
         when (ride.status) {
-            TripStatus.SEARCHING -> "Ищем курьера рядом..."
-            TripStatus.ASSIGNED -> "Курьер принял заказ и покупает"
-            TripStatus.ARRIVED -> "Курьер у вас!"
-            TripStatus.IN_PROGRESS -> "Курьер в пути • ${(ride.progress * 100).toInt()}%"
-            TripStatus.COMPLETED -> "Заказ доставлен!"
-            TripStatus.CANCELLED -> "Заказ отменён"
+            TripStatus.SEARCHING -> t("Ищем курьера рядом...", "Жакын жерден курьер издеп жатабыз...")
+            TripStatus.ASSIGNED -> t("Курьер принял заказ и покупает", "Курьер буйрутманы алып, сатып жатат")
+            TripStatus.ARRIVED -> t("Курьер у вас!", "Курьер сизде!")
+            TripStatus.IN_PROGRESS -> t("Курьер в пути • ${(ride.progress * 100).toInt()}%", "Курьер жолдо • ${(ride.progress * 100).toInt()}%")
+            TripStatus.COMPLETED -> t("Заказ доставлен!", "Буйрутма жеткирилди!")
+            TripStatus.CANCELLED -> t("Заказ отменён", "Буйрутма жокко чыгарылды")
         }
     } else {
         when (ride.status) {
-            TripStatus.SEARCHING -> "Ищем ближайшего водителя..."
+            TripStatus.SEARCHING -> t("Ищем ближайшего водителя...", "Эң жакын айдоочуну издеп жатабыз...")
             TripStatus.ASSIGNED -> if (ride.driverEtaMin > 0) {
                 val at = java.text.SimpleDateFormat("HH:mm", java.util.Locale.US).format(java.util.Date(System.currentTimeMillis() + ride.driverEtaMin * 60_000L))
-                "Водитель будет через ${ride.driverEtaMin} ${strings.minUnit} (в $at)"
-            } else "Водитель в пути • уточняем время"
-            TripStatus.ARRIVED -> "Водитель прибыл на точку подачи!"
-            TripStatus.IN_PROGRESS -> "В поездке • ${(ride.progress * 100).toInt()}%"
-            TripStatus.COMPLETED -> "Поездка завершена"
-            TripStatus.CANCELLED -> "Отменено"
+                t("Водитель будет через ${ride.driverEtaMin} ${strings.minUnit} (в $at)", "Айдоочу ${ride.driverEtaMin} ${strings.minUnit} кийин келет ($at)")
+            } else t("Водитель в пути • уточняем время", "Айдоочу жолдо • убактысын тактап жатабыз")
+            TripStatus.ARRIVED -> t("Водитель прибыл на точку подачи!", "Айдоочу отургузуу жерине келди!")
+            TripStatus.IN_PROGRESS -> t("В поездке • ${(ride.progress * 100).toInt()}%", "Сапарда • ${(ride.progress * 100).toInt()}%")
+            TripStatus.COMPLETED -> t("Поездка завершена", "Сапар аяктады")
+            TripStatus.CANCELLED -> t("Отменено", "Жокко чыгарылды")
         }
     }
 
@@ -189,7 +190,7 @@ fun ActiveTripCard(
             // How the PIN check works, so both sides understand it the same way.
             if (ride.status == TripStatus.ASSIGNED || ride.status == TripStatus.ARRIVED) {
                 Text(
-                    "PIN-код помогает пассажиру и водителю убедиться, что они нашли друг друга",
+                    t("PIN-код помогает пассажиру и водителю убедиться, что они нашли друг друга", "PIN-код жүргүнчү менен айдоочуга бири-бирин туура тапканын ырастоого жардам берет"),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.testTag("pin_hint_passenger")
@@ -226,14 +227,14 @@ fun ActiveTripCard(
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             Icon(Icons.Default.Timer, contentDescription = null, tint = if (paidMin > 0) UberRed else UberGreen, modifier = Modifier.size(18.dp))
                             Text(
-                                text = if (paidMin > 0) "Платное ожидание (+${paidMin * 8} сом)" else "Бесплатное ожидание",
+                                text = if (paidMin > 0) t("Платное ожидание (+${paidMin * 8} сом)", "Акы төлөнүүчү күтүү (+${paidMin * 8} сом)") else t("Бесплатное ожидание", "Акысыз күтүү"),
                                 style = MaterialTheme.typography.labelLarge,
                                 fontWeight = FontWeight.Bold,
                                 color = if (paidMin > 0) UberRed else UberGreen
                             )
                         }
                         Text(
-                            text = if (paidMin > 0) "+8 с/мин" else String.format(java.util.Locale.US, "%02d:%02d", mm, ss),
+                            text = if (paidMin > 0) t("+8 с/мин", "+8 с/мүн") else String.format(java.util.Locale.US, "%02d:%02d", mm, ss),
                             fontFamily = JetBrainsMono,
                             fontWeight = FontWeight.ExtraBold,
                             color = if (paidMin > 0) UberRed else UberGreen
@@ -251,7 +252,7 @@ fun ActiveTripCard(
                     TripStatus.IN_PROGRESS, TripStatus.COMPLETED -> 3
                     TripStatus.CANCELLED -> 0
                 }
-                val foodSteps = listOf("Принят", "Готовится", "У курьера", "В пути")
+                val foodSteps = listOf(t("Принят", "Кабыл алынды"), t("Готовится", "Даярдалууда"), t("У курьера", "Курьерде"), t("В пути", "Жолдо"))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween
@@ -313,13 +314,13 @@ fun ActiveTripCard(
                     ) {
                         if (driverBitmap != null) androidx.compose.foundation.Image(
                             bitmap = driverBitmap,
-                            contentDescription = "Фото водителя",
+                            contentDescription = t("Фото водителя", "Айдоочунун сүрөтү"),
                             contentScale = androidx.compose.ui.layout.ContentScale.Crop,
                             modifier = Modifier.fillMaxSize()
                         ) else if (ride.status != com.example.data.model.TripStatus.SEARCHING) androidx.compose.foundation.Image(
                             // Sample picture until the driver has an approved photo.
                             painter = androidx.compose.ui.res.painterResource(com.example.R.drawable.ic_driver_placeholder),
-                            contentDescription = "Водитель",
+                            contentDescription = t("Водитель", "Айдоочу"),
                             contentScale = androidx.compose.ui.layout.ContentScale.Crop,
                             modifier = Modifier.fillMaxSize()
                         ) else Icon(
@@ -368,7 +369,7 @@ fun ActiveTripCard(
                     )
                     if (!ride.pickupSpotNote.isNullOrBlank()) {
                         Text(
-                            text = "Точка встречи: ${ride.pickupSpotNote}",
+                            text = t("Точка встречи: ${ride.pickupSpotNote}", "Жолугушуу жери: ${ride.pickupSpotNote}"),
                             style = MaterialTheme.typography.labelSmall,
                             color = UberBlue,
                             fontWeight = FontWeight.SemiBold
@@ -376,7 +377,7 @@ fun ActiveTripCard(
                     }
                     ride.waypoints.forEachIndexed { idx, wp ->
                         Text(
-                            text = "Остановка ${idx + 1}: ${wp.name}",
+                            text = t("Остановка ${idx + 1}: ${wp.name}", "${idx + 1}-аялдама: ${wp.name}"),
                             style = MaterialTheme.typography.labelSmall,
                             color = UberAmber,
                             fontWeight = FontWeight.SemiBold
@@ -390,7 +391,7 @@ fun ActiveTripCard(
                     )
                     if (!ride.recipientName.isNullOrBlank()) {
                         Text(
-                            text = "Получатель: ${ride.recipientName} ${ride.recipientPhone.orEmpty()}",
+                            text = t("Получатель: ${ride.recipientName} ${ride.recipientPhone.orEmpty()}", "Алуучу: ${ride.recipientName} ${ride.recipientPhone.orEmpty()}"),
                             style = MaterialTheme.typography.labelSmall,
                             color = UberGreen,
                             fontWeight = FontWeight.SemiBold
@@ -398,7 +399,7 @@ fun ActiveTripCard(
                     }
                     if (!ride.meetAndGreetSignText.isNullOrBlank()) {
                         Text(
-                            text = "✈ Meet & Greet табличка: «${ride.meetAndGreetSignText}» (45 мин ож.)",
+                            text = t("✈ Meet & Greet табличка: «${ride.meetAndGreetSignText}» (45 мин ож.)", "✈ Тосуп алуу тактайчасы: «${ride.meetAndGreetSignText}» (45 мүн күтүү)"),
                             style = MaterialTheme.typography.labelSmall,
                             color = UberBlue,
                             fontWeight = FontWeight.Bold
@@ -406,7 +407,7 @@ fun ActiveTripCard(
                     }
                     if (!ride.courierParcelPhotoUri.isNullOrBlank()) {
                         Text(
-                            text = "📷 Фото-чек посылки прикреплён",
+                            text = t("📷 Фото-чек посылки прикреплён", "📷 Посылканын сүрөтү тиркелди"),
                             style = MaterialTheme.typography.labelSmall,
                             color = UberGreen,
                             fontWeight = FontWeight.SemiBold
@@ -421,15 +422,15 @@ fun ActiveTripCard(
                 ) {
                     Icon(Icons.Default.EditLocationAlt, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(4.dp))
-                    Text(if (onRequestRouteChange != null) "Изменить маршрут" else strings.editDestination, style = MaterialTheme.typography.labelMedium)
+                    Text(if (onRequestRouteChange != null) t("Изменить маршрут", "Маршрутту өзгөртүү") else strings.editDestination, style = MaterialTheme.typography.labelMedium)
                 }
             }
             if (onRequestRouteChange != null && routeRequestStatus != null) {
                 Text(
                     when (routeRequestStatus) {
-                        "pending" -> "Ждём ответа водителя на новый маршрут…"
-                        "accepted" -> "Водитель согласился на новый маршрут"
-                        else -> "Водитель не смог изменить маршрут"
+                        "pending" -> t("Ждём ответа водителя на новый маршрут…", "Жаңы маршрут боюнча айдоочунун жообун күтүп жатабыз…")
+                        "accepted" -> t("Водитель согласился на новый маршрут", "Айдоочу жаңы маршрутка макул болду")
+                        else -> t("Водитель не смог изменить маршрут", "Айдоочу маршрутту өзгөртө алган жок")
                     },
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.SemiBold,
@@ -443,7 +444,7 @@ fun ActiveTripCard(
                     Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Default.HearingDisabled, contentDescription = null, tint = Color(0xFFF9A825))
                         Spacer(Modifier.width(8.dp))
-                        Text("Водитель плохо слышит — пишите ему в чат, а не звоните.", style = MaterialTheme.typography.bodySmall)
+                        Text(t("Водитель плохо слышит — пишите ему в чат, а не звоните.", "Айдоочу начар угат — чалбай, чатка жазыңыз."), style = MaterialTheme.typography.bodySmall)
                     }
                 }
             }
@@ -462,7 +463,7 @@ fun ActiveTripCard(
                 ) {
                     Icon(Icons.Default.Call, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text(if (ride.serviceType == ServiceType.FOOD) "Позвонить курьеру" else "Позвонить водителю", fontWeight = FontWeight.Bold, maxLines = 1)
+                    Text(if (ride.serviceType == ServiceType.FOOD) t("Позвонить курьеру", "Курьерге чалуу") else t("Позвонить водителю", "Айдоочуга чалуу"), fontWeight = FontWeight.Bold, maxLines = 1)
                 }
             }
 
@@ -474,7 +475,7 @@ fun ActiveTripCard(
             ) {
                 Icon(Icons.Default.Chat, contentDescription = null, modifier = Modifier.size(18.dp), tint = UberBlue)
                 Spacer(Modifier.width(8.dp))
-                Text((if (ride.serviceType == ServiceType.FOOD) "Чат с курьером" else "Чат с водителем") + if (chatMessageCount > 0) " • $chatMessageCount" else "", fontWeight = FontWeight.Bold, maxLines = 1)
+                Text((if (ride.serviceType == ServiceType.FOOD) t("Чат с курьером", "Курьер менен чат") else t("Чат с водителем", "Айдоочу менен чат")) + if (chatMessageCount > 0) " • $chatMessageCount" else "", fontWeight = FontWeight.Bold, maxLines = 1)
             }
 
             // Turn-by-Turn External Navigation Strip (Google Maps, 2GIS, Yandex)
@@ -511,30 +512,30 @@ fun ActiveTripCard(
                 ) {
                     Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(
-                            "К оплате: ${ride.totalPriceSom} сом",
+                            t("К оплате: ${ride.totalPriceSom} сом", "Төлөө керек: ${ride.totalPriceSom} сом"),
                             fontWeight = FontWeight.Bold
                         )
                         if (payPhone.isNullOrBlank()) {
                             Text(
-                                "Оплата наличными водителю после поездки.",
+                                t("Оплата наличными водителю после поездки.", "Сапардан кийин айдоочуга накталай төлөнөт."),
                                 style = MaterialTheme.typography.bodySmall
                             )
                         } else {
                             Text(
-                                "Наличными или переводом водителю (MBank / O!Деньги) по номеру $payPhone",
+                                t("Наличными или переводом водителю (MBank / O!Деньги) по номеру $payPhone", "Айдоочуга накталай же $payPhone номерине которуу (MBank / O!Деньги)"),
                                 style = MaterialTheme.typography.bodySmall
                             )
                             val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
                             TextButton(
                                 onClick = {
                                     clipboard.setText(androidx.compose.ui.text.AnnotatedString(payPhone))
-                                    android.widget.Toast.makeText(context, "Номер скопирован", android.widget.Toast.LENGTH_SHORT).show()
+                                    android.widget.Toast.makeText(context, t("Номер скопирован", "Номер көчүрүлдү"), android.widget.Toast.LENGTH_SHORT).show()
                                 },
                                 modifier = Modifier.testTag("copy_driver_pay_phone")
                             ) {
                                 Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(4.dp))
-                                Text("Скопировать номер")
+                                Text(t("Скопировать номер", "Номерди көчүрүү"))
                             }
                         }
                     }
@@ -574,12 +575,12 @@ fun ActiveTripCard(
                             ride.pickupPoint.lat, ride.pickupPoint.lng, ride.dropoffPoint.lat, ride.dropoffPoint.lng
                         )
                         val shareText = buildString {
-                            append("Я еду на KG Taxi • ${ride.city}\n")
-                            append("Статус: $statusText (осталось ~$etaRemaining мин)\n")
-                            append("Откуда: ${ride.pickupAddress}\nКуда: ${ride.dropoffAddress}\n")
-                            if (ride.driverCar.isNotBlank()) append("Водитель: ${ride.driverName} • ${ride.driverCar}\n")
+                            append(t("Я еду на KG Taxi • ${ride.city}\n", "KG Taxi менен баратам • ${ride.city}\n"))
+                            append(t("Статус: $statusText (осталось ~$etaRemaining мин)\n", "Абалы: $statusText (~$etaRemaining мүн калды)\n"))
+                            append(t("Откуда: ${ride.pickupAddress}\nКуда: ${ride.dropoffAddress}\n", "Кайдан: ${ride.pickupAddress}\nКайда: ${ride.dropoffAddress}\n"))
+                            if (ride.driverCar.isNotBlank()) append(t("Водитель: ${ride.driverName} • ${ride.driverCar}\n", "Айдоочу: ${ride.driverName} • ${ride.driverCar}\n"))
                             append("Маршрут: $routeLink\n")
-                            append("Если что-то не так — звоните 112.")
+                            append(t("Если что-то не так — звоните 112.", "Бир нерсе туура эмес болсо — 112ге чалыңыз."))
                         }
                         val send = Intent(Intent.ACTION_SEND).apply {
                             type = "text/plain"
@@ -593,15 +594,15 @@ fun ActiveTripCard(
                 ) {
                     Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(4.dp))
-                    Text("Поделиться", maxLines = 1)
+                    Text(t("Поделиться", "Бөлүшүү"), maxLines = 1)
                 }
             }
 
             if (closePhones.isNotEmpty()) {
                 OutlinedButton(
                     onClick = {
-                        val text = "Я еду на KG Taxi: ${ride.pickupAddress} → ${ride.dropoffAddress}. " +
-                            (if (ride.driverCar.isNotBlank()) "Водитель ${ride.driverName}, ${ride.driverCar}. " else "") +
+                        val text = t("Я еду на KG Taxi: ${ride.pickupAddress} → ${ride.dropoffAddress}. ", "KG Taxi менен баратам: ${ride.pickupAddress} → ${ride.dropoffAddress}.") +
+                            (if (ride.driverCar.isNotBlank()) t("Водитель ${ride.driverName}, ${ride.driverCar}. ", "Айдоочу ${ride.driverName}, ${ride.driverCar}.") else "") +
                             "Маршрут: https://www.google.com/maps/dir/?api=1&destination=${ride.dropoffPoint.lat},${ride.dropoffPoint.lng}"
                         val sms = Intent(Intent.ACTION_SENDTO, android.net.Uri.parse("smsto:" + closePhones.joinToString(";"))).apply {
                             putExtra("sms_body", text)
@@ -613,7 +614,7 @@ fun ActiveTripCard(
                 ) {
                     Icon(Icons.Default.FamilyRestroom, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Отправить поездку близким (${closePhones.size})")
+                    Text(t("Отправить поездку близким (${closePhones.size})", "Сапарды жакындарга жөнөтүү (${closePhones.size})"))
                 }
             }
 
@@ -636,7 +637,7 @@ fun ActiveTripCard(
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.weight(1f).testTag("complete_ride_demo_button")
                     ) {
-                        Text("Завершить и чек")
+                        Text(t("Завершить и чек", "Аяктоо жана чек"))
                     }
                 }
             }
@@ -653,12 +654,12 @@ fun ActiveTripCard(
         )
         AlertDialog(
             onDismissRequest = { showCancelDialog = false },
-            title = { Text("Отменить заказ?") },
+            title = { Text(t("Отменить заказ?", "Буйрутманы жокко чыгарасызбы?")) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
-                        if (ride.status == TripStatus.ARRIVED) "Водитель уже на месте и ждёт вас. Укажите причину:"
-                        else "Укажите причину — это поможет нам стать лучше:",
+                        if (ride.status == TripStatus.ARRIVED) t("Водитель уже на месте и ждёт вас. Укажите причину:", "Айдоочу келип, сизди күтүп жатат. Себебин көрсөтүңүз:")
+                        else t("Укажите причину — это поможет нам стать лучше:", "Себебин көрсөтүңүз — бул жакшырууга жардам берет:"),
                         style = MaterialTheme.typography.bodySmall
                     )
                     reasons.forEach { r ->
@@ -674,7 +675,7 @@ fun ActiveTripCard(
             },
             confirmButton = {},
             dismissButton = {
-                TextButton(onClick = { showCancelDialog = false }) { Text("Не отменять") }
+                TextButton(onClick = { showCancelDialog = false }) { Text(t("Не отменять", "Жокко чыгарбоо")) }
             }
         )
     }
@@ -780,12 +781,12 @@ fun PostTripReceiptDialog(
                         verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         Text("${trip.tariffName} • ${trip.city}", fontWeight = FontWeight.Bold)
-                        Text("Откуда: ${trip.pickupAddress}", style = MaterialTheme.typography.bodySmall)
-                        Text("Куда: ${trip.dropoffAddress}", style = MaterialTheme.typography.bodySmall)
-                        Text("Водитель: ${trip.driverName} (${trip.driverCar})", style = MaterialTheme.typography.bodySmall)
+                        Text(t("Откуда: ${trip.pickupAddress}", "Кайдан: ${trip.pickupAddress}"), style = MaterialTheme.typography.bodySmall)
+                        Text(t("Куда: ${trip.dropoffAddress}", "Кайда: ${trip.dropoffAddress}"), style = MaterialTheme.typography.bodySmall)
+                        Text(t("Водитель: ${trip.driverName} (${trip.driverCar})", "Айдоочу: ${trip.driverName} (${trip.driverCar})"), style = MaterialTheme.typography.bodySmall)
                         Text(
-                            "Оплата: ${paymentLabelRu(trip.paymentMethod)} • PIN: ${trip.safetyPin}" +
-                                if (trip.businessTrip) " • Корпоративный чек B2B" else "",
+                            t("Оплата: ${paymentLabelRu(trip.paymentMethod)} • PIN: ${trip.safetyPin}", "Төлөм: ${paymentLabelRu(trip.paymentMethod)} • PIN: ${trip.safetyPin}") +
+                                if (trip.businessTrip) t(" • Корпоративный чек B2B", " • Корпоративдик чек B2B") else "",
                             style = MaterialTheme.typography.labelSmall,
                             color = UberBlue
                         )
@@ -812,7 +813,7 @@ fun PostTripReceiptDialog(
 
                 // Compliments (4-5 stars) or what went wrong (1-3 stars)
                 val tagOptions = if (rating >= 4) DRIVER_COMPLIMENTS else DRIVER_COMPLAINTS
-                Text(if (rating >= 4) "Что понравилось?" else "Что пошло не так?", style = MaterialTheme.typography.titleSmall)
+                Text(if (rating >= 4) t("Что понравилось?", "Эмнеси жакты?") else t("Что пошло не так?", "Эмнеси жаккан жок?"), style = MaterialTheme.typography.titleSmall)
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     tagOptions.forEach { t ->
                         FilterChip(
@@ -844,14 +845,14 @@ fun PostTripReceiptDialog(
                     FilterChip(
                         selected = isFavoriteDriver,
                         onClick = { onToggleFavoriteDriver(trip.driverName) },
-                        label = { Text(if (isFavoriteDriver) "★ В избранных" else "В избранные", style = MaterialTheme.typography.labelSmall) },
+                        label = { Text(if (isFavoriteDriver) t("★ В избранных", "★ Тандалмаларда") else t("В избранные", "Тандалмаларга"), style = MaterialTheme.typography.labelSmall) },
                         leadingIcon = { Icon(Icons.Default.Favorite, contentDescription = null, modifier = Modifier.size(15.dp), tint = if (isFavoriteDriver) UberGreen else MaterialTheme.colorScheme.onSurfaceVariant) },
                         modifier = Modifier.weight(1f).testTag("receipt_favorite_driver_chip")
                     )
                     FilterChip(
                         selected = isBlockedDriver,
                         onClick = { onToggleBlockedDriver(trip.driverName) },
-                        label = { Text(if (isBlockedDriver) "Заблокирован" else "Не назначать", style = MaterialTheme.typography.labelSmall) },
+                        label = { Text(if (isBlockedDriver) t("Заблокирован", "Бөгөттөлгөн") else t("Не назначать", "Дайындабоо"), style = MaterialTheme.typography.labelSmall) },
                         leadingIcon = { Icon(Icons.Default.Block, contentDescription = null, modifier = Modifier.size(15.dp), tint = if (isBlockedDriver) UberRed else MaterialTheme.colorScheme.onSurfaceVariant) },
                         modifier = Modifier.weight(1f).testTag("receipt_block_driver_chip")
                     )
@@ -865,11 +866,11 @@ fun PostTripReceiptDialog(
                     ) {
                         Icon(Icons.Default.QrCode2, contentDescription = null, modifier = Modifier.size(18.dp), tint = UberBlue)
                         Spacer(Modifier.width(6.dp))
-                        Text("Оплатить по ELQR / MBank (${trip.totalPriceSom + tipSom} сом)", fontWeight = FontWeight.Bold)
+                        Text(t("Оплатить по ELQR / MBank (${trip.totalPriceSom + tipSom} сом)", "ELQR / MBank менен төлөө (${trip.totalPriceSom + tipSom} сом)"), fontWeight = FontWeight.Bold)
                     }
                 } else {
                     Text(
-                        "Оплата наличными водителю: ${trip.totalPriceSom + tipSom} сом",
+                        t("Оплата наличными водителю: ${trip.totalPriceSom + tipSom} сом", "Айдоочуга накталай төлөө: ${trip.totalPriceSom + tipSom} сом"),
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.Bold
                     )
@@ -893,21 +894,21 @@ fun PostTripReceiptDialog(
                         onClick = {
                             val totalWithTip = trip.totalPriceSom + tipSom
                             val b2bText = buildString {
-                                appendLine("КВИТАНЦИЯ / АКТ KG TAXI")
+                                appendLine(t("КВИТАНЦИЯ / АКТ KG TAXI", "KG TAXI КВИТАНЦИЯСЫ / АКТЫСЫ"))
                                 if (trip.businessTrip) {
                                     appendLine("Компания: $companyName (ИНН: $companyInn)")
                                 }
                                 appendLine("Чек #${trip.id.takeLast(8)} • ${trip.city}")
                                 appendLine("Маршрут: ${trip.pickupAddress} → ${trip.dropoffAddress}")
-                                appendLine("Тариф: ${trip.tariffName} • Водитель: ${trip.driverName} (${trip.driverCar})")
-                                appendLine("Итого: $totalWithTip сом (${displayCurrency.formatShort(totalWithTip)}) • Оплата: ${paymentLabelRu(trip.paymentMethod)}")
+                                appendLine(t("Тариф: ${trip.tariffName} • Водитель: ${trip.driverName} (${trip.driverCar})", "Тариф: ${trip.tariffName} • Айдоочу: ${trip.driverName} (${trip.driverCar})"))
+                                appendLine(t("Итого: $totalWithTip сом (${displayCurrency.formatShort(totalWithTip)}) • Оплата: ${paymentLabelRu(trip.paymentMethod)}", "Жалпы: $totalWithTip сом (${displayCurrency.formatShort(totalWithTip)}) • Төлөм: ${paymentLabelRu(trip.paymentMethod)}"))
                             }
                             val share = Intent(Intent.ACTION_SEND).apply {
                                 type = "text/plain"
-                                putExtra(Intent.EXTRA_SUBJECT, "Квитанция KG Taxi #${trip.id.takeLast(6)}")
+                                putExtra(Intent.EXTRA_SUBJECT, t("Квитанция KG Taxi #${trip.id.takeLast(6)}", "KG Taxi квитанциясы #${trip.id.takeLast(6)}"))
                                 putExtra(Intent.EXTRA_TEXT, b2bText)
                             }
-                            context.startActivity(Intent.createChooser(share, "Поделиться квитанцией"))
+                            context.startActivity(Intent.createChooser(share, t("Поделиться квитанцией", "Квитанцияны бөлүшүү")))
                         },
                         contentPadding = PaddingValues(horizontal = 8.dp),
                         modifier = Modifier.weight(1f).testTag("share_b2b_receipt_button")
@@ -923,7 +924,7 @@ fun PostTripReceiptDialog(
                     ) {
                         Icon(Icons.Default.WorkOutline, contentDescription = null, modifier = Modifier.size(15.dp))
                         Spacer(Modifier.width(3.dp))
-                        Text("Вещь", maxLines = 1, style = MaterialTheme.typography.labelSmall)
+                        Text(t("Вещь", "Буюм"), maxLines = 1, style = MaterialTheme.typography.labelSmall)
                     }
                 }
 
@@ -931,8 +932,8 @@ fun PostTripReceiptDialog(
                     OutlinedTextField(
                         value = lostItemNote,
                         onValueChange = { lostItemNote = it },
-                        label = { Text("Что вы забыли в авто?") },
-                        placeholder = { Text("Например: телефон, сумка, ключи...") },
+                        label = { Text(t("Что вы забыли в авто?", "Унаада эмнени унутуп калдыңыз?")) },
+                        placeholder = { Text(t("Например: телефон, сумка, ключи...", "Мисалы: телефон, сумка, ачкыч...")) },
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
@@ -943,18 +944,18 @@ fun PostTripReceiptDialog(
                 onClick = { onSubmitReview(rating, tipSom, lostItemNote) },
                 modifier = Modifier.testTag("submit_trip_review_button")
             ) {
-                Text("Готово")
+                Text(t("Готово", "Даяр"))
             }
         }
     )
 
     if (showQrDialog) {
         ElqrPaymentDialog(
-            title = "Оплата поездки (ELQR)",
+            title = t("Оплата поездки (ELQR)", "Сапар акысын төлөө (ELQR)"),
             amountSom = trip.totalPriceSom + tipSom,
             referenceCode = trip.id.takeLast(6),
             onConfirmPaid = {
-                onConfirmElqrPaid(trip.totalPriceSom + tipSom, "Оплата поездки • ${trip.tariffName}")
+                onConfirmElqrPaid(trip.totalPriceSom + tipSom, t("Оплата поездки • ${trip.tariffName}", "Сапар акысы • ${trip.tariffName}"))
                 showQrDialog = false
             },
             onDismiss = { showQrDialog = false }
@@ -965,7 +966,7 @@ fun PostTripReceiptDialog(
 
 /** Human label for a stored payment code. */
 private fun paymentLabelRu(code: String): String = when (code.uppercase()) {
-    "CASH" -> "наличные или QR"
+    "CASH" -> t("наличные или QR", "накталай же QR")
     "CARD" -> "карта"
     else -> code
 }
@@ -983,14 +984,14 @@ private fun RouteChangeDialog(
     var picking by remember { mutableStateOf<String?>(null) }
     when (picking) {
         "drop" -> MapPointPickerDialog(
-            title = "Куда теперь едем?",
+            title = t("Куда теперь едем?", "Эми кайда барабыз?"),
             start = drop ?: ride.dropoffPoint,
             pinColor = UberRed,
             onPicked = { drop = it; picking = null },
             onDismiss = { picking = null }
         )
         "stop" -> MapPointPickerDialog(
-            title = "Где остановиться по пути?",
+            title = t("Где остановиться по пути?", "Жолдо кайда токтойбуз?"),
             start = stop ?: ride.pickupPoint,
             pinColor = UberAmber,
             onPicked = { stop = it; picking = null },
@@ -1000,31 +1001,31 @@ private fun RouteChangeDialog(
     if (picking != null) return
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Изменить маршрут") },
+        title = { Text(t("Изменить маршрут", "Маршрутту өзгөртүү")) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
-                    "Водитель увидит новый адрес и новую цену. Маршрут изменится, только если он согласится.",
+                    t("Водитель увидит новый адрес и новую цену. Маршрут изменится, только если он согласится.", "Айдоочу жаңы дарек менен жаңы бааны көрөт. Ал макул болсо гана маршрут өзгөрөт."),
                     style = MaterialTheme.typography.bodySmall
                 )
                 OutlinedButton(onClick = { picking = "drop" }, modifier = Modifier.fillMaxWidth().testTag("route_change_pick_drop")) {
                     Icon(if (drop != null) Icons.Default.CheckCircle else Icons.Default.Place, contentDescription = null, tint = if (drop != null) UberGreen else UberRed)
                     Spacer(Modifier.width(6.dp))
-                    Text(if (drop != null) "Новый адрес выбран" else "Новый адрес на карте")
+                    Text(if (drop != null) t("Новый адрес выбран", "Жаңы дарек тандалды") else t("Новый адрес на карте", "Жаңы даректи картадан"))
                 }
                 OutlinedButton(onClick = { picking = "stop" }, modifier = Modifier.fillMaxWidth().testTag("route_change_pick_stop")) {
                     Icon(if (stop != null) Icons.Default.CheckCircle else Icons.Default.AddLocationAlt, contentDescription = null, tint = if (stop != null) UberGreen else UberAmber)
                     Spacer(Modifier.width(6.dp))
-                    Text(if (stop != null) "Остановка выбрана" else "Остановка по пути (не обязательно)")
+                    Text(if (stop != null) t("Остановка выбрана", "Аялдама тандалды") else t("Остановка по пути (не обязательно)", "Жолдогу аялдама (милдеттүү эмес)"))
                 }
             }
         },
         confirmButton = {
             Button(onClick = { drop?.let { onSend(it, stop) } }, enabled = drop != null, modifier = Modifier.testTag("route_change_send")) {
-                Text("Отправить водителю")
+                Text(t("Отправить водителю", "Айдоочуга жөнөтүү"))
             }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Отмена") } }
+        dismissButton = { TextButton(onClick = onDismiss) { Text(t("Отмена", "Жокко чыгаруу")) } }
     )
 }
 

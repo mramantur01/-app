@@ -700,7 +700,7 @@ private fun PassengerProfileMenu(state: KgTaxiUiState, onOpen: (String) -> Unit,
         }
         Spacer(Modifier.height(12.dp))
         ProfileMenuGroup {
-            ProfileMenuItem(Icons.Default.DirectionsCar, "Работа в такси", if (com.example.data.model.AppRole.DRIVER in state.allowedRoles) "Перейти в режим водителя" else "Стать водителем KG Taxi", onWorkInTaxi)
+            ProfileMenuItem(Icons.Default.DirectionsCar, "Работа в такси", if (com.example.data.model.AppRole.DRIVER in state.allowedRoles) "Открыть KG Taxi Водитель" else "Стать водителем KG Taxi", onWorkInTaxi)
             ProfileMenuItem(Icons.Default.BusinessCenter, "Бизнес-аккаунт", "Поездки на компанию и чеки") { onOpen("business") }
             ProfileMenuItem(Icons.Default.FamilyRestroom, "Близкие и семья", if (state.passengerPeople.isEmpty()) "Заказывать для близких" else "${state.passengerPeople.size} чел.") { onOpen("family") }
             ProfileMenuItem(Icons.Default.Shield, "Безопасность", "SOS, PIN-код, поездка близким") { onOpen("safety") }

@@ -49,10 +49,10 @@ fun DriverApplicationDialog(
             when (status) {
                 "pending" -> Text(
                     "Ваша заявка на проверке. Мы свяжемся с вами по телефону. " +
-                        "После одобрения режим водителя откроется сам (перезайдите в аккаунт)."
+                        "После одобрения войдите в приложение «KG Taxi Водитель»."
                 )
                 "rejected" -> Text("Заявка отклонена. Свяжитесь с поддержкой KG Taxi, чтобы узнать причину.")
-                "approved" -> Text("Заявка одобрена! Выйдите и снова войдите в аккаунт, чтобы открыть режим водителя.")
+                "approved" -> Text("Заявка одобрена! Войдите в приложение «KG Taxi Водитель».")
                 else -> ApplicationForm(sending, defaultName, defaultPhone, defaultCity, onSubmit)
             }
         },

@@ -1,5 +1,6 @@
 package com.example.ui.components
 
+import com.example.i18n.t
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
@@ -39,20 +40,20 @@ fun BatteryUnrestrictedPrompt() {
     AlertDialog(
         onDismissRequest = ::close,
         modifier = Modifier.testTag("battery_prompt"),
-        title = { Text("Чтобы не пропускать заказы") },
+        title = { Text(t("Чтобы не пропускать заказы", "Буйрутмаларды өткөрүп жибербөө үчүн")) },
         text = {
             Text(
-                "Телефон может закрыть KG Taxi для экономии батареи, и заказы перестанут приходить. " +
-                    "Нажмите «Разрешить» здесь и ещё раз в окне телефона."
+                t("Телефон может закрыть KG Taxi для экономии батареи, и заказы перестанут приходить. ", "Телефон батареяны үнөмдөө үчүн KG Taxi'ни жаап салышы мүмкүн, анда буйрутмалар келбей калат.") +
+                    t("Нажмите «Разрешить» здесь и ещё раз в окне телефона.", "Бул жерде «Уруксат берүү», анан телефондун терезесинде дагы бир жолу басыңыз.")
             )
         },
         confirmButton = {
             TextButton(onClick = {
                 close()
                 openBatteryRequest(context)
-            }) { Text("Разрешить") }
+            }) { Text(t("Разрешить", "Уруксат берүү")) }
         },
-        dismissButton = { TextButton(onClick = ::close) { Text("Позже") } }
+        dismissButton = { TextButton(onClick = ::close) { Text(t("Позже", "Кийинчерээк")) } }
     )
 }
 

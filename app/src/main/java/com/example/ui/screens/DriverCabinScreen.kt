@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import com.example.i18n.t
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -40,11 +41,13 @@ import com.example.ui.theme.*
 import androidx.compose.ui.text.style.TextOverflow
 import java.util.Locale
 
-private enum class DriverCabinTab(val label: String) {
-    LINE("Заказы"),
-    EARNINGS("Деньги"),
-    VEHICLE("Авто"),
-    PRO("Профиль")
+private enum class DriverCabinTab(private val ru: String, private val kg: String) {
+    LINE("Заказы", "Буйрутма"),
+    EARNINGS("Деньги", "Акча"),
+    VEHICLE("Авто", "Унаа"),
+    PRO("Профиль", "Профиль");
+
+    val label: String get() = t(ru, kg)
 }
 
 @Composable
@@ -148,21 +151,21 @@ fun DriverCabinScreen(
             NavigationBarItem(
                 selected = activeTab == DriverCabinTab.LINE,
                 onClick = { activeTab = DriverCabinTab.LINE },
-                icon = { Icon(Icons.Default.Navigation, contentDescription = "Заказы") },
+                icon = { Icon(Icons.Default.Navigation, contentDescription = t("Заказы", "Буйрутмалар")) },
                 label = { Text(DriverCabinTab.LINE.label) },
                 modifier = Modifier.testTag("driver_tab_line")
             )
             NavigationBarItem(
                 selected = activeTab == DriverCabinTab.EARNINGS,
                 onClick = { activeTab = DriverCabinTab.EARNINGS },
-                icon = { Icon(Icons.Default.Payments, contentDescription = "Деньги") },
+                icon = { Icon(Icons.Default.Payments, contentDescription = t("Деньги", "Акча")) },
                 label = { Text(DriverCabinTab.EARNINGS.label) },
                 modifier = Modifier.testTag("driver_tab_earnings")
             )
             NavigationBarItem(
                 selected = activeTab == DriverCabinTab.VEHICLE,
                 onClick = { activeTab = DriverCabinTab.VEHICLE },
-                icon = { Icon(Icons.Default.DirectionsCar, contentDescription = "Авто") },
+                icon = { Icon(Icons.Default.DirectionsCar, contentDescription = t("Авто", "Унаа")) },
                 label = { Text(DriverCabinTab.VEHICLE.label) },
                 modifier = Modifier.testTag("driver_tab_vehicle")
             )
@@ -185,7 +188,7 @@ fun DriverCabinScreen(
             onDismissRequest = { viewModel.submitDriverPassengerRating(5) },
             title = {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
-                    Text("Поездка завершена!", fontWeight = FontWeight.Black)
+                    Text(t("Поездка завершена!", "Сапар аяктады!"), fontWeight = FontWeight.Black)
                     Text(
                         text = "+${rateOrder.upfrontNetEarningsSom} ${strings.currencySom}",
                         fontFamily = JetBrainsMono,
@@ -201,7 +204,7 @@ fun DriverCabinScreen(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text("Оцените пассажира: ${rateOrder.passengerName}", style = MaterialTheme.typography.bodyMedium)
+                    Text(t("Оцените пассажира: ${rateOrder.passengerName}", "Жүргүнчүнү баалаңыз: ${rateOrder.passengerName}"), style = MaterialTheme.typography.bodyMedium)
                     Row(horizontalArrangement = Arrangement.Center) {
                         (1..5).forEach { s ->
                             IconButton(onClick = { passengerStars = s }) {
@@ -221,7 +224,7 @@ fun DriverCabinScreen(
                     onClick = { viewModel.submitDriverPassengerRating(passengerStars) },
                     modifier = Modifier.fillMaxWidth().testTag("driver_rate_passenger_submit")
                 ) {
-                    Text("Отправить оценку и на линию", fontWeight = FontWeight.Bold)
+                    Text(t("Отправить оценку и на линию", "Баа жөнөтүп, линияга кайтуу"), fontWeight = FontWeight.Bold)
                 }
             }
         )
@@ -234,13 +237,13 @@ fun DriverCabinScreen(
         var currKm by remember { mutableStateOf("97100") }
         AlertDialog(
             onDismissRequest = { showAddMaintDialog = false },
-            title = { Text("Новое напоминание ТО") },
+            title = { Text(t("Новое напоминание ТО", "Жаңы техтейлөө эскертмеси")) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(value = vehicle, onValueChange = { vehicle = it }, label = { Text("Автомобиль") })
-                    OutlinedTextField(value = service, onValueChange = { service = it }, label = { Text("Работы / ТО") })
-                    OutlinedTextField(value = currKm, onValueChange = { currKm = it.filter(Char::isDigit) }, label = { Text("Текущий пробег (км)") })
-                    OutlinedTextField(value = dueKm, onValueChange = { dueKm = it.filter(Char::isDigit) }, label = { Text("Плановый пробег (км)") })
+                    OutlinedTextField(value = vehicle, onValueChange = { vehicle = it }, label = { Text(t("Автомобиль", "Унаа")) })
+                    OutlinedTextField(value = service, onValueChange = { service = it }, label = { Text(t("Работы / ТО", "Иштер / техтейлөө")) })
+                    OutlinedTextField(value = currKm, onValueChange = { currKm = it.filter(Char::isDigit) }, label = { Text(t("Текущий пробег (км)", "Учурдагы жүрүш (км)")) })
+                    OutlinedTextField(value = dueKm, onValueChange = { dueKm = it.filter(Char::isDigit) }, label = { Text(t("Плановый пробег (км)", "Пландалган жүрүш (км)")) })
                 }
             },
             confirmButton = {
@@ -323,7 +326,7 @@ private fun DriverEarningsTabContent(
         ) {
             Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    text = "Доход сегодня (${state.selectedCity.name})",
+                    text = t("Доход сегодня (${state.selectedCity.name})", "Бүгүнкү киреше (${state.selectedCity.name})"),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.72f)
                 )
@@ -335,8 +338,8 @@ private fun DriverEarningsTabContent(
                     color = MaterialTheme.colorScheme.onPrimary
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    Text("Поездок: ${state.driverQuestTripsDone}", style = MaterialTheme.typography.labelMedium, color = Color.White, fontWeight = FontWeight.Bold)
-                    Text("На линии: ${state.driverShiftHours} ч", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.85f))
+                    Text(t("Поездок: ${state.driverQuestTripsDone}", "Сапарлар: ${state.driverQuestTripsDone}"), style = MaterialTheme.typography.labelMedium, color = Color.White, fontWeight = FontWeight.Bold)
+                    Text(t("На линии: ${state.driverShiftHours} ч", "Линияда: ${state.driverShiftHours} с"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.85f))
                     Text(
                         text = if (state.driverShiftPass != DriverShiftPass.NONE) "Комиссия: 0% (Смена)" else "Комиссия: ${state.ownerBankConfig.commissionPercent}%",
                         style = MaterialTheme.typography.labelMedium,
@@ -375,7 +378,7 @@ private fun DriverEarningsTabContent(
             val maxWeek = (state.driverWeeklyEarnings.maxOfOrNull { it.second } ?: 5000).coerceAtLeast(1)
             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("Доход за 7 дней", fontWeight = FontWeight.Bold)
+                    Text(t("Доход за 7 дней", "7 күндүк киреше"), fontWeight = FontWeight.Bold)
                     Text("${state.driverWeeklyEarnings.sumOf { it.second }} ${strings.currencySom}", fontFamily = JetBrainsMono, fontWeight = FontWeight.Bold, color = UberGreen)
                 }
                 Canvas(modifier = Modifier.fillMaxWidth().height(92.dp)) {
@@ -395,7 +398,7 @@ private fun DriverEarningsTabContent(
                 }
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceAround) {
                     state.driverWeeklyEarnings.forEach { (day, _) ->
-                        Text(day, style = MaterialTheme.typography.labelSmall)
+                        Text(t(day, WEEK_DAYS_KG[day] ?: day), style = MaterialTheme.typography.labelSmall)
                     }
                 }
             }
@@ -406,10 +409,10 @@ private fun DriverEarningsTabContent(
         DriverEarningsByPeriodCard(state = state)
 
         // Order history (from the database)
-        Text("История заказов", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        Text(t("История заказов", "Буйрутмалар тарыхы"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
         if (state.driverHistory.isEmpty()) {
             Text(
-                "Здесь появятся ваши поездки после первого заказа.",
+                t("Здесь появятся ваши поездки после первого заказа.", "Биринчи буйрутмадан кийин сапарларыңыз ушул жерде көрүнөт."),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -417,9 +420,9 @@ private fun DriverEarningsTabContent(
         val timeFmt = remember { java.text.SimpleDateFormat("dd.MM HH:mm", Locale.getDefault()) }
         state.driverHistory.take(30).forEach { ride ->
             val (statusText, statusColor) = when (ride.status) {
-                com.example.data.firebase.RideStatus.COMPLETED -> "Выполнен" to UberGreen
-                com.example.data.firebase.RideStatus.CANCELLED -> "Отменён" to UberRed
-                else -> "В работе" to UberBlue
+                com.example.data.firebase.RideStatus.COMPLETED -> t("Выполнен", "Аткарылды") to UberGreen
+                com.example.data.firebase.RideStatus.CANCELLED -> t("Отменён", "Жокко чыгарылды") to UberRed
+                else -> t("В работе", "Аткарылууда") to UberBlue
             }
             Surface(
                 shape = RoundedCornerShape(14.dp),
@@ -444,7 +447,7 @@ private fun DriverEarningsTabContent(
                         Text("${ride.priceSom} ${strings.currencySom}", fontWeight = FontWeight.Bold)
                         if (ride.status == com.example.data.firebase.RideStatus.COMPLETED) {
                             val split = com.example.util.OwnerPayoutGatewayClient.calculateOrderSplit(ride.priceSom, state.ownerBankConfig.commissionPercent)
-                            Text("вам ${split.driverNetSom} • комиссия ${ride.priceSom - split.driverNetSom}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(t("вам ${split.driverNetSom} • комиссия ${ride.priceSom - split.driverNetSom}", "сизге ${split.driverNetSom} • комиссия ${ride.priceSom - split.driverNetSom}"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         Text(statusText, style = MaterialTheme.typography.labelSmall, color = statusColor, fontWeight = FontWeight.Bold)
                     }
@@ -514,7 +517,7 @@ private fun DriverVehicleAndDocsTabContent(
             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Icon(Icons.Default.LocalGasStation, contentDescription = null, tint = UberBlue)
-                    Text("${strings.fuelCalculator} и чистая прибыль", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                    Text(t("${strings.fuelCalculator} и чистая прибыль", "${strings.fuelCalculator} жана таза пайда"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
@@ -547,8 +550,8 @@ private fun DriverVehicleAndDocsTabContent(
                         .padding(12.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Text("Расход: ${String.format(Locale.US, "%.1f", litersNeeded)} л", fontFamily = JetBrainsMono)
-                    Text("Топливо: $totalFuelSom ${strings.currencySom} (${String.format(Locale.US, "%.1f", perKmSom)} с/км)", fontFamily = JetBrainsMono, fontWeight = FontWeight.Bold, color = UberBlue, modifier = Modifier.weight(1f))
+                    Text(t("Расход: ${String.format(Locale.US, "%.1f", litersNeeded)} л", "Чыгым: ${String.format(Locale.US, "%.1f", litersNeeded)} л"), fontFamily = JetBrainsMono)
+                    Text(t("Топливо: $totalFuelSom ${strings.currencySom} (${String.format(Locale.US, "%.1f", perKmSom)} с/км)", "Күйүүчү май: $totalFuelSom ${strings.currencySom} (${String.format(Locale.US, "%.1f", perKmSom)} с/км)"), fontFamily = JetBrainsMono, fontWeight = FontWeight.Bold, color = UberBlue, modifier = Modifier.weight(1f))
                 }
                 Surface(
                     shape = RoundedCornerShape(12.dp),
@@ -561,12 +564,12 @@ private fun DriverVehicleAndDocsTabContent(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column {
-                            Text("Чистая прибыль смены (${state.driverShiftHours} ч)", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
-                            Text("Выручка ${grossShift}с − комиссия ${commissionSom}с − топливо ${totalFuelSom}с", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(t("Чистая прибыль смены (${state.driverShiftHours} ч)", "Нөөмөттүн таза пайдасы (${state.driverShiftHours} с)"), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                            Text(t("Выручка ${grossShift}с − комиссия ${commissionSom}с − топливо ${totalFuelSom}с", "Түшүм ${grossShift}с − комиссия ${commissionSom}с − май ${totalFuelSom}с"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         Column(horizontalAlignment = Alignment.End) {
                             Text("$netShiftProfit сом", fontFamily = JetBrainsMono, fontWeight = FontWeight.ExtraBold, color = UberGreen)
-                            Text("~$netPerHour с/час", fontFamily = JetBrainsMono, style = MaterialTheme.typography.labelSmall, color = UberBlue)
+                            Text(t("~$netPerHour с/час", "~$netPerHour с/саат"), fontFamily = JetBrainsMono, style = MaterialTheme.typography.labelSmall, color = UberBlue)
                         }
                     }
                 }
@@ -576,7 +579,7 @@ private fun DriverVehicleAndDocsTabContent(
         DriverPhotoCheckCard(state = state, viewModel = viewModel)
 
         // Vehicle Documents & Insurance (ОСАГО / Техосмотр / Права)
-        Text("Документы и страховка", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        Text(t("Документы и страховка", "Документтер жана камсыздандыруу"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
         DriverDocDatesCard(
             osagoUntil = state.osagoUntilMillis,
             inspectionUntil = state.inspectionUntilMillis,
@@ -596,14 +599,14 @@ private fun DriverVehicleAndDocsTabContent(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(doc.title, fontWeight = FontWeight.Bold)
-                        Text("${doc.number} • до ${doc.validUntil} (${doc.daysRemaining} дн.)", style = MaterialTheme.typography.bodySmall, color = if (urgent) UberRed else MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(t("${doc.number} • до ${doc.validUntil} (${doc.daysRemaining} дн.)", "${doc.number} • ${doc.validUntil} чейин (${doc.daysRemaining} күн)"), style = MaterialTheme.typography.bodySmall, color = if (urgent) UberRed else MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     if (urgent) {
                         FilledTonalButton(
                             onClick = { viewModel.renewDriverDocument(doc.id) },
                             modifier = Modifier.testTag("renew_doc_${doc.id}")
                         ) {
-                            Text("Продлить", style = MaterialTheme.typography.labelSmall)
+                            Text(t("Продлить", "Узартуу"), style = MaterialTheme.typography.labelSmall)
                         }
                     } else {
                         Icon(Icons.Default.Verified, contentDescription = "Valid", tint = UberGreen)
@@ -625,7 +628,7 @@ private fun DriverVehicleAndDocsTabContent(
             ) {
                 Icon(Icons.Default.Build, contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(4.dp))
-                Text("+ ТО")
+                Text(t("+ ТО", "+ ТТ"))
             }
         }
         state.maintenanceLogs.forEach { item ->
@@ -643,7 +646,7 @@ private fun DriverVehicleAndDocsTabContent(
                     Column(modifier = Modifier.weight(1f)) {
                         Text("${item.vehicleName} • ${item.serviceTitle}", fontWeight = FontWeight.Bold)
                         Text(
-                            text = if (item.completed) "Выполнено" else "Осталось: ${leftKm.coerceAtLeast(0)} км (при ${item.dueMileageKm} км)",
+                            text = if (item.completed) t("Выполнено", "Аткарылды") else t("Осталось: ${leftKm.coerceAtLeast(0)} км (при ${item.dueMileageKm} км)", "Калды: ${leftKm.coerceAtLeast(0)} км (${item.dueMileageKm} кмде)"),
                             style = MaterialTheme.typography.bodySmall,
                             color = if (!item.completed && leftKm <= 1500) UberRed else MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -666,8 +669,8 @@ private fun DriverProStatusTabContent(
 ) {
     val tierName = when {
         state.driverPriorityPoints >= 14 -> "Платина"
-        state.driverPriorityPoints >= 9 -> "Золото"
-        else -> "Серебро"
+        state.driverPriorityPoints >= 9 -> t("Золото", "Алтын")
+        else -> t("Серебро", "Күмүш")
     }
 
     Column(
@@ -687,20 +690,20 @@ private fun DriverProStatusTabContent(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            state.profile.displayName.ifBlank { "Водитель KG Taxi" },
+                            state.profile.displayName.ifBlank { t("Водитель KG Taxi", "KG Taxi айдоочусу") },
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.ExtraBold,
                             color = MaterialTheme.colorScheme.onPrimary
                         )
                         Text(
-                            "Водитель • ${state.selectedCity.name}",
+                            t("Водитель • ${state.selectedCity.name}", "Айдоочу • ${state.selectedCity.name}"),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.75f)
                         )
                     }
                     Surface(shape = RoundedCornerShape(12.dp), color = UberAmber) {
                         Text(
-                            state.driverRatingAvg?.let { "★ " + String.format(java.util.Locale.US, "%.2f", it) } ?: "★ новый",
+                            state.driverRatingAvg?.let { "★ " + String.format(java.util.Locale.US, "%.2f", it) } ?: t("★ новый", "★ жаңы"),
                             fontWeight = FontWeight.Bold,
                             color = Color.Black,
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
@@ -720,7 +723,7 @@ private fun DriverProStatusTabContent(
                         Icon(Icons.Default.DirectionsCar, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(34.dp))
                         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Text(
-                                state.driverCar.ifBlank { "Машина не указана" },
+                                state.driverCar.ifBlank { t("Машина не указана", "Унаа көрсөтүлгөн эмес") },
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onPrimary
                             )
@@ -759,12 +762,12 @@ private fun DriverProStatusTabContent(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column {
-                        Text("Уровень KG Pro", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.7f))
-                        Text("$tierName • +${state.driverPriorityPoints} приоритета", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.onPrimary)
+                        Text(t("Уровень KG Pro", "KG Pro деңгээли"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.7f))
+                        Text(t("$tierName • +${state.driverPriorityPoints} приоритета", "$tierName • +${state.driverPriorityPoints} артыкчылык"), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.onPrimary)
                     }
                     Surface(shape = RoundedCornerShape(12.dp), color = UberAmber) {
                         Text(
-                            text = state.driverRatingAvg?.let { "★ " + String.format(java.util.Locale.US, "%.2f", it) } ?: "★ новый",
+                            text = state.driverRatingAvg?.let { "★ " + String.format(java.util.Locale.US, "%.2f", it) } ?: t("★ новый", "★ жаңы"),
                             fontFamily = JetBrainsMono,
                             fontWeight = FontWeight.Black,
                             color = Color.Black,
@@ -779,7 +782,7 @@ private fun DriverProStatusTabContent(
                         modifier = Modifier.weight(1f)
                     ) {
                         Column(modifier = Modifier.padding(12.dp)) {
-                            Text("Активность", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.75f))
+                            Text(t("Активность", "Активдүүлүк"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.75f))
                             Text(
                                 text = "${state.driverActivityScore} / 100",
                                 fontFamily = JetBrainsMono,
@@ -787,7 +790,7 @@ private fun DriverProStatusTabContent(
                                 fontSize = 18.sp,
                                 color = if (state.driverActivityScore >= 85) UberGreen else UberAmber
                             )
-                            Text("Точка Б открыта при ≥ 80", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.65f))
+                            Text(t("Точка Б открыта при ≥ 80", "Б чекити ≥ 80 болгондо ачылат"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.65f))
                         }
                     }
                     Surface(
@@ -798,7 +801,7 @@ private fun DriverProStatusTabContent(
                         Column(modifier = Modifier.padding(12.dp)) {
                             Text("Фотоконтроль", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.75f))
                             Text(
-                                text = if (state.driverPhotoControlVerified) "Пройден ✓" else "Требуется",
+                                text = if (state.driverPhotoControlVerified) t("Пройден ✓", "Өттү ✓") else t("Требуется", "Талап кылынат"),
                                 fontWeight = FontWeight.ExtraBold,
                                 fontSize = 16.sp,
                                 color = UberGreen
@@ -817,8 +820,8 @@ private fun DriverProStatusTabContent(
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Активные тарифы на линии", fontWeight = FontWeight.Bold)
-                Text("Включите классы, по которым хотите получать заказы:", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(t("Активные тарифы на линии", "Линиядагы активдүү тарифтер"), fontWeight = FontWeight.Bold)
+                Text(t("Включите классы, по которым хотите получать заказы:", "Кайсы класстар боюнча буйрутма алгыңыз келсе, ошону күйгүзүңүз:"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Row(
                     modifier = Modifier.horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -863,8 +866,8 @@ private fun DriverProStatusTabContent(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("Автоприём заказов", fontWeight = FontWeight.Bold)
-                    Text("Автоматически принимать заказы на линии (+2 к приоритету)", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(t("Автоприём заказов", "Буйрутмаларды авто кабыл алуу"), fontWeight = FontWeight.Bold)
+                    Text(t("Автоматически принимать заказы на линии (+2 к приоритету)", "Линияда буйрутмаларды автоматтык түрдө кабыл алуу (+2 артыкчылык)"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Switch(
                     checked = state.driverAutoAccept,
@@ -906,7 +909,7 @@ private fun DriverProStatusTabContent(
             ) {
                 Icon(Icons.Default.FlightLand, contentDescription = null, tint = UberBlue, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))
-                Text("Табличка в аэропорту", maxLines = 1)
+                Text(t("Табличка в аэропорту", "Аэропорттогу тактайча"), maxLines = 1)
             }
         }
         DriverQualityCard(state = state)
@@ -932,7 +935,7 @@ private fun DriverDocDatesCard(osagoUntil: Long?, inspectionUntil: Long?, onSet:
     }
     Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            listOf("osago" to "ОСАГО действует до", "inspection" to "Техосмотр действует до").forEach { (kind, label) ->
+            listOf("osago" to t("ОСАГО действует до", "ОСАГО мөөнөтү"), "inspection" to t("Техосмотр действует до", "Техкароо мөөнөтү")).forEach { (kind, label) ->
                 val until = if (kind == "osago") osagoUntil else inspectionUntil
                 val days = until?.let { ((it - System.currentTimeMillis()) / (24 * 60 * 60 * 1000L)).toInt() }
                 val color = when {
@@ -946,21 +949,21 @@ private fun DriverDocDatesCard(osagoUntil: Long?, inspectionUntil: Long?, onSet:
                         Text(label, fontWeight = FontWeight.SemiBold)
                         Text(
                             when {
-                                until == null -> "Не указано"
-                                days!! < 0 -> java.text.SimpleDateFormat("dd.MM.yyyy", java.util.Locale.US).format(java.util.Date(until)) + " • истёк"
-                                else -> java.text.SimpleDateFormat("dd.MM.yyyy", java.util.Locale.US).format(java.util.Date(until)) + " • осталось $days дн."
+                                until == null -> t("Не указано", "Көрсөтүлгөн эмес")
+                                days!! < 0 -> java.text.SimpleDateFormat("dd.MM.yyyy", java.util.Locale.US).format(java.util.Date(until)) + t(" • истёк", " • мөөнөтү бүттү")
+                                else -> java.text.SimpleDateFormat("dd.MM.yyyy", java.util.Locale.US).format(java.util.Date(until)) + t(" • осталось $days дн.", " • $days күн калды")
                             },
                             color = color,
                             style = MaterialTheme.typography.bodySmall
                         )
                     }
                     TextButton(onClick = { pick(kind, until) }, modifier = Modifier.testTag("doc_date_$kind")) {
-                        Text(if (until == null) "Указать" else "Изменить")
+                        Text(if (until == null) t("Указать", "Көрсөтүү") else t("Изменить", "Өзгөртүү"))
                     }
                 }
             }
             Text(
-                "Напомним за 7 дней до окончания.",
+                t("Напомним за 7 дней до окончания.", "Бүтөрүнө 7 күн калганда эскертебиз."),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -969,7 +972,13 @@ private fun DriverDocDatesCard(osagoUntil: Long?, inspectionUntil: Long?, onSet:
 }
 
 
-private enum class EarningsPeriod(val label: String) { DAY("День"), WEEK("Неделя"), MONTH("Месяц"), DATE("Дата") }
+private val WEEK_DAYS_KG = mapOf("Пн" to "Дш", "Вт" to "Шш", "Ср" to "Шр", "Чт" to "Бш", "Пт" to "Жм", "Сб" to "Иш", "Вс" to "Жк")
+
+private enum class EarningsPeriod(private val ru: String, private val kg: String) {
+    DAY("День", "Күн"), WEEK("Неделя", "Апта"), MONTH("Месяц", "Ай"), DATE("Дата", "Дата");
+
+    val label: String get() = t(ru, kg)
+}
 
 /** Earnings for today, this week, this month or any chosen date — counted from completed trips. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -998,14 +1007,14 @@ private fun DriverEarningsByPeriodCard(state: KgTaxiUiState) {
     }
     val sum = trips.sumOf { com.example.util.OwnerPayoutGatewayClient.calculateOrderSplit(it.priceSom, commission).driverNetSom }
     val title = when (period) {
-        EarningsPeriod.DAY -> "Сегодня"
-        EarningsPeriod.WEEK -> "С понедельника"
-        EarningsPeriod.MONTH -> "С 1-го числа"
+        EarningsPeriod.DAY -> t("Сегодня", "Бүгүн")
+        EarningsPeriod.WEEK -> t("С понедельника", "Дүйшөмбүдөн")
+        EarningsPeriod.MONTH -> t("С 1-го числа", "1-числодон")
         EarningsPeriod.DATE -> java.text.SimpleDateFormat("d MMMM yyyy", Locale("ru")).format(java.util.Date(from))
     }
     Surface(shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.fillMaxWidth().testTag("driver_earnings_periods")) {
         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("Заработок по периодам", fontWeight = FontWeight.Bold)
+            Text(t("Заработок по периодам", "Мезгил боюнча киреше"), fontWeight = FontWeight.Bold)
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 EarningsPeriod.values().forEach { p ->
                     FilterChip(
@@ -1018,7 +1027,7 @@ private fun DriverEarningsByPeriodCard(state: KgTaxiUiState) {
             }
             Text(title, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text("$sum сом", fontFamily = JetBrainsMono, fontSize = 26.sp, fontWeight = FontWeight.Black, color = KgTurquoiseDark)
-            Text("Поездок: ${trips.size}", style = MaterialTheme.typography.bodySmall)
+            Text(t("Поездок: ${trips.size}", "Сапарлар: ${trips.size}"), style = MaterialTheme.typography.bodySmall)
         }
     }
     if (showPicker) {
@@ -1035,9 +1044,9 @@ private fun DriverEarningsByPeriodCard(state: KgTaxiUiState) {
                         }.timeInMillis
                     }
                     showPicker = false
-                }) { Text("Готово") }
+                }) { Text(t("Готово", "Даяр")) }
             },
-            dismissButton = { TextButton(onClick = { showPicker = false }) { Text("Отмена") } }
+            dismissButton = { TextButton(onClick = { showPicker = false }) { Text(t("Отмена", "Жокко чыгаруу")) } }
         ) { DatePicker(state = pickerState) }
     }
 }
@@ -1055,7 +1064,7 @@ private fun DriverGoalCard(state: KgTaxiUiState) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Default.EmojiEvents, contentDescription = null, tint = Color(0xFFF9A825))
                 Spacer(Modifier.width(8.dp))
-                Text("Цель дня: $goal поездок → +$bonus сом", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                Text(t("Цель дня: $goal поездок → +$bonus сом", "Күндүк максат: $goal сапар → +$bonus сом"), fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
             }
             LinearProgressIndicator(
                 progress = { (done.toFloat() / goal).coerceIn(0f, 1f) },
@@ -1063,8 +1072,8 @@ private fun DriverGoalCard(state: KgTaxiUiState) {
                 color = Color(0xFFF9A825)
             )
             Text(
-                if (done >= goal) "Цель выполнена! Бонус $bonus сом зачтён в счёт комиссии."
-                else "Сделано $done из $goal. Осталось ${goal - done}.",
+                if (done >= goal) t("Цель выполнена! Бонус $bonus сом зачтён в счёт комиссии.", "Максат аткарылды! $bonus сом бонус комиссиянын эсебине кошулду.")
+                else t("Сделано $done из $goal. Осталось ${goal - done}.", "$done/$goal аткарылды. ${goal - done} калды."),
                 style = MaterialTheme.typography.bodySmall
             )
         }
@@ -1078,25 +1087,25 @@ private fun DriverBalanceCard(state: KgTaxiUiState) {
     val debt = b.debtSom
     Surface(shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.fillMaxWidth().testTag("driver_balance_card")) {
         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("Расчёт с сервисом", fontWeight = FontWeight.Bold)
+            Text(t("Расчёт с сервисом", "Кызмат менен эсептешүү"), fontWeight = FontWeight.Bold)
             Text(
                 when {
-                    debt > 0 -> "Вы должны $debt сом"
-                    debt < 0 -> "Сервис должен вам ${-debt} сом"
-                    else -> "Долга нет"
+                    debt > 0 -> t("Вы должны $debt сом", "Сиз $debt сом карызсыз")
+                    debt < 0 -> t("Сервис должен вам ${-debt} сом", "Кызмат сизге ${-debt} сом карыз")
+                    else -> t("Долга нет", "Карыз жок")
                 },
                 fontFamily = JetBrainsMono, fontSize = 24.sp, fontWeight = FontWeight.Black,
                 color = if (debt > 0) UberRed else KgTurquoiseDark
             )
-            BalanceLine("Комиссия с поездок за наличные", "${b.commissionSom} сом")
-            if (b.intercityCommissionSom > 0) BalanceLine("Комиссия с мест в межгороде", "${b.intercityCommissionSom} сом")
-            if (b.cardPayoutSom > 0) BalanceLine("Вам за поездки по карте", "−${b.cardPayoutSom} сом")
-            if (b.bonusSom > 0) BalanceLine("Бонусы за цели (${b.bonusDays} дн.)", "−${b.bonusSom} сом")
-            BalanceLine("Уже оплачено", "−${b.paidSom} сом")
+            BalanceLine(t("Комиссия с поездок за наличные", "Накталай сапарлардын комиссиясы"), "${b.commissionSom} сом")
+            if (b.intercityCommissionSom > 0) BalanceLine(t("Комиссия с мест в межгороде", "Шаар аралык орундардын комиссиясы"), "${b.intercityCommissionSom} сом")
+            if (b.cardPayoutSom > 0) BalanceLine(t("Вам за поездки по карте", "Карта менен төлөнгөн сапарлар үчүн сизге"), "−${b.cardPayoutSom} сом")
+            if (b.bonusSom > 0) BalanceLine(t("Бонусы за цели (${b.bonusDays} дн.)", "Максат бонустары (${b.bonusDays} күн)"), "−${b.bonusSom} сом")
+            BalanceLine(t("Уже оплачено", "Буга чейин төлөндү"), "−${b.paidSom} сом")
             val limit = state.appConfig.debtLimitSom
             Text(
-                if (limit > 0) "Если долг больше $limit сом, выйти на линию нельзя. Оплатите владельцу сервиса — он отметит оплату."
-                else "Оплачивайте комиссию владельцу сервиса — он отметит оплату в приложении.",
+                if (limit > 0) t("Если долг больше $limit сом, выйти на линию нельзя. Оплатите владельцу сервиса — он отметит оплату.", "Карыз $limit сомдон ашса, линияга чыгууга болбойт. Кызмат ээсине төлөңүз — ал төлөмдү белгилейт.")
+                else t("Оплачивайте комиссию владельцу сервиса — он отметит оплату в приложении.", "Комиссияны кызмат ээсине төлөңүз — ал төлөмдү тиркемеде белгилейт."),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -1112,14 +1121,14 @@ private fun BalanceLine(label: String, value: String) {
     }
 }
 
-private val driverFaq = listOf(
-    "Как выйти на линию?" to "На вкладке «Заказы» нажмите большую кнопку GO. Чтобы уйти — «Уйти с линии» или включите «Последний заказ».",
-    "Почему нет заказов?" to "Проверьте тарифы и радиус подачи в настройках (кнопка справа вверху). Включите карту спроса — там видно, где ждут машину.",
-    "Как работает «Домой»?" to "Укажите дом в настройках. Включайте «Домой» до 2 раз в день — будут приходить заказы в сторону дома.",
-    "Почему нельзя выйти на линию?" to "После 12 часов на линии нужен отдых 6 часов. Также нельзя выйти, если долг по комиссии больше лимита.",
-    "Как платить комиссию?" to "Сумма видна во вкладке «Деньги» → «Расчёт с сервисом». Передайте её владельцу сервиса, он отметит оплату.",
-    "Пассажир хочет изменить маршрут" to "Появится окно с новым адресом и ценой. Нажмите «Да, поеду» или «Нет» — без вашего согласия маршрут не меняется.",
-    "Что делать при ДТП или опасности?" to "Нажмите SOS в поездке. При отмене заказа выберите причину — так мы быстрее разберёмся."
+private val driverFaq get() = listOf(
+    t("Как выйти на линию?", "Линияга кантип чыгам?") to t("На вкладке «Заказы» нажмите большую кнопку GO. Чтобы уйти — «Уйти с линии» или включите «Последний заказ».", "«Буйрутмалар» бөлүмүндө чоң GO баскычын басыңыз. Чыгуу үчүн — «Линиядан чыгуу» же «Акыркы буйрутма»."),
+    t("Почему нет заказов?", "Эмне үчүн буйрутма жок?") to t("Проверьте тарифы и радиус подачи в настройках (кнопка справа вверху). Включите карту спроса — там видно, где ждут машину.", "Жөндөөлөрдөн тарифтерди жана радиусту текшериңиз (жогорку оң баскыч). Суроо-талап картасын күйгүзүңүз — унаа кайда күтүлүп жатканы көрүнөт."),
+    t("Как работает «Домой»?", "«Үйгө» кантип иштейт?") to t("Укажите дом в настройках. Включайте «Домой» до 2 раз в день — будут приходить заказы в сторону дома.", "Жөндөөлөрдө үйүңүздү көрсөтүңүз. «Үйгө» режимин күнүнө 2 жолуга чейин күйгүзсөңүз, үй тарапка буйрутмалар келет."),
+    t("Почему нельзя выйти на линию?", "Эмне үчүн линияга чыга албайм?") to t("После 12 часов на линии нужен отдых 6 часов. Также нельзя выйти, если долг по комиссии больше лимита.", "Линияда 12 сааттан кийин 6 саат эс алуу керек. Комиссия карызы чектен ашса да чыгууга болбойт."),
+    t("Как платить комиссию?", "Комиссияны кантип төлөйм?") to t("Сумма видна во вкладке «Деньги» → «Расчёт с сервисом». Передайте её владельцу сервиса, он отметит оплату.", "Сумма «Акча» → «Кызмат менен эсептешүү» бөлүмүндө көрүнөт. Аны кызмат ээсине бериңиз, ал төлөмдү белгилейт."),
+    t("Пассажир хочет изменить маршрут", "Жүргүнчү маршрутту өзгөрткүсү келет") to t("Появится окно с новым адресом и ценой. Нажмите «Да, поеду» или «Нет» — без вашего согласия маршрут не меняется.", "Жаңы дарек жана баа менен терезе чыгат. «Ооба, барам» же «Жок» басыңыз — макулдугуңузсуз маршрут өзгөрбөйт."),
+    t("Что делать при ДТП или опасности?", "Кырсыкта же коркунучта эмне кылуу керек?") to t("Нажмите SOS в поездке. При отмене заказа выберите причину — так мы быстрее разберёмся.", "Сапар учурунда SOS басыңыз. Буйрутманы жокко чыгарганда себебин тандаңыз — ошондо тезирээк аныктайбыз.")
 )
 
 /** FAQ for drivers and a message to support. */
@@ -1133,7 +1142,7 @@ private fun DriverHelpCard(sending: Boolean, onSend: (String) -> Unit) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Default.HelpOutline, contentDescription = null, tint = KgTurquoiseDark)
                 Spacer(Modifier.width(8.dp))
-                Text("Помощь водителю", fontWeight = FontWeight.Bold)
+                Text(t("Помощь водителю", "Айдоочуга жардам"), fontWeight = FontWeight.Bold)
             }
             driverFaq.forEachIndexed { i, (q, a) ->
                 Surface(onClick = { open = if (open == i) null else i }, color = Color.Transparent, modifier = Modifier.fillMaxWidth()) {
@@ -1149,19 +1158,19 @@ private fun DriverHelpCard(sending: Boolean, onSend: (String) -> Unit) {
             OutlinedButton(onClick = { write = true }, modifier = Modifier.fillMaxWidth().testTag("driver_help_write")) {
                 Icon(Icons.Default.Chat, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))
-                Text("Написать в поддержку")
+                Text(t("Написать в поддержку", "Колдоо кызматына жазуу"))
             }
         }
     }
     if (write) {
         AlertDialog(
             onDismissRequest = { write = false },
-            title = { Text("Написать в поддержку") },
+            title = { Text(t("Написать в поддержку", "Колдоо кызматына жазуу")) },
             text = {
-                OutlinedTextField(value = text, onValueChange = { text = it.take(1000) }, label = { Text("Опишите вопрос") }, minLines = 4, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = text, onValueChange = { text = it.take(1000) }, label = { Text(t("Опишите вопрос", "Сурооңузду жазыңыз")) }, minLines = 4, modifier = Modifier.fillMaxWidth())
             },
-            confirmButton = { Button(onClick = { onSend(text); text = ""; write = false }, enabled = text.isNotBlank() && !sending) { Text("Отправить") } },
-            dismissButton = { TextButton(onClick = { write = false }) { Text("Отмена") } }
+            confirmButton = { Button(onClick = { onSend(text); text = ""; write = false }, enabled = text.isNotBlank() && !sending) { Text(t("Отправить", "Жөнөтүү")) } },
+            dismissButton = { TextButton(onClick = { write = false }) { Text(t("Отмена", "Жокко чыгаруу")) } }
         )
     }
 }
@@ -1191,9 +1200,9 @@ private fun DriverPhotoCheckCard(state: KgTaxiUiState, viewModel: KgTaxiViewMode
             }
             Text(
                 when {
-                    overdue -> "Срок прошёл. Пока не пройдёте фотоконтроль, выйти на линию нельзя."
-                    at != null && daysLeft != null -> "Пройден ${fmt.format(java.util.Date(at))}. Следующий до ${fmt.format(java.util.Date(next))} (осталось $daysLeft дн.)"
-                    else -> "Раз в 30 дней: машина со всех сторон, салон и ваше лицо."
+                    overdue -> t("Срок прошёл. Пока не пройдёте фотоконтроль, выйти на линию нельзя.", "Мөөнөтү өттү. Фотоконтролдон өтмөйүнчө линияга чыгууга болбойт.")
+                    at != null && daysLeft != null -> t("Пройден ${fmt.format(java.util.Date(at))}. Следующий до ${fmt.format(java.util.Date(next))} (осталось $daysLeft дн.)", "${fmt.format(java.util.Date(at))} өттү. Кийинкиси ${fmt.format(java.util.Date(next))} чейин ($daysLeft күн калды)")
+                    else -> t("Раз в 30 дней: машина со всех сторон, салон и ваше лицо.", "30 күндө бир жолу: унаа бардык тарабынан, салон жана жүзүңүз.")
                 },
                 style = MaterialTheme.typography.bodySmall,
                 color = if (overdue) UberRed else MaterialTheme.colorScheme.onSurfaceVariant
@@ -1202,7 +1211,7 @@ private fun DriverPhotoCheckCard(state: KgTaxiUiState, viewModel: KgTaxiViewMode
                 onClick = { open = true },
                 colors = ButtonDefaults.buttonColors(containerColor = if (overdue) UberRed else KgTurquoise),
                 modifier = Modifier.fillMaxWidth().testTag("driver_photo_check_open")
-            ) { Text(if (overdue) "Пройти фотоконтроль" else "Пройти заранее") }
+            ) { Text(if (overdue) t("Пройти фотоконтроль", "Фотоконтролдон өтүү") else t("Пройти заранее", "Алдын ала өтүү")) }
         }
     }
     if (open) {
@@ -1214,14 +1223,14 @@ private fun DriverPhotoCheckCard(state: KgTaxiUiState, viewModel: KgTaxiViewMode
             Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {
                 Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
                     Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        IconButton(onClick = { open = false }, enabled = !state.driverPhotoCheckSending) { Icon(Icons.Default.Close, contentDescription = "Закрыть") }
+                        IconButton(onClick = { open = false }, enabled = !state.driverPhotoCheckSending) { Icon(Icons.Default.Close, contentDescription = t("Закрыть", "Жабуу")) }
                         Text("Фотоконтроль", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     }
                     Column(
                         Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Text("Снимите камерой прямо сейчас: номер должен быть виден спереди и сзади.", style = MaterialTheme.typography.bodySmall)
+                        Text(t("Снимите камерой прямо сейчас: номер должен быть виден спереди и сзади.", "Азыр камера менен тартыңыз: номер алдынан жана артынан көрүнүшү керек."), style = MaterialTheme.typography.bodySmall)
                         com.example.data.firebase.RegPhoto.PHOTO_CHECK.forEach { k ->
                             PhotoSlot(k, photos[k]) { photos[k] = it }
                         }
@@ -1234,7 +1243,7 @@ private fun DriverPhotoCheckCard(state: KgTaxiUiState, viewModel: KgTaxiViewMode
                         enabled = !state.driverPhotoCheckSending && com.example.data.firebase.RegPhoto.PHOTO_CHECK.all { photos[it] != null },
                         colors = ButtonDefaults.buttonColors(containerColor = KgTurquoise),
                         modifier = Modifier.fillMaxWidth().padding(16.dp).height(52.dp).testTag("driver_photo_check_send")
-                    ) { Text("Отправить на проверку", fontWeight = FontWeight.Bold) }
+                    ) { Text(t("Отправить на проверку", "Текшерүүгө жөнөтүү"), fontWeight = FontWeight.Bold) }
                 }
             }
         }
@@ -1249,30 +1258,30 @@ private fun DriverQualityCard(state: KgTaxiUiState) {
     val rate = state.driverCancelRatePercent
     Surface(shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.fillMaxWidth().testTag("driver_quality_card")) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Качество работы", fontWeight = FontWeight.Bold)
+            Text(t("Качество работы", "Иштин сапаты"), fontWeight = FontWeight.Bold)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                QualityTile("Рейтинг", state.driverRatingAvg?.let { String.format(Locale.US, "%.2f", it) } ?: "новый", Modifier.weight(1f))
-                QualityTile("Поездок", "$trips", Modifier.weight(1f))
-                QualityTile("Отмены", "$rate%", Modifier.weight(1f), if (rate > 10) UberRed else null)
-                QualityTile("Принято", state.driverAcceptancePercent?.let { "$it%" } ?: "—", Modifier.weight(1f))
+                QualityTile("Рейтинг", state.driverRatingAvg?.let { String.format(Locale.US, "%.2f", it) } ?: t("новый", "жаңы"), Modifier.weight(1f))
+                QualityTile(t("Поездок", "Сапарлар"), "$trips", Modifier.weight(1f))
+                QualityTile(t("Отмены", "Жокко чыгаруулар"), "$rate%", Modifier.weight(1f), if (rate > 10) UberRed else null)
+                QualityTile(t("Принято", "Кабыл алынды"), state.driverAcceptancePercent?.let { "$it%" } ?: "—", Modifier.weight(1f))
             }
             val tags = state.driverHistory.flatMap { it.driverTags }.filter { it in com.example.ui.components.DRIVER_COMPLIMENTS }
                 .groupingBy { it }.eachCount().toList().sortedByDescending { it.second }
             if (tags.isNotEmpty()) {
-                Text("Комплименты пассажиров", fontWeight = FontWeight.SemiBold)
+                Text(t("Комплименты пассажиров", "Жүргүнчүлөрдүн мактоолору"), fontWeight = FontWeight.SemiBold)
                 Text(tags.take(5).joinToString("  •  ") { "${it.first} ×${it.second}" }, style = MaterialTheme.typography.bodySmall)
             }
             val ctx = androidx.compose.ui.platform.LocalContext.current
             OutlinedButton(onClick = {
                 val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
                     type = "text/plain"
-                    putExtra(android.content.Intent.EXTRA_TEXT, "Работай водителем в KG Taxi: регистрация прямо в приложении, тариф подбирается сам. Скачать: https://mramantur-site.vercel.app/")
+                    putExtra(android.content.Intent.EXTRA_TEXT, t("Работай водителем в KG Taxi: регистрация прямо в приложении, тариф подбирается сам. Скачать: https://mramantur-site.vercel.app/", "KG Taxi айдоочусу бол: каттоо тиркемеде, тариф өзү тандалат. Жүктөө: https://mramantur-site.vercel.app/"))
                 }
-                ctx.startActivity(android.content.Intent.createChooser(send, "Пригласить водителя"))
-            }, modifier = Modifier.fillMaxWidth()) { Text("Пригласить знакомого водителя") }
+                ctx.startActivity(android.content.Intent.createChooser(send, t("Пригласить водителя", "Айдоочуну чакыруу")))
+            }, modifier = Modifier.fillMaxWidth()) { Text(t("Пригласить знакомого водителя", "Тааныш айдоочуну чакыруу")) }
             Text(
-                if (rate > 10) "Много отмен. Отменяйте только по серьёзной причине — пассажиры ждут."
-                else "Отмены считаются по последним 100 заказам. Держите меньше 10%.",
+                if (rate > 10) t("Много отмен. Отменяйте только по серьёзной причине — пассажиры ждут.", "Жокко чыгаруу көп. Олуттуу себеп болгондо гана жокко чыгарыңыз — жүргүнчүлөр күтүшөт.")
+                else t("Отмены считаются по последним 100 заказам. Держите меньше 10%.", "Жокко чыгаруулар акыркы 100 буйрутма боюнча эсептелет. 10%дан аз кармаңыз."),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
