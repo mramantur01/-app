@@ -60,6 +60,7 @@ fun OwnerPanel(
     ) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("Панель владельца", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold, color = KgInk)
+            OwnerNowSummary(state, onLoadBalances)
             // Period: today / 7 days / 30 days
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 listOf(1 to "Сегодня", 7 to "7 дней", 30 to "30 дней").forEach { (d, label) ->
@@ -534,6 +535,44 @@ private fun PhotoPreview(title: String, base64: String) {
             )
         } else {
             Text("Не удалось открыть фото", color = Color.Gray)
+        }
+    }
+}
+
+/** One glance: rides today, cars on the line now, money drivers owe. */
+@Composable
+private fun OwnerNowSummary(state: KgTaxiUiState, onLoadBalances: () -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val repo = remember { com.example.data.firebase.DriverLocationRepository(context) }
+    val all by remember { repo.observeAll() }.collectAsState(initial = emptyList())
+    var now by remember { mutableStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            kotlinx.coroutines.delay(30_000)
+            now = System.currentTimeMillis()
+        }
+    }
+    LaunchedEffect(state.ownerDrivers.size) { if (state.ownerDrivers.isNotEmpty()) onLoadBalances() }
+    val online = all.filter { now - it.updatedAtMillis < com.example.data.firebase.DriverLocationRepository.STALE_AFTER_MS }
+    val debt = state.ownerDriverBalances.values.sumOf { it.debtSom.coerceAtLeast(0) }
+    val debtors = state.ownerDriverBalances.values.count { it.debtSom > 0 }
+    val today = state.ownerToday
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = com.example.ui.theme.KgTurquoiseBg,
+        border = androidx.compose.foundation.BorderStroke(1.dp, com.example.ui.theme.KgTurquoiseLight),
+        modifier = Modifier.fillMaxWidth().testTag("owner_now_summary")
+    ) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Сейчас", fontWeight = FontWeight.Bold, color = KgInk)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OwnerStat("Поездок сегодня", "${today.ridesDone} из ${today.ridesTotal}", Modifier.weight(1f))
+                OwnerStat("На линии", "${online.size} (своб. ${online.count { !it.busy }})", Modifier.weight(1f))
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OwnerStat("Выручка сегодня", "${today.revenueSom} сом", Modifier.weight(1f))
+                OwnerStat("Долги водителей", if (debt > 0) "$debt сом ($debtors)" else "нет", Modifier.weight(1f))
+            }
         }
     }
 }

@@ -41,7 +41,13 @@ fun OrderRouteMap(state: KgTaxiUiState, onBack: () -> Unit, modifier: Modifier =
     val pins = buildList {
         state.nearbyDrivers.forEach { add(OsmPin(it.point, "", 0xFF3B82F6.toInt(), "KG Taxi", small = true)) }
         state.waypoints.forEachIndexed { i, wp -> add(OsmPin(wp.point, "${i + 1}", 0xFFFF9500.toInt(), wp.name)) }
-        add(OsmPin(pickup, "A", 0xFF00838F.toInt(), t("Подача", "Отургузуу")))
+        // Pickup time of the nearest free car, shown above A (Yandex-style "4 мин").
+        add(
+            OsmPin(
+                pickup, "A", 0xFF00838F.toInt(), t("Подача", "Отургузуу"),
+                bubble = state.pickupEtaMin?.let { t("Подача $it мин", "$it мүн") }
+            )
+        )
         if (hasDestination) add(
             OsmPin(
                 dropoff, "B", 0xFF1F2D30.toInt(), state.dropoffAddress,

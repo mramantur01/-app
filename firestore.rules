@@ -569,6 +569,14 @@ service cloud.firestore {
          incoming().status == 'CANCELLED' &&
          onlyChanged(['status', 'updatedAt', 'cancelReason']) &&
          (!('cancelReason' in incoming()) || (incoming().cancelReason is string && incoming().cancelReason.size() <= 100))) ||
+        // Nobody took the order yet: the passenger raises the price (up to double).
+        (existing().passengerId == request.auth.uid &&
+         existing().status == 'SEARCHING' &&
+         incoming().status == 'SEARCHING' &&
+         onlyChanged(['priceSom', 'updatedAt']) &&
+         incoming().priceSom is int &&
+         incoming().priceSom > existing().priceSom &&
+         incoming().priceSom <= existing().priceSom * 2) ||
         // The passenger rates the driver once after the trip (and may add a tip).
         (existing().passengerId == request.auth.uid &&
          existing().status == 'COMPLETED' &&
@@ -699,6 +707,19 @@ service cloud.firestore {
                                incoming().name is string && incoming().name.size() <= 80 &&
                                incoming().car is string && incoming().car.size() <= 80 &&
                                incoming().plate is string && incoming().plate.size() <= 20 &&
+                               incoming().busy is bool &&
+                               isValidTimestamp(incoming().updatedAt);
+      allow delete: if isSignedIn() && request.auth.uid == uid;
+    }
+
+    // Cars on the passenger map: rough point only, no name or plate. Any signed-in user reads.
+    match /cars_nearby/{uid} {
+      allow read: if isSignedIn();
+      allow create, update: if isDriver() && request.auth.uid == uid &&
+                               incoming().keys().hasOnly(['lat', 'lng', 'city', 'busy', 'updatedAt']) &&
+                               incoming().lat is number && incoming().lat >= -90 && incoming().lat <= 90 &&
+                               incoming().lng is number && incoming().lng >= -180 && incoming().lng <= 180 &&
+                               incoming().city is string && incoming().city.size() <= 50 &&
                                incoming().busy is bool &&
                                isValidTimestamp(incoming().updatedAt);
       allow delete: if isSignedIn() && request.auth.uid == uid;

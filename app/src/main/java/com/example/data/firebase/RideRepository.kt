@@ -295,6 +295,12 @@ class RideRepository(
             rides.document(rideId).update(data).await()
         }
 
+    /** No driver yet: the passenger offers more (rules allow a higher price, at most double). */
+    suspend fun raisePrice(rideId: String, priceSom: Int): Result<Unit> =
+        runWrite(OperationType.UPDATE, "rides/$rideId") {
+            rides.document(rideId).update(mapOf("priceSom" to priceSom, "updatedAt" to FieldValue.serverTimestamp())).await()
+        }
+
     /** Passenger rates the driver once after a completed ride. */
     suspend fun rateDriver(rideId: String, stars: Int, tipSom: Int, tags: List<String> = emptyList()): Result<Unit> =
         runWrite(OperationType.UPDATE, "rides/$rideId") {

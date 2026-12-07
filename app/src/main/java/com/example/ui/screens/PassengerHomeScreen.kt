@@ -245,7 +245,8 @@ private fun PassengerControlSheet(
                 onCancelRide = { reason -> viewModel.cancelActiveRide(reason) },
                 onRequestRouteChange = if (com.example.FeatureFlags.REAL_RIDES) { drop, stop -> viewModel.requestRouteChange(drop, stop) } else null,
                 routeRequestStatus = state.passengerRouteRequestStatus,
-                closePhones = state.passengerPeople.filter { it.shareTrips }.map { it.phone }
+                closePhones = state.passengerPeople.filter { it.shareTrips }.map { it.phone },
+                onRaisePrice = if (com.example.FeatureFlags.REAL_RIDES) { price -> viewModel.raiseSearchingPrice(price) } else null
             )
             return@Column
         }

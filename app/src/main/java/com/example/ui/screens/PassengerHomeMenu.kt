@@ -113,6 +113,38 @@ fun PassengerHomeMenu(
             }
         }
 
+        // One tap to order the last trip again.
+        val lastRide = remember(state.passengerRides) {
+            state.passengerRides.firstOrNull { it.status == RideStatus.COMPLETED && it.serviceType == ServiceType.TAXI.name }
+        }
+        if (lastRide != null) {
+            Surface(
+                onClick = { viewModel.repeatRide(lastRide) },
+                shape = RoundedCornerShape(16.dp),
+                color = KgTurquoiseLight,
+                modifier = Modifier.fillMaxWidth().testTag("home_repeat_last_ride")
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Icon(Icons.Default.Replay, contentDescription = null, tint = KgTurquoise)
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            t("Повторить: ${lastRide.dropoffAddress}", "Кайталоо: ${lastRide.dropoffAddress}"),
+                            fontWeight = FontWeight.Bold, color = KgInk, maxLines = 1, overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            t("из: ${lastRide.pickupAddress} • в прошлый раз ${lastRide.priceSom} сом", "кайдан: ${lastRide.pickupAddress} • мурда ${lastRide.priceSom} сом"),
+                            style = MaterialTheme.typography.bodySmall, color = KgInk.copy(alpha = 0.7f), maxLines = 1, overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Icon(Icons.Default.ChevronRight, contentDescription = null, tint = KgTurquoise)
+                }
+            }
+        }
+
         // Service tiles 2×2.
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             HomeTile(

@@ -26,6 +26,9 @@ data class DriverLocation(
     val updatedAtMillis: Long
 )
 
+/** A car seen by passengers: rough point, no driver details. */
+data class NearbyCar(val id: String, val lat: Double, val lng: Double, val busy: Boolean, val updatedAtMillis: Long)
+
 /** driver_locations/{uid}: written by the driver while on the line, read by the owner and dispatchers. */
 class DriverLocationRepository(
     context: Context,
@@ -33,6 +36,8 @@ class DriverLocationRepository(
 ) {
     private val locations = FirebaseFirestore.getInstance(context.applicationContext.getString(R.string.firestore_database_id))
         .collection("driver_locations")
+    private val cars = FirebaseFirestore.getInstance(context.applicationContext.getString(R.string.firestore_database_id))
+        .collection("cars_nearby")
 
     val uid: String? get() = auth.currentUser?.uid
 
@@ -50,14 +55,43 @@ class DriverLocationRepository(
                 "updatedAt" to FieldValue.serverTimestamp()
             )
         ).await()
+        // Public, anonymous copy for passengers: rough point only, no name or plate.
+        runCatching {
+            cars.document(me).set(
+                mapOf(
+                    "lat" to roundCoord(lat),
+                    "lng" to roundCoord(lng),
+                    "city" to city.take(50),
+                    "busy" to busy,
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+            ).await()
+        }
         Unit
     }
 
     suspend fun remove(): Result<Unit> = runCatching {
         val me = uid ?: error("not signed in")
+        runCatching { cars.document(me).delete().await() }
         locations.document(me).delete().await()
         Unit
     }
+
+    /** Cars on the line in one city, for the passenger map (no names, rough points). */
+    fun observeCity(city: String): Flow<List<NearbyCar>> =
+        cars.whereEqualTo("city", city).limit(200).snapshots()
+            .map { qs ->
+                qs.documents.mapNotNull { d ->
+                    NearbyCar(
+                        id = d.id,
+                        lat = d.getDouble("lat") ?: return@mapNotNull null,
+                        lng = d.getDouble("lng") ?: return@mapNotNull null,
+                        busy = d.getBoolean("busy") == true,
+                        updatedAtMillis = d.getTimestamp("updatedAt")?.toDate()?.time ?: System.currentTimeMillis()
+                    )
+                }
+            }
+            .catch { emit(emptyList()) }
 
     /** All positions; the screen hides the ones that stopped updating. */
     fun observeAll(): Flow<List<DriverLocation>> =
@@ -81,6 +115,9 @@ class DriverLocationRepository(
             .catch { emit(emptyList()) }
 
     companion object {
+        /** About 100 m: enough for a car icon, not enough to follow a person. */
+        fun roundCoord(v: Double): Double = Math.round(v * 1000.0) / 1000.0
+
         /** A car that has not reported for this long is considered gone. */
         const val STALE_AFTER_MS = 3 * 60_000L
     }

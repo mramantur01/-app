@@ -91,6 +91,8 @@ data class KgTaxiUiState(
     val liveRouteDurationMin: Int? = null,
     val routeFromOsrm: Boolean = false,
     val nearbyDrivers: List<NearbyDriverMarker> = emptyList(),
+    /** Minutes until the nearest free car could reach the pickup; null when no car is near. */
+    val pickupEtaMin: Int? = null,
     // Search & Place Filters
     val searchQuery: String = "",
     val liveSearchResults: List<KgPlace> = emptyList(),
@@ -160,6 +162,8 @@ data class KgTaxiUiState(
     val ownerDrivers: List<com.example.data.firebase.OwnerDriver> = emptyList(),
     val ownerBlockedDrivers: List<com.example.data.firebase.OwnerDriver> = emptyList(),
     val ownerStats: com.example.data.firebase.OwnerDayStats = com.example.data.firebase.OwnerDayStats(),
+    /** Always today, for the summary at the top of the owner panel. */
+    val ownerToday: com.example.data.firebase.OwnerDayStats = com.example.data.firebase.OwnerDayStats(),
     /** Owner stats period in days: 1 = today, 7 = week, 30 = month. */
     val ownerStatsDays: Int = 1,
     /** Photos of the application the owner opened: kind id -> base64 JPEG. */
@@ -638,7 +642,10 @@ class KgTaxiViewModel(
         }
         refreshAllowedRoles()
         syncPushToken()
-        if (!AppKind.isDriver) startPassengerPreorders()
+        if (!AppKind.isDriver) {
+            startPassengerPreorders()
+            watchNearbyCars(_uiState.value.selectedCity.name)
+        }
         refreshRegistration()
         startAppConfig()
         watchDriverApplication()
@@ -923,6 +930,12 @@ class KgTaxiViewModel(
                         done.filter { it.createdAtMillis in from until to }.sumOf { net(it) }
                 }
                 val rated = list.mapNotNull { it.driverRating }
+                com.example.util.PreorderReminder.sync(
+                    appContext,
+                    list.filter { r -> r.status == RideStatus.BOOKED && r.scheduledAtMillis != null }.map { r ->
+                        com.example.util.PreorderReminder.Booked(r.id, r.scheduledAtMillis!!, "${r.pickupAddress} → ${r.dropoffAddress}")
+                    }
+                )
                 _uiState.update {
                     it.copy(
                         driverRatingAvg = if (rated.isEmpty()) null else rated.average(),
@@ -1729,6 +1742,9 @@ class KgTaxiViewModel(
         }
         ownerJobs += viewModelScope.launch {
             ownerRepo.observeBlockedDrivers().collect { list -> _uiState.update { it.copy(ownerBlockedDrivers = list) } }
+        }
+        ownerJobs += viewModelScope.launch {
+            ownerRepo.observeRidesSince(dayStart).collect { st -> _uiState.update { it.copy(ownerToday = st) } }
         }
         startOwnerStats(_uiState.value.ownerStatsDays)
     }
@@ -2941,6 +2957,26 @@ class KgTaxiViewModel(
         refreshLiveRoadRoute()
     }
 
+    /** No driver for a while: offer a higher price to drivers (same order, new price). */
+    fun raiseSearchingPrice(newPrice: Int) {
+        val ride = _uiState.value.activeRide ?: return
+        val id = passengerRideId ?: return
+        if (ride.status != TripStatus.SEARCHING || newPrice <= ride.totalPriceSom) return
+        viewModelScope.launch {
+            rides.raisePrice(id, newPrice).fold(
+                {
+                    _uiState.update { st ->
+                        st.copy(
+                            activeRide = st.activeRide?.copy(totalPriceSom = newPrice),
+                            statusBanner = t("Новая цена $newPrice сом отправлена водителям", "Жаңы баа $newPrice сом айдоочуларга жөнөтүлдү")
+                        )
+                    }
+                },
+                { e -> _uiState.update { it.copy(statusBanner = t("Не удалось поднять цену: ${e.message ?: t("нет интернета", "интернет жок")}", "Бааны көтөрүү мүмкүн болгон жок: ${e.message ?: t("нет интернета", "интернет жок")}")) } }
+            )
+        }
+    }
+
     fun cancelActiveRide(reason: String? = null) {
         rideSimulationJob?.cancel()
         val realId = passengerRideId
@@ -3072,7 +3108,8 @@ class KgTaxiViewModel(
             driverEtaMin = 0,
             safetyPin = pin,
             progress = 0f,
-            pickupSpotNote = s.selectedPickupSpot
+            pickupSpotNote = s.selectedPickupSpot,
+            searchStartedAt = System.currentTimeMillis()
         )
         _uiState.update { it.copy(activeRide = pending, driverChatMessages = emptyList(), statusBanner = t("Отправляем заказ водителям…", "Буйрутма айдоочуларга жөнөтүлүүдө…")) }
 
@@ -4427,10 +4464,55 @@ class KgTaxiViewModel(
         }
     }
 
+    private var nearbyCarsJob: Job? = null
+    private var nearbyCarsCity: String? = null
+
+    /** Free cars of the passenger's city from cars_nearby, plus the pickup time of the nearest one. */
+    private fun watchNearbyCars(cityName: String) {
+        if (AppKind.isDriver || !_uiState.value.isSignedIn) return
+        if (nearbyCarsCity == cityName && nearbyCarsJob?.isActive == true) return
+        nearbyCarsJob?.cancel()
+        nearbyCarsCity = cityName
+        val repo = com.example.data.firebase.DriverLocationRepository(appContext)
+        nearbyCarsJob = viewModelScope.launch {
+            var latest: List<com.example.data.firebase.NearbyCar> = emptyList()
+            val ticker = launch {
+                while (true) {
+                    delay(30_000)
+                    applyNearbyCars(latest)
+                }
+            }
+            try {
+                repo.observeCity(cityName).collect { cars ->
+                    latest = cars
+                    applyNearbyCars(cars)
+                }
+            } finally {
+                ticker.cancel()
+            }
+        }
+    }
+
+    private fun applyNearbyCars(cars: List<com.example.data.firebase.NearbyCar>) {
+        val now = System.currentTimeMillis()
+        val free = cars.filter { !it.busy && now - it.updatedAtMillis < com.example.data.firebase.DriverLocationRepository.STALE_AFTER_MS }
+        val markers = free.map { c ->
+            NearbyDriverMarker(id = c.id, point = GeoPoint(c.lat, c.lng), headingDeg = (c.id.hashCode() and 0xff) * 360f / 256f, isEv = false)
+        }
+        _uiState.update { st ->
+            val pickup = st.pickupPoint
+            val nearestKm = free.minOfOrNull { KgGeoCatalog.haversineKm(pickup, GeoPoint(it.lat, it.lng)) * 1.35 }
+            // City traffic: about 25 km/h on the way, plus a minute to set off.
+            val eta = nearestKm?.takeIf { it <= 15.0 }?.let { (it / 25.0 * 60.0).roundToInt() + 1 }
+            st.copy(nearbyDrivers = markers, pickupEtaMin = eta)
+        }
+    }
+
     private fun generateNearbyDrivers(city: KgCity) {
         if (FeatureFlags.REAL_RIDES) {
-            // No made-up cars on the map. Real driver positions need a drivers-online collection (next step).
-            _uiState.update { it.copy(nearbyDrivers = emptyList()) }
+            // Only real cars: the passenger app reads cars_nearby for this city.
+            _uiState.update { it.copy(nearbyDrivers = emptyList(), pickupEtaMin = null) }
+            watchNearbyCars(city.name)
             return
         }
         val offsets = listOf(

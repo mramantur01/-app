@@ -52,7 +52,9 @@ fun ActiveTripCard(
     onRequestRouteChange: ((com.example.data.model.GeoPoint, com.example.data.model.GeoPoint?) -> Unit)? = null,
     routeRequestStatus: String? = null,
     /** Phones of close people who should get the trip. */
-    closePhones: List<String> = emptyList()
+    closePhones: List<String> = emptyList(),
+    /** Real rides: no driver yet, the passenger offers a higher price. */
+    onRaisePrice: ((Int) -> Unit)? = null
 ) {
     val context = LocalContext.current
     var showEditDestDialog by remember { mutableStateOf(false) }
@@ -239,6 +241,58 @@ fun ActiveTripCard(
                             fontWeight = FontWeight.ExtraBold,
                             color = if (paidMin > 0) UberRed else UberGreen
                         )
+                    }
+                }
+            }
+
+            // Nobody took the order for 5 minutes: offer to wait, pay more or cancel.
+            if (ride.status == TripStatus.SEARCHING && ride.searchStartedAt > 0L && onRaisePrice != null) {
+                var now by remember { mutableStateOf(System.currentTimeMillis()) }
+                var askAfter by remember(ride.tripId) { mutableStateOf(ride.searchStartedAt + 5 * 60_000L) }
+                LaunchedEffect(ride.tripId) {
+                    while (true) {
+                        kotlinx.coroutines.delay(5_000)
+                        now = System.currentTimeMillis()
+                    }
+                }
+                if (now >= askAfter) {
+                    val raised = (ride.totalPriceSom * 1.1).toInt().let { ((it + 9) / 10) * 10 }.coerceAtLeast(ride.totalPriceSom + 10)
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(UberAmber.copy(alpha = 0.12f))
+                            .padding(12.dp)
+                            .testTag("no_driver_panel"),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            text = if (ride.serviceType == ServiceType.FOOD) t("Курьер пока не найден", "Курьер азырынча табылган жок") else t("Водитель пока не найден", "Айдоочу азырынча табылган жок"),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = t("Можно подождать ещё, предложить цену выше или отменить заказ.", "Дагы күтсөңүз, баасын көтөрсөңүз же буйрутманы жокко чыгарсаңыз болот."),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Button(
+                            onClick = { onRaisePrice(raised); askAfter = System.currentTimeMillis() + 5 * 60_000L },
+                            modifier = Modifier.fillMaxWidth().testTag("raise_price_button"),
+                            shape = RoundedCornerShape(12.dp)
+                        ) { Text(t("Поднять цену: $raised сом (+10%)", "Бааны көтөрүү: $raised сом (+10%)"), fontWeight = FontWeight.Bold) }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                            OutlinedButton(
+                                onClick = { askAfter = System.currentTimeMillis() + 5 * 60_000L },
+                                modifier = Modifier.weight(1f).testTag("wait_more_button"),
+                                shape = RoundedCornerShape(12.dp)
+                            ) { Text(t("Ждать ещё", "Дагы күтөм")) }
+                            OutlinedButton(
+                                onClick = { onCancelRide(t("Долго нет водителя", "Айдоочу көпкө чейин жок")) },
+                                modifier = Modifier.weight(1f).testTag("no_driver_cancel_button"),
+                                shape = RoundedCornerShape(12.dp)
+                            ) { Text(t("Отменить", "Жокко чыгаруу")) }
+                        }
                     }
                 }
             }

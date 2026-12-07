@@ -285,7 +285,9 @@ data class ActiveRideState(
     /** Driver face photo (base64 JPEG), loaded after a driver takes the order. */
     val driverPhoto: String? = null,
     /** Driver is deaf or hard of hearing. */
-    val driverDeaf: Boolean = false
+    val driverDeaf: Boolean = false,
+    /** When the order went out to drivers (millis); 0 for demo rides. */
+    val searchStartedAt: Long = 0L
 )
 
 data class NearbyDriverMarker(
