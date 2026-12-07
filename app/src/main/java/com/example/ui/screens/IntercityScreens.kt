@@ -333,8 +333,36 @@ fun DriverIntercityScreen(state: KgTaxiUiState, viewModel: KgTaxiViewModel, onDi
     ) {
         LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             message?.let { m -> item { Text(m, color = KgTurquoiseDark) } }
-            if (mine.isEmpty()) item {
-                Text(t("Поездок пока нет. Опубликуйте маршрут — пассажиры забронируют места.", "Азырынча сапар жок. Маршрут жарыялаңыз — жүргүнчүлөр орун брондошот."), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (mine.isEmpty()) {
+                item {
+                    com.example.ui.components.DriverEmptyState(
+                        Icons.Default.Route,
+                        t("Опубликуйте поездку", "Сапар жарыялаңыз"),
+                        t("Укажите маршрут, время и цену за место. Пассажиры бронируют места, а вы видите их имена и телефоны.", "Маршрутту, убакытты жана орундун баасын жазыңыз. Жүргүнчүлөр орун брондошот, сиз алардын атын жана телефонун көрөсүз."),
+                        button = t("Новая поездка", "Жаңы сапар"),
+                        onButton = { creating = true }
+                    )
+                }
+                // Current seat prices, so the driver knows what to ask; routes from the driver's city first.
+                item {
+                    val here = state.selectedCity.name
+                    val routes = com.example.data.model.KgGeoCatalog.intercityRoutes.map { state.pricedRoute(it) }
+                        .sortedWith(compareByDescending<com.example.data.model.IntercityRoute> { it.fromCity == here || it.toCity == here }.thenBy { it.seatPriceSom })
+                        .take(8)
+                    com.example.ui.components.DriverCard(
+                        title = t("Цены за место сейчас", "Учурдагы орундун баасы"),
+                        subtitle = t("Можно поставить свою цену", "Өз бааңызды коюуга болот"),
+                        modifier = Modifier.testTag("driver_intercity_prices")
+                    ) {
+                        routes.forEachIndexed { i, r ->
+                            if (i > 0) HorizontalDivider()
+                            Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Text("${r.fromCity} → ${r.toCity}", modifier = Modifier.weight(1f))
+                                Text(t("${r.seatPriceSom} сом", "${r.seatPriceSom} сом"), fontWeight = FontWeight.SemiBold)
+                            }
+                        }
+                    }
+                }
             }
             items(mine, key = { it.id }) { trip ->
                 val bookings by remember(trip.id) { repo.observeBookings(trip.id) }.collectAsState(initial = emptyList<SeatBooking>())

@@ -1,0 +1,153 @@
+package com.example.ui.components
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material3.*
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.example.ui.theme.KgTurquoise
+import com.example.ui.theme.KgTurquoiseDark
+
+/*
+ * Shared look for the driver pages (Деньги, Авто, Профиль, Настройки, Предзаказы, Межгород):
+ * one card style, turquoise for "chosen", one header, one list row.
+ */
+
+/** Big page title at the top of a driver tab. */
+@Composable
+fun DriverPageTitle(title: String, modifier: Modifier = Modifier, trailing: @Composable (() -> Unit)? = null) {
+    Row(modifier = modifier.fillMaxWidth().padding(top = 4.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(title, fontSize = 24.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+        trailing?.invoke()
+    }
+}
+
+/** The one card used on every driver page. */
+@Composable
+fun DriverCard(
+    modifier: Modifier = Modifier,
+    title: String? = null,
+    subtitle: String? = null,
+    color: Color = MaterialTheme.colorScheme.surfaceVariant,
+    border: BorderStroke? = null,
+    action: @Composable (() -> Unit)? = null,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    Surface(shape = RoundedCornerShape(18.dp), color = color, border = border, modifier = modifier.fillMaxWidth()) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (title != null || action != null) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        if (title != null) Text(title, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall)
+                        if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    action?.invoke()
+                }
+            }
+            content()
+        }
+    }
+}
+
+/** Small grey caption above a group of cards ("Сегодня", "Вчера"…). */
+@Composable
+fun DriverCaption(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text,
+        style = MaterialTheme.typography.labelLarge,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = modifier.padding(start = 4.dp, top = 4.dp)
+    )
+}
+
+/** A choice chip: turquoise with a check mark when chosen. */
+@Composable
+fun DriverChoiceChip(label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
+    FilterChip(
+        selected = selected,
+        enabled = enabled,
+        onClick = onClick,
+        label = { Text(label) },
+        leadingIcon = if (selected) ({ Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }) else null,
+        shape = RoundedCornerShape(50),
+        colors = FilterChipDefaults.filterChipColors(
+            selectedContainerColor = KgTurquoise,
+            selectedLabelColor = Color.White,
+            selectedLeadingIconColor = Color.White
+        ),
+        modifier = modifier
+    )
+}
+
+/** A row in a list card: icon, title, optional note, and a trailing value or arrow. */
+@Composable
+fun DriverMenuRow(
+    icon: ImageVector,
+    title: String,
+    modifier: Modifier = Modifier,
+    note: String? = null,
+    trailing: @Composable (() -> Unit)? = null,
+    tint: Color = KgTurquoiseDark,
+    onClick: (() -> Unit)? = null
+) {
+    val body: @Composable () -> Unit = {
+        Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(22.dp))
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(title, style = MaterialTheme.typography.bodyLarge)
+                if (note != null) Text(note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            when {
+                trailing != null -> trailing()
+                onClick != null -> Icon(Icons.Default.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+    if (onClick != null) Surface(onClick = onClick, color = Color.Transparent, modifier = modifier.fillMaxWidth()) { body() }
+    else Box(modifier.fillMaxWidth()) { body() }
+}
+
+enum class BadgeKind { OK, WARN, BAD, NONE }
+
+/** Coloured pill: green = fine, amber = soon, red = expired or debt. */
+@Composable
+fun DriverBadge(text: String, kind: BadgeKind) {
+    val (bg, fg) = when (kind) {
+        BadgeKind.OK -> Color(0xFFE1F5EE) to Color(0xFF085041)
+        BadgeKind.WARN -> Color(0xFFFAEEDA) to Color(0xFF633806)
+        BadgeKind.BAD -> Color(0xFFFCEBEB) to Color(0xFF791F1F)
+        BadgeKind.NONE -> MaterialTheme.colorScheme.surface to MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    Surface(shape = RoundedCornerShape(50), color = bg) {
+        Text(text, color = fg, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Medium, modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp))
+    }
+}
+
+/** Friendly empty state: icon, title, one line of explanation and an optional button. */
+@Composable
+fun DriverEmptyState(icon: ImageVector, title: String, text: String, modifier: Modifier = Modifier, button: String? = null, onButton: () -> Unit = {}) {
+    DriverCard(modifier = modifier) {
+        Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Icon(icon, contentDescription = null, tint = KgTurquoise, modifier = Modifier.size(36.dp))
+            Text(title, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall)
+            Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            if (button != null) Button(
+                onClick = onButton,
+                colors = ButtonDefaults.buttonColors(containerColor = KgTurquoise),
+                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier.padding(top = 4.dp)
+            ) { Text(button, fontWeight = FontWeight.Bold) }
+        }
+    }
+}

@@ -2179,11 +2179,11 @@ class KgTaxiViewModel(
         }
     }
 
-    /** Notifies once a day when OSAGO or inspection ends within 7 days (or already ended). */
+    /** Notifies once a day when OSAGO or inspection ends within 14 days (or already ended). */
     private fun remindExpiringDocs() {
         val s = _uiState.value
         val now = System.currentTimeMillis()
-        val week = 7 * 24 * 60 * 60 * 1000L
+        val week = com.example.util.DocExpiry.WARN_DAYS * 24 * 60 * 60 * 1000L
         val today = now / (24 * 60 * 60 * 1000L)
         if (docPrefs.getLong("remindedDay", -1) == today) return
         val soon = listOfNotNull(

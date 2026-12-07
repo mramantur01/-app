@@ -1393,6 +1393,9 @@ private fun DriverPreordersSidePanel(
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
+    // 0 = free orders, 1 = mine. Open "mine" first when the driver already has some.
+    var tab by remember { mutableIntStateOf(0) }
+    LaunchedEffect(visible) { if (visible) tab = if (state.driverBookedPreorders.isNotEmpty() && state.driverOpenPreorders.isEmpty()) 1 else 0 }
     if (visible) androidx.activity.compose.BackHandler(onBack = onDismiss)
     Box(modifier = Modifier.fillMaxSize()) {
         androidx.compose.animation.AnimatedVisibility(
@@ -1417,94 +1420,106 @@ private fun DriverPreordersSidePanel(
                 shape = RoundedCornerShape(topStart = 24.dp, bottomStart = 24.dp),
                 color = MaterialTheme.colorScheme.surface,
                 shadowElevation = 16.dp,
-                modifier = Modifier.fillMaxHeight().fillMaxWidth(0.86f).testTag("driver_preorders_panel")
+                modifier = Modifier.fillMaxHeight().fillMaxWidth(0.9f).testTag("driver_preorders_panel")
             ) {
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
+                        .statusBarsPadding()
                         .verticalScroll(rememberScrollState())
                         .padding(horizontal = 16.dp, vertical = 14.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Default.Event, contentDescription = null, tint = KgTurquoiseDark)
-                        Spacer(Modifier.width(8.dp))
-                        Text(t("Предзаказы", "Алдын ала буйрутмалар"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
+                    DriverPageTitle(t("Предзаказы", "Алдын ала буйрутмалар")) {
                         IconButton(onClick = onDismiss) { Icon(Icons.Default.Close, contentDescription = t("Закрыть", "Жабуу")) }
                     }
 
-                    // Alert days: a notification comes when a pre-order for one of these days appears.
-                    Surface(shape = RoundedCornerShape(16.dp), color = KgTurquoise.copy(alpha = 0.10f), modifier = Modifier.fillMaxWidth()) {
-                        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Default.NotificationsActive, contentDescription = null, tint = KgTurquoiseDark, modifier = Modifier.size(18.dp))
-                                Spacer(Modifier.width(6.dp))
-                                Text(t("Уведомлять о предзаказах на дни", "Алдын ала буйрутмалар тууралуу кабарлоочу күндөр"), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyMedium)
-                            }
-                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.fillMaxWidth()) {
-                                weekDays.forEach { (day, label) ->
-                                    val on = day in state.driverPreorderAlertDays
-                                    Surface(
-                                        onClick = { onToggleAlertDay(day) },
-                                        shape = CircleShape,
-                                        color = if (on) KgTurquoise else Color.White,
-                                        border = androidx.compose.foundation.BorderStroke(1.dp, if (on) KgTurquoise else Color(0xFFCFD8DC)),
-                                        modifier = Modifier.weight(1f).aspectRatio(1f).testTag("preorder_alert_day_$day")
-                                    ) {
-                                        Box(contentAlignment = Alignment.Center) {
-                                            Text(label, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = if (on) Color.White else Color(0xFF455A64))
-                                        }
-                                    }
+                    // Two tabs instead of one long list.
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        listOf(
+                            t("Свободные", "Бош") + " · ${state.driverOpenPreorders.size}",
+                            t("Мои", "Меники") + " · ${state.driverBookedPreorders.size}"
+                        ).forEachIndexed { i, label ->
+                            val on = tab == i
+                            Surface(
+                                onClick = { tab = i },
+                                shape = RoundedCornerShape(50),
+                                color = if (on) KgTurquoise else MaterialTheme.colorScheme.surfaceVariant,
+                                modifier = Modifier.weight(1f).height(42.dp).testTag("preorders_tab_$i")
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Text(label, fontWeight = FontWeight.SemiBold, color = if (on) Color.White else MaterialTheme.colorScheme.onSurface)
                                 }
                             }
-                            Text(
-                                if (state.driverPreorderAlertDays.isEmpty()) t("Отметьте дни — пришлём уведомление, когда появится заказ.", "Күндөрдү белгилеңиз — буйрутма чыкканда кабар жиберебиз.")
-                                else t("Пришлём уведомление, когда появится предзаказ на отмеченный день.", "Белгиленген күнгө алдын ала буйрутма чыкканда кабар жиберебиз."),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
                         }
                     }
 
-                    Text(t("Мои предзаказы", "Менин алдын ала буйрутмаларым"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    if (state.driverBookedPreorders.isEmpty()) {
-                        Text(
-                            t("Пока нет. Возьмите заказ из списка ниже.", "Азырынча жок. Төмөнкү тизмеден буйрутма алыңыз."),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    state.driverBookedPreorders.forEach { r ->
-                        PreorderRow(r) {
-                            Button(onClick = { onStart(r) }, modifier = Modifier.testTag("preorder_start_${r.id}")) {
-                                Text(t("Начать", "Баштоо"))
+                    if (tab == 0) {
+                        if (state.driverOpenPreorders.isEmpty()) {
+                            DriverEmptyState(
+                                Icons.Default.EventAvailable,
+                                t("Сейчас свободных нет", "Азыр бош буйрутма жок"),
+                                t("Пассажиры заказывают заранее — на завтра, в аэропорт, в другой город. Отметьте дни ниже, и мы пришлём уведомление.", "Жүргүнчүлөр алдын ала заказ беришет — эртеңкиге, аэропортко, башка шаарга. Төмөндө күндөрдү белгилеңиз, кабар жиберебиз.")
+                            )
+                        }
+                        state.driverOpenPreorders.forEach { r ->
+                            PreorderRow(r) {
+                                Button(
+                                    onClick = { onBook(r.id) },
+                                    colors = ButtonDefaults.buttonColors(containerColor = KgTurquoise),
+                                    shape = RoundedCornerShape(12.dp),
+                                    modifier = Modifier.weight(1f).testTag("preorder_book_${r.id}")
+                                ) { Text(t("Взять", "Алуу"), fontWeight = FontWeight.Bold) }
                             }
-                            if (r.passengerPhone.isNotBlank()) {
-                                OutlinedButton(onClick = {
-                                    runCatching {
-                                        context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:${r.passengerPhone}")))
-                                    }
-                                }) { Icon(Icons.Default.Call, contentDescription = t("Позвонить пассажиру", "Жүргүнчүгө чалуу")) }
+                        }
+                    } else {
+                        if (state.driverBookedPreorders.isEmpty()) {
+                            DriverEmptyState(
+                                Icons.Default.Event,
+                                t("Вы ещё не взяли предзаказ", "Сиз алдын ала буйрутма ала элексиз"),
+                                t("Возьмите заказ во вкладке «Свободные». За час до подачи напомним.", "«Бош» бөлүмүнөн буйрутма алыңыз. Бир саат калганда эскертебиз."),
+                                button = t("Смотреть свободные", "Бош буйрутмаларды көрүү"),
+                                onButton = { tab = 0 }
+                            )
+                        }
+                        state.driverBookedPreorders.forEach { r ->
+                            PreorderRow(r) {
+                                Button(
+                                    onClick = { onStart(r) },
+                                    colors = ButtonDefaults.buttonColors(containerColor = KgTurquoise),
+                                    shape = RoundedCornerShape(12.dp),
+                                    modifier = Modifier.weight(1f).testTag("preorder_start_${r.id}")
+                                ) { Text(t("Начать", "Баштоо"), fontWeight = FontWeight.Bold) }
+                                if (r.passengerPhone.isNotBlank()) {
+                                    OutlinedIconButton(onClick = {
+                                        runCatching { context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:${r.passengerPhone}"))) }
+                                    }) { Icon(Icons.Default.Call, contentDescription = t("Позвонить пассажиру", "Жүргүнчүгө чалуу")) }
+                                }
+                                TextButton(onClick = { onRelease(r.id) }) { Text(t("Отказаться", "Баш тартуу"), color = UberRed) }
                             }
-                            TextButton(onClick = { onRelease(r.id) }) { Text(t("Отказаться", "Баш тартуу")) }
                         }
                     }
-                    HorizontalDivider()
-                    Text(t("Свободные • ${state.selectedCity.name}", "Бош буйрутмалар • ${state.selectedCity.name}"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    if (state.driverOpenPreorders.isEmpty()) {
-                        Text(
-                            t("Сейчас свободных предзаказов нет.", "Азыр бош алдын ала буйрутма жок."),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    state.driverOpenPreorders.forEach { r ->
-                        PreorderRow(r) {
-                            Button(
-                                onClick = { onBook(r.id) },
-                                colors = ButtonDefaults.buttonColors(containerColor = KgTurquoise),
-                                modifier = Modifier.testTag("preorder_book_${r.id}")
-                            ) { Text(t("Взять", "Алуу")) }
+
+                    // Alert days: a notification comes when a pre-order for one of these days appears.
+                    DriverCard(
+                        title = t("Уведомлять о новых предзаказах", "Жаңы алдын ала буйрутмалар тууралуу кабарлоо"),
+                        subtitle = if (state.driverPreorderAlertDays.isEmpty()) t("Выберите дни недели", "Апта күндөрүн тандаңыз") else t("Пришлём уведомление на отмеченные дни", "Белгиленген күндөрү кабар жиберебиз")
+                    ) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.fillMaxWidth()) {
+                            weekDays.forEach { (day, label) ->
+                                val on = day in state.driverPreorderAlertDays
+                                Surface(
+                                    onClick = { onToggleAlertDay(day) },
+                                    shape = CircleShape,
+                                    color = if (on) KgTurquoise else MaterialTheme.colorScheme.surface,
+                                    border = androidx.compose.foundation.BorderStroke(1.dp, if (on) KgTurquoise else MaterialTheme.colorScheme.outlineVariant),
+                                    modifier = Modifier.weight(1f).aspectRatio(1f).testTag("preorder_alert_day_$day")
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Text(label, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = if (on) Color.White else MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -1515,31 +1530,31 @@ private fun DriverPreordersSidePanel(
 
 @Composable
 private fun PreorderRow(r: com.example.data.firebase.SharedRide, actions: @Composable RowScope.() -> Unit) {
-    Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.fillMaxWidth()) {
-        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    DriverCard {
+        Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 r.scheduledAtMillis?.let { com.example.util.formatDeparture(it) }.orEmpty(),
                 style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.ExtraBold,
-                color = UberBlue
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.weight(1f)
             )
-            Text("${r.city} → ${r.dropoffAddress}", fontWeight = FontWeight.SemiBold)
-            Text(
-                t("Откуда: ${r.pickupAddress}", "Кайдан: ${r.pickupAddress}"),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Text(
-                listOfNotNull(r.passengerName, if (r.serviceType == "INTERCITY") t("${r.seats ?: 1} мест.", "${r.seats ?: 1} орун") else r.tariffName, "${r.priceSom} сом").joinToString(" • "),
-                style = MaterialTheme.typography.bodyMedium
-            )
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.padding(top = 4.dp),
-                content = actions
-            )
+            Text("${r.priceSom} сом", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = KgTurquoiseDark)
         }
+        Text("${r.pickupAddress} → ${r.dropoffAddress}", style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(
+            listOfNotNull(
+                r.passengerName?.takeIf { it.isNotBlank() },
+                if (r.serviceType == "INTERCITY") t("${r.seats ?: 1} мест.", "${r.seats ?: 1} орун") else r.tariffName
+            ).joinToString(" · "),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
+            content = actions
+        )
     }
 }
 
@@ -1614,10 +1629,10 @@ private fun StatTile(label: String, value: String, modifier: Modifier = Modifier
     }
 }
 
-/** Before going on the line: which tariffs to take and which city to work in. */
-@OptIn(ExperimentalMaterial3Api::class)
+/** Order settings, grouped: my tariffs, which orders, delivery, home, voice and screen. */
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-private fun DriverLineSettingsSheet(
+internal fun DriverLineSettingsSheet(
     state: KgTaxiUiState,
     onToggleTariff: (String) -> Unit,
     onSelectCity: (KgCity) -> Unit,
@@ -1641,123 +1656,116 @@ private fun DriverLineSettingsSheet(
             onDismiss = { pickHome = false }
         )
     }
+    // Only the tariffs the owner approved for this driver (all of them while nothing is set yet).
+    val allowed = state.driverAllowedTariffs
+    val myTariffs = KgGeoCatalog.taxiTariffs.filter {
+        it.id in com.example.FeatureFlags.ENABLED_TARIFF_IDS && (allowed.isEmpty() || it.id in allowed)
+    }
+    val showCourier = com.example.FeatureFlags.isServiceEnabled(ServiceType.COURIER) && "courier" in allowed
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 18.dp)
+                .padding(horizontal = 16.dp)
                 .padding(bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Text(t("Тарифы", "Тарифтер"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            Text(
-                t("Включите классы, по которым хотите получать заказы", "Кайсы класстар боюнча буйрутма алгыңыз келсе, ошону күйгүзүңүз"),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            KgGeoCatalog.taxiTariffs.filter { it.id in com.example.FeatureFlags.ENABLED_TARIFF_IDS }.chunked(2).forEach { pair ->
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    pair.forEach { t ->
-                        val on = t.id in state.driverEnabledTariffs
-                        Surface(
-                            onClick = { onToggleTariff(t.id) },
-                            shape = RoundedCornerShape(16.dp),
-                            color = if (on) UberBlue else MaterialTheme.colorScheme.surfaceVariant,
-                            modifier = Modifier.weight(1f).height(56.dp).testTag("line_tariff_${t.id}")
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Text(
-                                    t.nameRu,
-                                    color = if (on) Color.White else MaterialTheme.colorScheme.onSurface,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
-                        }
+            DriverPageTitle(t("Настройки заказов", "Буйрутма жөндөөлөрү"))
+
+            DriverCard(
+                title = t("Мои тарифы", "Менин тарифтерим"),
+                subtitle = if (allowed.isEmpty()) t("Отметьте, по каким классам брать заказы", "Кайсы класстар боюнча буйрутма аларыңызды белгилеңиз")
+                else t("Только те, что одобрил владелец", "Ээси жактырган тарифтер гана")
+            ) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    myTariffs.forEach { tariff ->
+                        DriverChoiceChip(
+                            label = tariff.nameRu,
+                            selected = tariff.id in state.driverEnabledTariffs,
+                            onClick = { onToggleTariff(tariff.id) },
+                            modifier = Modifier.testTag("line_tariff_${tariff.id}")
+                        )
                     }
-                    if (pair.size == 1) Spacer(Modifier.weight(1f))
-                }
-            }
-            HorizontalDivider()
-            Text(t("Город", "Шаар"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            Text(t("Определяется по геолокации: заказы приходят там, где вы сейчас.", "Геолокация боюнча аныкталат: буйрутмалар азыр турган жериңизден келет."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            com.example.ui.components.DetectedCityChip(state.selectedCity.name)
-            HorizontalDivider()
-            Text(t("Радиус подачи", "Отургузуу радиусу"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            Text(t("Заказы, до которых ехать не дальше выбранного", "Тандалган аралыктан алыс эмес буйрутмалар"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf(1 to "1 км", 3 to "3 км", 5 to "5 км", 10 to "10 км", 0 to t("Любой", "Баары")).forEach { (km, label) ->
-                    FilterChip(
-                        selected = state.driverPickupRadiusKm == km,
-                        onClick = { onSetRadius(km) },
-                        label = { Text(label) },
-                        modifier = Modifier.testTag("line_radius_$km")
+                    if (showCourier) DriverChoiceChip(
+                        label = t("Курьер", "Курьер"),
+                        selected = "courier" in state.driverEnabledTariffs,
+                        onClick = { onToggleTariff("courier") }
                     )
                 }
+                if (myTariffs.none { it.id in state.driverEnabledTariffs }) Text(
+                    t("Ни один тариф не включён — заказы не придут.", "Бир да тариф күйгүзүлгөн эмес — буйрутма келбейт."),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = UberRed
+                )
             }
-            // Any driver may switch deliveries on; couriers always get them.
-            HorizontalDivider()
-            if (state.isCourier) Text(t("Вы курьер — заказы еды и продуктов приходят всегда", "Сиз курьерсиз — тамак жана азык-түлүк буйрутмалары дайыма келет"), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
-            else Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.weight(1f)) {
-                    Text(t("Беру доставку", "Жеткирүү алам"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    Text(t("Заказы еды и продуктов: купить по списку и привезти", "Тамак жана азык-түлүк буйрутмалары: тизме боюнча сатып алып жеткирүү"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+
+            DriverCard(title = t("Какие заказы брать", "Кайсы буйрутмаларды алуу")) {
+                Text(t("Радиус подачи", "Отургузуу радиусу"), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(1 to "1 км", 3 to "3 км", 5 to "5 км", 10 to "10 км", 0 to t("Любой", "Баары")).forEach { (km, label) ->
+                        DriverChoiceChip(label, state.driverPickupRadiusKm == km, { onSetRadius(km) }, Modifier.testTag("line_radius_$km"))
+                    }
                 }
-                Switch(checked = state.driverTakesDelivery, onCheckedChange = onSetTakesDelivery, modifier = Modifier.testTag("line_takes_delivery"))
-            }
-            HorizontalDivider()
-            Text(t("Длина поездки", "Сапардын узундугу"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf(0 to t("Любая", "Каалагандай"), 3 to t("от 3 км", "3 кмден"), 5 to t("от 5 км", "5 кмден"), 10 to t("от 10 км", "10 кмден")).forEach { (km, label) ->
-                    FilterChip(selected = state.driverMinTripKm == km, onClick = { onSetMinTripKm(km) }, label = { Text(label) }, modifier = Modifier.testTag("line_min_trip_$km"))
+                Text(t("Длина поездки", "Сапардын узундугу"), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(0 to t("Любая", "Каалагандай"), 3 to t("от 3 км", "3 кмден"), 5 to t("от 5 км", "5 кмден"), 10 to t("от 10 км", "10 кмден")).forEach { (km, label) ->
+                        DriverChoiceChip(label, state.driverMinTripKm == km, { onSetMinTripKm(km) }, Modifier.testTag("line_min_trip_$km"))
+                    }
                 }
-            }
-            HorizontalDivider()
-            Text(t("Рейтинг пассажира", "Жүргүнчүнүн рейтинги"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            Text(t("Не показывать заказы от пассажиров с рейтингом ниже. Новые пассажиры видны всегда.", "Рейтинги төмөн жүргүнчүлөрдүн буйрутмалары көрсөтүлбөйт. Жаңы жүргүнчүлөр дайыма көрүнөт."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf(0.0 to t("Любой", "Баары"), 4.0 to "4.0+", 4.5 to "4.5+", 4.8 to "4.8+").forEach { (v, label) ->
-                    FilterChip(selected = state.driverMinPassengerRating == v, onClick = { onSetMinRating(v) }, label = { Text(label) })
+                Text(t("Рейтинг пассажира", "Жүргүнчүнүн рейтинги"), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(0.0 to t("Любой", "Баары"), 4.0 to "4.0+", 4.5 to "4.5+", 4.8 to "4.8+").forEach { (v, label) ->
+                        DriverChoiceChip(label, state.driverMinPassengerRating == v, { onSetMinRating(v) })
+                    }
                 }
+                Text(t("Новые пассажиры без рейтинга видны всегда.", "Рейтинги жок жаңы жүргүнчүлөр дайыма көрүнөт."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            HorizontalDivider()
-            Text(t("Дом", "Үй"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            Text(
-                if (state.driverHomeAddress.isBlank()) t("Укажите адрес — включайте «Домой» 2 раза в день и берите заказы по пути к дому.", "Дарегиңизди жазыңыз — күнүнө 2 жолу «Үйгө» режимин күйгүзүп, үйгө кетчү жолдогу буйрутмаларды алыңыз.")
-                else state.driverHomeAddress,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            OutlinedButton(onClick = { pickHome = true }, modifier = Modifier.fillMaxWidth().testTag("line_set_home")) {
-                Icon(Icons.Default.Home, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(6.dp))
-                Text(if (state.driverHomePoint == null) t("Указать дом на карте", "Үйдү картадан көрсөтүү") else t("Изменить адрес дома", "Үй дарегин өзгөртүү"))
-            }
-            HorizontalDivider()
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(t("Голосовые подсказки", "Үн менен эскертүү"), fontWeight = FontWeight.Bold)
-                    Text(t("«Новый заказ, подача 5 минут, 250 сом»", "«Жаңы буйрутма, жетүү 5 мүнөт, 250 сом»"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+
+            DriverCard {
+                if (state.isCourier) {
+                    DriverMenuRow(Icons.Default.DeliveryDining, t("Доставка", "Жеткирүү"), note = t("Вы курьер — заказы еды и продуктов приходят всегда", "Сиз курьерсиз — тамак жана азык-түлүк буйрутмалары дайыма келет"))
+                } else {
+                    DriverMenuRow(
+                        Icons.Default.DeliveryDining, t("Беру доставку", "Жеткирүү алам"),
+                        note = t("Еда и продукты: купить по списку и привезти", "Тамак жана азык-түлүк: тизме боюнча сатып алып жеткирүү"),
+                        trailing = { Switch(checked = state.driverTakesDelivery, onCheckedChange = onSetTakesDelivery, modifier = Modifier.testTag("line_takes_delivery")) }
+                    )
                 }
-                Switch(checked = state.driverVoiceAnnounce, onCheckedChange = onSetVoice, modifier = Modifier.testTag("line_voice"))
+                HorizontalDivider()
+                DriverMenuRow(
+                    Icons.Default.Home,
+                    t("Дом", "Үй"),
+                    note = state.driverHomeAddress.ifBlank { t("Укажите — и берите заказы по пути домой", "Көрсөтүңүз — үйгө кетчү жолдогу буйрутмаларды алыңыз") },
+                    modifier = Modifier.testTag("line_set_home"),
+                    onClick = { pickHome = true }
+                )
+                HorizontalDivider()
+                DriverMenuRow(Icons.Default.LocationCity, t("Город", "Шаар"), note = t("По геолокации: ${state.selectedCity.name}", "Геолокация боюнча: ${state.selectedCity.name}"))
             }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(t("Я плохо слышу", "Мен начар угам"), fontWeight = FontWeight.Bold)
-                    Text(t("Новый заказ мигает экраном; пассажиры пишут в чат, а не звонят", "Жаңы буйрутмада экран бүлбүлдөйт; жүргүнчүлөр чалбай, чатка жазышат"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                Switch(checked = state.driverDeafMode, onCheckedChange = onSetDeaf, modifier = Modifier.testTag("line_deaf"))
+
+            DriverCard(title = t("Звук и экран", "Үн жана экран")) {
+                DriverMenuRow(
+                    Icons.Default.RecordVoiceOver, t("Голосовые подсказки", "Үн менен эскертүү"),
+                    note = t("«Новый заказ, подача 5 минут, 250 сом»", "«Жаңы буйрутма, жетүү 5 мүнөт, 250 сом»"),
+                    trailing = { Switch(checked = state.driverVoiceAnnounce, onCheckedChange = onSetVoice, modifier = Modifier.testTag("line_voice")) }
+                )
+                DriverMenuRow(
+                    Icons.Default.Hearing, t("Я плохо слышу", "Мен начар угам"),
+                    note = t("Заказ мигает экраном, пассажиры пишут в чат", "Буйрутмада экран бүлбүлдөйт, жүргүнчүлөр чатка жазышат"),
+                    trailing = { Switch(checked = state.driverDeafMode, onCheckedChange = onSetDeaf, modifier = Modifier.testTag("line_deaf")) }
+                )
+                DriverMenuRow(
+                    Icons.Default.DarkMode, t("Ночная карта", "Түнкү карта"),
+                    note = t("Тёмная карта с 20:00 до 6:00", "20:00дөн 6:00гө чейин караңгы карта"),
+                    trailing = { Switch(checked = state.driverNightMapAuto, onCheckedChange = onSetNightMap, modifier = Modifier.testTag("line_night_map")) }
+                )
             }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(t("Ночная карта", "Түнкү карта"), fontWeight = FontWeight.Bold)
-                    Text(t("Тёмная карта с 20:00 до 6:00 — меньше слепит", "20:00дөн 6:00гө чейин караңгы карта — көздү уялтпайт"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                Switch(checked = state.driverNightMapAuto, onCheckedChange = onSetNightMap, modifier = Modifier.testTag("line_night_map"))
-            }
+
             Button(
                 onClick = onDismiss,
                 shape = RoundedCornerShape(16.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = KgTurquoise),
                 modifier = Modifier.fillMaxWidth().height(52.dp)
             ) { Text(t("Готово", "Даяр"), fontWeight = FontWeight.Bold) }
         }
