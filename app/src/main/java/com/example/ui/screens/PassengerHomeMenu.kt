@@ -55,6 +55,13 @@ fun PassengerHomeMenu(
         in 18..22 -> com.example.i18n.t("Добрый вечер", "Кутман кеч")
         else -> com.example.i18n.t("Доброй ночи", "Бейпил түн")
     }
+    // Cheapest seat from this city to another one, with the owner's prices.
+    val cheapestSeat = remember(state.selectedCity.name, state.appConfig) {
+        KgGeoCatalog.intercityRoutes
+            .filter { it.fromCity.equals(state.selectedCity.name, ignoreCase = true) || it.toCity.equals(state.selectedCity.name, ignoreCase = true) }
+            .ifEmpty { KgGeoCatalog.intercityRoutes }
+            .minOfOrNull { state.pricedRoute(it).seatPriceSom }
+    }
     val econom = KgGeoCatalog.taxiTariffs.firstOrNull { it.id == "econom" }?.let { state.priced(it) }
     // Recent destinations from real orders, without repeats.
     val recent = remember(state.passengerRides) {
@@ -110,6 +117,68 @@ fun PassengerHomeMenu(
             ) {
                 Icon(Icons.Default.Search, contentDescription = null, tint = KgTurquoise)
                 Text(com.example.i18n.t("Куда едем?", "Кайда барабыз?"), style = MaterialTheme.typography.titleMedium, color = KgInk)
+            }
+        }
+
+        // Home and work in one tap (set in the profile).
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+            QuickPlaceChip(
+                icon = Icons.Default.Home,
+                title = t("Домой", "Үйгө"),
+                address = state.profile.homeAddress,
+                tag = "home_quick_home",
+                modifier = Modifier.weight(1f)
+            ) {
+                viewModel.goToSavedAddress(t("Дом", "Үй"), state.profile.homeAddress)
+            }
+            QuickPlaceChip(
+                icon = Icons.Default.Work,
+                title = t("На работу", "Жумушка"),
+                address = state.profile.workAddress,
+                tag = "home_quick_work",
+                modifier = Modifier.weight(1f)
+            ) {
+                viewModel.goToSavedAddress(t("Работа", "Жумуш"), state.profile.workAddress)
+            }
+        }
+
+        // The last trip was not rated: stars right here, one tap.
+        val unrated = remember(state.passengerRides) {
+            val dayAgo = System.currentTimeMillis() - 24 * 60 * 60 * 1000L
+            state.passengerRides.firstOrNull {
+                it.status == RideStatus.COMPLETED && it.driverRating == null && it.driverId != null && it.createdAtMillis >= dayAgo
+            }
+        }
+        if (unrated != null && !viewModel.isQuickRated(unrated.id)) {
+            var rated by remember(unrated.id) { mutableStateOf(0) }
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = com.example.ui.theme.KgTurquoiseBg,
+                border = androidx.compose.foundation.BorderStroke(1.dp, KgTurquoiseLight),
+                modifier = Modifier.fillMaxWidth().testTag("home_quick_rate")
+            ) {
+                Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
+                    Text(
+                        if (rated > 0) t("Спасибо за оценку!", "Бааңыз үчүн рахмат!") else t("Оцените поездку: ${unrated.driverName.orEmpty()}", "Сапарды баалаңыз: ${unrated.driverName.orEmpty()}"),
+                        fontWeight = FontWeight.Bold, color = KgInk, maxLines = 1, overflow = TextOverflow.Ellipsis
+                    )
+                    Text(unrated.dropoffAddress, style = MaterialTheme.typography.bodySmall, color = KgInk.copy(alpha = 0.65f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Row {
+                        (1..5).forEach { star ->
+                            IconButton(
+                                onClick = { if (rated == 0) { rated = star; viewModel.quickRateRide(unrated.id, star) } },
+                                modifier = Modifier.testTag("home_quick_rate_$star")
+                            ) {
+                                Icon(
+                                    Icons.Default.Star,
+                                    contentDescription = "$star",
+                                    tint = if (star <= rated) Color(0xFFFFB300) else KgInk.copy(alpha = 0.25f),
+                                    modifier = Modifier.size(32.dp)
+                                )
+                            }
+                        }
+                    }
+                }
             }
         }
 
@@ -177,7 +246,7 @@ fun PassengerHomeMenu(
             HomeTile(
                 icon = Icons.Default.Route,
                 title = com.example.i18n.t("Межгород", "Шаар аралык"),
-                subtitle = com.example.i18n.t("места и машины", "орундар жана унаалар"),
+                subtitle = cheapestSeat?.let { t("от $it сом за место", "орун $it сомдон") } ?: com.example.i18n.t("места и машины", "орундар жана унаалар"),
                 highlighted = false,
                 tag = "home_tile_intercity",
                 modifier = Modifier.weight(1f)
@@ -329,6 +398,28 @@ private fun HomeTile(
             Spacer(Modifier.height(4.dp))
             Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = if (highlighted) Color.White else KgInk)
             Text(subtitle, style = MaterialTheme.typography.bodySmall, color = if (highlighted) Color.White.copy(alpha = 0.9f) else KgInk.copy(alpha = 0.7f))
+        }
+    }
+}
+
+@Composable
+private fun QuickPlaceChip(icon: ImageVector, title: String, address: String, tag: String, modifier: Modifier, onClick: () -> Unit) {
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(14.dp),
+        color = Color.White,
+        border = androidx.compose.foundation.BorderStroke(1.dp, KgTurquoiseLight),
+        modifier = modifier.testTag(tag)
+    ) {
+        Row(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Icon(icon, contentDescription = null, tint = KgTurquoise, modifier = Modifier.size(20.dp))
+            Column {
+                Text(title, fontWeight = FontWeight.SemiBold, color = KgInk, maxLines = 1)
+                Text(
+                    address.ifBlank { t("указать адрес", "даректи көрсөтүү") },
+                    style = MaterialTheme.typography.labelSmall, color = KgInk.copy(alpha = 0.6f), maxLines = 1, overflow = TextOverflow.Ellipsis
+                )
+            }
         }
     }
 }

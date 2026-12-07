@@ -246,7 +246,8 @@ private fun PassengerControlSheet(
                 onRequestRouteChange = if (com.example.FeatureFlags.REAL_RIDES) { drop, stop -> viewModel.requestRouteChange(drop, stop) } else null,
                 routeRequestStatus = state.passengerRouteRequestStatus,
                 closePhones = state.passengerPeople.filter { it.shareTrips }.map { it.phone },
-                onRaisePrice = if (com.example.FeatureFlags.REAL_RIDES) { price -> viewModel.raiseSearchingPrice(price) } else null
+                onRaisePrice = if (com.example.FeatureFlags.REAL_RIDES) { price -> viewModel.raiseSearchingPrice(price) } else null,
+                trackingLink = if (com.example.FeatureFlags.REAL_RIDES) viewModel::trackingLink else null
             )
             return@Column
         }

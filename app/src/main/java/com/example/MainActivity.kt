@@ -51,10 +51,40 @@ class MainActivity : ComponentActivity() {
 
         // STEP 1 (MANDATORY): Configure Firebase App Check with launch intent BEFORE UI or ViewModels
         configureAppCheck(this, intent)
+        showOverLockIfNewOrder(intent)
+        // Crash reports say which of the two apps crashed.
+        runCatching {
+            com.google.firebase.crashlytics.FirebaseCrashlytics.getInstance()
+                .setCustomKey("app", if (com.example.util.AppKind.isDriver) "driver" else "passenger")
+        }
 
         enableEdgeToEdge()
         setContent {
             KgTaxiAppRoot()
+        }
+    }
+
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        showOverLockIfNewOrder(intent)
+    }
+
+    /** A new order for the driver: show the app over the lock screen, only for this alert. */
+    private fun showOverLockIfNewOrder(intent: android.content.Intent?) {
+        if (intent?.getBooleanExtra(com.example.util.SoundAndNotificationManager.EXTRA_NEW_ORDER, false) != true) return
+        if (android.os.Build.VERSION.SDK_INT >= 27) {
+            setShowWhenLocked(true)
+            setTurnScreenOn(true)
+        }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        // Back to normal: the app is not shown over the lock screen at other times.
+        if (android.os.Build.VERSION.SDK_INT >= 27) {
+            setShowWhenLocked(false)
+            setTurnScreenOn(false)
         }
     }
 

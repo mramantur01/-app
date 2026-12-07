@@ -54,7 +54,9 @@ fun ActiveTripCard(
     /** Phones of close people who should get the trip. */
     closePhones: List<String> = emptyList(),
     /** Real rides: no driver yet, the passenger offers a higher price. */
-    onRaisePrice: ((Int) -> Unit)? = null
+    onRaisePrice: ((Int) -> Unit)? = null,
+    /** Real rides: link to the live tracking page for loved ones. */
+    trackingLink: (() -> String?)? = null
 ) {
     val context = LocalContext.current
     var showEditDestDialog by remember { mutableStateOf(false) }
@@ -637,7 +639,9 @@ fun ActiveTripCard(
                             append(t("Статус: $statusText (осталось ~$etaRemaining мин)\n", "Абалы: $statusText (~$etaRemaining мүн калды)\n"))
                             append(t("Откуда: ${ride.pickupAddress}\nКуда: ${ride.dropoffAddress}\n", "Кайдан: ${ride.pickupAddress}\nКайда: ${ride.dropoffAddress}\n"))
                             if (ride.driverCar.isNotBlank()) append(t("Водитель: ${ride.driverName} • ${ride.driverCar}\n", "Айдоочу: ${ride.driverName} • ${ride.driverCar}\n"))
-                            append("Маршрут: $routeLink\n")
+                            val live = trackingLink?.invoke()
+                            if (live != null) append(t("Следить за поездкой онлайн: $live\n", "Сапарды онлайн көрүү: $live\n"))
+                            else append("Маршрут: $routeLink\n")
                             append(t("Если что-то не так — звоните 112.", "Бир нерсе туура эмес болсо — 112ге чалыңыз."))
                         }
                         val send = Intent(Intent.ACTION_SEND).apply {
@@ -661,7 +665,8 @@ fun ActiveTripCard(
                     onClick = {
                         val text = t("Я еду на KG Taxi: ${ride.pickupAddress} → ${ride.dropoffAddress}. ", "KG Taxi менен баратам: ${ride.pickupAddress} → ${ride.dropoffAddress}.") +
                             (if (ride.driverCar.isNotBlank()) t("Водитель ${ride.driverName}, ${ride.driverCar}. ", "Айдоочу ${ride.driverName}, ${ride.driverCar}.") else "") +
-                            "Маршрут: https://www.google.com/maps/dir/?api=1&destination=${ride.dropoffPoint.lat},${ride.dropoffPoint.lng}"
+                            (trackingLink?.invoke()?.let { t("Следить онлайн: $it", "Онлайн көрүү: $it") }
+                                ?: "Маршрут: https://www.google.com/maps/dir/?api=1&destination=${ride.dropoffPoint.lat},${ride.dropoffPoint.lng}")
                         val sms = Intent(Intent.ACTION_SENDTO, android.net.Uri.parse("smsto:" + closePhones.joinToString(";"))).apply {
                             putExtra("sms_body", text)
                         }

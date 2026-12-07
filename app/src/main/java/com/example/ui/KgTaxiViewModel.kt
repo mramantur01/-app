@@ -636,6 +636,7 @@ class KgTaxiViewModel(
     fun onUserSignedIn(uid: String, displayName: String?, email: String?, phoneNumber: String? = null) {
         if (_uiState.value.signedInUid == uid && cloudObserverJobs.isNotEmpty()) return
         stopCloudObservers()
+        runCatching { com.google.firebase.crashlytics.FirebaseCrashlytics.getInstance().setUserId(uid) }
 
         _uiState.update {
             it.copy(isSignedIn = true, signedInUid = uid, cloudSyncError = null, statusBanner = t("Вы вошли в аккаунт", "Аккаунтка кирдиңиз"))
@@ -1105,6 +1106,15 @@ class KgTaxiViewModel(
         val byDriver = mine.count { it.status == RideStatus.CANCELLED && it.cancelReason?.startsWith("Водитель") == true }
         val rate = if (mine.isEmpty()) 0 else (byDriver * 100 / mine.size)
         _uiState.update { it.copy(driverBalance = b, driverCancelRatePercent = rate) }
+        // Debt went over the owner's limit while on the line: finish the current order, then off the line.
+        val limit = s.appConfig.debtLimitSom
+        val now = _uiState.value
+        if (FeatureFlags.REAL_RIDES && AppKind.isDriver && limit > 0 && b.debtSom > limit &&
+            now.driverOnline && now.driverAcceptedOrder == null
+        ) {
+            toggleDriverOnline()
+            _uiState.update { it.copy(statusBanner = t("Долг сервису ${b.debtSom} сом больше лимита $limit сом. Оплатите во вкладке «Деньги», чтобы снова выйти на линию.", "Кызматка карыз ${b.debtSom} сом, лимит $limit сом. Линияга кайра чыгуу үчүн «Акча» бөлүмүндө төлөңүз.")) }
+        }
     }
 
     /**
@@ -1731,11 +1741,36 @@ class KgTaxiViewModel(
             set(java.util.Calendar.HOUR_OF_DAY, 0); set(java.util.Calendar.MINUTE, 0)
             set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0)
         }.timeInMillis
+        // New ticket or driver application while the app is open: a notification, not only a number in the panel.
         ownerJobs += viewModelScope.launch {
-            supportRepo.observeAll().collect { list -> _uiState.update { it.copy(supportTickets = list) } }
+            var seen: Set<String>? = null
+            supportRepo.observeAll().collect { list ->
+                _uiState.update { it.copy(supportTickets = list) }
+                val fresh = seen?.let { old -> list.filter { it.status == "open" && it.id !in old } }.orEmpty()
+                seen = list.map { it.id }.toSet()
+                fresh.firstOrNull()?.let { tk ->
+                    SoundAndNotificationManager.postNotification(
+                        appContext,
+                        "Новое обращение в поддержку" + if (fresh.size > 1) " (${fresh.size})" else "",
+                        "${tk.name}: ${tk.text.take(140)}"
+                    )
+                }
+            }
         }
         ownerJobs += viewModelScope.launch {
-            ownerRepo.observeApplications().collect { list -> _uiState.update { it.copy(ownerApplications = list) } }
+            var seen: Set<String>? = null
+            ownerRepo.observeApplications().collect { list ->
+                _uiState.update { it.copy(ownerApplications = list) }
+                val fresh = seen?.let { old -> list.filter { it.status == "pending" && it.uid !in old } }.orEmpty()
+                seen = list.map { it.uid }.toSet()
+                fresh.firstOrNull()?.let { a ->
+                    SoundAndNotificationManager.postNotification(
+                        appContext,
+                        "Новая заявка водителя" + if (fresh.size > 1) " (${fresh.size})" else "",
+                        "${a.fullName} • ${a.city}. Проверьте документы в панели владельца."
+                    )
+                }
+            }
         }
         ownerJobs += viewModelScope.launch {
             ownerRepo.observeDrivers().collect { list -> _uiState.update { it.copy(ownerDrivers = list) } }
@@ -1788,6 +1823,20 @@ class KgTaxiViewModel(
                         r.city, r.from, r.to, r.tariff, r.priceSom.toString(), r.status, r.payment, r.passenger, r.driver
                     ).joinToString(";") { cell(it) }).append("\n")
                 }
+                // Totals per driver for the period: trips, money, commission owed to the service.
+                val pct = s.appConfig.commissionPercent?.takeIf { it > 0 } ?: s.ownerBankConfig.commissionPercent
+                sb.append("\n").append(cell("Итоги по водителям")).append("\n")
+                sb.append("Водитель;Выполнено поездок;Отмен;Выручка, сом;Комиссия $pct%, сом\n")
+                rows.filter { it.driver.isNotBlank() }.groupBy { it.driver }.toList()
+                    .sortedByDescending { (_, list) -> list.filter { it.status == "COMPLETED" }.sumOf { it.priceSom } }
+                    .forEach { (driver, list) ->
+                        val done = list.filter { it.status == "COMPLETED" }
+                        val revenue = done.sumOf { it.priceSom }
+                        sb.append(listOf(
+                            driver, done.size.toString(), list.count { it.status == "CANCELLED" }.toString(),
+                            revenue.toString(), (revenue * pct / 100).toString()
+                        ).joinToString(";") { cell(it) }).append("\n")
+                    }
                 val dir = java.io.File(appContext.cacheDir, "exports").apply { mkdirs() }
                 java.io.File(dir, "kgtaxi_zakazy_${s.ownerStatsDays}d.csv").apply { writeText(sb.toString()) }
             }
@@ -3232,6 +3281,36 @@ class KgTaxiViewModel(
         }
     }
 
+    // --- Tracking link for loved ones (site track.html) ---
+    private val shareRepo by lazy { com.example.data.firebase.RideShareRepository(appContext) }
+    private var shareToken: String? = null
+    private var shareTokenRide: String? = null
+    private var lastShareWriteAt = 0L
+    private var lastSharedRide: SharedRide? = null
+
+    /** Link to the live page of the current ride; the page updates while the ride goes. */
+    fun trackingLink(): String? {
+        val id = passengerRideId ?: return null
+        if (shareTokenRide != id || shareToken == null) {
+            shareToken = com.example.data.firebase.RideShareRepository.newToken()
+            shareTokenRide = id
+            lastShareWriteAt = 0L
+        }
+        lastSharedRide?.takeIf { it.id == id }?.let { mirrorTracking(it, force = true) }
+        return com.example.data.firebase.RideShareRepository.TRACK_URL + shareToken
+    }
+
+    private fun mirrorTracking(shared: SharedRide, force: Boolean) {
+        val token = shareToken ?: return
+        if (shareTokenRide != shared.id) return
+        val now = System.currentTimeMillis()
+        if (!force && now - lastShareWriteAt < 15_000L) return
+        lastShareWriteAt = now
+        val eta = _uiState.value.activeRide?.driverEtaMin ?: 0
+        // Own scope job: the ride observer may stop right after the last status.
+        viewModelScope.launch { shareRepo.write(token, shared, eta) }
+    }
+
     private fun observePassengerRide(rideId: String) {
         passengerRideJob?.cancel()
         var lastStatus = RideStatus.SEARCHING
@@ -3240,6 +3319,8 @@ class KgTaxiViewModel(
                 if (shared == null) return@collect
                 val statusChanged = shared.status != lastStatus
                 lastStatus = shared.status
+                lastSharedRide = shared
+                mirrorTracking(shared, force = statusChanged)
                 when (shared.status) {
                     RideStatus.CANCELLED -> {
                         stopPassengerRideObserver()
@@ -3469,6 +3550,20 @@ class KgTaxiViewModel(
             }
         }
     }
+
+    /** Rides rated from the home card in this session (the list updates a moment later). */
+    private val quickRated = mutableSetOf<String>()
+
+    /** One tap on the home card: rate the last trip the passenger skipped. */
+    fun quickRateRide(rideId: String, stars: Int) {
+        if (!quickRated.add(rideId)) return
+        _uiState.update { it.copy(statusBanner = t("Спасибо за оценку ($stars★)!", "Бааңыз үчүн рахмат ($stars★)!")) }
+        viewModelScope.launch {
+            rides.rateDriver(rideId, stars.coerceIn(1, 5), 0).onFailure { quickRated.remove(rideId) }
+        }
+    }
+
+    fun isQuickRated(rideId: String) = rideId in quickRated
 
     fun dismissPostTripReceipt() = _uiState.update { it.copy(postTripReceipt = null) }
 

@@ -712,6 +712,32 @@ service cloud.firestore {
       allow delete: if isSignedIn() && request.auth.uid == uid;
     }
 
+    // Live ride page for loved ones: one document per long random token, readable by anyone with the link
+    // (no listing), written only by the passenger. No phones, no passenger name.
+    match /ride_shares/{token} {
+      allow get: if token.size() >= 20;
+      allow list: if false;
+      allow create, update: if isSignedIn() &&
+                               incoming().passengerId == request.auth.uid &&
+                               (resource == null || resource.data.passengerId == request.auth.uid) &&
+                               incoming().keys().hasOnly(['passengerId', 'status', 'city', 'pickupAddress', 'dropoffAddress',
+                                                          'pickupLat', 'pickupLng', 'dropoffLat', 'dropoffLng',
+                                                          'driverName', 'driverCar', 'driverPlate', 'driverLat', 'driverLng',
+                                                          'etaMin', 'updatedAt']) &&
+                               incoming().status is string && incoming().status.size() <= 20 &&
+                               incoming().pickupAddress is string && incoming().pickupAddress.size() <= 200 &&
+                               incoming().dropoffAddress is string && incoming().dropoffAddress.size() <= 200 &&
+                               incoming().pickupLat is number && incoming().pickupLng is number &&
+                               incoming().dropoffLat is number && incoming().dropoffLng is number &&
+                               (!('driverLat' in incoming()) || (incoming().driverLat is number && incoming().driverLng is number)) &&
+                               incoming().driverName is string && incoming().driverName.size() <= 40 &&
+                               incoming().driverCar is string && incoming().driverCar.size() <= 80 &&
+                               incoming().driverPlate is string && incoming().driverPlate.size() <= 20 &&
+                               incoming().etaMin is int &&
+                               isValidTimestamp(incoming().updatedAt);
+      allow delete: if isSignedIn() && resource.data.passengerId == request.auth.uid;
+    }
+
     // Cars on the passenger map: rough point only, no name or plate. Any signed-in user reads.
     match /cars_nearby/{uid} {
       allow read: if isSignedIn();
