@@ -1,5 +1,6 @@
 package com.example.ui
 
+import com.example.i18n.t
 import com.example.util.DriverWorkPrefs
 import com.example.util.VoiceAnnouncer
 
@@ -630,7 +631,7 @@ class KgTaxiViewModel(
         stopCloudObservers()
 
         _uiState.update {
-            it.copy(isSignedIn = true, signedInUid = uid, cloudSyncError = null, statusBanner = "Вы вошли в аккаунт")
+            it.copy(isSignedIn = true, signedInUid = uid, cloudSyncError = null, statusBanner = t("Вы вошли в аккаунт", "Аккаунтка кирдиңиз"))
         }
         refreshAllowedRoles()
         syncPushToken()
@@ -822,7 +823,7 @@ class KgTaxiViewModel(
                 role = AppRole.PASSENGER,
                 allowedRoles = setOf(AppRole.PASSENGER),
                 // On start Firebase has not restored the session yet: say nothing unless the user really was signed in.
-                statusBanner = if (it.isSignedIn) "Вы вышли из аккаунта. Локальные данные сохранены." else it.statusBanner
+                statusBanner = if (it.isSignedIn) t("Вы вышли из аккаунта. Локальные данные сохранены.", "Аккаунттан чыктыңыз. Телефондогу маалымат сакталды.") else it.statusBanner
             )
         }
     }
@@ -954,7 +955,7 @@ class KgTaxiViewModel(
             RideStatus.IN_PROGRESS -> DriverOrderStage.IN_TRIP
             else -> DriverOrderStage.EN_ROUTE_TO_PICKUP
         }
-        _uiState.update { it.copy(driverOrderStage = stage, statusBanner = "Текущий заказ восстановлен") }
+        _uiState.update { it.copy(driverOrderStage = stage, statusBanner = t("Текущий заказ восстановлен", "Учурдагы буйрутма калыбына келтирилди")) }
         startDriverLocationSharing(active.id)
         watchDriverRide(active.id)
         startDriverChat(active.id)
@@ -975,8 +976,8 @@ class KgTaxiViewModel(
                     if (known[r.id] == RideStatus.SEARCHING && r.status == RideStatus.BOOKED) {
                         val text = "${r.driverName ?: "Водитель"} • ${r.driverCar.orEmpty()} ${r.driverPlate.orEmpty()}".trim()
                         SoundAndNotificationManager.playCue(SoundCue.DRIVER_ASSIGNED, _uiState.value.soundEnabled)
-                        SoundAndNotificationManager.postNotification(appContext, "Водитель взял ваш предзаказ", text)
-                        _uiState.update { it.copy(statusBanner = "Водитель взял ваш предзаказ: $text") }
+                        SoundAndNotificationManager.postNotification(appContext, t("Водитель взял ваш предзаказ", "Айдоочу алдын ала буйрутмаңызды алды"), text)
+                        _uiState.update { it.copy(statusBanner = t("Водитель взял ваш предзаказ: $text", "Айдоочу алдын ала буйрутмаңызды алды: $text")) }
                     }
                 }
                 known = pre.associate { it.id to it.status }
@@ -1034,7 +1035,7 @@ class KgTaxiViewModel(
         viewModelScope.launch {
             val res = rides.cancelAsPassenger(rideId, "Отменил предзаказ")
             _uiState.update {
-                it.copy(statusBanner = if (res.isSuccess) "Предзаказ отменён" else "Не удалось отменить. Проверьте интернет.")
+                it.copy(statusBanner = if (res.isSuccess) t("Предзаказ отменён", "Алдын ала буйрутма жокко чыгарылды") else t("Не удалось отменить. Проверьте интернет.", "Жокко чыгарылбай калды. Интернетти текшериңиз."))
             }
         }
     }
@@ -1199,7 +1200,7 @@ class KgTaxiViewModel(
                     if (gps.matchedCityName == otherCity) {
                         applyCity(KgGeoCatalog.cityByName(gps.matchedCityName))
                         _uiState.update {
-                            it.copy(pickupPoint = gps.point, pickupAddress = gps.address, statusBanner = "Теперь заказы: ${gps.matchedCityName}")
+                            it.copy(pickupPoint = gps.point, pickupAddress = gps.address, statusBanner = t("Теперь заказы: ${gps.matchedCityName}", "Эми буйрутмалар: ${gps.matchedCityName}"))
                         }
                         otherCity = ""
                     } else {
@@ -1242,7 +1243,7 @@ class KgTaxiViewModel(
         _uiState.update {
             it.copy(
                 taxiScheduledMillis = millis,
-                statusBanner = millis?.let { m -> "Заказ на ${formatDeparture(m)}" } ?: "Заказ на сейчас"
+                statusBanner = millis?.let { m -> t("Заказ на ${formatDeparture(m)}", "Буйрутма: ${formatDeparture(m)}") } ?: t("Заказ на сейчас", "Азыркыга буйрутма")
             )
         }
     }
@@ -1270,7 +1271,7 @@ class KgTaxiViewModel(
             return
         }
         if (queuedRideId != null) {
-            _uiState.update { it.copy(statusBanner = "Следующий заказ уже взят") }
+            _uiState.update { it.copy(statusBanner = t("Следующий заказ уже взят", "Кийинки буйрутма алынган")) }
             return
         }
         viewModelScope.launch {
@@ -1290,7 +1291,7 @@ class KgTaxiViewModel(
                         driverQueuedNextOrder = order,
                         driverRadarOrders = it.driverRadarOrders.filterNot { o -> o.id == order.id },
                         driverIncomingOrders = it.driverIncomingOrders.filterNot { o -> o.id == order.id },
-                        statusBanner = "Следующий заказ взят: начнётся после этой поездки"
+                        statusBanner = t("Следующий заказ взят: начнётся после этой поездки", "Кийинки буйрутма алынды: ушул сапардан кийин башталат")
                     )
                 }
                 queuedWatchJob?.cancel()
@@ -1298,13 +1299,13 @@ class KgTaxiViewModel(
                     rides.observeRide(order.id).collect { shared ->
                         if (shared?.status == RideStatus.CANCELLED && queuedRideId == order.id) {
                             queuedRideId = null
-                            _uiState.update { it.copy(driverQueuedNextOrder = null, statusBanner = "Пассажир следующего заказа отменил его") }
+                            _uiState.update { it.copy(driverQueuedNextOrder = null, statusBanner = t("Пассажир следующего заказа отменил его", "Кийинки буйрутманын жүргүнчүсү аны жокко чыгарды")) }
                             queuedWatchJob?.cancel()
                         }
                     }
                 }
             }.onFailure { e ->
-                _uiState.update { it.copy(statusBanner = e.message ?: "Не удалось взять заказ") }
+                _uiState.update { it.copy(statusBanner = e.message ?: t("Не удалось взять заказ", "Буйрутма алынбай калды")) }
             }
         }
     }
@@ -1376,7 +1377,7 @@ class KgTaxiViewModel(
             for ((kind, uri) in photos) {
                 val data = registrationRepo.encodePhoto(uri)
                 if (data == null) {
-                    _uiState.update { it.copy(driverPhotoCheckSending = false, statusBanner = "Не удалось прочитать фото «${kind.title}». Снимите ещё раз.") }
+                    _uiState.update { it.copy(driverPhotoCheckSending = false, statusBanner = t("Не удалось прочитать фото «${kind.title}». Снимите ещё раз.", "«${kind.title}» сүрөтү окулбай калды. Кайра тартыңыз.")) }
                     return@launch
                 }
                 encoded[kind] = data
@@ -1386,7 +1387,7 @@ class KgTaxiViewModel(
                 it.copy(
                     driverPhotoCheckSending = false,
                     registration = if (res.isSuccess) it.registration?.copy(photoCheckAt = System.currentTimeMillis()) else it.registration,
-                    statusBanner = if (res.isSuccess) "Фотоконтроль пройден. Следующий — через $PHOTO_CHECK_DAYS дней." else "Не удалось отправить фото. Проверьте интернет."
+                    statusBanner = if (res.isSuccess) t("Фотоконтроль пройден. Следующий — через $PHOTO_CHECK_DAYS дней.", "Фотоконтролдон өттүңүз. Кийинкиси — $PHOTO_CHECK_DAYS күндөн кийин.") else t("Не удалось отправить фото. Проверьте интернет.", "Сүрөт жөнөтүлбөй калды. Интернетти текшериңиз.")
                 )
             }
         }
@@ -1428,25 +1429,25 @@ class KgTaxiViewModel(
         viewModelScope.launch {
             val address = LocationAndVoiceHelper.reverseGeocode(appContext, _uiState.value.selectedCity, point)
             DriverWorkPrefs.setHome(appContext, point, address)
-            _uiState.update { it.copy(driverHomePoint = point, driverHomeAddress = address, statusBanner = "Домашний адрес сохранён") }
+            _uiState.update { it.copy(driverHomePoint = point, driverHomeAddress = address, statusBanner = t("Домашний адрес сохранён", "Үй дареги сакталды")) }
         }
     }
 
     fun toggleDriverHomeMode() {
         val s = _uiState.value
         if (s.driverHomeModeOn) {
-            _uiState.update { it.copy(driverHomeModeOn = false, statusBanner = "Режим «Домой» выключен") }
+            _uiState.update { it.copy(driverHomeModeOn = false, statusBanner = t("Режим «Домой» выключен", "«Үйгө» режими өчүрүлдү")) }
         } else {
             when {
-                s.driverHomePoint == null -> _uiState.update { it.copy(statusBanner = "Сначала укажите домашний адрес в настройках линии") }
-                DriverWorkPrefs.homeUsesLeft(appContext) <= 0 -> _uiState.update { it.copy(statusBanner = "«Домой» можно включать 2 раза в день. Попробуйте завтра.") }
+                s.driverHomePoint == null -> _uiState.update { it.copy(statusBanner = t("Сначала укажите домашний адрес в настройках линии", "Адегенде линия жөндөөлөрүндө үй дарегин көрсөтүңүз")) }
+                DriverWorkPrefs.homeUsesLeft(appContext) <= 0 -> _uiState.update { it.copy(statusBanner = t("«Домой» можно включать 2 раза в день. Попробуйте завтра.", "«Үйгө» режимин күнүнө 2 жолу күйгүзсө болот. Эртең аракет кылыңыз.")) }
                 else -> {
                     DriverWorkPrefs.useHome(appContext)
                     _uiState.update {
                         it.copy(
                             driverHomeModeOn = true,
                             driverHomeUsesLeft = DriverWorkPrefs.homeUsesLeft(appContext),
-                            statusBanner = "«Домой»: будем предлагать заказы в сторону дома"
+                            statusBanner = t("«Домой»: будем предлагать заказы в сторону дома", "«Үйгө»: үй тарапка буйрутмаларды сунуштайбыз")
                         )
                     }
                 }
@@ -1458,7 +1459,7 @@ class KgTaxiViewModel(
     fun toggleDriverLastOrder() {
         _uiState.update {
             val next = !it.driverLastOrder
-            it.copy(driverLastOrder = next, statusBanner = if (next) "После этой поездки вы уйдёте с линии" else "Продолжаете работать после поездки")
+            it.copy(driverLastOrder = next, statusBanner = if (next) t("После этой поездки вы уйдёте с линии", "Ушул сапардан кийин линиядан чыгасыз") else t("Продолжаете работать после поездки", "Сапардан кийин иштей бересиз"))
         }
     }
 
@@ -1469,7 +1470,7 @@ class KgTaxiViewModel(
         viewModelScope.launch {
             val res = rides.answerRouteChange(id, req, accept)
             if (res.isFailure) {
-                _uiState.update { it.copy(statusBanner = "Нет связи с сервером. Попробуйте ещё раз.") }
+                _uiState.update { it.copy(statusBanner = t("Нет связи с сервером. Попробуйте ещё раз.", "Сервер менен байланыш жок. Кайра аракет кылыңыз.")) }
                 return@launch
             }
             _uiState.update { st ->
@@ -1486,7 +1487,7 @@ class KgTaxiViewModel(
                 st.copy(
                     driverAcceptedOrder = updated,
                     driverRouteRequest = null,
-                    statusBanner = if (accept) "Маршрут изменён. Новая цена ${req.priceSom} сом" else "Вы отказались менять маршрут"
+                    statusBanner = if (accept) t("Маршрут изменён. Новая цена ${req.priceSom} сом", "Маршрут өзгөрдү. Жаңы баа ${req.priceSom} сом") else t("Вы отказались менять маршрут", "Маршрутту өзгөртүүдөн баш тарттыңыз")
                 )
             }
         }
@@ -1518,8 +1519,8 @@ class KgTaxiViewModel(
             _uiState.update {
                 it.copy(
                     passengerRouteRequestStatus = if (res.isSuccess) "pending" else it.passengerRouteRequestStatus,
-                    statusBanner = if (res.isSuccess) "Запрос отправлен водителю. Новая цена $price сом — если водитель согласится."
-                    else "Не удалось отправить. Проверьте интернет."
+                    statusBanner = if (res.isSuccess) t("Запрос отправлен водителю. Новая цена $price сом — если водитель согласится.", "Суроо айдоочуга жөнөтүлдү. Жаңы баа $price сом — айдоочу макул болсо.")
+                    else t("Не удалось отправить. Проверьте интернет.", "Жөнөтүлбөй калды. Интернетти текшериңиз.")
                 )
             }
         }
@@ -1542,7 +1543,7 @@ class KgTaxiViewModel(
         if (amountSom <= 0) return
         viewModelScope.launch {
             val res = ownerRepo.addDriverPayment(uid, amountSom)
-            _uiState.update { it.copy(statusBanner = if (res.isSuccess) "Оплата $amountSom сом записана" else "Не удалось сохранить. Проверьте интернет.") }
+            _uiState.update { it.copy(statusBanner = if (res.isSuccess) t("Оплата $amountSom сом записана", "$amountSom сом төлөм жазылды") else t("Не удалось сохранить. Проверьте интернет.", "Сакталбай калды. Интернетти текшериңиз.")) }
             if (res.isSuccess) loadOwnerDriverBalances()
         }
     }
@@ -1569,8 +1570,8 @@ class KgTaxiViewModel(
             _uiState.update {
                 it.copy(
                     statusBanner = res.fold(
-                        { "Предзаказ ваш. Пассажир получил уведомление." },
-                        { e -> e.message ?: "Не удалось взять предзаказ" }
+                        { t("Предзаказ ваш. Пассажир получил уведомление.", "Алдын ала буйрутма сиздики. Жүргүнчү билдирме алды.") },
+                        { e -> e.message ?: t("Не удалось взять предзаказ", "Алдын ала буйрутма алынбай калды") }
                     )
                 )
             }
@@ -1581,7 +1582,7 @@ class KgTaxiViewModel(
         viewModelScope.launch {
             val res = rides.releasePreorder(rideId)
             _uiState.update {
-                it.copy(statusBanner = if (res.isSuccess) "Вы отказались от предзаказа. Он снова доступен другим водителям." else "Не удалось. Проверьте интернет.")
+                it.copy(statusBanner = if (res.isSuccess) t("Вы отказались от предзаказа. Он снова доступен другим водителям.", "Алдын ала буйрутмадан баш тарттыңыз. Ал башка айдоочуларга кайра ачык.") else t("Не удалось. Проверьте интернет.", "Ишке ашкан жок. Интернетти текшериңиз."))
             }
         }
     }
@@ -1589,7 +1590,7 @@ class KgTaxiViewModel(
     /** Driver starts the booked pre-order: from here it is a normal trip. */
     fun startDriverPreorder(ride: SharedRide) {
         if (driverRideId != null || _uiState.value.driverAcceptedOrder != null) {
-            _uiState.update { it.copy(statusBanner = "Сначала завершите текущий заказ.") }
+            _uiState.update { it.copy(statusBanner = t("Сначала завершите текущий заказ.", "Адегенде учурдагы буйрутманы бүтүрүңүз.")) }
             return
         }
         viewModelScope.launch {
@@ -1602,7 +1603,7 @@ class KgTaxiViewModel(
                 watchDriverRide(ride.id)
                 startDriverChat(ride.id)
             }.onFailure {
-                _uiState.update { it.copy(statusBanner = "Не удалось начать поездку. Проверьте интернет.") }
+                _uiState.update { it.copy(statusBanner = t("Не удалось начать поездку. Проверьте интернет.", "Сапар башталбай калды. Интернетти текшериңиз.")) }
             }
         }
     }
@@ -1641,7 +1642,7 @@ class KgTaxiViewModel(
             return
         }
         if (!_uiState.value.isSignedIn) {
-            _uiState.update { it.copy(statusBanner = "Сначала войдите через Google") }
+            _uiState.update { it.copy(statusBanner = t("Сначала войдите через Google", "Адегенде Google аркылуу кириңиз")) }
             return
         }
         _uiState.update { it.copy(registrationOpen = true, registrationStartAsDriver = asDriver) }
@@ -1656,7 +1657,7 @@ class KgTaxiViewModel(
             for ((kind, uri) in photos) {
                 val data = registrationRepo.encodePhoto(uri)
                 if (data == null) {
-                    _uiState.update { it.copy(registrationSending = false, statusBanner = "Не удалось прочитать фото «${kind.title}». Сфотографируйте ещё раз.") }
+                    _uiState.update { it.copy(registrationSending = false, statusBanner = t("Не удалось прочитать фото «${kind.title}». Сфотографируйте ещё раз.", "«${kind.title}» сүрөтү окулбай калды. Кайра сүрөткө тартыңыз.")) }
                     return@launch
                 }
                 encoded[kind] = data
@@ -1671,7 +1672,7 @@ class KgTaxiViewModel(
                     registrationOpen = res.isFailure,
                     registration = if (res.isSuccess) com.example.data.firebase.RegistrationInfo("passenger", fullName.trim()) else it.registration,
                     role = if (res.isSuccess) AppRole.PASSENGER else it.role,
-                    statusBanner = if (res.isSuccess) "Регистрация завершена. Можно заказывать такси!" else "Не удалось сохранить. Проверьте интернет и попробуйте снова."
+                    statusBanner = if (res.isSuccess) t("Регистрация завершена. Можно заказывать такси!", "Каттоо бүттү. Такси буйрутма кылсаңыз болот!") else t("Не удалось сохранить. Проверьте интернет и попробуйте снова.", "Сакталбай калды. Интернетти текшерип, кайра аракет кылыңыз.")
                 )
             }
         }
@@ -1684,7 +1685,7 @@ class KgTaxiViewModel(
             for ((kind, uri) in photos) {
                 val data = registrationRepo.encodePhoto(uri)
                 if (data == null) {
-                    _uiState.update { it.copy(registrationSending = false, statusBanner = "Не удалось прочитать фото «${kind.title}». Сфотографируйте ещё раз.") }
+                    _uiState.update { it.copy(registrationSending = false, statusBanner = t("Не удалось прочитать фото «${kind.title}». Сфотографируйте ещё раз.", "«${kind.title}» сүрөтү окулбай калды. Кайра сүрөткө тартыңыз.")) }
                     return@launch
                 }
                 encoded[kind] = data
@@ -1699,7 +1700,7 @@ class KgTaxiViewModel(
                     registrationOpen = res.isFailure,
                     registration = if (res.isSuccess) com.example.data.firebase.RegistrationInfo("driver", reg.fullName.trim(), "pending") else it.registration,
                     driverApplicationStatus = if (res.isSuccess) "pending" else it.driverApplicationStatus,
-                    statusBanner = if (res.isSuccess) "Заявка водителя отправлена. После проверки документов откроется экран водителя." else "Не удалось отправить. Проверьте интернет и попробуйте снова."
+                    statusBanner = if (res.isSuccess) t("Заявка водителя отправлена. После проверки документов войдите в приложение «KG Водитель».", "Айдоочунун арызы жөнөтүлдү. Документтер текшерилгенден кийин «KG Водитель» тиркемесине кириңиз.") else t("Не удалось отправить. Проверьте интернет и попробуйте снова.", "Жөнөтүлбөй калды. Интернетти текшерип, кайра аракет кылыңыз.")
                 )
             }
         }
@@ -1752,7 +1753,7 @@ class KgTaxiViewModel(
         val s = _uiState.value
         val rows = s.ownerStats.rows
         if (rows.isEmpty()) {
-            _uiState.update { it.copy(statusBanner = "За этот период заказов нет") }
+            _uiState.update { it.copy(statusBanner = t("За этот период заказов нет", "Бул мезгилде буйрутма жок")) }
             return
         }
         viewModelScope.launch {
@@ -1808,7 +1809,7 @@ class KgTaxiViewModel(
     fun rejectApplication(uid: String, reason: String) {
         viewModelScope.launch {
             val res = ownerRepo.reject(uid, reason.ifBlank { "Документы не прошли проверку" })
-            _uiState.update { it.copy(statusBanner = if (res.isSuccess) "Заявка отклонена" else "Не удалось. Проверьте интернет.") }
+            _uiState.update { it.copy(statusBanner = if (res.isSuccess) "Заявка отклонена" else t("Не удалось. Проверьте интернет.", "Ишке ашкан жок. Интернетти текшериңиз.")) }
         }
     }
 
@@ -1816,7 +1817,7 @@ class KgTaxiViewModel(
         viewModelScope.launch {
             val res = ownerRepo.setBlocked(uid, blocked)
             _uiState.update {
-                it.copy(statusBanner = if (res.isFailure) "Не удалось. Проверьте интернет." else if (blocked) "Водитель заблокирован" else "Водитель разблокирован")
+                it.copy(statusBanner = if (res.isFailure) t("Не удалось. Проверьте интернет.", "Ишке ашкан жок. Интернетти текшериңиз.") else if (blocked) "Водитель заблокирован" else "Водитель разблокирован")
             }
         }
     }
@@ -1855,7 +1856,7 @@ class KgTaxiViewModel(
     fun saveAppConfig(config: com.example.data.firebase.AppConfig) {
         viewModelScope.launch {
             val res = configRepo.save(config)
-            _uiState.update { it.copy(statusBanner = if (res.isSuccess) "Цены и промокод сохранены — у всех обновятся сразу" else "Не удалось сохранить. Проверьте интернет.") }
+            _uiState.update { it.copy(statusBanner = if (res.isSuccess) "Цены и промокод сохранены — у всех обновятся сразу" else t("Не удалось сохранить. Проверьте интернет.", "Сакталбай калды. Интернетти текшериңиз.")) }
         }
     }
 
@@ -1876,20 +1877,20 @@ class KgTaxiViewModel(
                             registration = it.registration?.copy(driverStatus = "approved"),
                             driverApplicationStatus = "approved",
                             role = if (AppKind.isDriver) AppRole.DRIVER else it.role,
-                            statusBanner = "Вас одобрили! Вы водитель KG Taxi — нажмите GO"
+                            statusBanner = t("Вас одобрили! Вы водитель KG Taxi — откройте «KG Водитель» и нажмите GO", "Сиз жактырылдыңыз! Сиз KG Taxi айдоочусусуз — «KG Водитель» тиркемесин ачып, GO басыңыз")
                         )
                     }
                     SoundAndNotificationManager.playCue(SoundCue.TRIP_COMPLETED, _uiState.value.soundEnabled)
-                    SoundAndNotificationManager.postNotification(appContext, "Вас одобрили в KG Taxi", "Откройте приложение и нажмите GO, чтобы выйти на линию.")
+                    SoundAndNotificationManager.postNotification(appContext, t("Вас одобрили в KG Taxi", "KG Taxi сизди жактырды"), t("Откройте «KG Водитель» и нажмите GO, чтобы выйти на линию.", "Линияга чыгуу үчүн «KG Водитель» тиркемесин ачып, GO басыңыз."))
                 } else if (status == "rejected") {
                     _uiState.update {
                         it.copy(
                             registration = it.registration?.copy(driverStatus = "rejected", rejectReason = reason),
                             driverApplicationStatus = "rejected",
-                            statusBanner = "Заявка водителя отклонена: ${reason ?: "документы не прошли проверку"}"
+                            statusBanner = t("Заявка водителя отклонена: ${reason ?: t("документы не прошли проверку", "документтер өткөн жок")}", "Айдоочунун арызы четке кагылды: ${reason ?: t("документы не прошли проверку", "документтер өткөн жок")}")
                         )
                     }
-                    SoundAndNotificationManager.postNotification(appContext, "Заявка водителя отклонена", reason ?: "Документы не прошли проверку. Можно подать заново.")
+                    SoundAndNotificationManager.postNotification(appContext, t("Заявка водителя отклонена", "Айдоочунун арызы четке кагылды"), reason ?: t("Документы не прошли проверку. Можно подать заново.", "Документтер текшерүүдөн өткөн жок. Кайра берсе болот."))
                 }
             }
         }
@@ -1917,7 +1918,7 @@ class KgTaxiViewModel(
 
     fun setRidePayment(method: String) {
         if (method == "CARD" && !FeatureFlags.ONLINE_PAYMENTS) {
-            _uiState.update { it.copy(statusBanner = "Оплата картой появится после подключения платёжной системы") }
+            _uiState.update { it.copy(statusBanner = t("Оплата картой появится после подключения платёжной системы", "Карта менен төлөө төлөм системасы туташкандан кийин чыгат")) }
             return
         }
         _uiState.update { it.copy(ridePayment = method) }
@@ -1962,7 +1963,7 @@ class KgTaxiViewModel(
                 pickupDialogOpen = false,
                 pickupSearchQuery = "",
                 pickupSearchResults = emptyList(),
-                statusBanner = "Точка подачи: ${place.name}"
+                statusBanner = t("Точка подачи: ${place.name}", "Отургузуу чекити: ${place.name}")
             )
         }
         refreshLiveRoadRoute()
@@ -1977,7 +1978,7 @@ class KgTaxiViewModel(
 
     fun goToSavedAddress(label: String, address: String) {
         if (address.isBlank()) {
-            _uiState.update { it.copy(statusBanner = "Укажите адрес «$label» в профиле") }
+            _uiState.update { it.copy(statusBanner = t("Укажите адрес «$label» в профиле", "Профилде «$label» дарегин көрсөтүңүз")) }
             return
         }
         if (_uiState.value.serviceType != ServiceType.TAXI) setServiceType(ServiceType.TAXI)
@@ -2011,7 +2012,7 @@ class KgTaxiViewModel(
                 pickupPoint = GeoPoint(r.pickupLat, r.pickupLng),
                 dropoffAddress = r.dropoffAddress,
                 dropoffPoint = GeoPoint(r.dropoffLat, r.dropoffLng),
-                statusBanner = "Маршрут повторён: ${r.pickupAddress} → ${r.dropoffAddress}"
+                statusBanner = t("Маршрут повторён: ${r.pickupAddress} → ${r.dropoffAddress}", "Маршрут кайталанды: ${r.pickupAddress} → ${r.dropoffAddress}")
             )
         }
         refreshLiveRoadRoute()
@@ -2026,7 +2027,7 @@ class KgTaxiViewModel(
             _uiState.update {
                 it.copy(
                     supportSending = false,
-                    statusBanner = if (res.isSuccess) "Сообщение отправлено. Ответим в ближайшее время." else "Не удалось отправить. Проверьте интернет."
+                    statusBanner = if (res.isSuccess) t("Сообщение отправлено. Ответим в ближайшее время.", "Билдирүү жөнөтүлдү. Жакын арада жооп беребиз.") else t("Не удалось отправить. Проверьте интернет.", "Жөнөтүлбөй калды. Интернетти текшериңиз.")
                 )
             }
         }
@@ -2050,13 +2051,13 @@ class KgTaxiViewModel(
                         profile = LocalProfileEntity(),
                         osagoUntilMillis = null,
                         inspectionUntilMillis = null,
-                        statusBanner = "Аккаунт и данные удалены"
+                        statusBanner = t("Аккаунт и данные удалены", "Аккаунт жана маалыматтар өчүрүлдү")
                     )
                 }
                 onUserSignedOut()
             } else {
                 _uiState.update {
-                    it.copy(accountDeleting = false, statusBanner = res.exceptionOrNull()?.message ?: "Не удалось удалить аккаунт")
+                    it.copy(accountDeleting = false, statusBanner = res.exceptionOrNull()?.message ?: t("Не удалось удалить аккаунт", "Аккаунт өчүрүлбөй калды"))
                 }
             }
         }
@@ -2093,7 +2094,7 @@ class KgTaxiViewModel(
         docPrefs.edit().putLong("remindedDay", today).apply()
         val text = "Скоро заканчивается: ${soon.joinToString(" и ")}. Продлите, чтобы работать без штрафов."
         _uiState.update { it.copy(statusBanner = text) }
-        SoundAndNotificationManager.postNotification(appContext, "Документы водителя", text, isHighPriority = false)
+        SoundAndNotificationManager.postNotification(appContext, t("Документы водителя", "Айдоочунун документтери"), text, isHighPriority = false)
     }
 
     // --- APP UPDATES FROM THE WEBSITE ---
@@ -2160,8 +2161,8 @@ class KgTaxiViewModel(
                     driverApplicationSending = false,
                     driverApplicationStatus = if (res.isSuccess) "pending" else it.driverApplicationStatus,
                     driverApplicationOpen = res.isFailure,
-                    statusBanner = if (res.isSuccess) "Заявка отправлена. После проверки войдите в приложение «KG Taxi Водитель»."
-                    else "Не удалось отправить заявку: проверьте поля и интернет."
+                    statusBanner = if (res.isSuccess) t("Заявка отправлена. После проверки войдите в приложение «KG Водитель».", "Арыз жөнөтүлдү. Текшерилгенден кийин «KG Водитель» тиркемесине кириңиз.")
+                    else t("Не удалось отправить заявку: проверьте поля и интернет.", "Арыз жөнөтүлбөй калды: талааларды жана интернетти текшериңиз.")
                 )
             }
         }
@@ -2222,7 +2223,7 @@ class KgTaxiViewModel(
         _uiState.update {
             it.copy(
                 themeMode = mode,
-                statusBanner = "Тема приложения: ${mode.label}"
+                statusBanner = t("Тема приложения: ${mode.label}", "Тиркеменин темасы: ${mode.label}")
             )
         }
         if (mode == AppThemeMode.DARK || mode == AppThemeMode.LIGHT) {
@@ -2234,7 +2235,7 @@ class KgTaxiViewModel(
         _uiState.update {
             it.copy(
                 mapLayerStyle = style,
-                statusBanner = "Слой карты: ${style.label}"
+                statusBanner = t("Слой карты: ${style.label}", "Картанын катмары: ${style.label}")
             )
         }
     }
@@ -2252,7 +2253,7 @@ class KgTaxiViewModel(
             val next = !it.offlineMode
             it.copy(
                 offlineMode = next,
-                statusBanner = if (next) "Офлайн-режим: доступны сохранённые маршруты и векторная карта" else "Онлайн-режим активен"
+                statusBanner = if (next) t("Офлайн-режим: доступны сохранённые маршруты и векторная карта", "Офлайн режим: сакталган маршруттар жана вектордук карта жеткиликтүү") else t("Онлайн-режим активен", "Онлайн режим иштеп жатат")
             )
         }
         refreshLiveRoadRoute()
@@ -2263,7 +2264,7 @@ class KgTaxiViewModel(
     /** The city is set only by GPS; a manual choice is not allowed. */
     fun selectCity(city: KgCity) {
         if (city.name == _uiState.value.selectedCity.name) return
-        _uiState.update { it.copy(statusBanner = "Город определяется автоматически по геолокации: ${it.selectedCity.name}") }
+        _uiState.update { it.copy(statusBanner = t("Город определяется автоматически по геолокации: ${it.selectedCity.name}", "Шаар жайгашкан жер боюнча автоматтык аныкталат: ${it.selectedCity.name}")) }
     }
 
     private fun applyCity(city: KgCity) {
@@ -2293,7 +2294,7 @@ class KgTaxiViewModel(
             val next = !it.showTrafficOverlay
             it.copy(
                 showTrafficOverlay = next,
-                statusBanner = if (next) "Слой пробок включён (${it.selectedCity.name})" else null
+                statusBanner = if (next) t("Слой пробок включён (${it.selectedCity.name})", "Тыгын катмары күйгүзүлдү (${it.selectedCity.name})") else null
             )
         }
     }
@@ -2303,7 +2304,7 @@ class KgTaxiViewModel(
             val nextIsDropoff = !it.mapPickModeIsDropoff
             it.copy(
                 mapPickModeIsDropoff = nextIsDropoff,
-                statusBanner = if (nextIsDropoff) "Нажмите карту для выбора Точки Б (куда)" else "Нажмите карту для выбора Точки А (подача)"
+                statusBanner = if (nextIsDropoff) t("Нажмите карту для выбора Точки Б (куда)", "Б чекитин (кайда) тандоо үчүн картаны басыңыз") else t("Нажмите карту для выбора Точки А (подача)", "А чекитин (отургузуу) тандоо үчүн картаны басыңыз")
             )
         }
     }
@@ -2337,14 +2338,14 @@ class KgTaxiViewModel(
 
     fun addWaypoint(place: KgPlace) {
         if (_uiState.value.waypoints.size >= 2) {
-            _uiState.update { it.copy(statusBanner = "Максимум 2 промежуточные остановки") }
+            _uiState.update { it.copy(statusBanner = t("Максимум 2 промежуточные остановки", "Эң көп 2 аралык аялдама")) }
             return
         }
         if (_uiState.value.waypoints.any { it.id == place.id }) return
         _uiState.update {
             it.copy(
                 waypoints = it.waypoints + place,
-                statusBanner = "Добавлена остановка: ${place.name} (+45 сом)"
+                statusBanner = t("Добавлена остановка: ${place.name} (+45 сом)", "Аялдама кошулду: ${place.name} (+45 сом)")
             )
         }
         refreshLiveRoadRoute()
@@ -2359,7 +2360,7 @@ class KgTaxiViewModel(
         _uiState.update {
             it.copy(
                 selectedPickupSpot = if (it.selectedPickupSpot == spot) null else spot,
-                statusBanner = if (spot != null && it.selectedPickupSpot != spot) "Точка встречи: $spot" else null
+                statusBanner = if (spot != null && it.selectedPickupSpot != spot) t("Точка встречи: $spot", "Жолугуу чекити: $spot") else null
             )
         }
     }
@@ -2370,7 +2371,7 @@ class KgTaxiViewModel(
                 bookingForOther = enabled,
                 recipientName = name.trim(),
                 recipientPhone = phone.trim(),
-                statusBanner = if (enabled && name.isNotBlank()) "Заказ для получателя: ${name.trim()}" else null
+                statusBanner = if (enabled && name.isNotBlank()) t("Заказ для получателя: ${name.trim()}", "Алуучу үчүн буйрутма: ${name.trim()}") else null
             )
         }
     }
@@ -2385,9 +2386,9 @@ class KgTaxiViewModel(
             }
             _uiState.update {
                 if (isDropoff) {
-                    it.copy(dropoffPoint = point, dropoffAddress = resolved, statusBanner = "Точка Б: $resolved")
+                    it.copy(dropoffPoint = point, dropoffAddress = resolved, statusBanner = t("Точка Б: $resolved", "Б чекити: $resolved"))
                 } else {
-                    it.copy(pickupPoint = point, pickupAddress = resolved, pickupConfirmed = true, pickupDialogOpen = false, statusBanner = "Подача (А): $resolved")
+                    it.copy(pickupPoint = point, pickupAddress = resolved, pickupConfirmed = true, pickupDialogOpen = false, statusBanner = t("Подача (А): $resolved", "Отургузуу (А): $resolved"))
                 }
             }
             refreshLiveRoadRoute()
@@ -2422,7 +2423,7 @@ class KgTaxiViewModel(
                     // An old destination left in another city: clear it ("Куда едем?").
                     dropoffAddress = if (it.serviceType == ServiceType.TAXI && KgGeoCatalog.haversineKm(res.point, it.dropoffPoint) > 40.0) "" else it.dropoffAddress,
                     dropoffPoint = if (it.serviceType == ServiceType.TAXI && KgGeoCatalog.haversineKm(res.point, it.dropoffPoint) > 40.0) res.point else it.dropoffPoint,
-                    statusBanner = if (res.fromRealGps) "GPS определён: ${res.address}" else "Точка подачи (${matchedCity.name}): ${res.address}"
+                    statusBanner = if (res.fromRealGps) t("GPS определён: ${res.address}", "GPS аныкталды: ${res.address}") else t("Точка подачи (${matchedCity.name}): ${res.address}", "Отургузуу чекити (${matchedCity.name}): ${res.address}")
                 )
             }
             refreshLiveRoadRoute()
@@ -2511,7 +2512,7 @@ class KgTaxiViewModel(
         viewModelScope.launch {
             dao.upsertSavedPlace(entity)
             if (s.isSignedIn) firestoreSync.syncSavedPlace(entity)
-            _uiState.update { it.copy(statusBanner = "Маршрут сохранён для офлайн-доступа") }
+            _uiState.update { it.copy(statusBanner = t("Маршрут сохранён для офлайн-доступа", "Маршрут офлайн колдонуу үчүн сакталды")) }
         }
     }
 
@@ -2523,7 +2524,7 @@ class KgTaxiViewModel(
                 selectedCity = city,
                 dropoffPoint = targetPoint,
                 dropoffAddress = "${place.label} • ${place.address}",
-                statusBanner = "Маршрут загружен: ${place.label}"
+                statusBanner = t("Маршрут загружен: ${place.label}", "Маршрут жүктөлдү: ${place.label}")
             )
         }
         generateNearbyDrivers(city)
@@ -2540,7 +2541,7 @@ class KgTaxiViewModel(
 
     /** Banner for features that are switched off in [FeatureFlags]. */
     fun showComingSoon(featureName: String) {
-        _uiState.update { it.copy(statusBanner = "$featureName скоро появится в KG Taxi.") }
+        _uiState.update { it.copy(statusBanner = t("$featureName скоро появится в KG Taxi.", "$featureName жакында KG Taxi'де чыгат.")) }
     }
 
     fun selectTariff(tariffId: String) {
@@ -2592,10 +2593,10 @@ class KgTaxiViewModel(
                     it.copy(
                         appliedPromoPercent = p.coerceAtLeast(0),
                         statusBanner = when (p) {
-                            -1 -> "Такого кода нет"
-                            -2 -> "Код друга действует только на первую поездку"
-                            -3 -> "Это ваш код — отправьте его друзьям"
-                            else -> "Код друга применён: −$p%"
+                            -1 -> t("Такого кода нет", "Мындай код жок")
+                            -2 -> t("Код друга действует только на первую поездку", "Досунун коду биринчи сапарга гана жарайт")
+                            -3 -> t("Это ваш код — отправьте его друзьям", "Бул сиздин код — аны досторуңузга жөнөтүңүз")
+                            else -> t("Код друга применён: −$p%", "Досунун коду колдонулду: −$p%")
                         }
                     )
                 }
@@ -2612,10 +2613,10 @@ class KgTaxiViewModel(
             it.copy(
                 appliedPromoPercent = pct.coerceAtLeast(0),
                 statusBanner = when (pct) {
-                    -1 -> "Такого промокода нет"
-                    -2 -> "Промокод действует только на первую поездку"
-                    0 -> "Введите промокод"
-                    else -> "Промокод $code применён: −$pct%"
+                    -1 -> t("Такого промокода нет", "Мындай промокод жок")
+                    -2 -> t("Промокод действует только на первую поездку", "Промокод биринчи сапарга гана жарайт")
+                    0 -> t("Введите промокод", "Промокод киргизиңиз")
+                    else -> t("Промокод $code применён: −$pct%", "$code промокоду колдонулду: −$pct%")
                 }
             )
         }
@@ -2634,7 +2635,7 @@ class KgTaxiViewModel(
                 reserveTimeLabel = timeLabel,
                 selectedFlight = flight,
                 dropoffAddress = drop,
-                statusBanner = if (timeLabel != null) "Reserve: подача запланирована на $timeLabel" else null
+                statusBanner = if (timeLabel != null) t("Reserve: подача запланирована на $timeLabel", "Reserve: берүү $timeLabel убактысына пландалды") else null
             )
         }
     }
@@ -2699,7 +2700,7 @@ class KgTaxiViewModel(
                 selectedIntercityTripId = trip.id,
                 occupiedIntercitySeats = trip.occupiedSeats,
                 selectedIntercitySeats = setOf(firstFree),
-                statusBanner = "Выбран рейс ${trip.departureTime} • ${trip.driverName} (${trip.carModel})"
+                statusBanner = t("Выбран рейс ${trip.departureTime} • ${trip.driverName} (${trip.carModel})", "Рейс тандалды ${trip.departureTime} • ${trip.driverName} (${trip.carModel})")
             )
         }
     }
@@ -2840,7 +2841,7 @@ class KgTaxiViewModel(
             SoundAndNotificationManager.playCue(SoundCue.DRIVER_ASSIGNED, _uiState.value.soundEnabled)
             SoundAndNotificationManager.postNotification(
                 appContext,
-                "Водитель назначен — ${initialRide.driverName}",
+                t("Водитель назначен — ${initialRide.driverName}", "Айдоочу дайындалды — ${initialRide.driverName}"),
                 "${initialRide.driverCar} • PIN: ${initialRide.safetyPin}"
             )
             _uiState.update { state ->
@@ -2854,8 +2855,8 @@ class KgTaxiViewModel(
             SoundAndNotificationManager.playCue(SoundCue.DRIVER_ARRIVED, _uiState.value.soundEnabled)
             SoundAndNotificationManager.postNotification(
                 appContext,
-                "Автомобиль подан!",
-                "Назовите водителю PIN ${initialRide.safetyPin}"
+                t("Автомобиль подан!", "Унаа келди!"),
+                t("Назовите водителю PIN ${initialRide.safetyPin}", "Айдоочуга PIN ${initialRide.safetyPin} айтыңыз")
             )
             _uiState.update { state ->
                 state.activeRide?.let { r ->
@@ -2913,8 +2914,8 @@ class KgTaxiViewModel(
             val updatedPrice = max(r.totalPriceSom, (newDist * 26 + 110).roundToInt())
             SoundAndNotificationManager.postNotification(
                 appContext,
-                "Маршрут обновлён в поездке",
-                "Новый адрес: $newAddress ($updatedPrice сом)"
+                t("Маршрут обновлён в поездке", "Сапардагы маршрут жаңыртылды"),
+                t("Новый адрес: $newAddress ($updatedPrice сом)", "Жаңы дарек: $newAddress ($updatedPrice сом)")
             )
             state.copy(
                 dropoffAddress = newAddress,
@@ -2926,7 +2927,7 @@ class KgTaxiViewModel(
                     durationMin = newDur,
                     totalPriceSom = updatedPrice
                 ),
-                statusBanner = "Адрес назначения обновлён: $newAddress"
+                statusBanner = t("Адрес назначения обновлён: $newAddress", "Бара турган дарек жаңыртылды: $newAddress")
             )
         }
         refreshLiveRoadRoute()
@@ -2940,17 +2941,17 @@ class KgTaxiViewModel(
             viewModelScope.launch {
                 val res = rides.cancelAsPassenger(realId, reason)
                 if (res.isFailure) {
-                    _uiState.update { it.copy(statusBanner = "Не удалось отменить заказ: проверьте интернет") }
+                    _uiState.update { it.copy(statusBanner = t("Не удалось отменить заказ: проверьте интернет", "Буйрутма жокко чыгарылбай калды: интернетти текшериңиз")) }
                 }
             }
         }
-        _uiState.update { it.copy(activeRide = null, statusBanner = "Заказ отменён") }
+        _uiState.update { it.copy(activeRide = null, statusBanner = t("Заказ отменён", "Буйрутма жокко чыгарылды")) }
     }
 
     fun completeActiveRideNow() {
         // A real ride is finished by the driver, not by the passenger.
         if (passengerRideId != null) {
-            _uiState.update { it.copy(statusBanner = "Поездку завершает водитель после прибытия.") }
+            _uiState.update { it.copy(statusBanner = t("Поездку завершает водитель после прибытия.", "Сапарды айдоочу жеткенден кийин аяктайт.")) }
             return
         }
         rideSimulationJob?.cancel()
@@ -2962,11 +2963,11 @@ class KgTaxiViewModel(
     private fun requestRealRide(customPriceSom: Int?) {
         val s = _uiState.value
         if (!s.isSignedIn) {
-            _uiState.update { it.copy(statusBanner = "Войдите в аккаунт, чтобы заказать такси.") }
+            _uiState.update { it.copy(statusBanner = t("Войдите в аккаунт, чтобы заказать такси.", "Такси буйрутма кылуу үчүн аккаунтка кириңиз.")) }
             return
         }
         if (s.serviceType == ServiceType.TAXI && s.dropoffAddress.isBlank()) {
-            _uiState.update { it.copy(statusBanner = "Укажите, куда едем") }
+            _uiState.update { it.copy(statusBanner = t("Укажите, куда едем", "Кайда барарыбызды көрсөтүңүз")) }
             return
         }
         if (!FeatureFlags.isServiceEnabled(s.serviceType)) {
@@ -2976,7 +2977,7 @@ class KgTaxiViewModel(
         if (s.activeRide != null) return
         if (!s.pickupConfirmed) {
             _uiState.update {
-                it.copy(pickupDialogOpen = true, statusBanner = "Укажите точку подачи — где вас будет ждать водитель")
+                it.copy(pickupDialogOpen = true, statusBanner = t("Укажите точку подачи — где вас будет ждать водитель", "Отургузуу чекитин көрсөтүңүз — айдоочу кайда күтөт"))
             }
             return
         }
@@ -3010,7 +3011,7 @@ class KgTaxiViewModel(
 
         val departure = if (isIntercity) s.intercityDepartureMillis else s.taxiScheduledMillis
         if (departure != null && departure > System.currentTimeMillis() + 30 * 60_000L) {
-            _uiState.update { it.copy(statusBanner = "Отправляем предзаказ водителям…") }
+            _uiState.update { it.copy(statusBanner = t("Отправляем предзаказ водителям…", "Алдын ала буйрутма айдоочуларга жөнөтүлүүдө…")) }
             viewModelScope.launch {
                 val created = rides.createRide(
                     passengerName = s.profile.displayName,
@@ -3035,8 +3036,8 @@ class KgTaxiViewModel(
                 )
                 _uiState.update {
                     created.fold(
-                        { _ -> it.copy(intercityDepartureMillis = null, taxiScheduledMillis = null, statusBanner = "Заказ на ${formatDeparture(departure)} создан. Сообщим, когда водитель его возьмёт.") },
-                        { e -> it.copy(statusBanner = "Не удалось создать предзаказ: ${e.message ?: "нет интернета"}") }
+                        { _ -> it.copy(intercityDepartureMillis = null, taxiScheduledMillis = null, statusBanner = t("Заказ на ${formatDeparture(departure)} создан. Сообщим, когда водитель его возьмёт.", "${formatDeparture(departure)} убактысына буйрутма түзүлдү. Айдоочу алганда кабарлайбыз.")) },
+                        { e -> it.copy(statusBanner = t("Не удалось создать предзаказ: ${e.message ?: t("нет интернета", "интернет жок")}", "Алдын ала буйрутма түзүлбөй калды: ${e.message ?: t("нет интернета", "интернет жок")}")) }
                     )
                 }
             }
@@ -3065,7 +3066,7 @@ class KgTaxiViewModel(
             progress = 0f,
             pickupSpotNote = s.selectedPickupSpot
         )
-        _uiState.update { it.copy(activeRide = pending, driverChatMessages = emptyList(), statusBanner = "Отправляем заказ водителям…") }
+        _uiState.update { it.copy(activeRide = pending, driverChatMessages = emptyList(), statusBanner = t("Отправляем заказ водителям…", "Буйрутма айдоочуларга жөнөтүлүүдө…")) }
 
         viewModelScope.launch {
             val created = rides.createRide(
@@ -3094,13 +3095,13 @@ class KgTaxiViewModel(
                 _uiState.update { st ->
                     st.copy(
                         activeRide = st.activeRide?.copy(tripId = id),
-                        statusBanner = "Заказ отправлен. Ищем водителя рядом…"
+                        statusBanner = t("Заказ отправлен. Ищем водителя рядом…", "Буйрутма жөнөтүлдү. Жакын жердеги айдоочу изделүүдө…")
                     )
                 }
                 observePassengerRide(id)
             }.onFailure { e ->
                 _uiState.update {
-                    it.copy(activeRide = null, statusBanner = "Не удалось создать заказ: ${e.message ?: "нет интернета"}")
+                    it.copy(activeRide = null, statusBanner = t("Не удалось создать заказ: ${e.message ?: t("нет интернета", "интернет жок")}", "Буйрутма түзүлбөй калды: ${e.message ?: t("нет интернета", "интернет жок")}"))
                 }
             }
         }
@@ -3113,15 +3114,15 @@ class KgTaxiViewModel(
     fun requestFoodOrder(kind: String, items: String, shop: String, goodsSom: Int, note: String) {
         val s = _uiState.value
         if (!s.isSignedIn) {
-            _uiState.update { it.copy(statusBanner = "Войдите в аккаунт, чтобы заказать доставку.") }
+            _uiState.update { it.copy(statusBanner = t("Войдите в аккаунт, чтобы заказать доставку.", "Жеткирүүгө буйрутма берүү үчүн аккаунтка кириңиз.")) }
             return
         }
         if (items.isBlank()) {
-            _uiState.update { it.copy(statusBanner = "Напишите, что купить") }
+            _uiState.update { it.copy(statusBanner = t("Напишите, что купить", "Эмне сатып алуу керектигин жазыңыз")) }
             return
         }
         if (s.activeRide != null) {
-            _uiState.update { it.copy(statusBanner = "Сначала завершите текущий заказ") }
+            _uiState.update { it.copy(statusBanner = t("Сначала завершите текущий заказ", "Адегенде учурдагы буйрутманы бүтүрүңүз")) }
             return
         }
         val fee = FOOD_DELIVERY_FEE_SOM
@@ -3155,7 +3156,7 @@ class KgTaxiViewModel(
             safetyPin = pin,
             progress = 0f
         )
-        _uiState.update { it.copy(activeRide = pending, driverChatMessages = emptyList(), statusBanner = "Отправляем заказ курьерам…") }
+        _uiState.update { it.copy(activeRide = pending, driverChatMessages = emptyList(), statusBanner = t("Отправляем заказ курьерам…", "Буйрутма курьерлерге жөнөтүлүүдө…")) }
         viewModelScope.launch {
             val created = rides.createRide(
                 passengerName = s.profile.displayName,
@@ -3178,10 +3179,10 @@ class KgTaxiViewModel(
             created.onSuccess { id ->
                 passengerRideId = id
                 startPassengerChat(id)
-                _uiState.update { st -> st.copy(activeRide = st.activeRide?.copy(tripId = id), statusBanner = "Заказ отправлен. Ищем курьера рядом…") }
+                _uiState.update { st -> st.copy(activeRide = st.activeRide?.copy(tripId = id), statusBanner = t("Заказ отправлен. Ищем курьера рядом…", "Буйрутма жөнөтүлдү. Жакын жердеги курьер изделүүдө…")) }
                 observePassengerRide(id)
             }.onFailure { e ->
-                _uiState.update { it.copy(activeRide = null, statusBanner = "Не удалось создать заказ: " + (e.message ?: "нет интернета")) }
+                _uiState.update { it.copy(activeRide = null, statusBanner = t("Не удалось создать заказ: ", "Буйрутма түзүлбөй калды:") + (e.message ?: t("нет интернета", "интернет жок"))) }
             }
         }
     }
@@ -3197,7 +3198,7 @@ class KgTaxiViewModel(
                 when (shared.status) {
                     RideStatus.CANCELLED -> {
                         stopPassengerRideObserver()
-                        _uiState.update { it.copy(activeRide = null, statusBanner = "Водитель отменил заказ. Попробуйте заказать снова.") }
+                        _uiState.update { it.copy(activeRide = null, statusBanner = t("Водитель отменил заказ. Попробуйте заказать снова.", "Айдоочу буйрутманы жокко чыгарды. Кайра буйрутма берип көрүңүз.")) }
                     }
                     RideStatus.COMPLETED -> {
                         applySharedRideToPassenger(shared)
@@ -3243,7 +3244,7 @@ class KgTaxiViewModel(
         val rq = shared.routeRequest
         if (rq != null && rq.status != "pending" && _uiState.value.passengerRouteRequestStatus == "pending") {
             _uiState.update {
-                it.copy(statusBanner = if (rq.status == "accepted") "Водитель согласился: новый маршрут, цена ${rq.priceSom} сом" else "Водитель не может изменить маршрут")
+                it.copy(statusBanner = if (rq.status == "accepted") t("Водитель согласился: новый маршрут, цена ${rq.priceSom} сом", "Айдоочу макул болду: жаңы маршрут, баасы ${rq.priceSom} сом") else t("Водитель не может изменить маршрут", "Айдоочу маршрутту өзгөртө албайт"))
             }
         }
         _uiState.update { it.copy(passengerRouteRequestStatus = rq?.status) }
@@ -3291,15 +3292,15 @@ class KgTaxiViewModel(
                 SoundAndNotificationManager.playCue(SoundCue.DRIVER_ASSIGNED, sound)
                 SoundAndNotificationManager.postNotification(
                     appContext,
-                    "Водитель едет — ${shared.driverName ?: "водитель"}",
+                    t("Водитель едет — ${shared.driverName ?: t("водитель", "айдоочу")}", "Айдоочу келе жатат — ${shared.driverName ?: t("водитель", "айдоочу")}"),
                     listOfNotNull(shared.driverCar, shared.driverPlate).joinToString(" • ") + " • PIN: $pin"
                 )
             }
             RideStatus.ARRIVED -> {
                 SoundAndNotificationManager.playCue(SoundCue.DRIVER_ARRIVED, sound)
-                SoundAndNotificationManager.postNotification(appContext, "Машина подъехала!", "Ваш PIN-код $pin поможет вам и водителю убедиться, что вы нашли друг друга")
+                SoundAndNotificationManager.postNotification(appContext, t("Машина подъехала!", "Унаа келди!"), t("Ваш PIN-код $pin поможет вам и водителю убедиться, что вы нашли друг друга", "PIN-кодуңуз $pin сизге жана айдоочуга бири-бириңизди туура табууга жардам берет"))
             }
-            RideStatus.IN_PROGRESS -> _uiState.update { it.copy(statusBanner = "Поездка началась. Хорошей дороги!") }
+            RideStatus.IN_PROGRESS -> _uiState.update { it.copy(statusBanner = t("Поездка началась. Хорошей дороги!", "Сапар башталды. Жолуңуз шыдыр болсун!")) }
         }
     }
 
@@ -3320,7 +3321,7 @@ class KgTaxiViewModel(
             rides.observeMessages(rideId).collect { list ->
                 val ui = list.map { it.toUi(passengerSide = true) }
                 if (list.size > seen && seen > 0 && list.last().senderId != rides.currentUid) {
-                    SoundAndNotificationManager.postNotification(appContext, "Сообщение от водителя", list.last().text)
+                    SoundAndNotificationManager.postNotification(appContext, t("Сообщение от водителя", "Айдоочудан билдирүү"), list.last().text)
                 }
                 seen = list.size
                 _uiState.update { it.copy(driverChatMessages = ui) }
@@ -3335,7 +3336,7 @@ class KgTaxiViewModel(
             rides.observeMessages(rideId).collect { list ->
                 val ui = list.map { it.toUi(passengerSide = false) }
                 if (list.size > seen && seen > 0 && list.last().senderId != rides.currentUid) {
-                    SoundAndNotificationManager.postNotification(appContext, "Сообщение от пассажира", list.last().text)
+                    SoundAndNotificationManager.postNotification(appContext, t("Сообщение от пассажира", "Жүргүнчүдөн билдирүү"), list.last().text)
                 }
                 seen = list.size
                 _uiState.update { it.copy(driverActiveOrderMessages = ui) }
@@ -3356,8 +3357,8 @@ class KgTaxiViewModel(
         SoundAndNotificationManager.playCue(SoundCue.TRIP_COMPLETED, _uiState.value.soundEnabled)
         SoundAndNotificationManager.postNotification(
             appContext,
-            "Поездка завершена • ${r.totalPriceSom} сом",
-            "Спасибо за поездку с KG Taxi! Оцените водителя ${r.driverName}."
+            t("Поездка завершена • ${r.totalPriceSom} сом", "Сапар аяктады • ${r.totalPriceSom} сом"),
+            t("Спасибо за поездку с KG Taxi! Оцените водителя ${r.driverName}.", "KG Taxi менен жүргөнүңүзгө рахмат! ${r.driverName} айдоочусун баалаңыз.")
         )
         val entity = LocalTripEntity(
             id = r.tripId,
@@ -3409,7 +3410,7 @@ class KgTaxiViewModel(
         _uiState.update {
             it.copy(
                 postTripReceipt = null,
-                statusBanner = if (lostItemNote.isNotBlank()) "Заявка «Забытые вещи» отправлена водителю ${trip.driverName}" else "Спасибо за оценку ($rating★)!"
+                statusBanner = if (lostItemNote.isNotBlank()) t("Заявка «Забытые вещи» отправлена водителю ${trip.driverName}", "«Унутулган буюмдар» арызы ${trip.driverName} айдоочусуна жөнөтүлдү") else t("Спасибо за оценку ($rating★)!", "Бааңыз үчүн рахмат ($rating★)!")
             )
         }
         viewModelScope.launch {
@@ -3502,17 +3503,17 @@ class KgTaxiViewModel(
             val rest = DriverWorkPrefs.restUntil(appContext)
             if (rest != null) {
                 val t = java.text.SimpleDateFormat("HH:mm", java.util.Locale.US).format(java.util.Date(rest))
-                _uiState.update { it.copy(driverRestUntil = rest, statusBanner = "Вы были на линии 12 часов. Отдых до $t.") }
+                _uiState.update { it.copy(driverRestUntil = rest, statusBanner = t("Вы были на линии 12 часов. Отдых до $t.", "Сиз 12 саат линияда болдуңуз. $t чейин эс алыңыз.")) }
                 return
             }
             if (FeatureFlags.REAL_RIDES && photoCheckOverdue()) {
-                _uiState.update { it.copy(statusBanner = "Пройдите фотоконтроль во вкладке «Авто» — раз в 30 дней, это 2 минуты.") }
+                _uiState.update { it.copy(statusBanner = t("Пройдите фотоконтроль во вкладке «Авто» — раз в 30 дней, это 2 минуты.", "«Унаа» бөлүмүндө фотоконтролдон өтүңүз — 30 күндө бир жолу, 2 эле мүнөт.")) }
                 return
             }
             val limit = _uiState.value.appConfig.debtLimitSom
             val debt = _uiState.value.driverBalance.debtSom
             if (FeatureFlags.REAL_RIDES && limit > 0 && debt > limit) {
-                _uiState.update { it.copy(statusBanner = "Долг сервису $debt сом. Оплатите его, чтобы выйти на линию.") }
+                _uiState.update { it.copy(statusBanner = t("Долг сервису $debt сом. Оплатите его, чтобы выйти на линию.", "Кызматка карыз $debt сом. Линияга чыгуу үчүн төлөңүз.")) }
                 return
             }
             DriverWorkPrefs.startOnline(appContext)
@@ -3532,7 +3533,7 @@ class KgTaxiViewModel(
             val next = !it.driverOnline
             it.copy(
                 driverOnline = next,
-                statusBanner = if (next) "Вы на линии. Ждём заказы в городе ${it.selectedCity.name}." else "Вы ушли с линии."
+                statusBanner = if (next) t("Вы на линии. Ждём заказы в городе ${it.selectedCity.name}.", "Сиз линиядасыз. ${it.selectedCity.name} шаарында буйрутма күтөбүз.") else t("Вы ушли с линии.", "Сиз линиядан чыктыңыз.")
             )
         }
         // Keep receiving orders with the screen off while on the line.
@@ -3559,12 +3560,12 @@ class KgTaxiViewModel(
                 _uiState.update { it.copy(driverOnlineMinutes24h = min) }
                 if (min >= DriverWorkPrefs.MAX_ONLINE_MIN && _uiState.value.driverAcceptedOrder == null) {
                     toggleDriverOnline()
-                    _uiState.update { it.copy(statusBanner = "12 часов на линии. Отдохните 6 часов — это для вашей безопасности.") }
-                    SoundAndNotificationManager.postNotification(appContext, "Время отдохнуть", "Вы были на линии 12 часов. Выйти снова можно через 6 часов.")
+                    _uiState.update { it.copy(statusBanner = t("12 часов на линии. Отдохните 6 часов — это для вашей безопасности.", "Линияда 12 саат болду. 6 саат эс алыңыз — бул сиздин коопсуздугуңуз үчүн.")) }
+                    SoundAndNotificationManager.postNotification(appContext, t("Время отдохнуть", "Эс алуу убактысы"), t("Вы были на линии 12 часов. Выйти снова можно через 6 часов.", "Сиз 12 саат линияда болдуңуз. 6 сааттан кийин кайра чыга аласыз."))
                     break
                 }
                 if (min == DriverWorkPrefs.MAX_ONLINE_MIN - 30) {
-                    SoundAndNotificationManager.postNotification(appContext, "Осталось 30 минут", "Скоро 12 часов на линии. Потом нужен отдых 6 часов.")
+                    SoundAndNotificationManager.postNotification(appContext, t("Осталось 30 минут", "30 мүнөт калды"), t("Скоро 12 часов на линии. Потом нужен отдых 6 часов.", "Жакында линияда 12 саат болот. Андан кийин 6 саат эс алуу керек."))
                 }
                 delay(60_000)
             }
@@ -3644,7 +3645,7 @@ class KgTaxiViewModel(
                     }
                     SoundAndNotificationManager.postNewOrder(
                         appContext,
-                        "Новый заказ • ${first?.grossFareSom ?: 0} сом",
+                        t("Новый заказ • ${first?.grossFareSom ?: 0} сом", "Жаңы буйрутма • ${first?.grossFareSom ?: 0} сом"),
                         first?.let { "${it.pickupAddress} → ${it.dropoffAddress}" } ?: ""
                     )
                 }
@@ -3726,15 +3727,15 @@ class KgTaxiViewModel(
                 val req = shared?.routeRequest?.takeIf { it.status == "pending" }
                 if (req != null && _uiState.value.driverRouteRequest != req) {
                     SoundAndNotificationManager.vibrateNewOrder(appContext)
-                    SoundAndNotificationManager.postNotification(appContext, "Пассажир хочет изменить маршрут", "${req.dropoffAddress} • ${req.priceSom} сом")
+                    SoundAndNotificationManager.postNotification(appContext, t("Пассажир хочет изменить маршрут", "Жүргүнчү маршрутту өзгөрткүсү келет"), t("${req.dropoffAddress} • ${req.priceSom} сом", "${req.dropoffAddress} • ${req.priceSom} сом"))
                     if (_uiState.value.driverVoiceAnnounce) VoiceAnnouncer.speak(appContext, "Пассажир хочет изменить маршрут")
                 }
                 _uiState.update { it.copy(driverRouteRequest = req) }
                 if (shared?.status == RideStatus.CANCELLED && driverRideId == rideId) {
                     finishDriverRealRide()
                     applyDriverCancel()
-                    SoundAndNotificationManager.postNotification(appContext, "Пассажир отменил заказ", shared.pickupAddress)
-                    _uiState.update { it.copy(statusBanner = "Пассажир отменил заказ. Вы снова на линии.") }
+                    SoundAndNotificationManager.postNotification(appContext, t("Пассажир отменил заказ", "Жүргүнчү буйрутманы жокко чыгарды"), shared.pickupAddress)
+                    _uiState.update { it.copy(statusBanner = t("Пассажир отменил заказ. Вы снова на линии.", "Жүргүнчү буйрутманы жокко чыгарды. Сиз кайра линиядасыз.")) }
                 }
             }
         }
@@ -3755,7 +3756,7 @@ class KgTaxiViewModel(
         val id = driverRideId ?: return true
         val res = rides.setStatusAsDriver(id, newStatus, cancelReason)
         if (res.isFailure) {
-            _uiState.update { it.copy(statusBanner = "Нет связи с сервером. Попробуйте ещё раз.") }
+            _uiState.update { it.copy(statusBanner = t("Нет связи с сервером. Попробуйте ещё раз.", "Сервер менен байланыш жок. Кайра аракет кылыңыз.")) }
         }
         return res.isSuccess
     }
@@ -3789,7 +3790,7 @@ class KgTaxiViewModel(
                 _uiState.update {
                     it.copy(
                         driverIncomingOrders = it.driverIncomingOrders.filterNot { o -> o.id == order.id },
-                        statusBanner = e.message ?: "Не удалось принять заказ"
+                        statusBanner = e.message ?: t("Не удалось принять заказ", "Буйрутма кабыл алынбай калды")
                     )
                 }
             }
@@ -3818,7 +3819,7 @@ class KgTaxiViewModel(
                 driverActiveOrderMessages = if (FeatureFlags.REAL_RIDES) emptyList() else listOf(initPassengerMsg),
                 driverActivityScore = (it.driverActivityScore + 2).coerceAtMost(100),
                 driverIncomingOrders = it.driverIncomingOrders.filterNot { o -> o.id == order.id },
-                statusBanner = "Заказ принят! +2 Активность • Подача ${order.pickupEtaMin} мин"
+                statusBanner = t("Заказ принят! +2 Активность • Подача ${order.pickupEtaMin} мин", "Буйрутма кабыл алынды! +2 активдүүлүк • Берүү ${order.pickupEtaMin} мүн")
             )
         }
     }
@@ -3831,7 +3832,7 @@ class KgTaxiViewModel(
             it.copy(
                 driverActivityScore = (it.driverActivityScore - 4).coerceAtLeast(0),
                 driverIncomingOrders = remaining,
-                statusBanner = "Заказ пропущен"
+                statusBanner = t("Заказ пропущен", "Буйрутма өткөрүлдү")
             )
         }
         if (_uiState.value.driverIncomingOrders.isEmpty()) {
@@ -3861,7 +3862,7 @@ class KgTaxiViewModel(
                     it.copy(
                         driverOrderStage = DriverOrderStage.WAITING_AT_PICKUP,
                         driverOrderWaitingSeconds = 0,
-                        statusBanner = "Вы на месте! Бесплатное ожидание 3:00 запущено"
+                        statusBanner = t("Вы на месте! Бесплатное ожидание 3:00 запущено", "Сиз жеттиңиз! 3:00 акысыз күтүү башталды")
                     )
                 }
                 startDriverWaitingTimer()
@@ -3900,8 +3901,8 @@ class KgTaxiViewModel(
                         driverOrderStage = DriverOrderStage.IN_TRIP,
                         // Chained orders are made up, so they are offered only in demo mode.
                         driverBackToBackOffer = if (!FeatureFlags.REAL_RIDES && it.driverQueuedNextOrder == null) chainedNext else null,
-                        statusBanner = if (FeatureFlags.REAL_RIDES) "Поездка началась. Хорошей дороги!"
-                        else "Поездка началась! Доступен заказ по цепочке рядом с высадкой"
+                        statusBanner = if (FeatureFlags.REAL_RIDES) t("Поездка началась. Хорошей дороги!", "Сапар башталды. Жолуңуз шыдыр болсун!")
+                        else t("Поездка началась! Доступен заказ по цепочке рядом с высадкой", "Сапар башталды! Түшүрүү жерине жакын кезектеги буйрутма жеткиликтүү")
                     )
                 }
             }
@@ -3949,7 +3950,7 @@ class KgTaxiViewModel(
                 driverOrderStage = DriverOrderStage.EN_ROUTE_TO_PICKUP,
                 driverOrderWaitingSeconds = 0,
                 driverActivityScore = (it.driverActivityScore - 8).coerceAtLeast(0),
-                statusBanner = if (queued != null) "Заказ отменён. Едем к следующему пассажиру." else "Заказ отменён"
+                statusBanner = if (queued != null) t("Заказ отменён. Едем к следующему пассажиру.", "Буйрутма жокко чыгарылды. Кийинки жүргүнчүгө барабыз.") else t("Заказ отменён", "Буйрутма жокко чыгарылды")
             )
         }
         if (queued != null) promoteQueuedRide()
@@ -4003,9 +4004,9 @@ class KgTaxiViewModel(
                 driverWeeklyEarnings = updatedWeek,
                 driverQuestTripsDone = newDone,
                 statusBanner = when {
-                    queuedNext != null -> "Поездка завершена (+$earned с)! Переход к заказу по цепочке"
-                    questBonus > 0 -> "Квест выполнен! +$earned сом!"
-                    else -> "Поездка завершена! +$earned сом на баланс"
+                    queuedNext != null -> t("Поездка завершена (+$earned с)! Переход к заказу по цепочке", "Сапар аяктады (+$earned с)! Кезектеги буйрутмага өтүү")
+                    questBonus > 0 -> t("Квест выполнен! +$earned сом!", "Тапшырма аткарылды! +$earned сом!")
+                    else -> t("Поездка завершена! +$earned сом на баланс", "Сапар аяктады! Балансыңызга +$earned сом")
                 }
             )
         }
@@ -4021,7 +4022,7 @@ class KgTaxiViewModel(
         }
         if (_uiState.value.driverLastOrder && _uiState.value.driverOnline && queuedNext == null) {
             toggleDriverOnline()
-            _uiState.update { it.copy(statusBanner = "Последний заказ выполнен. Вы ушли с линии.") }
+            _uiState.update { it.copy(statusBanner = t("Последний заказ выполнен. Вы ушли с линии.", "Акыркы буйрутма аткарылды. Сиз линиядан чыктыңыз.")) }
         }
     }
 
@@ -4032,7 +4033,7 @@ class KgTaxiViewModel(
                 driverQueuedNextOrder = offer,
                 driverBackToBackOffer = null,
                 driverActivityScore = (it.driverActivityScore + 2).coerceAtMost(100),
-                statusBanner = "Заказ по цепочке (+${offer.upfrontNetEarningsSom} с) принят! Начнётся после высадки"
+                statusBanner = t("Заказ по цепочке (+${offer.upfrontNetEarningsSom} с) принят! Начнётся после высадки", "Кезектеги буйрутма (+${offer.upfrontNetEarningsSom} с) кабыл алынды! Түшүргөндөн кийин башталат")
             )
         }
     }
@@ -4041,7 +4042,7 @@ class KgTaxiViewModel(
         _uiState.update {
             it.copy(
                 driverBackToBackOffer = null,
-                statusBanner = "Заказ по цепочке пропущен"
+                statusBanner = t("Заказ по цепочке пропущен", "Кезектеги буйрутма өткөрүлдү")
             )
         }
     }
@@ -4061,9 +4062,9 @@ class KgTaxiViewModel(
                 driverShiftPass = pass,
                 driverTodayEarningsSom = nextBalance,
                 statusBanner = if (pass == DriverShiftPass.NONE) {
-                    "Возвращена стандартная комиссия $pct% с заказа"
+                    t("Возвращена стандартная комиссия $pct% с заказа", "Буйрутмадан кадимки $pct% комиссия кайтарылды")
                 } else {
-                    "Куплена ${pass.title} (-${pass.costSom} с) • Комиссия сервиса 0%!"
+                    t("Куплена ${pass.title} (-${pass.costSom} с) • Комиссия сервиса 0%!", "${pass.title} сатып алынды (-${pass.costSom} с) • Кызмат комиссиясы 0%!")
                 }
             )
         }
@@ -4084,7 +4085,7 @@ class KgTaxiViewModel(
             val next = !it.driverCoffeeBreakActive
             it.copy(
                 driverCoffeeBreakActive = next,
-                statusBanner = if (next) "Пауза «Кофе-брейк»: заказы приостановлены, линия сохранена" else "Пауза завершена — вы снова принимаете заказы!"
+                statusBanner = if (next) t("Пауза «Кофе-брейк»: заказы приостановлены, линия сохранена", "«Кофе тыныгуу»: буйрутмалар токтотулду, линия сакталды") else t("Пауза завершена — вы снова принимаете заказы!", "Тыныгуу бүттү — сиз кайра буйрутма аласыз!")
             )
         }
     }
@@ -4096,7 +4097,7 @@ class KgTaxiViewModel(
         if (FeatureFlags.REAL_RIDES && realId != null) {
             viewModelScope.launch {
                 if (rides.sendMessage(realId, clean).isFailure) {
-                    _uiState.update { it.copy(statusBanner = "Сообщение не отправлено: нет связи.") }
+                    _uiState.update { it.copy(statusBanner = t("Сообщение не отправлено: нет связи.", "Билдирүү жөнөтүлгөн жок: байланыш жок.")) }
                 }
             }
             return
@@ -4137,7 +4138,7 @@ class KgTaxiViewModel(
                 it.copy(
                     driverActiveOrderMessages = translated,
                     chatTranslating = false,
-                    statusBanner = "Чат с пассажиром переведён на $target"
+                    statusBanner = t("Чат с пассажиром переведён на $target", "Жүргүнчү менен чат $target тилине которулду")
                 )
             }
         }
@@ -4149,7 +4150,7 @@ class KgTaxiViewModel(
             val next = !it.carpoolModeEnabled
             it.copy(
                 carpoolModeEnabled = next,
-                statusBanner = if (next) "Попутчик «Вместе» включён: экономия -30% по пути!" else "Режим «Вместе» выключен"
+                statusBanner = if (next) t("Попутчик «Вместе» включён: экономия -30% по пути!", "«Бирге» жолдошу күйгүзүлдү: жолдо -30% үнөм!") else t("Режим «Вместе» выключен", "«Бирге» режими өчүрүлдү")
             )
         }
     }
@@ -4173,7 +4174,7 @@ class KgTaxiViewModel(
     fun trackFamilyMember(member: LocalFamilyMemberEntity) {
         _uiState.update {
             it.copy(
-                statusBanner = "Чтобы видеть поездку ${member.name}, попросите нажать «Поделиться» во время поездки."
+                statusBanner = t("Чтобы видеть поездку ${member.name}, попросите нажать «Поделиться» во время поездки.", "${member.name} сапарын көрүү үчүн сапар учурунда «Бөлүшүү» басуусун сураныңыз.")
             )
         }
     }
@@ -4186,7 +4187,7 @@ class KgTaxiViewModel(
         _uiState.update {
             it.copy(
                 driverPendingPassengerRating = null,
-                statusBanner = if (rated != null) "Оценка $stars★ для ${rated.passengerName} отправлена" else null
+                statusBanner = if (rated != null) t("Оценка $stars★ для ${rated.passengerName} отправлена", "${rated.passengerName} үчүн $stars★ баа жөнөтүлдү") else null
             )
         }
     }
@@ -4197,7 +4198,7 @@ class KgTaxiViewModel(
             val next = !it.driverAutoAccept
             it.copy(
                 driverAutoAccept = next,
-                statusBanner = if (next) "Автоприём заказов включён (+2 к приоритету)" else "Автоприём заказов выключен"
+                statusBanner = if (next) t("Автоприём заказов включён (+2 к приоритету)", "Буйрутмаларды авто кабыл алуу күйгүзүлдү (артыкчылыкка +2)") else t("Автоприём заказов выключен", "Буйрутмаларды авто кабыл алуу өчүрүлдү")
             )
         }
     }
@@ -4206,7 +4207,7 @@ class KgTaxiViewModel(
         _uiState.update { state ->
             // Only tariffs the owner approved for this car can be switched on.
             if (state.driverAllowedTariffs.isNotEmpty() && tariffId !in state.driverAllowedTariffs) {
-                return@update state.copy(statusBanner = "Ваше авто не подходит для этого тарифа")
+                return@update state.copy(statusBanner = t("Ваше авто не подходит для этого тарифа", "Унааңыз бул тарифке туура келбейт"))
             }
             val current = state.driverEnabledTariffs
             val next = if (tariffId in current && current.size > 1) current - tariffId else current + tariffId
@@ -4219,7 +4220,7 @@ class KgTaxiViewModel(
             it.copy(
                 driverPhotoControlVerified = true,
                 driverPriorityPoints = (it.driverPriorityPoints + 2).coerceAtMost(20),
-                statusBanner = "Фотоконтроль авто пройден • +2 к приоритету Яндекс/KG Pro"
+                statusBanner = t("Фотоконтроль авто пройден • +2 к приоритету Яндекс/KG Pro", "Унаанын фотоконтролу өттү • артыкчылыкка +2")
             )
         }
     }
@@ -4243,8 +4244,8 @@ class KgTaxiViewModel(
         if (dueKm - currentKm <= 1500) {
             SoundAndNotificationManager.postNotification(
                 appContext,
-                "Напоминание ТО: ${item.vehicleName}",
-                "${item.serviceTitle} через ${max(0, dueKm - currentKm)} км!",
+                t("Напоминание ТО: ${item.vehicleName}", "ТТ эскертүүсү: ${item.vehicleName}"),
+                t("${item.serviceTitle} через ${max(0, dueKm - currentKm)} км!", "${item.serviceTitle} ${max(0, dueKm - currentKm)} км кийин!"),
                 isHighPriority = false
             )
         }
@@ -4275,7 +4276,7 @@ class KgTaxiViewModel(
                 }
                 lower.contains("заверш") || lower.contains("complete") -> completeDriverOrder()
                 lower.contains("лини") || lower.contains("online") -> toggleDriverOnline()
-                else -> _uiState.update { it.copy(statusBanner = "Голосовая команда: «$clean»") }
+                else -> _uiState.update { it.copy(statusBanner = t("Голосовая команда: «$clean»", "Үн буйругу: «$clean»")) }
             }
             return
         }
@@ -4561,12 +4562,12 @@ class KgTaxiViewModel(
         val realId = passengerRideId
         if (FeatureFlags.REAL_RIDES) {
             if (realId == null) {
-                _uiState.update { it.copy(statusBanner = "Чат откроется, когда водитель примет заказ.") }
+                _uiState.update { it.copy(statusBanner = t("Чат откроется, когда водитель примет заказ.", "Чат айдоочу буйрутманы кабыл алганда ачылат.")) }
                 return
             }
             viewModelScope.launch {
                 if (rides.sendMessage(realId, clean).isFailure) {
-                    _uiState.update { it.copy(statusBanner = "Сообщение не отправлено: нет связи.") }
+                    _uiState.update { it.copy(statusBanner = t("Сообщение не отправлено: нет связи.", "Билдирүү жөнөтүлгөн жок: байланыш жок.")) }
                 }
             }
             return
@@ -4611,7 +4612,7 @@ class KgTaxiViewModel(
                 it.copy(
                     driverChatMessages = translated,
                     chatTranslating = false,
-                    statusBanner = "Сообщения переведены на $target"
+                    statusBanner = t("Сообщения переведены на $target", "Билдирүүлөр $target тилине которулду")
                 )
             }
         }
@@ -4619,7 +4620,7 @@ class KgTaxiViewModel(
 
     fun topUpWallet(amountSom: Int, method: String) {
         if (!FeatureFlags.WALLET) {
-            _uiState.update { it.copy(statusBanner = "Кошелёк скоро появится. Сейчас оплата — наличными водителю.") }
+            _uiState.update { it.copy(statusBanner = t("Кошелёк скоро появится. Сейчас оплата — наличными водителю.", "Капчык жакында чыгат. Азыр төлөм — айдоочуга накталай.")) }
             return
         }
         val next = _uiState.value.walletBalanceSom + amountSom
@@ -4628,7 +4629,7 @@ class KgTaxiViewModel(
             it.copy(
                 walletBalanceSom = next,
                 walletTransactions = listOf(tx) + it.walletTransactions,
-                statusBanner = "Кошелёк пополнен на +$amountSom сом ($method)"
+                statusBanner = t("Кошелёк пополнен на +$amountSom сом ($method)", "Капчык +$amountSom сомго толтурулду ($method)")
             )
         }
         viewModelScope.launch { prefsStore.setWalletBalance(next) }
@@ -4636,14 +4637,14 @@ class KgTaxiViewModel(
 
     fun markElqrPaymentDone(amountSom: Int, title: String) {
         if (!FeatureFlags.ONLINE_PAYMENTS) {
-            _uiState.update { it.copy(statusBanner = "Оплата по QR пока недоступна. Оплата — наличными.") }
+            _uiState.update { it.copy(statusBanner = t("Оплата по QR пока недоступна. Оплата — наличными.", "QR менен төлөө азырынча жок. Төлөм — накталай.")) }
             return
         }
         val tx = WalletTransaction("qr_${System.currentTimeMillis()}", title, "ELQR • MBank", -amountSom, "Только что")
         _uiState.update {
             it.copy(
                 walletTransactions = listOf(tx) + it.walletTransactions,
-                statusBanner = "Оплата по ELQR ($amountSom сом) подтверждена!"
+                statusBanner = t("Оплата по ELQR ($amountSom сом) подтверждена!", "ELQR төлөмү ($amountSom сом) тастыкталды!")
             )
         }
     }
@@ -4651,7 +4652,7 @@ class KgTaxiViewModel(
     fun claimReferralBonus() {
         if (_uiState.value.referralClaimed) return
         if (!FeatureFlags.WALLET) {
-            _uiState.update { it.copy(statusBanner = "Реферальная программа скоро появится.") }
+            _uiState.update { it.copy(statusBanner = t("Реферальная программа скоро появится.", "Досту чакыруу программасы жакында чыгат.")) }
             return
         }
         val nextWallet = _uiState.value.walletBalanceSom + 250
@@ -4661,7 +4662,7 @@ class KgTaxiViewModel(
                 referralClaimed = true,
                 walletBalanceSom = nextWallet,
                 walletTransactions = listOf(tx) + it.walletTransactions,
-                statusBanner = "Начислено +250 сом и +250 бонусов по реферальной программе!"
+                statusBanner = t("Начислено +250 сом и +250 бонусов по реферальной программе!", "Досту чакыруу программасы боюнча +250 сом жана +250 бонус кошулду!")
             )
         }
         updateProfile { it.copy(bonusPoints = it.bonusPoints + 250) }
@@ -4688,7 +4689,7 @@ class KgTaxiViewModel(
         val activeRide = if (fromActiveRide) ride else null
         val alertId = "sos_${System.currentTimeMillis()}"
         SoundAndNotificationManager.playCue(SoundCue.RIDE_CHECK_ALERT, s.soundEnabled)
-        _uiState.update { it.copy(statusBanner = "SOS: открываю набор ${EmergencyHelper.EMERGENCY_NUMBER}…") }
+        _uiState.update { it.copy(statusBanner = t("SOS: открываю набор ${EmergencyHelper.EMERGENCY_NUMBER}…", "SOS: ${EmergencyHelper.EMERGENCY_NUMBER} номери терилүүдө…")) }
 
         viewModelScope.launch {
             // 1. Where are we? Wait at most 3 s for GPS, otherwise use the last known point.
@@ -4785,7 +4786,7 @@ class KgTaxiViewModel(
                 pickupAddress = trip.pickupAddress,
                 dropoffAddress = trip.dropoffAddress,
                 dropoffPoint = targetLandmark?.point ?: GeoPoint(city.center.lat + 0.011, city.center.lng - 0.009),
-                statusBanner = "Повтор маршрута: ${trip.pickupAddress} → ${trip.dropoffAddress}"
+                statusBanner = t("Повтор маршрута: ${trip.pickupAddress} → ${trip.dropoffAddress}", "Маршрутту кайталоо: ${trip.pickupAddress} → ${trip.dropoffAddress}")
             )
         }
         generateNearbyDrivers(city)
@@ -4811,8 +4812,8 @@ class KgTaxiViewModel(
         _uiState.update {
             it.copy(
                 displayCurrency = currency,
-                statusBanner = if (currency == DisplayCurrency.KGS) "Валюта: кыргызский сом (KGS)"
-                else "Пересчёт цен в ${currency.code} (${currency.symbol}) включён"
+                statusBanner = if (currency == DisplayCurrency.KGS) t("Валюта: кыргызский сом (KGS)", "Валюта: кыргыз сому (KGS)")
+                else t("Пересчёт цен в ${currency.code} (${currency.symbol}) включён", "Бааларды ${currency.code} (${currency.symbol}) валютасына эсептөө күйгүзүлдү")
             )
         }
         viewModelScope.launch { prefsStore.setDisplayCurrencyCode(currency.code) }
@@ -4829,7 +4830,7 @@ class KgTaxiViewModel(
             it.copy(
                 meetAndGreetEnabled = enabled,
                 meetAndGreetSignText = signText,
-                statusBanner = if (enabled) "Встреча с табличкой включена (45 мин бесплатного ожидания)" else null
+                statusBanner = if (enabled) t("Встреча с табличкой включена (45 мин бесплатного ожидания)", "Тактайча менен тосуп алуу күйгүзүлдү (45 мүнөт акысыз күтүү)") else null
             )
         }
     }
@@ -4838,7 +4839,7 @@ class KgTaxiViewModel(
         _uiState.update {
             it.copy(
                 courierParcelPhotoUri = uri,
-                statusBanner = if (uri != null) "Фото посылки прикреплено к заказу Курьера" else null
+                statusBanner = if (uri != null) t("Фото посылки прикреплено к заказу Курьера", "Посылканын сүрөтү курьер буйрутмасына тиркелди") else null
             )
         }
     }
@@ -4849,7 +4850,7 @@ class KgTaxiViewModel(
         val wasFav = clean in _uiState.value.favoriteDrivers
         _uiState.update {
             it.copy(
-                statusBanner = if (wasFav) "$clean удалён из Избранных" else "★ $clean добавлен в Избранные водители (приоритет подачи)"
+                statusBanner = if (wasFav) t("$clean удалён из Избранных", "$clean тандалгандардан өчүрүлдү") else t("★ $clean добавлен в Избранные водители (приоритет подачи)", "★ $clean тандалган айдоочуларга кошулду (артыкчылыктуу берүү)")
             )
         }
         viewModelScope.launch { prefsStore.toggleFavoriteDriver(clean) }
@@ -4861,7 +4862,7 @@ class KgTaxiViewModel(
         val wasBlocked = clean in _uiState.value.blockedDrivers
         _uiState.update {
             it.copy(
-                statusBanner = if (wasBlocked) "$clean разблокирован" else "$clean больше не будет назначаться на ваши заказы"
+                statusBanner = if (wasBlocked) t("$clean разблокирован", "$clean бөгөттөн чыгарылды") else t("$clean больше не будет назначаться на ваши заказы", "$clean мындан ары буйрутмаларыңызга дайындалбайт")
             )
         }
         viewModelScope.launch { prefsStore.toggleBlockedDriver(clean) }
@@ -4881,7 +4882,7 @@ class KgTaxiViewModel(
         _uiState.update {
             it.copy(
                 lostItemTickets = listOf(ticket) + it.lostItemTickets,
-                statusBanner = "Заявка Бюро находок ($category) отправлена водителю ${trip.driverName}"
+                statusBanner = t("Заявка Бюро находок ($category) отправлена водителю ${trip.driverName}", "Табылгалар арызы ($category) ${trip.driverName} айдоочусуна жөнөтүлдү")
             )
         }
         viewModelScope.launch {
@@ -4907,7 +4908,7 @@ class KgTaxiViewModel(
             it.copy(
                 driverHomeFilterEnabled = enabled,
                 driverHomeTargetDistrict = district,
-                statusBanner = if (enabled) "Фильтр «По пути домой»: $district" else "Фильтр «По пути домой» выключен"
+                statusBanner = if (enabled) t("Фильтр «По пути домой»: $district", "«Үй жолунда» чыпкасы: $district") else t("Фильтр «По пути домой» выключен", "«Үй жолунда» чыпкасы өчүрүлдү")
             )
         }
     }

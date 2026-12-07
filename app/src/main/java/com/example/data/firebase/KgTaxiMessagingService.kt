@@ -39,8 +39,9 @@ class KgTaxiMessagingService : FirebaseMessagingService() {
 }
 
 /**
- * Keeps device_tokens/{uid} up to date: the push token, the city and whether the driver is on the line.
- * The server uses it to find which drivers to tell about a new order.
+ * Keeps the push token up to date, with the city and whether the driver is on the line. The two apps
+ * write to different places (passenger: device_tokens/{uid}, driver: driver_tokens/{uid}), so one
+ * account using both does not overwrite its own address.
  */
 object PushTokenRegistry {
 
@@ -51,7 +52,7 @@ object PushTokenRegistry {
             val db = FirebaseFirestore.getInstance(
                 context.applicationContext.getString(R.string.firestore_database_id)
             )
-            db.collection("device_tokens").document(uid).set(
+            db.collection(if (com.example.util.AppKind.isDriver) "driver_tokens" else "device_tokens").document(uid).set(
                 mapOf(
                     "userId" to uid,
                     "token" to token,

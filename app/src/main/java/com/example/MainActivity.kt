@@ -449,7 +449,14 @@ fun KgTaxiAppRoot() {
             if (state.role == AppRole.DRIVER && (com.example.util.AppKind.isDriver || !state.showOnboarding) && state.updateAvailable == null &&
                 state.driverAcceptedOrder == null
             ) {
-                com.example.ui.components.BatteryUnrestrictedPrompt()
+                // The driver app first explains how to work, then asks about the battery.
+                val context = androidx.compose.ui.platform.LocalContext.current
+                var guideSeen by remember { mutableStateOf(com.example.ui.components.driverFirstStepsSeen(context)) }
+                if (com.example.util.AppKind.isDriver && !guideSeen) {
+                    com.example.ui.components.DriverFirstSteps(context) { guideSeen = true }
+                } else {
+                    com.example.ui.components.BatteryUnrestrictedPrompt()
+                }
             }
 
             // New version on the website (installs outside Google Play).

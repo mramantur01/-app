@@ -532,7 +532,7 @@ private fun BecomeDriverCard(isDriver: Boolean, status: String?, onStart: () -> 
     InfoCardFrame(Icons.Default.DirectionsCar, com.example.i18n.t(if (isDriver) "Водителю" else "Стать водителем или курьером", if (isDriver) "Айдоочуга" else "Айдоочу же курьер болуу"), collapseKey = "driver_invite_expanded") {
         if (isDriver) {
             Text(
-                com.example.i18n.t("Вы водитель KG Taxi. Для работы есть отдельное приложение «KG Taxi Водитель».", "Сиз KG Taxi айдоочусусуз. Иштөө үчүн өзүнчө «KG Taxi Айдоочу» тиркемеси бар."),
+                com.example.i18n.t("Вы водитель KG Taxi. Для работы есть отдельное приложение «KG Водитель».", "Сиз KG Taxi айдоочусусуз. Иштөө үчүн өзүнчө «KG Водитель» тиркемеси бар."),
                 style = MaterialTheme.typography.bodyMedium,
                 color = KgInk
             )
@@ -540,7 +540,7 @@ private fun BecomeDriverCard(isDriver: Boolean, status: String?, onStart: () -> 
                 onClick = onOpenDriverMode,
                 colors = ButtonDefaults.buttonColors(containerColor = KgTurquoise, contentColor = Color.White),
                 modifier = Modifier.fillMaxWidth().testTag("home_driver_mode")
-            ) { Text(com.example.i18n.t("Открыть KG Taxi Водитель", "KG Taxi Айдоочуну ачуу")) }
+            ) { Text(com.example.i18n.t("Открыть KG Водитель", "KG Водителди ачуу")) }
             return@InfoCardFrame
         }
         Text(

@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import com.example.i18n.t
 import android.content.Intent
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -88,7 +89,7 @@ fun ProfileWalletOverlay(
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     IconButton(onClick = { if (section != null) section = null else onDismiss() }, modifier = Modifier.testTag("close_profile_button")) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Назад")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = t("Назад", "Артка"))
                     }
                     Text(profileSectionTitle(section), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold)
                 }
@@ -147,14 +148,14 @@ fun ProfileWalletOverlay(
                                     fontWeight = FontWeight.Bold
                                 )
                                 Text(
-                                    text = if (state.isSignedIn) "Вы вошли • ${state.profile.phone.ifBlank { state.profile.email }}" else "Войдите, чтобы заказывать такси",
+                                    text = if (state.isSignedIn) t("Вы вошли • ${state.profile.phone.ifBlank { state.profile.email }}", "Сиз кирдиңиз • ${state.profile.phone.ifBlank { state.profile.email }}") else t("Войдите, чтобы заказывать такси", "Такси буйрутма кылуу үчүн кириңиз"),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.78f)
                                 )
                             }
                             Surface(shape = RoundedCornerShape(10.dp), color = UberGreen) {
                                 Text(
-                                    text = "${state.profile.bonusPoints} б.",
+                                    text = t("${state.profile.bonusPoints} б.", "${state.profile.bonusPoints} б."),
                                     fontFamily = JetBrainsMono,
                                     color = Color.White,
                                     fontWeight = FontWeight.Bold,
@@ -176,7 +177,7 @@ fun ProfileWalletOverlay(
                                 } else {
                                     Icon(Icons.Default.CloudSync, contentDescription = null, modifier = Modifier.size(18.dp))
                                     Spacer(Modifier.width(8.dp))
-                                    Text("Войти через Google", fontWeight = FontWeight.Bold)
+                                    Text(t("Войти через Google", "Google аркылуу кирүү"), fontWeight = FontWeight.Bold)
                                 }
                             }
                         } else {
@@ -185,7 +186,7 @@ fun ProfileWalletOverlay(
                                 colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onPrimary),
                                 modifier = Modifier.fillMaxWidth().testTag("profile_sign_out_button")
                             ) {
-                                Text("Выйти из аккаунта")
+                                Text(t("Выйти из аккаунта", "Аккаунттан чыгуу"))
                             }
                         }
                         if (!authError.isNullOrBlank()) {
@@ -210,12 +211,12 @@ fun ProfileWalletOverlay(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Профиль и быстрые адреса", fontWeight = FontWeight.Bold)
-                        OutlinedTextField(value = nameInput, onValueChange = { nameInput = it }, label = { Text("Имя") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                        Text(t("Профиль и быстрые адреса", "Профиль жана тез даректер"), fontWeight = FontWeight.Bold)
+                        OutlinedTextField(value = nameInput, onValueChange = { nameInput = it }, label = { Text(t("Имя", "Аты")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
                         OutlinedTextField(
                             value = phoneInput,
                             onValueChange = { phoneInput = it.take(20) },
-                            label = { Text("Телефон (для водителя и SOS)") },
+                            label = { Text(t("Телефон (для водителя и SOS)", "Телефон (айдоочу жана SOS үчүн)")) },
                             placeholder = { Text("0555 123 456") },
                             singleLine = true,
                             keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Phone),
@@ -256,10 +257,10 @@ fun ProfileWalletOverlay(
                             type = "text/plain"
                             putExtra(
                                 Intent.EXTRA_TEXT,
-                                "Присоединяйся к KG Taxi! Используй мой код ${state.referralCode} и получи 250 сом на первую поездку по Кыргызстану."
+                                t("Присоединяйся к KG Taxi! Используй мой код ${state.referralCode} и получи 250 сом на первую поездку по Кыргызстану.", "KG Taxi'ге кошул! Менин ${state.referralCode} кодумду колдонуп, Кыргызстан боюнча биринчи сапарга 250 сом ал.")
                             )
                         }
-                        context.startActivity(Intent.createChooser(share, "Поделиться кодом KG Taxi"))
+                        context.startActivity(Intent.createChooser(share, t("Поделиться кодом KG Taxi", "KG Taxi кодун бөлүшүү")))
                     },
                     onClaimReferralBonus = viewModel::claimReferralBonus
                 )
@@ -300,11 +301,11 @@ fun ProfileWalletOverlay(
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "Подписка KG Plus (KG One)",
+                                    text = t("Подписка KG Plus (KG One)", "KG Plus (KG One) жазылуусу"),
                                     fontWeight = FontWeight.Black,
                                     color = if (state.profile.kgOneActive) UberGreen else MaterialTheme.colorScheme.onSurface
                                 )
-                                Text("299 сом / мес", style = MaterialTheme.typography.labelSmall, fontFamily = JetBrainsMono)
+                                Text(t("299 сом / мес", "айына 299 сом"), style = MaterialTheme.typography.labelSmall, fontFamily = JetBrainsMono)
                             }
                             Switch(
                                 checked = state.profile.kgOneActive,
@@ -313,7 +314,7 @@ fun ProfileWalletOverlay(
                             )
                         }
                         Text(
-                            text = "• Кэшбэк 10% баллами на все поездки и еду\n• Бесплатная Priority-подача (0 с) и доставка еды 0 с\n• -50% защита от повышенного спроса + скидка 7%",
+                            text = t("• Кэшбэк 10% баллами на все поездки и еду\n• Бесплатная Priority-подача (0 с) и доставка еды 0 с\n• -50% защита от повышенного спроса + скидка 7%", "• Бардык сапарга жана тамакка 10% балл кайтарым\n• Акысыз артыкчылыктуу берүү (0 с) жана тамак жеткирүү 0 с\n• Жогорку суроо-талаптан -50% коргоо + 7% арзандатуу"),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -347,7 +348,7 @@ fun ProfileWalletOverlay(
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(strings.businessProfile, fontWeight = FontWeight.Bold)
-                                Text("Корпоративные чеки B2B и отчётность", style = MaterialTheme.typography.bodySmall)
+                                Text(t("Корпоративные чеки B2B и отчётность", "Корпоративдик чектер B2B жана отчёт"), style = MaterialTheme.typography.bodySmall)
                             }
                             Switch(
                                 checked = state.profile.businessProfileActive,
@@ -356,9 +357,9 @@ fun ProfileWalletOverlay(
                             )
                         }
                         if (state.profile.businessProfileActive) {
-                            OutlinedTextField(value = companyInput, onValueChange = { companyInput = it }, label = { Text("Компания") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                            OutlinedTextField(value = companyInnInput, onValueChange = { companyInnInput = it.filter(Char::isDigit).take(14) }, label = { Text("ИНН компании (КР, 14 цифр)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                            OutlinedTextField(value = companyEmailInput, onValueChange = { companyEmailInput = it }, label = { Text("Email для корпоративных чеков") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                            OutlinedTextField(value = companyInput, onValueChange = { companyInput = it }, label = { Text(t("Компания", "Компания")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                            OutlinedTextField(value = companyInnInput, onValueChange = { companyInnInput = it.filter(Char::isDigit).take(14) }, label = { Text(t("ИНН компании (КР, 14 цифр)", "Компаниянын ИНН (КР, 14 сан)")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                            OutlinedTextField(value = companyEmailInput, onValueChange = { companyEmailInput = it }, label = { Text(t("Email для корпоративных чеков", "Корпоративдик чектер үчүн Email")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
                             FilledTonalButton(
                                 onClick = {
                                     viewModel.updateProfile { it.copy(companyName = companyInput, companyEmail = companyEmailInput) }
@@ -404,8 +405,8 @@ fun ProfileWalletOverlay(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(strings.savedPlaces, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    TextButton(onClick = { viewModel.addSavedPlace("Маршрут (${state.selectedCity.name})", state.dropoffAddress, "ROUTE") }) {
-                        Text("+ Сохранить текущий")
+                    TextButton(onClick = { viewModel.addSavedPlace(t("Маршрут (${state.selectedCity.name})", "Маршрут (${state.selectedCity.name})"), state.dropoffAddress, "ROUTE") }) {
+                        Text(t("+ Сохранить текущий", "+ Азыркысын сактоо"))
                     }
                 }
                 state.savedPlaces.forEach { place ->
@@ -458,7 +459,7 @@ fun ProfileWalletOverlay(
                     FilterChip(
                         selected = businessTripsOnly,
                         onClick = { businessTripsOnly = !businessTripsOnly },
-                        label = { Text("Только B2B", style = MaterialTheme.typography.labelSmall) },
+                        label = { Text(t("Только B2B", "B2B гана"), style = MaterialTheme.typography.labelSmall) },
                         modifier = Modifier.testTag("filter_b2b_trips_chip")
                     )
                 }
@@ -488,7 +489,7 @@ fun ProfileWalletOverlay(
                                         color = UberBlue
                                     )
                                     if (trip.lostItemNote.isNotBlank()) {
-                                        Text("Бюро находок: ${trip.lostItemNote}", style = MaterialTheme.typography.labelSmall, color = UberAmber)
+                                        Text(t("Бюро находок: ${trip.lostItemNote}", "Табылгалар бөлүмү: ${trip.lostItemNote}"), style = MaterialTheme.typography.labelSmall, color = UberAmber)
                                     }
                                 }
                                 Row {
@@ -528,7 +529,7 @@ fun ProfileWalletOverlay(
                 ) {
                     Icon(Icons.Default.HelpOutline, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Показать интерактивный гид KG Taxi")
+                    Text(t("Показать интерактивный гид KG Taxi", "KG Taxi интерактивдүү жолбашчысын көрсөтүү"))
                 }
                 }
             }
@@ -537,7 +538,7 @@ fun ProfileWalletOverlay(
 
     if (showWalletQrDialog) {
         ElqrPaymentDialog(
-            title = "Пополнение кошелька (ELQR)",
+            title = t("Пополнение кошелька (ELQR)", "Капчыкты толтуруу (ELQR)"),
             amountSom = 1000,
             referenceCode = state.referralCode,
             onConfirmPaid = {
@@ -555,13 +556,13 @@ fun ProfileWalletOverlay(
         var famLimit by remember { mutableStateOf("10000") }
         AlertDialog(
             onDismissRequest = { showAddFamilyDialog = false },
-            title = { Text("Добавить в семейный профиль") },
+            title = { Text(t("Добавить в семейный профиль", "Үй-бүлө профилине кошуу")) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(value = famName, onValueChange = { famName = it }, label = { Text("Имя") })
-                    OutlinedTextField(value = famRelation, onValueChange = { famRelation = it }, label = { Text("Роль (Teen / Семья)") })
-                    OutlinedTextField(value = famPhone, onValueChange = { famPhone = it }, label = { Text("Телефон") })
-                    OutlinedTextField(value = famLimit, onValueChange = { famLimit = it.filter(Char::isDigit) }, label = { Text("Лимит (сом/мес)") })
+                    OutlinedTextField(value = famName, onValueChange = { famName = it }, label = { Text(t("Имя", "Аты")) })
+                    OutlinedTextField(value = famRelation, onValueChange = { famRelation = it }, label = { Text(t("Роль (Teen / Семья)", "Ролу (Teen / Үй-бүлө)")) })
+                    OutlinedTextField(value = famPhone, onValueChange = { famPhone = it }, label = { Text(t("Телефон", "Телефон")) })
+                    OutlinedTextField(value = famLimit, onValueChange = { famLimit = it.filter(Char::isDigit) }, label = { Text(t("Лимит (сом/мес)", "Чек (сом/ай)")) })
                 }
             },
             confirmButton = {
@@ -593,30 +594,30 @@ private fun ClosePeopleSection(people: List<com.example.util.ClosePerson>, onSav
     var adding by remember { mutableStateOf(false) }
     Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.fillMaxWidth().testTag("close_people_section")) {
         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Близкие и семья", fontWeight = FontWeight.Bold)
+            Text(t("Близкие и семья", "Жакындар жана үй-бүлө"), fontWeight = FontWeight.Bold)
             Text(
-                "Можно быстро заказать такси для них. Если включить «Получает мои поездки», в поездке появится кнопка — отправить им маршрут и машину.",
+                t("Можно быстро заказать такси для них. Если включить «Получает мои поездки», в поездке появится кнопка — отправить им маршрут и машину.", "Алар үчүн такси тез буйрутма кылса болот. «Менин сапарларымды алат» күйгүзүлсө, сапарда маршрут менен унааны жөнөтүү баскычы чыгат."),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             people.forEachIndexed { i, p ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text(p.name.ifBlank { "Без имени" }, fontWeight = FontWeight.SemiBold)
+                        Text(p.name.ifBlank { t("Без имени", "Аты жок") }, fontWeight = FontWeight.SemiBold)
                         Text(p.phone, style = MaterialTheme.typography.bodySmall)
                     }
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Switch(checked = p.shareTrips, onCheckedChange = { on -> onSave(people.mapIndexed { j, q -> if (j == i) q.copy(shareTrips = on) else q }) })
-                        Text("Получает поездки", style = MaterialTheme.typography.labelSmall)
+                        Text(t("Получает поездки", "Сапарларды алат"), style = MaterialTheme.typography.labelSmall)
                     }
-                    IconButton(onClick = { onSave(people.filterIndexed { j, _ -> j != i }) }) { Icon(Icons.Default.Delete, contentDescription = "Удалить") }
+                    IconButton(onClick = { onSave(people.filterIndexed { j, _ -> j != i }) }) { Icon(Icons.Default.Delete, contentDescription = t("Удалить", "Өчүрүү")) }
                 }
             }
             if (people.size < com.example.util.PassengerPeople.MAX) {
                 OutlinedButton(onClick = { adding = true }, modifier = Modifier.fillMaxWidth().testTag("close_people_add")) {
                     Icon(Icons.Default.PersonAdd, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Добавить близкого")
+                    Text(t("Добавить близкого", "Жакын адам кошуу"))
                 }
             }
         }
@@ -627,17 +628,17 @@ private fun ClosePeopleSection(people: List<com.example.util.ClosePerson>, onSav
         var share by remember { mutableStateOf(true) }
         AlertDialog(
             onDismissRequest = { adding = false },
-            title = { Text("Близкий человек") },
+            title = { Text(t("Близкий человек", "Жакын адам")) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(value = name, onValueChange = { name = it.take(40) }, label = { Text("Имя (мама, сын…)") }, singleLine = true)
+                    OutlinedTextField(value = name, onValueChange = { name = it.take(40) }, label = { Text(t("Имя (мама, сын…)", "Аты (апа, уул…)")) }, singleLine = true)
                     OutlinedTextField(
                         value = phone, onValueChange = { phone = it.filter { c -> c.isDigit() || c == '+' || c == ' ' }.take(20) },
-                        label = { Text("Телефон") }, singleLine = true,
+                        label = { Text(t("Телефон", "Телефон")) }, singleLine = true,
                         keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Phone)
                     )
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("Получает мои поездки", modifier = Modifier.weight(1f))
+                        Text(t("Получает мои поездки", "Менин сапарларымды алат"), modifier = Modifier.weight(1f))
                         Switch(checked = share, onCheckedChange = { share = it })
                     }
                 }
@@ -646,33 +647,33 @@ private fun ClosePeopleSection(people: List<com.example.util.ClosePerson>, onSav
                 Button(
                     onClick = { onSave(people + com.example.util.ClosePerson(name.trim(), phone.trim(), share)); adding = false },
                     enabled = phone.count { it.isDigit() } >= 9
-                ) { Text("Сохранить") }
+                ) { Text(t("Сохранить", "Сактоо")) }
             },
-            dismissButton = { TextButton(onClick = { adding = false }) { Text("Отмена") } }
+            dismissButton = { TextButton(onClick = { adding = false }) { Text(t("Отмена", "Жокко чыгаруу")) } }
         )
     }
 }
 
 
 private fun profileSectionTitle(section: String?): String = when (section) {
-    "orders" -> "Заказы"
-    "support" -> "Поддержка"
-    "addresses" -> "Адреса"
-    "settings" -> "Настройки"
-    "promo" -> "Скидки и промокод"
-    "payment" -> "Способы оплаты"
-    "business" -> "Бизнес-аккаунт"
-    "family" -> "Близкие и семья"
-    "safety" -> "Безопасность"
-    "info" -> "Информация"
-    else -> "Профиль"
+    "orders" -> t("Заказы", "Буйрутмалар")
+    "support" -> t("Поддержка", "Колдоо")
+    "addresses" -> t("Адреса", "Даректер")
+    "settings" -> t("Настройки", "Жөндөөлөр")
+    "promo" -> t("Скидки и промокод", "Арзандатуу жана промокод")
+    "payment" -> t("Способы оплаты", "Төлөө жолдору")
+    "business" -> t("Бизнес-аккаунт", "Бизнес-аккаунт")
+    "family" -> t("Близкие и семья", "Жакындар жана үй-бүлө")
+    "safety" -> t("Безопасность", "Коопсуздук")
+    "info" -> t("Информация", "Маалымат")
+    else -> t("Профиль", "Профиль")
 }
 
 /** Main profile screen: photo, name, phone, 4 round buttons and a list (like Yandex Go). */
 @Composable
 private fun PassengerProfileMenu(state: KgTaxiUiState, onOpen: (String) -> Unit, onWorkInTaxi: () -> Unit) {
     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth().testTag("profile_menu")) {
-        val name = state.profile.displayName.ifBlank { "Пассажир" }
+        val name = state.profile.displayName.ifBlank { t("Пассажир", "Жүргүнчү") }
         Surface(shape = androidx.compose.foundation.shape.CircleShape, color = KgTurquoiseLight, modifier = Modifier.size(92.dp)) {
             Box(contentAlignment = Alignment.Center) {
                 Text(name.take(1).uppercase(), style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold, color = KgTurquoiseDark)
@@ -680,34 +681,34 @@ private fun PassengerProfileMenu(state: KgTaxiUiState, onOpen: (String) -> Unit,
         }
         Spacer(Modifier.height(10.dp))
         Text(name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-        Text(state.profile.phone.ifBlank { "Телефон не указан" }, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(state.profile.phone.ifBlank { t("Телефон не указан", "Телефон көрсөтүлгөн эмес") }, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         val myStars = state.passengerRides.mapNotNull { it.passengerRating }
         Text(
-            if (myStars.isEmpty()) "Мой рейтинг: появится после первых оценок" else "Мой рейтинг ★ ${String.format(java.util.Locale.US, "%.2f", myStars.average())} (${myStars.size})",
+            if (myStars.isEmpty()) t("Мой рейтинг: появится после первых оценок", "Менин рейтингим: алгачкы баалардан кийин чыгат") else t("Мой рейтинг ★ ${String.format(java.util.Locale.US, "%.2f", myStars.average())} (${myStars.size})", "Менин рейтингим ★ ${String.format(java.util.Locale.US, "%.2f", myStars.average())} (${myStars.size})"),
             style = MaterialTheme.typography.labelLarge, color = KgTurquoiseDark, modifier = Modifier.testTag("profile_my_rating")
         )
         Spacer(Modifier.height(18.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-            ProfileRoundButton(Icons.Default.Schedule, "Заказы") { onOpen("orders") }
-            ProfileRoundButton(Icons.Default.SupportAgent, "Поддержка") { onOpen("support") }
-            ProfileRoundButton(Icons.Default.Place, "Адреса") { onOpen("addresses") }
-            ProfileRoundButton(Icons.Default.Settings, "Настройки") { onOpen("settings") }
+            ProfileRoundButton(Icons.Default.Schedule, t("Заказы", "Буйрутмалар")) { onOpen("orders") }
+            ProfileRoundButton(Icons.Default.SupportAgent, t("Поддержка", "Колдоо")) { onOpen("support") }
+            ProfileRoundButton(Icons.Default.Place, t("Адреса", "Даректер")) { onOpen("addresses") }
+            ProfileRoundButton(Icons.Default.Settings, t("Настройки", "Жөндөөлөр")) { onOpen("settings") }
         }
         Spacer(Modifier.height(18.dp))
         ProfileMenuGroup {
-            ProfileMenuItem(Icons.Default.CardGiftcard, "Скидки и промокод", "Ввести промокод, пригласить друга") { onOpen("promo") }
-            ProfileMenuItem(Icons.Default.Payments, "Способы оплаты", "Наличные или QR") { onOpen("payment") }
+            ProfileMenuItem(Icons.Default.CardGiftcard, t("Скидки и промокод", "Арзандатуу жана промокод"), t("Ввести промокод, пригласить друга", "Промокод киргизүү, дос чакыруу")) { onOpen("promo") }
+            ProfileMenuItem(Icons.Default.Payments, t("Способы оплаты", "Төлөө жолдору"), t("Наличные или QR", "Накталай же QR")) { onOpen("payment") }
         }
         Spacer(Modifier.height(12.dp))
         ProfileMenuGroup {
-            ProfileMenuItem(Icons.Default.DirectionsCar, "Работа в такси", if (com.example.data.model.AppRole.DRIVER in state.allowedRoles) "Открыть KG Taxi Водитель" else "Стать водителем KG Taxi", onWorkInTaxi)
-            ProfileMenuItem(Icons.Default.BusinessCenter, "Бизнес-аккаунт", "Поездки на компанию и чеки") { onOpen("business") }
-            ProfileMenuItem(Icons.Default.FamilyRestroom, "Близкие и семья", if (state.passengerPeople.isEmpty()) "Заказывать для близких" else "${state.passengerPeople.size} чел.") { onOpen("family") }
-            ProfileMenuItem(Icons.Default.Shield, "Безопасность", "SOS, PIN-код, поездка близким") { onOpen("safety") }
+            ProfileMenuItem(Icons.Default.DirectionsCar, t("Работа в такси", "Таксиде иштөө"), if (com.example.data.model.AppRole.DRIVER in state.allowedRoles) t("Открыть KG Водитель", "KG Водителди ачуу") else t("Стать водителем KG Taxi", "KG Taxi айдоочусу болуу"), onWorkInTaxi)
+            ProfileMenuItem(Icons.Default.BusinessCenter, t("Бизнес-аккаунт", "Бизнес-аккаунт"), t("Поездки на компанию и чеки", "Компания эсебинен сапарлар жана чектер")) { onOpen("business") }
+            ProfileMenuItem(Icons.Default.FamilyRestroom, t("Близкие и семья", "Жакындар жана үй-бүлө"), if (state.passengerPeople.isEmpty()) t("Заказывать для близких", "Жакындарга буйрутма кылуу") else t("${state.passengerPeople.size} чел.", "${state.passengerPeople.size} киши")) { onOpen("family") }
+            ProfileMenuItem(Icons.Default.Shield, t("Безопасность", "Коопсуздук"), t("SOS, PIN-код, поездка близким", "SOS, PIN-код, сапарды жакындарга жөнөтүү")) { onOpen("safety") }
         }
         Spacer(Modifier.height(12.dp))
         ProfileMenuGroup {
-            ProfileMenuItem(Icons.Default.Info, "Информация", "О приложении, правила") { onOpen("info") }
+            ProfileMenuItem(Icons.Default.Info, t("Информация", "Маалымат"), t("О приложении, правила", "Тиркеме жөнүндө, эрежелер")) { onOpen("info") }
         }
     }
 }
@@ -750,29 +751,29 @@ private fun ProfileMenuItem(icon: androidx.compose.ui.graphics.vector.ImageVecto
 private fun PromoSection(state: KgTaxiUiState, viewModel: KgTaxiViewModel) {
     val context = LocalContext.current
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("Промокод", fontWeight = FontWeight.Bold)
+        Text(t("Промокод", "Промокод"), fontWeight = FontWeight.Bold)
         OutlinedTextField(
             value = state.promoCodeInput,
             onValueChange = { viewModel.setPromoInput(it.uppercase().take(20)) },
-            label = { Text("Введите промокод") },
+            label = { Text(t("Введите промокод", "Промокод киргизиңиз")) },
             singleLine = true,
             modifier = Modifier.fillMaxWidth().testTag("profile_promo_input")
         )
-        Button(onClick = viewModel::applyPromoCode, enabled = state.promoCodeInput.isNotBlank(), modifier = Modifier.fillMaxWidth()) { Text("Применить") }
-        Text("Скидка применится к следующему заказу.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Button(onClick = viewModel::applyPromoCode, enabled = state.promoCodeInput.isNotBlank(), modifier = Modifier.fillMaxWidth()) { Text(t("Применить", "Колдонуу")) }
+        Text(t("Скидка применится к следующему заказу.", "Арзандатуу кийинки буйрутмага колдонулат."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         val code = viewModel.myInviteCode()
         if (code != null) {
             HorizontalDivider()
-            Text("Пригласите друга", fontWeight = FontWeight.Bold)
-            Text("Друг получит скидку ${state.appConfig.referralPercent}% на первую поездку по вашему коду.", style = MaterialTheme.typography.bodySmall)
+            Text(t("Пригласите друга", "Досуңузду чакырыңыз"), fontWeight = FontWeight.Bold)
+            Text(t("Друг получит скидку ${state.appConfig.referralPercent}% на первую поездку по вашему коду.", "Досуңуз сиздин код менен биринчи сапарга ${state.appConfig.referralPercent}% арзандатуу алат."), style = MaterialTheme.typography.bodySmall)
             Text(code, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Black, color = KgTurquoiseDark)
             OutlinedButton(onClick = {
                 val send = Intent(Intent.ACTION_SEND).apply {
                     type = "text/plain"
-                    putExtra(Intent.EXTRA_TEXT, "Мой код в KG Taxi: $code — скидка на первую поездку. Скачать: https://mramantur-site.vercel.app/")
+                    putExtra(Intent.EXTRA_TEXT, t("Мой код в KG Taxi: $code — скидка на первую поездку. Скачать: https://mramantur-site.vercel.app/", "KG Taxi'деги кодум: $code — биринчи сапарга арзандатуу. Жүктөө: https://mramantur-site.vercel.app/"))
                 }
-                context.startActivity(Intent.createChooser(send, "Поделиться кодом"))
-            }, modifier = Modifier.fillMaxWidth()) { Text("Поделиться кодом") }
+                context.startActivity(Intent.createChooser(send, t("Поделиться кодом", "Кодду бөлүшүү")))
+            }, modifier = Modifier.fillMaxWidth()) { Text(t("Поделиться кодом", "Кодду бөлүшүү")) }
         }
     }
 }
@@ -782,10 +783,10 @@ private fun PromoSection(state: KgTaxiUiState, viewModel: KgTaxiViewModel) {
 private fun SafetySection(state: KgTaxiUiState, onOpenFamily: () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         listOf(
-            Icons.Default.VerifiedUser to "Все водители проверены: паспорт, права, справка о несудимости, ОСАГО и фотоконтроль машины каждые 30 дней.",
-            Icons.Default.Pin to "PIN-код в поездке помогает пассажиру и водителю убедиться, что они нашли друг друга.",
-            Icons.Default.Sos to "Кнопка SOS в поездке — быстрый звонок 112 и сигнал диспетчеру.",
-            Icons.Default.Share to "«Поделиться» в поездке — отправьте маршрут и машину кому угодно."
+            Icons.Default.VerifiedUser to t("Все водители проверены: паспорт, права, справка о несудимости, ОСАГО и фотоконтроль машины каждые 30 дней.", "Бардык айдоочулар текшерилген: паспорт, айдоочулук күбөлүк, соттуулугу жоктугу тууралуу маалымкат, ОСАГО жана 30 күндө бир унаанын фотоконтролу."),
+            Icons.Default.Pin to t("PIN-код в поездке помогает пассажиру и водителю убедиться, что они нашли друг друга.", "Сапардагы PIN-код жүргүнчү менен айдоочуга бири-бирин туура табууга жардам берет."),
+            Icons.Default.Sos to t("Кнопка SOS в поездке — быстрый звонок 112 и сигнал диспетчеру.", "Сапардагы SOS баскычы — 112ге тез чалуу жана диспетчерге белги."),
+            Icons.Default.Share to t("«Поделиться» в поездке — отправьте маршрут и машину кому угодно.", "Сапарда «Бөлүшүү» — маршрут менен унааны каалаган адамга жөнөтүңүз.")
         ).forEach { (icon, text) ->
             Row(verticalAlignment = Alignment.Top) {
                 Icon(icon, contentDescription = null, tint = KgTurquoiseDark, modifier = Modifier.size(22.dp))
@@ -794,14 +795,14 @@ private fun SafetySection(state: KgTaxiUiState, onOpenFamily: () -> Unit) {
             }
         }
         HorizontalDivider()
-        Text("Доверенные контакты", fontWeight = FontWeight.Bold)
+        Text(t("Доверенные контакты", "Ишенимдүү байланыштар"), fontWeight = FontWeight.Bold)
         val sharing = state.passengerPeople.filter { it.shareTrips }
         Text(
-            if (sharing.isEmpty()) "Добавьте близких — в поездке появится кнопка «Отправить поездку близким»."
-            else "Получают ваши поездки: ${sharing.joinToString { it.name.ifBlank { it.phone } }}",
+            if (sharing.isEmpty()) t("Добавьте близких — в поездке появится кнопка «Отправить поездку близким».", "Жакындарыңызды кошуңуз — сапарда «Сапарды жакындарга жөнөтүү» баскычы чыгат.")
+            else t("Получают ваши поездки: ${sharing.joinToString { it.name.ifBlank { it.phone } }}", "Сапарларыңызды алышат: ${sharing.joinToString { it.name.ifBlank { it.phone } }}"),
             style = MaterialTheme.typography.bodySmall
         )
-        OutlinedButton(onClick = onOpenFamily, modifier = Modifier.fillMaxWidth()) { Text("Близкие и семья") }
+        OutlinedButton(onClick = onOpenFamily, modifier = Modifier.fillMaxWidth()) { Text(t("Близкие и семья", "Жакындар жана үй-бүлө")) }
     }
 }
 
@@ -810,10 +811,10 @@ private fun SafetySection(state: KgTaxiUiState, onOpenFamily: () -> Unit) {
 private fun SupportSection(sending: Boolean, onSend: (String) -> Unit) {
     var text by remember { mutableStateOf("") }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("Напишите нам: поможем с поездкой, оплатой или забытыми вещами. Ответим в ближайшее время.", style = MaterialTheme.typography.bodyMedium)
-        OutlinedTextField(value = text, onValueChange = { text = it.take(1000) }, label = { Text("Ваш вопрос") }, minLines = 4, modifier = Modifier.fillMaxWidth().testTag("profile_support_text"))
-        Button(onClick = { onSend(text); text = "" }, enabled = text.isNotBlank() && !sending, modifier = Modifier.fillMaxWidth()) { Text("Отправить") }
-        Text("Жалоба на конкретную поездку — в «Заказы» → «Пожаловаться».", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(t("Напишите нам: поможем с поездкой, оплатой или забытыми вещами. Ответим в ближайшее время.", "Бизге жазыңыз: сапар, төлөм же унутулган буюм боюнча жардам беребиз. Жакын арада жооп беребиз."), style = MaterialTheme.typography.bodyMedium)
+        OutlinedTextField(value = text, onValueChange = { text = it.take(1000) }, label = { Text(t("Ваш вопрос", "Сурооңуз")) }, minLines = 4, modifier = Modifier.fillMaxWidth().testTag("profile_support_text"))
+        Button(onClick = { onSend(text); text = "" }, enabled = text.isNotBlank() && !sending, modifier = Modifier.fillMaxWidth()) { Text(t("Отправить", "Жөнөтүү")) }
+        Text(t("Жалоба на конкретную поездку — в «Заказы» → «Пожаловаться».", "Конкреттүү сапарга даттануу — «Буйрутмалар» → «Даттануу»."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -823,11 +824,11 @@ private fun InfoSection() {
     val context = LocalContext.current
     fun open(url: String) = runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url))) }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("KG Taxi • версия ${com.example.BuildConfig.VERSION_NAME}", fontWeight = FontWeight.Bold)
-        Text("Такси, межгород и доставка по Кыргызстану.", style = MaterialTheme.typography.bodySmall)
+        Text(t("KG Taxi • версия ${com.example.BuildConfig.VERSION_NAME}", "KG Taxi • версия ${com.example.BuildConfig.VERSION_NAME}"), fontWeight = FontWeight.Bold)
+        Text(t("Такси, межгород и доставка по Кыргызстану.", "Кыргызстан боюнча такси, шаар аралык жана жеткирүү."), style = MaterialTheme.typography.bodySmall)
         ProfileMenuGroup {
-            ProfileMenuItem(Icons.Default.Policy, "Политика конфиденциальности", null) { open("https://mramantur-site.vercel.app/privacy.html") }
-            ProfileMenuItem(Icons.Default.Language, "Сайт и последняя версия", null) { open("https://mramantur-site.vercel.app/") }
+            ProfileMenuItem(Icons.Default.Policy, t("Политика конфиденциальности", "Купуялык саясаты"), null) { open("https://mramantur-site.vercel.app/privacy.html") }
+            ProfileMenuItem(Icons.Default.Language, t("Сайт и последняя версия", "Сайт жана акыркы версия"), null) { open("https://mramantur-site.vercel.app/") }
         }
     }
 }
@@ -842,17 +843,17 @@ private fun GeneralSettingsSection(state: KgTaxiUiState, viewModel: KgTaxiViewMo
     Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.fillMaxWidth().testTag("general_settings")) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Язык", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                Text(t("Язык", "Тил"), fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                 TextButton(onClick = viewModel::cycleLanguage) { Text(if (com.example.i18n.Lang.kg) "Кыргызча" else "Русский") }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Звуки в приложении", modifier = Modifier.weight(1f))
+                Text(t("Звуки в приложении", "Тиркемедеги үндөр"), modifier = Modifier.weight(1f))
                 Switch(checked = state.soundEnabled, onCheckedChange = { viewModel.toggleSound() })
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("Акции и скидки")
-                    Text("Уведомления о промокодах", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(t("Акции и скидки", "Акциялар жана арзандатуулар"))
+                    Text(t("Уведомления о промокодах", "Промокоддор тууралуу билдирмелер"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Switch(checked = promoNotes, onCheckedChange = { promoNotes = it; prefs.edit().putBoolean("promo_notifications", it).apply() })
             }
@@ -860,7 +861,7 @@ private fun GeneralSettingsSection(state: KgTaxiUiState, viewModel: KgTaxiViewMo
                 runCatching {
                     context.startActivity(android.content.Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, context.packageName))
                 }
-            }) { Text("Настройки уведомлений телефона") }
+            }) { Text(t("Настройки уведомлений телефона", "Телефондун билдирме жөндөөлөрү")) }
         }
     }
 }

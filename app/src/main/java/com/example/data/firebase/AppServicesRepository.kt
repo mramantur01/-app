@@ -42,7 +42,10 @@ data class AppConfig(
     val goalTrips: Int = 0,
     val goalBonusSom: Int = 0,
     /** A driver who owes more than this cannot go on the line. 0 = no limit. */
-    val debtLimitSom: Int = 0
+    val debtLimitSom: Int = 0,
+    /** Where drivers send the commission: a phone number (MBank etc.) and the name it shows. */
+    val payPhone: String = "",
+    val payName: String = ""
 )
 
 /** A message to support or a complaint about a ride. */
@@ -95,7 +98,9 @@ class AppConfigRepository(context: Context) {
                     referralPercent = snap.getLong("referralPercent")?.toInt() ?: 20,
                     goalTrips = snap.getLong("goalTrips")?.toInt() ?: 0,
                     goalBonusSom = snap.getLong("goalBonusSom")?.toInt() ?: 0,
-                    debtLimitSom = snap.getLong("debtLimitSom")?.toInt() ?: 0
+                    debtLimitSom = snap.getLong("debtLimitSom")?.toInt() ?: 0,
+                    payPhone = snap.getString("payPhone").orEmpty(),
+                    payName = snap.getString("payName").orEmpty()
                 )
             }
             .catch { e ->
@@ -104,8 +109,11 @@ class AppConfigRepository(context: Context) {
             }
 
     suspend fun save(config: AppConfig): Result<Unit> = try {
+        // Only sent when filled in, so saving prices works the same as before without them.
+        val payment = mapOf("payPhone" to config.payPhone.trim().take(20), "payName" to config.payName.trim().take(60))
+            .filterValues { it.isNotEmpty() }
         doc.set(
-            mapOf(
+            mapOf<String, Any>(
                 "commissionPercent" to (config.commissionPercent ?: 14).coerceIn(0, 50),
                 "tariffs" to config.tariffs.mapValues { (_, p) ->
                     mapOf("baseSom" to p.baseSom.coerceIn(0, 5000), "perKmSom" to p.perKmSom.coerceIn(0, 500))
@@ -123,7 +131,7 @@ class AppConfigRepository(context: Context) {
                 "goalBonusSom" to config.goalBonusSom.coerceIn(0, 100000),
                 "debtLimitSom" to config.debtLimitSom.coerceIn(0, 1000000),
                 "updatedAt" to FieldValue.serverTimestamp()
-            )
+            ) + payment
         ).await()
         Result.success(Unit)
     } catch (e: CancellationException) {

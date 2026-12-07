@@ -32,7 +32,7 @@ fun DriverGateScreen(
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(
-            t("KG Taxi Водитель", "KG Taxi Айдоочу"),
+            t("KG Водитель", "KG Водитель"),
             style = MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.Bold
         )

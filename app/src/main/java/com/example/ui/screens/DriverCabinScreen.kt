@@ -1109,7 +1109,32 @@ private fun DriverBalanceCard(state: KgTaxiUiState) {
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+            if (debt > 0 && state.appConfig.payPhone.isNotBlank()) PayCommission(state.appConfig.payPhone, state.appConfig.payName, debt, state.profile.displayName)
         }
+    }
+}
+
+/** The owner's number to send the commission to, and a ready message for the receipt. */
+@Composable
+private fun PayCommission(phone: String, name: String, debt: Int, driverName: String) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
+    var copied by remember { mutableStateOf(false) }
+    BalanceLine(t("Куда перевести (MBank)", "Кайда которуу (MBank)"), phone)
+    if (name.isNotBlank()) BalanceLine(t("Получатель", "Алуучу"), name)
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedButton(
+            onClick = { clipboard.setText(androidx.compose.ui.text.AnnotatedString(phone)); copied = true },
+            modifier = Modifier.weight(1f).testTag("copy_pay_phone")
+        ) { Text(if (copied) t("Скопировано", "Көчүрүлдү") else t("Скопировать номер", "Номерди көчүрүү")) }
+        Button(
+            onClick = {
+                val message = t("Комиссия KG Taxi: $debt сом. Водитель: $driverName. Чек прикрепляю.", "KG Taxi комиссиясы: $debt сом. Айдоочу: $driverName. Чекти тиркеп жатам.")
+                val link = "https://wa.me/" + phone.filter { it.isDigit() } + "?text=" + android.net.Uri.encode(message)
+                runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(link))) }
+            },
+            modifier = Modifier.weight(1f).testTag("send_pay_receipt")
+        ) { Text(t("Отправить чек", "Чек жөнөтүү")) }
     }
 }
 

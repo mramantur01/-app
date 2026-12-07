@@ -175,6 +175,8 @@ private fun PricesEditor(state: KgTaxiUiState, onSave: (com.example.data.firebas
     var goalTrips by remember(cfg) { mutableStateOf(cfg.goalTrips.toString()) }
     var goalBonus by remember(cfg) { mutableStateOf(cfg.goalBonusSom.toString()) }
     var debtLimit by remember(cfg) { mutableStateOf(cfg.debtLimitSom.toString()) }
+    var payPhone by remember(cfg) { mutableStateOf(cfg.payPhone) }
+    var payName by remember(cfg) { mutableStateOf(cfg.payName) }
     var hidden by remember(cfg) { mutableStateOf(cfg.hiddenOptions.toSet()) }
 
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -219,6 +221,20 @@ private fun PricesEditor(state: KgTaxiUiState, onSave: (com.example.data.firebas
             NumField(goalBonus, { goalBonus = it }, "Бонус, сом", Modifier.weight(1f))
         }
         NumField(debtLimit, { debtLimit = it }, "Макс. долг для выхода на линию, сом (0 — без лимита)", Modifier.fillMaxWidth())
+        OutlinedTextField(
+            value = payPhone,
+            onValueChange = { payPhone = it.filter { c -> c.isDigit() || c == '+' }.take(20) },
+            label = { Text("Номер MBank для оплаты комиссии (+996…)") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth().testTag("owner_pay_phone")
+        )
+        OutlinedTextField(
+            value = payName,
+            onValueChange = { payName = it.take(60) },
+            label = { Text("Имя получателя (как в банке)") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth().testTag("owner_pay_name")
+        )
         HorizontalDivider()
         Text("Страница заказа: что видят пассажиры", fontWeight = FontWeight.Bold, color = KgInk)
         com.example.data.model.OrderOptions.ALL.forEach { (key, title) ->
@@ -272,7 +288,9 @@ private fun PricesEditor(state: KgTaxiUiState, onSave: (com.example.data.firebas
                         referralPercent = referral.toIntOrNull() ?: 20,
                         goalTrips = goalTrips.toIntOrNull() ?: 0,
                         goalBonusSom = goalBonus.toIntOrNull() ?: 0,
-                        debtLimitSom = debtLimit.toIntOrNull() ?: 0
+                        debtLimitSom = debtLimit.toIntOrNull() ?: 0,
+                        payPhone = payPhone,
+                        payName = payName
                     )
                 )
             },

@@ -328,7 +328,9 @@ service cloud.firestore {
       allow write: if isAdmin() && docId == 'app' &&
                       incoming().keys().hasOnly(['commissionPercent', 'tariffs', 'cityTariffs', 'hiddenOptions', 'promoCode', 'promoPercent',
                                                  'promoActive', 'intercity', 'referralPercent',
-                                                 'goalTrips', 'goalBonusSom', 'debtLimitSom', 'updatedAt']) &&
+                                                 'goalTrips', 'goalBonusSom', 'debtLimitSom', 'payPhone', 'payName', 'updatedAt']) &&
+                      (!('payPhone' in incoming()) || (incoming().payPhone is string && incoming().payPhone.size() <= 20)) &&
+                      (!('payName' in incoming()) || (incoming().payName is string && incoming().payName.size() <= 60)) &&
                       incoming().commissionPercent is int && incoming().commissionPercent >= 0 && incoming().commissionPercent <= 50 &&
                       incoming().tariffs is map &&
                       (!('cityTariffs' in incoming()) || incoming().cityTariffs is map) &&
@@ -418,6 +420,20 @@ service cloud.firestore {
 
     // Push tokens: each user writes only their own; the server (Admin SDK) reads them.
     match /device_tokens/{uid} {
+      allow get: if isOwner(uid);
+      allow list: if false;
+      allow create, update: if isOwner(uid) &&
+                               incoming().keys().hasOnly(['userId', 'token', 'city', 'driverOnline', 'updatedAt']) &&
+                               incoming().userId == uid &&
+                               incoming().token is string && incoming().token.size() <= 4096 &&
+                               incoming().city is string && incoming().city.size() <= 50 &&
+                               incoming().driverOnline is bool &&
+                               isValidTimestamp(incoming().updatedAt);
+      allow delete: if isOwner(uid);
+    }
+
+    // The same for the driver app, kept apart so the two apps do not overwrite each other.
+    match /driver_tokens/{uid} {
       allow get: if isOwner(uid);
       allow list: if false;
       allow create, update: if isOwner(uid) &&

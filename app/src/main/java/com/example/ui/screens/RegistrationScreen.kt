@@ -620,7 +620,7 @@ private fun TariffResultCard(tariffs: List<String>) {
 private fun DriverStatusStep(status: String?, rejectReason: String?, onReapply: () -> Unit) {
     Spacer(Modifier.height(24.dp))
     val (icon, title, text) = when (status) {
-        "approved" -> Triple(Icons.Default.CheckCircle, t("Вы водитель KG Taxi", "Сиз KG Taxi айдоочусусуз"), t("Откройте приложение «KG Taxi Водитель» и нажмите GO, чтобы выйти на линию.", "«KG Taxi Айдоочу» тиркемесин ачып, линияга чыгуу үчүн GO басыңыз."))
+        "approved" -> Triple(Icons.Default.CheckCircle, t("Вы водитель KG Taxi", "Сиз KG Taxi айдоочусусуз"), t("Откройте приложение «KG Водитель» и нажмите GO, чтобы выйти на линию.", "«KG Водитель» тиркемесин ачып, линияга чыгуу үчүн GO басыңыз."))
         "rejected" -> Triple(Icons.Default.Cancel, t("Заявка отклонена", "Арыз четке кагылды"), rejectReason ?: t("Документы не прошли проверку.", "Документтер текшерүүдөн өткөн жок."))
         else -> Triple(Icons.Default.HourglassTop, t("Заявка на проверке", "Арыз текшерилүүдө"), t("Администрация проверит документы и фото авто. Мы сообщим, когда откроется экран водителя.", "Администрация документтерди жана унаанын сүрөтүн текшерет. Айдоочу экраны ачылганда кабарлайбыз."))
     }

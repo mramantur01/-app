@@ -20,9 +20,10 @@ setGlobalOptions({ region: "asia-southeast1", maxInstances: 5 });
 const app = initializeApp();
 const db = getFirestore(app, DATABASE);
 
-async function tokenOf(uid) {
+// Passenger app tokens are in "device_tokens", driver app tokens in "driver_tokens".
+async function tokenOf(uid, collection) {
   if (!uid) return null;
-  const snap = await db.collection("device_tokens").doc(uid).get();
+  const snap = await db.collection(collection).doc(uid).get();
   return snap.exists ? snap.get("token") : null;
 }
 
@@ -44,8 +45,10 @@ async function send(tokens, title, body, data = {}) {
     }
   });
   for (const t of dead) {
-    const q = await db.collection("device_tokens").where("token", "==", t).get();
-    await Promise.all(q.docs.map((d) => d.ref.delete()));
+    for (const collection of ["device_tokens", "driver_tokens"]) {
+      const q = await db.collection(collection).where("token", "==", t).get();
+      await Promise.all(q.docs.map((d) => d.ref.delete()));
+    }
   }
 }
 
@@ -55,7 +58,7 @@ exports.notifyDriversNewRide = onDocumentCreated(
   async (event) => {
     const ride = event.data && event.data.data();
     if (!ride || ride.status !== "SEARCHING") return;
-    const online = await db.collection("device_tokens")
+    const online = await db.collection("driver_tokens")
       .where("city", "==", ride.city)
       .where("driverOnline", "==", true)
       .limit(200)
@@ -93,7 +96,7 @@ exports.notifyPassengerStatus = onDocumentUpdated(
     if (!t) return;
     // A passenger who cancels does not need a push about it.
     if (after.status === "CANCELLED" && !after.driverId) return;
-    await send([await tokenOf(after.passengerId)], t[0], t[1](after), {
+    await send([await tokenOf(after.passengerId, "device_tokens")], t[0], t[1](after), {
       rideId: event.params.rideId,
       type: "status",
       status: after.status,
@@ -112,7 +115,7 @@ exports.notifyChatMessage = onDocumentCreated(
     const toPassenger = msg.senderId !== ride.passengerId;
     const target = toPassenger ? ride.passengerId : ride.driverId;
     await send(
-      [await tokenOf(target)],
+      [await tokenOf(target, toPassenger ? "device_tokens" : "driver_tokens")],
       toPassenger ? "Сообщение от водителя" : "Сообщение от пассажира",
       String(msg.text).slice(0, 200),
       { rideId: event.params.rideId, type: "chat" }
