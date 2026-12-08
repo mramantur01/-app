@@ -1,5 +1,6 @@
 package com.example.ui.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -9,8 +10,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.VolumeOff
-import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
@@ -20,7 +19,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.model.AppRole
@@ -35,16 +33,12 @@ fun TopHeaderBar(
     strings: KgStrings,
     role: AppRole,
     language: AppLanguage,
-    darkTheme: Boolean,
-    soundEnabled: Boolean,
     offlineMode: Boolean,
     isSignedIn: Boolean,
     userName: String,
     isSigningIn: Boolean,
     onSelectRole: (AppRole) -> Unit,
     onCycleLanguage: () -> Unit,
-    onToggleSound: () -> Unit,
-    onToggleTheme: () -> Unit,
     onOpenProfile: () -> Unit,
     onClickSignIn: () -> Unit,
     /** The dispatcher panel is only for the owner and dispatchers. */
@@ -66,7 +60,7 @@ fun TopHeaderBar(
                 .padding(horizontal = 12.dp, vertical = if (compact) 5.dp else 8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            // Top Row: Brand + Quick Toggles + Profile (always visible!) + Sign-In button
+            // Top row: brand, language, profile, and sign-in while signed out. Sound and theme live in Профиль.
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -117,16 +111,17 @@ fun TopHeaderBar(
                     }
                 }
 
-                // Right Controls: Language, Sound, Theme, Profile (always accessible!), Sign-In
+                // Right controls
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     // Language Pill
                     if (!compact) Surface(
                         onClick = onCycleLanguage,
                         shape = RoundedCornerShape(10.dp),
-                        color = MaterialTheme.colorScheme.surfaceVariant,
+                        color = Color.Transparent,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                         modifier = Modifier
                             .heightIn(min = 36.dp)
                             .testTag("language_switcher")
@@ -143,55 +138,30 @@ fun TopHeaderBar(
                         }
                     }
 
-                    // Sound Toggle
-                    if (!compact) IconButton(
-                        onClick = onToggleSound,
-                        modifier = Modifier
-                            .size(38.dp)
-                            .testTag("sound_toggle")
-                    ) {
-                        Icon(
-                            imageVector = if (soundEnabled) Icons.AutoMirrored.Filled.VolumeUp else Icons.AutoMirrored.Filled.VolumeOff,
-                            contentDescription = "Sound notifications",
-                            tint = if (soundEnabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-
-                    // Dark/Light Theme Toggle
-                    if (!compact) IconButton(
-                        onClick = onToggleTheme,
-                        modifier = Modifier
-                            .size(38.dp)
-                            .testTag("theme_toggle")
-                    ) {
-                        Icon(
-                            imageVector = if (darkTheme) Icons.Default.LightMode else Icons.Default.DarkMode,
-                            contentDescription = "Toggle theme",
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-
-                    // Profile Button (accessible IMMEDIATELY even without signing in!)
+                    // Profile: the first letter of the name once signed in.
+                    val initial = if (isSignedIn && !compact) userName.trim().take(1).uppercase() else ""
                     Surface(
                         onClick = onOpenProfile,
                         shape = CircleShape,
-                        color = MaterialTheme.colorScheme.surfaceVariant,
+                        color = if (initial.isNotEmpty()) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
                         modifier = Modifier
                             .size(38.dp)
-                            .border(
-                                width = 1.5.dp,
-                                color = if (isSignedIn) UberGreen else MaterialTheme.colorScheme.outline,
-                                shape = CircleShape
+                            .then(
+                                if (initial.isNotEmpty()) Modifier
+                                else Modifier.border(1.5.dp, if (isSignedIn) UberGreen else MaterialTheme.colorScheme.outline, CircleShape)
                             )
                             .testTag("header_profile_button")
                     ) {
                         Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = Icons.Default.Person,
-                                contentDescription = strings.profile,
-                                modifier = Modifier.size(20.dp)
-                            )
+                            if (initial.isNotEmpty()) {
+                                Text(initial, color = MaterialTheme.colorScheme.onPrimary, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall)
+                            } else {
+                                Icon(
+                                    imageVector = Icons.Default.Person,
+                                    contentDescription = strings.profile,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
                         }
                     }
 
@@ -222,33 +192,6 @@ fun TopHeaderBar(
                                     style = MaterialTheme.typography.labelMedium,
                                     fontWeight = FontWeight.Bold,
                                     maxLines = 1
-                                )
-                            }
-                        }
-                    } else if (!compact) {
-                        Surface(
-                            onClick = onOpenProfile,
-                            shape = RoundedCornerShape(10.dp),
-                            color = UberGreen.copy(alpha = 0.14f),
-                            modifier = Modifier.height(36.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.CloudDone,
-                                    contentDescription = "Synced",
-                                    tint = UberGreen,
-                                    modifier = Modifier.size(15.dp)
-                                )
-                                Text(
-                                    text = userName.substringBefore(" ").take(8),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = UberGreen,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
                         }

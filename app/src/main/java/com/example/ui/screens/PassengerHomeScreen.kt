@@ -306,15 +306,19 @@ private fun PassengerControlSheet(
                             .clickable { viewModel.openPickupDialog(true) }
                             .testTag("pickup_row")
                     ) {
-                        // Red hint until the exact spot is marked with the pin.
+                        // Red only while there is no pickup point at all.
                         Text(
                             when {
                                 pickupPinned -> t("✓ Место подачи отмечено", "✓ Отургузуу жери белгиленди")
                                 !state.pickupConfirmed -> t("Укажите точку подачи", "Отургузуу чекитин көрсөтүңүз")
-                                else -> t("Отметьте булавкой, где вас ждать", "Кайда күтөрүбүздү белгилеңиз")
+                                else -> t("Где вас ждать", "Сизди кайда күтөлү")
                             },
                             style = MaterialTheme.typography.labelSmall,
-                            color = if (pickupPinned) UberGreen else Color(0xFFC62828),
+                            color = when {
+                                pickupPinned -> UberGreen
+                                !state.pickupConfirmed -> Color(0xFFC62828)
+                                else -> MaterialTheme.colorScheme.onSurfaceVariant
+                            },
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.testTag("pickup_pin_hint")
@@ -327,9 +331,18 @@ private fun PassengerControlSheet(
                             overflow = TextOverflow.Ellipsis
                         )
                     }
-                    // Pin right after the address of point A: opens the map to mark the exact spot.
-                    IconButton(onClick = { pinPickupOnMap = true }, modifier = Modifier.size(36.dp).testTag("pickup_pin_button")) {
-                        Icon(Icons.Default.PushPin, contentDescription = t("Отметить место подачи на карте", "Отургузуу жерин картадан белгилөө"), tint = Color(0xFFC62828), modifier = Modifier.size(22.dp))
+                    // Right after the address of point A: opens the map to mark the exact spot.
+                    Surface(
+                        onClick = { pinPickupOnMap = true },
+                        shape = RoundedCornerShape(10.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        modifier = Modifier.testTag("pickup_pin_button")
+                    ) {
+                        Row(Modifier.padding(horizontal = 8.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Icon(Icons.Default.PushPin, contentDescription = null, modifier = Modifier.size(15.dp))
+                            Text(t("Уточнить", "Тактоо"), style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                        }
                     }
                     if (OrderOptions.COMMENT !in state.appConfig.hiddenOptions) {
                         EntranceChip(state.passengerComment, viewModel::setPassengerComment)
@@ -337,7 +350,7 @@ private fun PassengerControlSheet(
                     if (state.profile.businessProfileActive) {
                         Surface(shape = RoundedCornerShape(6.dp), color = UberBlue.copy(alpha = 0.16f)) {
                             Text(
-                                "B2B",
+                                t("Работа", "Жумуш"),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = UberBlue,
                                 fontWeight = FontWeight.Bold,

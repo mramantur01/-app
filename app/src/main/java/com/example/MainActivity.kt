@@ -255,22 +255,18 @@ fun KgTaxiAppRoot() {
         // Paint the theme background: otherwise the dark window shows through in light mode.
         Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
             Column(modifier = Modifier.fillMaxSize()) {
-                // The top bar (logo, language, sound, theme, profile, role tabs) stays on screen, also while the driver is on the line.
+                // The top bar (logo, language, profile, role tabs) stays on screen, also while the driver is on the line.
                 run {
                 TopHeaderBar(
                     strings = strings,
                     role = state.role,
                     language = state.language,
-                    darkTheme = effectiveDarkTheme,
-                    soundEnabled = state.soundEnabled,
                     offlineMode = state.offlineMode,
                     isSignedIn = state.isSignedIn,
                     userName = state.profile.displayName,
                     isSigningIn = isSigningIn,
                     onSelectRole = viewModel::setRole,
                     onCycleLanguage = viewModel::cycleLanguage,
-                    onToggleSound = viewModel::toggleSound,
-                    onToggleTheme = viewModel::toggleDarkTheme,
                     onOpenProfile = { showProfile = true },
                     onClickSignIn = triggerGoogleSignIn,
                     showDispatcher = !com.example.util.AppKind.isDriver && com.example.data.model.AppRole.DISPATCHER in state.allowedRoles,
