@@ -175,6 +175,9 @@ fun DriverLineMapCockpit(
             offlineMode = state.offlineMode,
             heat = if (state.driverShowDemand && state.driverAcceptedOrder == null) state.driverDemandPoints else emptyList(),
             navLine = state.driverNavLine,
+            homeLine = if (state.driverHomeModeOn && state.driverAcceptedOrder == null) state.driverHomeLine else emptyList(),
+            home = state.driverHomePoint.takeIf { state.driverHomeModeOn && state.driverAcceptedOrder == null },
+            me = state.driverGpsPoint ?: state.pickupPoint,
             driverPos = if (state.driverAcceptedOrder != null) state.driverPosition else null,
             creditBottom = if (waiting) FILTER_PEEK else if (state.driverAcceptedOrder != null) orderCardHeight else 0.dp,
             modifier = Modifier.fillMaxSize()
@@ -1205,6 +1208,9 @@ private fun DriverNavigationMapSurface(
     navLine: List<GeoPoint> = emptyList(),
     driverPos: GeoPoint? = null,
     creditBottom: androidx.compose.ui.unit.Dp = 0.dp,
+    homeLine: List<GeoPoint> = emptyList(),
+    home: GeoPoint? = null,
+    me: GeoPoint? = null,
     modifier: Modifier = Modifier
 ) {
     val hasValidMapsKey = remember {
@@ -1256,16 +1262,23 @@ private fun DriverNavigationMapSurface(
                 add(OsmPin(targetOrder.dropoffPoint, "B", 0xFF1F2D30.toInt(), t("Куда: ${targetOrder.dropoffAddress}", "Кайда: ${targetOrder.dropoffAddress}")))
             }
             if (driverPos != null) add(OsmPin(driverPos, "", 0xFF2962FF.toInt(), t("Вы здесь", "Сиз бул жердесиз"), small = true))
+            if (targetOrder == null && home != null) {
+                add(OsmPin(home, "Д", 0xFF2F7A5B.toInt(), t("Дом", "Үй")))
+                if (me != null) add(OsmPin(me, "", 0xFF2962FF.toInt(), t("Вы здесь", "Сиз бул жердесиз"), small = true))
+            }
         }
+        val showHome = targetOrder == null && homeLine.size >= 2
         OsmMapLayer(
             center = city.center,
             centerKey = city.name,
             pins = pins,
             // With navigation: the real road route with turns; otherwise a simple A→B line.
-            route = if (navLine.size >= 2) navLine else if (targetOrder != null) listOf(targetOrder.pickupPoint, targetOrder.dropoffPoint) else emptyList(),
-            routeColor = if (orderStage == DriverOrderStage.IN_TRIP) 0xFF05944F.toInt() else 0xFF0097A7.toInt(),
+            route = if (navLine.size >= 2) navLine else if (targetOrder != null) listOf(targetOrder.pickupPoint, targetOrder.dropoffPoint) else homeLine,
+            routeColor = if (orderStage == DriverOrderStage.IN_TRIP) 0xFF05944F.toInt() else if (showHome) 0xFF2F7A5B.toInt() else 0xFF0097A7.toInt(),
             darkTheme = darkTheme,
-            fitTo = remember(targetOrder?.id) { targetOrder?.let { listOf(it.pickupPoint, it.dropoffPoint) } ?: emptyList() },
+            // The whole road home is shown once; later position updates do not move the map again.
+            fitTo = remember(targetOrder?.id, showHome, home) { targetOrder?.let { listOf(it.pickupPoint, it.dropoffPoint) } ?: if (showHome) homeLine else emptyList() },
+            bottomCovered = !showHome,
             onTap = null,
             modifier = modifier,
             heat = heat,
@@ -1823,7 +1836,8 @@ internal fun DriverLineSettingsSheet(
             title = t("Где ваш дом?", "Үйүңүз кайда?"),
             start = state.driverHomePoint ?: state.selectedCity.center,
             pinColor = DriverGreen,
-            onPicked = { p -> pickHome = false; onSetHome(p) },
+            // Close the settings, so the route home is seen at once.
+            onPicked = { p -> pickHome = false; onSetHome(p); onDismiss() },
             onDismiss = { pickHome = false }
         )
     }
@@ -1835,11 +1849,12 @@ internal fun DriverLineSettingsSheet(
         it.id in com.example.FeatureFlags.ENABLED_TARIFF_IDS &&
             (if (allowed.isEmpty()) it.id in mainTariffs || it.id in state.driverEnabledTariffs else it.id in allowed)
     }
-    val showCourier = com.example.FeatureFlags.isServiceEnabled(ServiceType.COURIER) && "courier" in allowed
+    // "Курьер" and the «Беру доставку» switch are one and the same choice.
+    val courierOn = state.isCourier || state.driverTakesDelivery
     // Passenger-car extras make no sense for a truck or a courier on foot.
     val carDriver = allowed.isEmpty() || (allowed != setOf("courier") && !allowed.all { it.startsWith("cargo") || it == "tow" })
     val openIds = myTariffs.map { it.id } +
-        listOfNotNull("hourly".takeIf { carDriver && myTariffs.none { it.id == "hourly" } }, "courier".takeIf { showCourier })
+        listOfNotNull("hourly".takeIf { carDriver && myTariffs.none { it.id == "hourly" } }, "courier".takeIf { carDriver && myTariffs.none { it.id == "courier" } })
     val closed = if (!carDriver) emptyList() else listOf(
         "sober_driver" to t("стаж от 5 лет и одобрение владельца", "5 жылдан ашык стаж жана ээсинин уруксаты"),
         "lady" to t("если водитель — женщина", "айдоочу аял болсо"),
@@ -1847,8 +1862,7 @@ internal fun DriverLineSettingsSheet(
         "inva" to t("машина с подъёмником или пандусом", "көтөргүчү же пандусу бар унаа"),
         "econom_plus" to t("после проверки машины", "унаа текшерилгенден кийин"),
         "airport" to t("после проверки машины", "унаа текшерилгенден кийин"),
-        "green_ev" to t("только для электромобиля", "электромобилге гана"),
-        "courier" to t("отметить при регистрации", "катталууда белгилеңиз")
+        "green_ev" to t("только для электромобиля", "электромобилге гана")
     ).filter { it.first !in openIds && it.first in com.example.FeatureFlags.ENABLED_TARIFF_IDS }
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(
@@ -1900,8 +1914,10 @@ internal fun DriverLineSettingsSheet(
                 HorizontalDivider()
                 DriverMenuRow(
                     Icons.Default.NearMe, t("Еду домой", "Үйгө баратам"),
-                    note = t("Только заказы по пути домой. Осталось раз: ${state.driverHomeUsesLeft}", "Үйгө кетчү жолдогу буйрутмалар гана. Калганы: ${state.driverHomeUsesLeft}"),
-                    trailing = { Switch(checked = state.driverHomeModeOn, onCheckedChange = { onToggleHomeMode() }, modifier = Modifier.testTag("driver_home_mode")) }
+                    note = if (!state.driverHomeModeOn && state.driverHomeUsesLeft <= 0) t("Сегодня уже включали 2 раза. Попробуйте завтра.", "Бүгүн 2 жолу күйгүздүңүз. Эртең аракет кылыңыз.")
+                    else t("Только заказы по пути домой. Осталось раз: ${state.driverHomeUsesLeft}", "Үйгө кетчү жолдогу буйрутмалар гана. Калганы: ${state.driverHomeUsesLeft}"),
+                    // Without a home address the switch asks for it, instead of silently staying off.
+                    trailing = { Switch(checked = state.driverHomeModeOn, enabled = state.driverHomeModeOn || state.driverHomeUsesLeft > 0, onCheckedChange = { if (state.driverHomePoint == null) pickHome = true else onToggleHomeMode() }, modifier = Modifier.testTag("driver_home_mode")) }
                 )
                 DriverMenuRow(
                     Icons.Default.FlagCircle, t("Последний заказ", "Акыркы буйрутма"),
@@ -1939,13 +1955,16 @@ internal fun DriverLineSettingsSheet(
                     openIds.forEach { id ->
                         DriverChoiceChip(
                             label = driverTariffName(id),
-                            selected = id in state.driverEnabledTariffs,
-                            onClick = { onToggleTariff(id) },
+                            selected = if (id == "courier") courierOn else id in state.driverEnabledTariffs,
+                            onClick = {
+                                // An approved courier always takes deliveries.
+                                if (id != "courier") onToggleTariff(id) else if (!state.isCourier) onSetTakesDelivery(!state.driverTakesDelivery)
+                            },
                             modifier = Modifier.testTag("line_tariff_$id")
                         )
                     }
                 }
-                if (openIds.none { it in state.driverEnabledTariffs }) Text(
+                if (!courierOn && openIds.none { it in state.driverEnabledTariffs }) Text(
                     t("Ни один тариф не включён — заказы не придут.", "Бир да тариф күйгүзүлгөн эмес — буйрутма келбейт."),
                     style = MaterialTheme.typography.bodySmall,
                     color = UberRed

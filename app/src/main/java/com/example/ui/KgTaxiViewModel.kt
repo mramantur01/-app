@@ -197,6 +197,8 @@ data class KgTaxiUiState(
     val driverHomeAddress: String = "",
     /** "Домой": only orders that bring the driver closer to home. */
     val driverHomeModeOn: Boolean = false,
+    /** Road line from the driver to home while "Домой" is on. */
+    val driverHomeLine: List<GeoPoint> = emptyList(),
     val driverHomeUsesLeft: Int = 2,
     /** Leave the line after the current trip. */
     val driverLastOrder: Boolean = false,
@@ -1321,6 +1323,8 @@ class KgTaxiViewModel(
                 if (!gps.fromRealGps) continue
                 driverFix = gps.point
                 _uiState.update { it.copy(driverGpsPoint = gps.point) }
+                // Keep the road home starting at the car.
+                if (s.driverHomeModeOn && s.driverAcceptedOrder == null && homeLineFrom?.let { KgGeoCatalog.haversineKm(it, gps.point) > 0.3 } == true) buildHomeLine()
                 if (s.driverOnline && s.driverAcceptedOrder == null) updateDriverQueue(com.example.data.firebase.QueueSpots.at(gps.point))
                 // Two readings in a row, so a car on the border of two places does not flip back and forth.
                 if (s.driverOnline && s.driverAcceptedOrder == null && gps.matchedCityName != s.selectedCity.name) {
@@ -1628,13 +1632,34 @@ class KgTaxiViewModel(
             val address = LocationAndVoiceHelper.reverseGeocode(appContext, _uiState.value.selectedCity, point)
             DriverWorkPrefs.setHome(appContext, point, address)
             _uiState.update { it.copy(driverHomePoint = point, driverHomeAddress = address, statusBanner = t("Домашний адрес сохранён", "Үй дареги сакталды")) }
+            // The route home appears at once.
+            if (_uiState.value.driverHomeModeOn) buildHomeLine()
+            else if (DriverWorkPrefs.homeUsesLeft(appContext) > 0) toggleDriverHomeMode()
+        }
+    }
+
+    private var homeLineFrom: GeoPoint? = null
+    private var homeLineJob: Job? = null
+
+    /** Draws the road home from where the driver is now; a straight line if the road service is silent. */
+    private fun buildHomeLine() {
+        val s = _uiState.value
+        val home = s.driverHomePoint ?: return
+        val from = driverFix ?: s.driverGpsPoint ?: s.pickupPoint
+        homeLineFrom = from
+        homeLineJob?.cancel()
+        homeLineJob = viewModelScope.launch {
+            val road = com.example.util.TurnByTurnNavigator.fetchRoute(from, home)?.line
+            _uiState.update {
+                if (!it.driverHomeModeOn) it else it.copy(driverHomeLine = if (road != null && road.size >= 2) road else listOf(from, home))
+            }
         }
     }
 
     fun toggleDriverHomeMode() {
         val s = _uiState.value
         if (s.driverHomeModeOn) {
-            _uiState.update { it.copy(driverHomeModeOn = false, statusBanner = t("Режим «Домой» выключен", "«Үйгө» режими өчүрүлдү")) }
+            _uiState.update { it.copy(driverHomeModeOn = false, driverHomeLine = emptyList(), statusBanner = t("Режим «Домой» выключен", "«Үйгө» режими өчүрүлдү")) }
         } else {
             when {
                 s.driverHomePoint == null -> _uiState.update { it.copy(statusBanner = t("Сначала укажите домашний адрес в настройках линии", "Адегенде линия жөндөөлөрүндө үй дарегин көрсөтүңүз")) }
@@ -1648,6 +1673,7 @@ class KgTaxiViewModel(
                             statusBanner = t("«Домой»: будем предлагать заказы в сторону дома", "«Үйгө»: үй тарапка буйрутмаларды сунуштайбыз")
                         )
                     }
+                    buildHomeLine()
                 }
             }
         }
@@ -3886,6 +3912,7 @@ class KgTaxiViewModel(
                     driverOnlineMinutes24h = DriverWorkPrefs.onlineMinutes24h(appContext),
                     driverRestUntil = DriverWorkPrefs.restUntil(appContext),
                     driverHomeModeOn = false,
+                    driverHomeLine = emptyList(),
                     driverLastOrder = false
                 )
             }
@@ -4002,8 +4029,10 @@ class KgTaxiViewModel(
                     }
                     .sortedByDescending { o -> open.firstOrNull { it.id == o.id }?.comment?.contains(PRIORITY_MARK) == true }
                     .filter { o ->
+                        // "По пути": the passenger waits near the road home and rides towards home.
                         !st.driverHomeModeOn || home == null ||
-                            KgGeoCatalog.haversineKm(o.dropoffPoint, home) < KgGeoCatalog.haversineKm(myPoint, home) - 1.0
+                            (KgGeoCatalog.haversineKm(o.dropoffPoint, home) < KgGeoCatalog.haversineKm(myPoint, home) - 1.0 &&
+                                com.example.util.RouteCorridor.distanceKm(o.pickupPoint, st.driverHomeLine.ifEmpty { listOf(myPoint, home) }) <= com.example.util.RouteCorridor.HOME_KM)
                     }
                 val fresh = orders.map { it.id }.toSet() - knownIds
                 knownIds = orders.map { it.id }.toSet()

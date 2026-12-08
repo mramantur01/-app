@@ -15,6 +15,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -48,6 +49,9 @@ fun FoodOrderScreen(state: KgTaxiUiState, viewModel: KgTaxiViewModel, onDismiss:
     var goods by remember { mutableStateOf("") }
     var note by remember { mutableStateOf("") }
     var itemsError by remember { mutableStateOf(false) }
+
+    // The full-screen dialog runs past the bottom of the screen by the system bars; keep the button above that.
+    val hidden = with(LocalDensity.current) { (WindowInsets.statusBars.getTop(this) + WindowInsets.navigationBars.getBottom(this)).toDp() }
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(modifier = Modifier.fillMaxSize().testTag("food_screen"), color = MaterialTheme.colorScheme.background) {
@@ -126,7 +130,7 @@ fun FoodOrderScreen(state: KgTaxiUiState, viewModel: KgTaxiViewModel, onDismiss:
                 }
                 val goodsSom = goods.toIntOrNull() ?: 0
                 Surface(shadowElevation = 8.dp, color = MaterialTheme.colorScheme.surface) {
-                    Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 52.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = hidden + 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(Modifier.fillMaxWidth()) {
                             Text(t("Доставка", "Жеткирүү"), modifier = Modifier.weight(1f))
                             Text("$FOOD_DELIVERY_FEE_SOM сом", fontWeight = FontWeight.Bold)

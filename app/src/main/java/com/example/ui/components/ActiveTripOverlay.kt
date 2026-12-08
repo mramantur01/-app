@@ -601,17 +601,20 @@ fun ActiveTripCard(
                         }
                         if (!transfer) {
                             Text(
-                                t("Оплата наличными водителю после поездки.", "Сапардан кийин айдоочуга накталай төлөнөт."),
+                                if (ride.serviceType == ServiceType.FOOD) t("Оплата наличными курьеру при получении.", "Алганда курьерге накталай төлөнөт.")
+                                else t("Оплата наличными водителю после поездки.", "Сапардан кийин айдоочуга накталай төлөнөт."),
                                 style = MaterialTheme.typography.bodySmall
                             )
                         } else if (payPhone.isNullOrBlank()) {
                             Text(
-                                t("Оплатите на карту водителя после поездки. Номер спросите в чате.", "Сапардан кийин айдоочунун картасына төлөңүз. Номерин чаттан сураңыз."),
+                                if (ride.serviceType == ServiceType.FOOD) t("Оплатите на карту курьера при получении. Номер спросите в чате.", "Алганда курьердин картасына төлөңүз. Номерин чаттан сураңыз.")
+                                else t("Оплатите на карту водителя после поездки. Номер спросите в чате.", "Сапардан кийин айдоочунун картасына төлөңүз. Номерин чаттан сураңыз."),
                                 style = MaterialTheme.typography.bodySmall
                             )
                         } else {
                             Text(
-                                t("Оплатите на карту водителя (MBank / O!Деньги) по номеру $payPhone", "Айдоочунун картасына $payPhone номери боюнча төлөңүз (MBank / O!Деньги)"),
+                                if (ride.serviceType == ServiceType.FOOD) t("Оплатите на карту курьера (MBank / O!Деньги) по номеру $payPhone", "Курьердин картасына $payPhone номери боюнча төлөңүз (MBank / O!Деньги)")
+                                else t("Оплатите на карту водителя (MBank / O!Деньги) по номеру $payPhone", "Айдоочунун картасына $payPhone номери боюнча төлөңүз (MBank / O!Деньги)"),
                                 style = MaterialTheme.typography.bodySmall
                             )
                             val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
@@ -977,8 +980,11 @@ fun PostTripReceiptDialog(
                     }
                 } else {
                     val byCard = trip.paymentMethod.uppercase() in setOf("MBANK", "TRANSFER")
+                    val delivery = trip.tariffName.startsWith("Доставка")
                     Text(
-                        if (byCard) t("Оплата на карту водителя: ${trip.totalPriceSom + tipSom} сом", "Айдоочунун картасына төлөө: ${trip.totalPriceSom + tipSom} сом")
+                        if (delivery && byCard) t("Оплата на карту курьера: ${trip.totalPriceSom + tipSom} сом", "Курьердин картасына төлөө: ${trip.totalPriceSom + tipSom} сом")
+                        else if (delivery) t("Оплата наличными курьеру: ${trip.totalPriceSom + tipSom} сом", "Курьерге накталай төлөө: ${trip.totalPriceSom + tipSom} сом")
+                        else if (byCard) t("Оплата на карту водителя: ${trip.totalPriceSom + tipSom} сом", "Айдоочунун картасына төлөө: ${trip.totalPriceSom + tipSom} сом")
                         else t("Оплата наличными водителю: ${trip.totalPriceSom + tipSom} сом", "Айдоочуга накталай төлөө: ${trip.totalPriceSom + tipSom} сом"),
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.Bold
