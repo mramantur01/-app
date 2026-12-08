@@ -139,6 +139,9 @@ data class KgTaxiUiState(
     /** Owner settings: tariff prices, commission, promo (config/app). */
     val appConfig: com.example.data.firebase.AppConfig = com.example.data.firebase.AppConfig(),
     val taxPeriods: List<com.example.data.model.TaxPeriod> = emptyList(),
+    val announcements: List<com.example.data.model.Announcement> = emptyList(),
+    /** Time of the last announcement the user closed. */
+    val announcementSeenMillis: Long = 0L,
     /** Passenger's real orders, newest first. */
     val passengerRides: List<SharedRide> = emptyList(),
     /** Orders a dispatcher made for people who called by phone. */
@@ -843,6 +846,8 @@ class KgTaxiViewModel(
         stopOwnerFeeds()
         configJob?.cancel(); configJob = null
         taxJob?.cancel(); taxJob = null
+        newsJob?.cancel(); newsJob = null
+        _uiState.update { it.copy(announcements = emptyList()) }
         applicationWatchJob?.cancel(); applicationWatchJob = null
         roleTariffsJob?.cancel(); roleTariffsJob = null
         _uiState.update { it.copy(passengerRides = emptyList(), supportTickets = emptyList(), accountDeleting = false) }
@@ -2136,8 +2141,33 @@ class KgTaxiViewModel(
     }
 
     private var taxJob: Job? = null
+    private var newsJob: Job? = null
+    private val announcementRepo by lazy { com.example.data.firebase.AnnouncementRepository(appContext) }
+    private val newsPrefs by lazy { appContext.getSharedPreferences("kg_news", android.content.Context.MODE_PRIVATE) }
+
+    private fun startAnnouncements() {
+        newsJob?.cancel()
+        _uiState.update { it.copy(announcementSeenMillis = newsPrefs.getLong("seen", 0L)) }
+        newsJob = viewModelScope.launch {
+            announcementRepo.observe().collect { list ->
+                _uiState.update { it.copy(announcements = list) }
+                val s = _uiState.value
+                val news = com.example.data.model.Announcement.pick(list, AppKind.isDriver, s.selectedCity.name, s.announcementSeenMillis, System.currentTimeMillis())
+                if (news != null && news.createdAtMillis > newsPrefs.getLong("notified", 0L)) {
+                    newsPrefs.edit().putLong("notified", news.createdAtMillis).apply()
+                    SoundAndNotificationManager.postNotification(appContext, t("Объявление KG Taxi", "KG Taxi жарыясы"), news.text)
+                }
+            }
+        }
+    }
+
+    fun closeAnnouncement(createdAtMillis: Long) {
+        newsPrefs.edit().putLong("seen", createdAtMillis).apply()
+        _uiState.update { it.copy(announcementSeenMillis = createdAtMillis) }
+    }
 
     private fun startAppConfig() {
+        startAnnouncements()
         taxJob?.cancel()
         taxJob = viewModelScope.launch {
             configRepo.observeTax().collect { periods ->

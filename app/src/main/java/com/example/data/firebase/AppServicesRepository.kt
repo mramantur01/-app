@@ -256,6 +256,30 @@ class SupportRepository(context: Context, private val auth: FirebaseAuth = Fireb
     }
 }
 
+/** Messages from the owner, newest first. */
+class AnnouncementRepository(context: Context) {
+    private val col = db(context).collection("announcements")
+
+    fun observe(): Flow<List<com.example.data.model.Announcement>> =
+        col.orderBy("createdAt", Query.Direction.DESCENDING).limit(20).snapshots()
+            .map { qs ->
+                qs.documents.map { d ->
+                    com.example.data.model.Announcement(
+                        id = d.id,
+                        audience = d.getString("audience").orEmpty(),
+                        city = d.getString("city").orEmpty(),
+                        text = d.getString("text").orEmpty(),
+                        createdAtMillis = d.getTimestamp("createdAt")?.toDate()?.time ?: System.currentTimeMillis()
+                    )
+                }
+            }
+            .catch { e ->
+                if (e is CancellationException) throw e
+                handleFirestoreError(e, OperationType.LIST, "announcements")
+                emit(emptyList())
+            }
+}
+
 /** Live status of the signed-in user's driver application: "pending" / "approved" / "rejected" / null. */
 class DriverApplicationWatcher(context: Context, private val auth: FirebaseAuth = Firebase.auth) {
     private val db = db(context)

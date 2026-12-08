@@ -352,6 +352,20 @@ service cloud.firestore {
                       incoming().promoActive is bool;
     }
 
+    // News from the owner to drivers and passengers.
+    match /announcements/{id} {
+      allow read: if isSignedIn();
+      allow create: if isAdmin() &&
+                       incoming().keys().hasOnly(['audience', 'city', 'text', 'createdBy', 'createdAt']) &&
+                       incoming().audience in ['drivers', 'passengers', 'all'] &&
+                       incoming().city is string && incoming().city.size() <= 50 &&
+                       incoming().text is string && incoming().text.size() >= 1 && incoming().text.size() <= 500 &&
+                       incoming().createdBy == request.auth.uid &&
+                       isValidTimestamp(incoming().createdAt);
+      allow update: if false;
+      allow delete: if isAdmin();
+    }
+
     // Messages to support and complaints about rides. The owner reads and resolves them.
     match /support_tickets/{ticketId} {
       allow get: if isAdmin() || (isSignedIn() && existing().userId == request.auth.uid);

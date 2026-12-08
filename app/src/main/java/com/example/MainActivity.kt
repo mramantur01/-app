@@ -498,6 +498,19 @@ fun KgTaxiAppRoot() {
                 }
             }
 
+            // A message from the owner. It waits while a trip is going on or another window is open.
+            val news = com.example.data.model.Announcement.pick(
+                state.announcements, com.example.util.AppKind.isDriver, state.selectedCity.name, state.announcementSeenMillis, System.currentTimeMillis()
+            )
+            if (news != null && state.activeRide == null && state.driverAcceptedOrder == null && state.updateAvailable == null && !state.registrationOpen) {
+                AlertDialog(
+                    onDismissRequest = { viewModel.closeAnnouncement(news.createdAtMillis) },
+                    title = { Text(t("Объявление KG Taxi", "KG Taxi жарыясы")) },
+                    text = { Text(news.text) },
+                    confirmButton = { Button(onClick = { viewModel.closeAnnouncement(news.createdAtMillis) }) { Text(t("Понятно", "Түшүндүм")) } }
+                )
+            }
+
             // New version on the website (installs outside Google Play).
             state.updateAvailable?.let { upd ->
                 val downloading = state.updateProgress in 0..99
