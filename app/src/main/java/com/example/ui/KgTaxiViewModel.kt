@@ -138,6 +138,7 @@ data class KgTaxiUiState(
     val passengerHome: Boolean = true,
     /** Owner settings: tariff prices, commission, promo (config/app). */
     val appConfig: com.example.data.firebase.AppConfig = com.example.data.firebase.AppConfig(),
+    val taxPeriods: List<com.example.data.model.TaxPeriod> = emptyList(),
     /** Passenger's real orders, newest first. */
     val passengerRides: List<SharedRide> = emptyList(),
     /** Orders a dispatcher made for people who called by phone. */
@@ -841,6 +842,7 @@ class KgTaxiViewModel(
         if (_uiState.value.driverOnline) toggleDriverOnline()
         stopOwnerFeeds()
         configJob?.cancel(); configJob = null
+        taxJob?.cancel(); taxJob = null
         applicationWatchJob?.cancel(); applicationWatchJob = null
         roleTariffsJob?.cancel(); roleTariffsJob = null
         _uiState.update { it.copy(passengerRides = emptyList(), supportTickets = emptyList(), accountDeleting = false) }
@@ -1212,7 +1214,8 @@ class KgTaxiViewModel(
         val b = com.example.data.model.DriverBalance.compute(
             driverHistoryCache, s.ownerBankConfig.commissionPercent, s.appConfig.goalTrips, s.appConfig.goalBonusSom, driverPaidSom
         ).copy(
-            intercityCommissionSom = com.example.data.model.DriverBalance.intercityCommission(driverIntercityCache, s.ownerBankConfig.commissionPercent)
+            intercityCommissionSom = com.example.data.model.DriverBalance.intercityCommission(driverIntercityCache, s.ownerBankConfig.commissionPercent),
+            taxSom = com.example.data.model.DriverBalance.tax(driverHistoryCache, driverIntercityCache, s.taxPeriods)
         )
         val mine = driverHistoryCache.filter { it.status != RideStatus.SEARCHING && it.status != RideStatus.BOOKED }.take(100)
         val byDriver = mine.count { it.status == RideStatus.CANCELLED && it.cancelReason?.startsWith("Водитель") == true }
@@ -1776,7 +1779,7 @@ class KgTaxiViewModel(
         viewModelScope.launch {
             val map = mutableMapOf<String, com.example.data.model.DriverBalance>()
             drivers.forEach { d ->
-                ownerRepo.fetchDriverBalance(d.uid, s.ownerBankConfig.commissionPercent, s.appConfig.goalTrips, s.appConfig.goalBonusSom)
+                ownerRepo.fetchDriverBalance(d.uid, s.ownerBankConfig.commissionPercent, s.appConfig.goalTrips, s.appConfig.goalBonusSom, s.taxPeriods)
                     ?.let { map[d.uid] = it }
             }
             _uiState.update { it.copy(ownerDriverBalances = map) }
@@ -2124,7 +2127,16 @@ class KgTaxiViewModel(
         )
     }
 
+    private var taxJob: Job? = null
+
     private fun startAppConfig() {
+        taxJob?.cancel()
+        taxJob = viewModelScope.launch {
+            configRepo.observeTax().collect { periods ->
+                _uiState.update { it.copy(taxPeriods = periods) }
+                if (AppKind.isDriver) recomputeDriverBalance()
+            }
+        }
         configJob?.cancel()
         configJob = viewModelScope.launch {
             configRepo.observe().collect { cfg ->

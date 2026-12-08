@@ -327,6 +327,10 @@ service cloud.firestore {
     match /config/{docId} {
       allow get: if isSignedIn();
       allow list: if false;
+      // Periods in which the state tax is withheld from drivers.
+      allow write: if isAdmin() && docId == 'tax' &&
+                      incoming().keys().hasOnly(['periods', 'updatedAt']) &&
+                      incoming().periods is list && incoming().periods.size() <= 40;
       allow write: if isAdmin() && docId == 'app' &&
                       incoming().keys().hasOnly(['commissionPercent', 'tariffs', 'cityTariffs', 'hiddenOptions', 'promoCode', 'promoPercent',
                                                  'promoActive', 'intercity', 'referralPercent',

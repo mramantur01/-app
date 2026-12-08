@@ -69,6 +69,18 @@ data class RouteRequest(
     }
 }
 
+/**
+ * A time span in which the service withholds the state tax from drivers (config/tax, set by the owner).
+ * Past spans keep their own rates, so a change never recounts old orders. [to] = 0: still running.
+ */
+data class TaxPeriod(val from: Long, val to: Long, val incomePercent: Int, val socialPercent: Int) {
+    fun covers(millis: Long): Boolean = millis >= from && (to == 0L || millis < to)
+
+    /** Income tax and social fund are rounded separately, the same as in the owner's report. */
+    fun taxOn(baseSom: Int): Int =
+        Math.round(baseSom * incomePercent / 100.0).toInt() + Math.round(baseSom * socialPercent / 100.0).toInt()
+}
+
 /** Money between the driver and the service. Debt > 0: the driver owes the service. */
 data class DriverBalance(
     val commissionSom: Int = 0,
@@ -77,9 +89,11 @@ data class DriverBalance(
     val bonusDays: Int = 0,
     val paidSom: Int = 0,
     /** Commission from seats sold on the driver's own intercity trips. */
-    val intercityCommissionSom: Int = 0
+    val intercityCommissionSom: Int = 0,
+    /** State tax and social fund on the driver's orders, cash and card alike. */
+    val taxSom: Int = 0
 ) {
-    val debtSom: Int get() = commissionSom + intercityCommissionSom - cardPayoutSom - bonusSom - paidSom
+    val debtSom: Int get() = commissionSom + intercityCommissionSom + taxSom - cardPayoutSom - bonusSom - paidSom
 
     companion object {
         /**
@@ -117,6 +131,20 @@ data class DriverBalance(
                 val gross = (t.seatsTotal - t.seatsLeft).coerceAtLeast(0) * t.pricePerSeat
                 if (gross == 0) 0 else gross - OwnerPayoutGatewayClient.calculateOrderSplit(gross, commissionPercent).driverNetSom
             }
+
+        /** Tax on the full price of completed orders and departed intercity seats inside each period. */
+        fun tax(
+            rides: List<SharedRide>,
+            trips: List<com.example.data.firebase.IntercityTrip>,
+            periods: List<TaxPeriod>,
+            now: Long = System.currentTimeMillis()
+        ): Int = periods.sumOf { p ->
+            val fromRides = rides.filter { it.status == RideStatus.COMPLETED && p.covers(it.createdAtMillis) }.sumOf { it.priceSom }
+            val fromSeats = trips
+                .filter { it.status != com.example.data.firebase.IntercityTrip.CANCELLED && it.departureMillis <= now && p.covers(it.departureMillis) }
+                .sumOf { (it.seatsTotal - it.seatsLeft).coerceAtLeast(0) * it.pricePerSeat }
+            p.taxOn(fromRides + fromSeats)
+        }
 
         fun dayKey(millis: Long): Int {
             val c = java.util.Calendar.getInstance().apply { timeInMillis = millis }

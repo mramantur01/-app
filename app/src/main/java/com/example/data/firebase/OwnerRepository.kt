@@ -209,14 +209,23 @@ class OwnerRepository(context: Context) {
 
     /** Blocks or unblocks a driver: a blocked driver keeps the role record but can't take orders. */
     /** Debt of one driver: his completed rides and what he already paid. */
-    suspend fun fetchDriverBalance(uid: String, commissionPercent: Int, goalTrips: Int, goalBonusSom: Int): com.example.data.model.DriverBalance? = try {
+    suspend fun fetchDriverBalance(
+        uid: String,
+        commissionPercent: Int,
+        goalTrips: Int,
+        goalBonusSom: Int,
+        taxPeriods: List<com.example.data.model.TaxPeriod> = emptyList()
+    ): com.example.data.model.DriverBalance? = try {
         val rides = db.collection("rides").whereEqualTo("driverId", uid).whereEqualTo("status", RideStatus.COMPLETED)
             .limit(2000).get().await().documents.mapNotNull { SharedRide.from(it) }
         val paid = db.collection("driver_balances").document(uid).get().await().getLong("paidSom")?.toInt() ?: 0
         val intercity = db.collection("intercity_trips").whereEqualTo("driverId", uid).limit(2000).get().await()
             .documents.mapNotNull { IntercityTrip.from(it) }
         com.example.data.model.DriverBalance.compute(rides, commissionPercent, goalTrips, goalBonusSom, paid)
-            .copy(intercityCommissionSom = com.example.data.model.DriverBalance.intercityCommission(intercity, commissionPercent))
+            .copy(
+                intercityCommissionSom = com.example.data.model.DriverBalance.intercityCommission(intercity, commissionPercent),
+                taxSom = com.example.data.model.DriverBalance.tax(rides, intercity, taxPeriods)
+            )
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {

@@ -84,6 +84,27 @@ private fun db(context: Context): FirebaseFirestore =
 
 class AppConfigRepository(context: Context) {
     private val doc = db(context).collection("config").document("app")
+    private val taxDoc = db(context).collection("config").document("tax")
+
+    /** Periods of state tax withholding. Kept apart from config/app so saving prices never erases them. */
+    fun observeTax(): Flow<List<com.example.data.model.TaxPeriod>> =
+        taxDoc.snapshots()
+            .map { snap ->
+                (snap.get("periods") as? List<*>).orEmpty().mapNotNull { item ->
+                    val m = item as? Map<*, *> ?: return@mapNotNull null
+                    val from = (m["from"] as? Number)?.toLong() ?: return@mapNotNull null
+                    com.example.data.model.TaxPeriod(
+                        from = from,
+                        to = (m["to"] as? Number)?.toLong() ?: 0L,
+                        incomePercent = (m["income"] as? Number)?.toInt() ?: 0,
+                        socialPercent = (m["social"] as? Number)?.toInt() ?: 0
+                    )
+                }
+            }
+            .catch { e ->
+                if (e is CancellationException) throw e
+                emit(emptyList())
+            }
 
     fun observe(): Flow<AppConfig> =
         doc.snapshots()
