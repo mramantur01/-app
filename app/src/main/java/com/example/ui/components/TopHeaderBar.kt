@@ -45,7 +45,6 @@ fun TopHeaderBar(
     onCycleLanguage: () -> Unit,
     onToggleSound: () -> Unit,
     onToggleTheme: () -> Unit,
-    onToggleOffline: () -> Unit,
     onOpenProfile: () -> Unit,
     onClickSignIn: () -> Unit,
     /** The dispatcher panel is only for the owner and dispatchers. */
@@ -99,22 +98,18 @@ fun TopHeaderBar(
                             fontWeight = FontWeight.ExtraBold,
                             maxLines = 1
                         )
-                        Row(
+                        if (offlineMode) Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(6.dp))
-                                .clickable { onToggleOffline() }
-                                .testTag("offline_toggle")
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             Box(
                                 modifier = Modifier
                                     .size(7.dp)
                                     .clip(CircleShape)
-                                    .background(if (offlineMode) UberAmber else UberGreen)
+                                    .background(UberAmber)
                             )
                             Text(
-                                text = if (offlineMode) strings.offlineMode else strings.onlineMode,
+                                text = strings.offlineMode,
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )

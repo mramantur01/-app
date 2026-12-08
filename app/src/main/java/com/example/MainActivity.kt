@@ -271,7 +271,6 @@ fun KgTaxiAppRoot() {
                     onCycleLanguage = viewModel::cycleLanguage,
                     onToggleSound = viewModel::toggleSound,
                     onToggleTheme = viewModel::toggleDarkTheme,
-                    onToggleOffline = viewModel::toggleOfflineMode,
                     onOpenProfile = { showProfile = true },
                     onClickSignIn = triggerGoogleSignIn,
                     showDispatcher = !com.example.util.AppKind.isDriver && com.example.data.model.AppRole.DISPATCHER in state.allowedRoles,

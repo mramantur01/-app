@@ -28,6 +28,18 @@ data class GpsLookupResult(
 
 object LocationAndVoiceHelper {
 
+    private val plusCode = Regex("\\b[23456789CFGHJMPQRVWX]{4,8}\\+[23456789CFGHJMPQRVWX]{0,3}(?![0-9A-Za-z])")
+
+    /** The address without map codes such as "VRMX+V6G". */
+    fun withoutPlusCode(address: String): String {
+        if ('+' !in address) return address
+        return address.split(",")
+            .map { it.replace(plusCode, "").trim() }
+            .filter { it.isNotEmpty() }
+            .joinToString(", ")
+            .ifEmpty { address }
+    }
+
     fun isNetworkAvailable(context: Context): Boolean {
         val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return true
         val active = cm.activeNetwork ?: return false
@@ -86,8 +98,8 @@ object LocationAndVoiceHelper {
                     val geocoder = Geocoder(context, Locale("ru", "KG"))
                     val results = geocoder.getFromLocation(point.lat, point.lng, 1)
                     val first = results?.firstOrNull()
-                    val thoroughfare = first?.thoroughfare
-                    val feature = first?.subThoroughfare ?: first?.featureName
+                    val thoroughfare = first?.thoroughfare?.takeIf { !plusCode.containsMatchIn(it) }
+                    val feature = (first?.subThoroughfare ?: first?.featureName)?.takeIf { !plusCode.containsMatchIn(it) }
                     // The settlement of THIS point, not the passenger's city (a Bishkek address must not say "Кант").
                     val place = first?.locality?.takeIf { it.isNotBlank() }
                         ?: com.example.data.model.KgSettlements.nearest(point)?.name

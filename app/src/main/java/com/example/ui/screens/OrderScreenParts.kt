@@ -229,7 +229,7 @@ fun TariffStrip(state: KgTaxiUiState, onSelect: (String) -> Unit, asList: Boolea
                             modifier = Modifier.size(28.dp)
                         )
                         Text(name, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
-                        Text(state.displayCurrency.formatShort(price), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold, maxLines = 1)
+                        Text(if (state.dropoffAddress.isBlank()) t("от ${state.displayCurrency.formatShort(price)}", "${state.displayCurrency.formatShort(price)}+") else state.displayCurrency.formatShort(price), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold, maxLines = 1)
                     }
                 }
             }

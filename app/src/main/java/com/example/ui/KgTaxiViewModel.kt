@@ -614,8 +614,31 @@ class KgTaxiViewModel(
         generateNearbyDrivers(_uiState.value.selectedCity)
         generateDriverIncomingOrders(_uiState.value.selectedCity)
         _uiState.update { it.copy(offlineMode = !LocationAndVoiceHelper.isNetworkAvailable(appContext)) }
+        watchNetwork()
         refreshLiveRoadRoute()
         refreshCityWeatherAndPasses()
+    }
+
+    private var networkCallback: android.net.ConnectivityManager.NetworkCallback? = null
+
+    private fun watchNetwork() {
+        val cm = appContext.getSystemService(Context.CONNECTIVITY_SERVICE) as? android.net.ConnectivityManager ?: return
+        val callback = object : android.net.ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: android.net.Network) = setOffline(false)
+            override fun onLost(network: android.net.Network) = setOffline(true)
+        }
+        if (runCatching { cm.registerDefaultNetworkCallback(callback) }.isSuccess) networkCallback = callback
+    }
+
+    private fun setOffline(offline: Boolean) {
+        viewModelScope.launch {
+            if (_uiState.value.offlineMode == offline) return@launch
+            _uiState.update { it.copy(offlineMode = offline) }
+            if (!offline) {
+                refreshLiveRoadRoute()
+                refreshCityWeatherAndPasses()
+            }
+        }
     }
 
     private fun observePreferences() {
@@ -2847,17 +2870,6 @@ class KgTaxiViewModel(
 
     fun toggleSound() = updateProfile { it.copy(soundEnabled = !it.soundEnabled) }
 
-    fun toggleOfflineMode() {
-        _uiState.update {
-            val next = !it.offlineMode
-            it.copy(
-                offlineMode = next,
-                statusBanner = if (next) t("Офлайн-режим: доступны сохранённые маршруты и векторная карта", "Офлайн режим: сакталган маршруттар жана вектордук карта жеткиликтүү") else t("Онлайн-режим активен", "Онлайн режим иштеп жатат")
-            )
-        }
-        refreshLiveRoadRoute()
-    }
-
     fun clearBanner() = _uiState.update { it.copy(statusBanner = null) }
 
     /** The city is set only by GPS; a manual choice is not allowed. */
@@ -3078,11 +3090,15 @@ class KgTaxiViewModel(
     fun setRatingFilter(minRating: Double) = _uiState.update { it.copy(filterMinRating = minRating) }
     fun setPriceLevelFilter(maxLevel: Int) = _uiState.update { it.copy(filterMaxPriceLevel = maxLevel) }
 
+    /** A street found by search repeats its name at the start of the address: say it once. */
+    private fun placeLabel(name: String, address: String): String =
+        if (address.startsWith(name, ignoreCase = true)) address else "$name • $address"
+
     fun selectDestinationPlace(place: KgPlace) {
         _uiState.update {
             it.copy(
                 dropoffPoint = place.point,
-                dropoffAddress = "${place.name} • ${place.address}",
+                dropoffAddress = placeLabel(place.name, place.address),
                 searchQuery = "",
                 liveSearchResults = emptyList()
             )
@@ -5134,9 +5150,9 @@ class KgTaxiViewModel(
                     serviceType = ServiceType.TAXI,
                     selectedTariffId = intent.tariffId ?: cur.selectedTariffId,
                     pickupPoint = matchedPickup?.point ?: cur.pickupPoint,
-                    pickupAddress = matchedPickup?.let { "${it.name} • ${it.address}" } ?: intent.pickupQuery ?: cur.pickupAddress,
+                    pickupAddress = matchedPickup?.let { placeLabel(it.name, it.address) } ?: intent.pickupQuery ?: cur.pickupAddress,
                     dropoffPoint = matchedDropoff?.point ?: cur.dropoffPoint,
-                    dropoffAddress = matchedDropoff?.let { "${it.name} • ${it.address}" } ?: intent.dropoffQuery ?: cur.dropoffAddress,
+                    dropoffAddress = matchedDropoff?.let { placeLabel(it.name, it.address) } ?: intent.dropoffQuery ?: cur.dropoffAddress,
                     preferences = nextPrefs,
                     statusBanner = intent.summary
                 )
@@ -5988,6 +6004,11 @@ class KgTaxiViewModel(
 
     override fun onCleared() {
         super.onCleared()
+        networkCallback?.let { callback ->
+            runCatching {
+                (appContext.getSystemService(Context.CONNECTIVITY_SERVICE) as? android.net.ConnectivityManager)?.unregisterNetworkCallback(callback)
+            }
+        }
         stopCloudObservers()
         rideSimulationJob?.cancel()
         driverWaitingTimerJob?.cancel()

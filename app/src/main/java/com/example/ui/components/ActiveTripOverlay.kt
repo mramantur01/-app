@@ -962,8 +962,8 @@ fun PostTripReceiptDialog(
                     }
                 }
 
-                // Favorite / Block Driver Preferences
-                Row(
+                // Favorite / Block Driver Preferences (demo only: real orders do not use these lists yet)
+                if (!com.example.FeatureFlags.REAL_RIDES) Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {

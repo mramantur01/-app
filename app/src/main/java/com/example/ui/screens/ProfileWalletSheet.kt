@@ -155,7 +155,7 @@ fun ProfileWalletOverlay(
                             }
                             Surface(shape = RoundedCornerShape(10.dp), color = UberGreen) {
                                 Text(
-                                    text = t("${state.profile.bonusPoints} б.", "${state.profile.bonusPoints} б."),
+                                    text = t("Бонусы: ${state.profile.bonusPoints}", "Бонустар: ${state.profile.bonusPoints}"),
                                     fontFamily = JetBrainsMono,
                                     color = Color.White,
                                     fontWeight = FontWeight.Bold,
@@ -352,7 +352,7 @@ fun ProfileWalletOverlay(
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(strings.businessProfile, fontWeight = FontWeight.Bold)
-                                Text(t("Корпоративные чеки B2B и отчётность", "Корпоративдик чектер B2B жана отчёт"), style = MaterialTheme.typography.bodySmall)
+                                Text(t("Чеки и отчёт для вашей фирмы", "Фирмаңыз үчүн чектер жана отчёт"), style = MaterialTheme.typography.bodySmall)
                             }
                             Switch(
                                 checked = state.profile.businessProfileActive,
@@ -533,7 +533,7 @@ fun ProfileWalletOverlay(
                 ) {
                     Icon(Icons.Default.HelpOutline, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text(t("Показать интерактивный гид KG Taxi", "KG Taxi интерактивдүү жолбашчысын көрсөтүү"))
+                    Text(t("Как пользоваться приложением", "Колдонмону кантип пайдалануу керек"))
                 }
                 }
             }

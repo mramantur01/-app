@@ -90,8 +90,8 @@ fun LostFoundAndFavoriteDriversSection(
     modifier: Modifier = Modifier
 ) {
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        // Favorite & Blocked Drivers Management
-        Surface(
+        // Favorite & Blocked Drivers Management (demo only: real orders do not use these lists yet)
+        if (!com.example.FeatureFlags.REAL_RIDES) Surface(
             shape = RoundedCornerShape(16.dp),
             color = MaterialTheme.colorScheme.surfaceVariant,
             modifier = Modifier.fillMaxWidth()
