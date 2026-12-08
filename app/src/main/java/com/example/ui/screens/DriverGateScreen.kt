@@ -23,6 +23,7 @@ import com.example.i18n.t
 fun DriverGateScreen(
     isSignedIn: Boolean,
     status: String?,
+    accountNo: String = "",
     onSignIn: () -> Unit,
     onApply: () -> Unit
 ) {
@@ -51,6 +52,12 @@ fun DriverGateScreen(
             textAlign = TextAlign.Center,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
+        if (isSignedIn && accountNo.isNotEmpty()) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.testTag("driver_gate_account")) {
+                Text(t("Ваш лицевой счёт", "Сиздин жеке эсебиңиз"), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(accountNo.chunked(3).joinToString(" "), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+            }
+        }
         Button(
             onClick = if (isSignedIn) onApply else onSignIn,
             modifier = Modifier.fillMaxWidth().height(52.dp).testTag("driver_gate_button")

@@ -875,7 +875,7 @@ class KgTaxiViewModel(
         applicationWatchJob?.cancel(); applicationWatchJob = null
         roleTariffsJob?.cancel(); roleTariffsJob = null
         _uiState.update { it.copy(passengerRides = emptyList(), supportTickets = emptyList(), accountDeleting = false) }
-        _uiState.update { it.copy(registration = null, registrationOpen = false, isAdmin = false, driverAllowedTariffs = emptySet()) }
+        _uiState.update { it.copy(registration = null, registrationOpen = false, isAdmin = false, driverAllowedTariffs = emptySet(), driverAccountNo = "") }
         passengerPreordersJob?.cancel()
         passengerPreordersJob = null
         driverPreordersJob?.cancel()
@@ -1646,11 +1646,7 @@ class KgTaxiViewModel(
                 }
             }
         }
-        if (_uiState.value.driverAccountNo.isEmpty()) {
-            viewModelScope.launch {
-                rides.myAccountNumber()?.let { number -> _uiState.update { it.copy(driverAccountNo = number) } }
-            }
-        }
+        loadAccountNumber()
         if (driverPaidJob == null) {
             driverPaidJob = viewModelScope.launch {
                 rides.observeMyPaidSom().collect { paid ->
@@ -1950,6 +1946,14 @@ class KgTaxiViewModel(
 
     // --- REGISTRATION (passenger: passport; driver: passport, licence, car, photo check) ---
 
+    /** Given at driver registration; people registered before get it the next time the app opens. */
+    private fun loadAccountNumber() {
+        if (_uiState.value.driverAccountNo.isNotEmpty()) return
+        viewModelScope.launch {
+            rides.myAccountNumber()?.let { number -> _uiState.update { it.copy(driverAccountNo = number) } }
+        }
+    }
+
     fun refreshRegistration() {
         if (!_uiState.value.isSignedIn) return
         viewModelScope.launch {
@@ -1971,6 +1975,7 @@ class KgTaxiViewModel(
                     driverApplicationStatus = info.driverStatus ?: it.driverApplicationStatus
                 )
             }
+            if (info.driverStatus != null) loadAccountNumber()
         }
     }
 
@@ -2031,6 +2036,7 @@ class KgTaxiViewModel(
             val res = registrationRepo.registerDriver(reg, encoded)
             res.onSuccess {
                 updateProfile { p -> p.copy(displayName = reg.fullName.trim(), phone = reg.phone.trim()) }
+                loadAccountNumber()
             }
             _uiState.update {
                 it.copy(
@@ -2591,6 +2597,7 @@ class KgTaxiViewModel(
         _uiState.update { it.copy(driverApplicationSending = true) }
         viewModelScope.launch {
             val res = firestoreSync.submitDriverApplication(app)
+            if (res.isSuccess) loadAccountNumber()
             _uiState.update {
                 it.copy(
                     driverApplicationSending = false,

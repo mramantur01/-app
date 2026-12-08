@@ -285,6 +285,7 @@ fun KgTaxiAppRoot() {
                             com.example.ui.screens.DriverGateScreen(
                                 isSignedIn = state.isSignedIn,
                                 status = state.registration?.driverStatus,
+                                accountNo = state.driverAccountNo,
                                 onSignIn = triggerGoogleSignIn,
                                 onApply = { viewModel.setRole(AppRole.DRIVER) }
                             )

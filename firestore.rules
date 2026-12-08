@@ -543,7 +543,9 @@ service cloud.firestore {
     match /account_numbers/{number} {
       allow get: if isAdmin() || (isSignedIn() && existing().uid == request.auth.uid);
       allow list: if isAdmin();
-      allow create: if isDriver() &&
+      // Taken at registration (the application is already saved) or by an earlier approved driver.
+      allow create: if isSignedIn() &&
+                       (isDriver() || exists(/databases/$(database)/documents/driver_applications/$(request.auth.uid))) &&
                        number.matches('^[1-9][0-9]{5}$') &&
                        incoming().keys().hasOnly(['uid', 'createdAt']) &&
                        incoming().uid == request.auth.uid &&
@@ -554,7 +556,8 @@ service cloud.firestore {
     match /driver_account_ids/{uid} {
       allow get: if isOwner(uid) || isAdmin();
       allow list: if isAdmin();
-      allow create: if isOwner(uid) && isDriver() &&
+      allow create: if isOwner(uid) &&
+                       (isDriver() || exists(/databases/$(database)/documents/driver_applications/$(uid))) &&
                        incoming().keys().hasOnly(['number', 'createdAt']) &&
                        incoming().number is string &&
                        getAfter(/databases/$(database)/documents/account_numbers/$(incoming().number)).data.uid == uid &&
