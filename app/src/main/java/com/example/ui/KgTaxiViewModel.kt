@@ -223,7 +223,7 @@ data class KgTaxiUiState(
     /** The bank can send money out: card earnings may be withdrawn. */
     val payoutOn: Boolean = false,
     val payoutBusy: Boolean = false,
-    val payoutKeepSom: Int = 300,
+    val payoutKeepSom: Int = 200,
     /** Where passengers are waiting for a car right now (demand map). */
     val driverDemandPoints: List<GeoPoint> = emptyList(),
     val driverShowDemand: Boolean = false,

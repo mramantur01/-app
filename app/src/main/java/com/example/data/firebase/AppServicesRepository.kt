@@ -95,10 +95,10 @@ class PaymentRepository(context: Context) {
     /** How much always stays on the account when money is taken out. */
     fun observeKeepSom(): Flow<Int> =
         switch.snapshots()
-            .map { it.getLong("keepSom")?.toInt() ?: 300 }
+            .map { it.getLong("keepSom")?.toInt() ?: 200 }
             .catch { e ->
                 if (e is CancellationException) throw e
-                emit(300)
+                emit(200)
             }
 
     /** True once the bank can send money out. */

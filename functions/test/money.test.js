@@ -50,14 +50,14 @@ test("the driver account: cash orders are charged, card orders are earned", () =
 
 test("only card money can be taken out, and not twice", async () => {
   const db = fakeDb();
-  const totals = driverTotals([ride(1, 1000, true)], rules); // 830 on the account, 300 stay
+  const totals = driverTotals([ride(1, 1000, true)], rules); // 830 on the account, 200 stay
   const sent = [];
   const send = async (p) => sent.push(p);
   const ask = (id, amountSom) => withdraw(db, { id, uid: "d1", amountSom, phone: "+996700000000", totals }, { ...writes, send });
-  assert.deepEqual(await ask("a", 600), { result: "not_enough", availableSom: 530 });
+  assert.deepEqual(await ask("a", 700), { result: "not_enough", availableSom: 630 });
   assert.deepEqual(await ask("b", 500), { result: "sent" });
   assert.deepEqual(await ask("b", 500), { result: "duplicate" });
-  assert.deepEqual(await ask("c", 100), { result: "not_enough", availableSom: 30 });
+  assert.deepEqual(await ask("c", 200), { result: "not_enough", availableSom: 130 });
   assert.equal(sent.length, 1);
   assert.equal(db.docs.get("driver_balances/d1").withdrawnSom, 500);
 });

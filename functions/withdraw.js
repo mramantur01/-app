@@ -5,7 +5,7 @@
 const MIN_SOM = 100;
 // Always left on the account, so the driver can take orders the next day without topping up.
 // The owner may change it: config/payments.keepSom.
-const KEEP_SOM = 300;
+const KEEP_SOM = 200;
 
 /** What may be taken out: only card earnings, and [keepSom] always stays on the account. */
 function available({ paidSom, withdrawnSom, changeSom, cardSom, keepSom = KEEP_SOM }) {
