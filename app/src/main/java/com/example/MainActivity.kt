@@ -505,7 +505,7 @@ fun KgTaxiAppRoot() {
             if (news != null && state.activeRide == null && state.driverAcceptedOrder == null && state.updateAvailable == null && !state.registrationOpen) {
                 AlertDialog(
                     onDismissRequest = { viewModel.closeAnnouncement(news.createdAtMillis) },
-                    title = { Text(t("Объявление KG Taxi", "KG Taxi жарыясы")) },
+                    title = { Text(if (news.audience == "park") t("Объявление таксопарка", "Таксопарктын жарыясы") else t("Объявление KG Taxi", "KG Taxi жарыясы")) },
                     text = { Text(news.text) },
                     confirmButton = { Button(onClick = { viewModel.closeAnnouncement(news.createdAtMillis) }) { Text(t("Понятно", "Түшүндүм")) } }
                 )

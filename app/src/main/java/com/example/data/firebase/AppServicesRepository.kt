@@ -261,7 +261,7 @@ class AnnouncementRepository(context: Context) {
     private val col = db(context).collection("announcements")
 
     fun observe(): Flow<List<com.example.data.model.Announcement>> =
-        col.orderBy("createdAt", Query.Direction.DESCENDING).limit(20).snapshots()
+        col.orderBy("createdAt", Query.Direction.DESCENDING).limit(60).snapshots()
             .map { qs ->
                 qs.documents.map { d ->
                     com.example.data.model.Announcement(
@@ -269,7 +269,8 @@ class AnnouncementRepository(context: Context) {
                         audience = d.getString("audience").orEmpty(),
                         city = d.getString("city").orEmpty(),
                         text = d.getString("text").orEmpty(),
-                        createdAtMillis = d.getTimestamp("createdAt")?.toDate()?.time ?: System.currentTimeMillis()
+                        createdAtMillis = d.getTimestamp("createdAt")?.toDate()?.time ?: System.currentTimeMillis(),
+                        parkId = d.getString("parkId").orEmpty()
                     )
                 }
             }

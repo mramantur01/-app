@@ -255,7 +255,8 @@ class OwnerRepository(context: Context) {
 
     suspend fun setBlocked(uid: String, blocked: Boolean): Result<Unit> = write("roles/$uid") {
         db.collection("roles").document(uid).update(
-            mapOf("role" to if (blocked) "driver_blocked" else "driver", "blocked" to blocked)
+            // The owner's own block must not be lifted by a taxi park.
+            mapOf("role" to if (blocked) "driver_blocked" else "driver", "blocked" to blocked, "blockedByPark" to FieldValue.delete())
         ).await()
     }
 

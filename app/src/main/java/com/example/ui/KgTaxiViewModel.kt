@@ -2157,13 +2157,18 @@ class KgTaxiViewModel(
         newsJob?.cancel()
         _uiState.update { it.copy(announcementSeenMillis = newsPrefs.getLong("seen", 0L)) }
         newsJob = viewModelScope.launch {
-            announcementRepo.observe().collect { list ->
+            val uid = rides.currentUid
+            val myPark = if (AppKind.isDriver && uid != null) taxiParks.parkId(uid) else kotlinx.coroutines.flow.flowOf("")
+            kotlinx.coroutines.flow.combine(announcementRepo.observe(), myPark) { all, park ->
+                com.example.data.model.Announcement.forPark(all, park)
+            }.collect { list ->
                 _uiState.update { it.copy(announcements = list) }
                 val s = _uiState.value
                 val news = com.example.data.model.Announcement.pick(list, AppKind.isDriver, s.selectedCity.name, s.announcementSeenMillis, System.currentTimeMillis())
                 if (news != null && news.createdAtMillis > newsPrefs.getLong("notified", 0L)) {
                     newsPrefs.edit().putLong("notified", news.createdAtMillis).apply()
-                    SoundAndNotificationManager.postNotification(appContext, t("Объявление KG Taxi", "KG Taxi жарыясы"), news.text)
+                    val title = if (news.audience == "park") t("Объявление таксопарка", "Таксопарктын жарыясы") else t("Объявление KG Taxi", "KG Taxi жарыясы")
+                    SoundAndNotificationManager.postNotification(appContext, title, news.text)
                 }
             }
         }

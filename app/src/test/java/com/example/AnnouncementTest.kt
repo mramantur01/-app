@@ -10,6 +10,15 @@ class AnnouncementTest {
     private fun news(id: String, audience: String, city: String = "", ago: Long = 1000) = Announcement(id, audience, city, id, now - ago)
 
     @Test
+    fun parkNewsReachesOnlyThatParksDrivers() {
+        val item = Announcement("park1", "park", "", "text", 1_000L, parkId = "p1")
+        assertEquals(item, Announcement.pick(Announcement.forPark(listOf(item), "p1"), true, "Ош", 0, 2_000L))
+        assertNull(Announcement.pick(Announcement.forPark(listOf(item), "p2"), true, "Ош", 0, 2_000L))
+        assertNull(Announcement.pick(Announcement.forPark(listOf(item), ""), true, "Ош", 0, 2_000L))
+        assertNull(Announcement.pick(Announcement.forPark(listOf(item), "p1"), false, "Ош", 0, 2_000L))
+    }
+
+    @Test
     fun readerGetsOnlyOwnAudienceAndCity() {
         val list = listOf(news("p", "passengers"), news("osh", "drivers", "Ош"), news("d", "drivers", ago = 5000))
         assertEquals("d", Announcement.pick(list, true, "Бишкек", 0, now)?.id)

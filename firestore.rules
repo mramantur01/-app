@@ -322,18 +322,36 @@ service cloud.firestore {
              get(/databases/$(database)/documents/parks/$(parkId)).data.active == true;
     }
 
+    // What the owner has ticked for this park; def is used while it was never touched.
+    function parkCan(parkId, key, def) {
+      return get(/databases/$(database)/documents/parks/$(parkId)).data.get('perms', {}).get(key, def) == true;
+    }
+
+    function parkOf(uid) {
+      return get(/databases/$(database)/documents/roles/$(uid)).data.get('parkId', '');
+    }
+
     // The signed-in director may look at this driver of their own park.
     function isParkDriver(uid) {
       return isSignedIn() &&
              exists(/databases/$(database)/documents/roles/$(uid)) &&
-             isParkStaff(get(/databases/$(database)/documents/roles/$(uid)).data.get('parkId', ''));
+             isParkStaff(parkOf(uid)) &&
+             parkCan(parkOf(uid), 'drivers', true);
+    }
+
+    // Orders are the base of the money sums too, so any of the three ticks opens the copies.
+    function parkSeesRides(uid) {
+      return isParkDriver(uid) &&
+             (parkCan(parkOf(uid), 'orders', true) || parkCan(parkOf(uid), 'debts', true) ||
+              parkCan(parkOf(uid), 'earnings', true));
     }
 
     match /parks/{parkId} {
       allow get: if isSignedIn();
       allow list: if isAdmin();
       allow create, update: if isAdmin() &&
-                               incoming().keys().hasOnly(['name', 'maxPercent', 'active', 'updatedAt']) &&
+                               incoming().keys().hasOnly(['name', 'maxPercent', 'active', 'updatedAt', 'perms']) &&
+                               (!('perms' in incoming()) || (incoming().perms is map && incoming().perms.size() <= 30)) &&
                                incoming().name is string && incoming().name.size() >= 1 && incoming().name.size() <= 80 &&
                                incoming().maxPercent is int && incoming().maxPercent >= 0 && incoming().maxPercent <= 20 &&
                                incoming().active is bool;
@@ -342,7 +360,7 @@ service cloud.firestore {
       // The park's own percent. Rows are only added, so past orders are never recounted.
       match /rates/{rateId} {
         allow read: if isSignedIn();
-        allow create: if (isAdmin() || isParkStaff(parkId)) &&
+        allow create: if (isAdmin() || (isParkStaff(parkId) && parkCan(parkId, 'percent', true))) &&
                          incoming().keys().hasOnly(['percent', 'from']) &&
                          incoming().percent is int && incoming().percent >= 0 &&
                          incoming().percent <= get(/databases/$(database)/documents/parks/$(parkId)).data.maxPercent &&
@@ -359,7 +377,7 @@ service cloud.firestore {
 
     // What the owner paid to a park, and shares kept from drivers who have left it.
     match /park_balances/{parkId} {
-      allow get: if isAdmin() || isParkStaff(parkId);
+      allow get: if isAdmin() || (isParkStaff(parkId) && parkCan(parkId, 'earnings', true));
       allow list: if isAdmin();
       allow write: if isAdmin() &&
                       incoming().keys().hasOnly(['paidSom', 'carriedSom', 'updatedAt']);
@@ -369,7 +387,7 @@ service cloud.firestore {
     match /park_candidates/{parkId} {
       allow get: if isAdmin() || isParkStaff(parkId);
       allow list: if isAdmin();
-      allow create, update: if (isAdmin() || isParkStaff(parkId)) &&
+      allow create, update: if (isAdmin() || (isParkStaff(parkId) && parkCan(parkId, 'candidates', true))) &&
                                incoming().keys().hasOnly(['phones', 'updatedAt']) &&
                                incoming().phones is list && incoming().phones.size() <= 200;
     }
@@ -377,20 +395,55 @@ service cloud.firestore {
     // Roles are given only by the owner (admin) from the owner panel.
     match /roles/{uid} {
       allow get: if isOwner(uid) || isDispatcher() ||
-                    (resource != null && 'parkId' in resource.data && isParkStaff(resource.data.parkId));
-      allow list: if isAdmin() || ('parkId' in resource.data && isParkStaff(resource.data.parkId));
+                    (resource != null && 'parkId' in resource.data && isParkStaff(resource.data.parkId) &&
+                     parkCan(resource.data.parkId, 'drivers', true));
+      allow list: if isAdmin() || ('parkId' in resource.data && isParkStaff(resource.data.parkId) &&
+                                   parkCan(resource.data.parkId, 'drivers', true));
       allow create, update: if isAdmin() &&
                                request.auth.uid != uid &&
                                incoming().role in ['driver', 'driver_blocked', 'dispatcher', 'passenger'] &&
                                incoming().keys().hasOnly(['role', 'name', 'car', 'plate', 'payPhone', 'tariffs',
                                                           'blocked', 'approvedAt', 'insuranceUntil', 'inspectionUntil',
-                                                          'parkId', 'parkSpans', 'taxiLicenseUntil']) &&
+                                                          'parkId', 'parkSpans', 'taxiLicenseUntil',
+                                                          'blockedByPark', 'leaveAsked']) &&
                                (!('taxiLicenseUntil' in incoming()) || (incoming().taxiLicenseUntil is string && incoming().taxiLicenseUntil.size() <= 10)) &&
                                (!('parkId' in incoming()) || (incoming().parkId is string && incoming().parkId.size() <= 40)) &&
                                (!('parkSpans' in incoming()) || (incoming().parkSpans is list && incoming().parkSpans.size() <= 30)) &&
                                (!('insuranceUntil' in incoming()) || (incoming().insuranceUntil is string && incoming().insuranceUntil.size() <= 10)) &&
                                (!('inspectionUntil' in incoming()) || (incoming().inspectionUntil is string && incoming().inspectionUntil.size() <= 10));
       allow delete: if isAdmin() && request.auth.uid != uid;
+
+      // A park changes its own driver only in the ways the owner has ticked.
+      function parkMayBlock() {
+        return parkCan(existing().parkId, 'block', false) &&
+               onlyChanged(['role', 'blocked', 'blockedByPark']) &&
+               ((existing().role == 'driver' && incoming().role == 'driver_blocked' &&
+                 incoming().blocked == true && incoming().blockedByPark == existing().parkId) ||
+                // Only a block the park made itself can be lifted, never the owner's.
+                (existing().role == 'driver_blocked' && existing().get('blockedByPark', '') == existing().parkId &&
+                 incoming().role == 'driver' && incoming().blocked == false && !('blockedByPark' in incoming())));
+      }
+      function parkMayDates() {
+        return parkCan(existing().parkId, 'docsEdit', false) &&
+               onlyChanged(['insuranceUntil', 'inspectionUntil', 'taxiLicenseUntil']) &&
+               incoming().get('insuranceUntil', '') is string && incoming().get('insuranceUntil', '').size() <= 10 &&
+               incoming().get('inspectionUntil', '') is string && incoming().get('inspectionUntil', '').size() <= 10 &&
+               incoming().get('taxiLicenseUntil', '') is string && incoming().get('taxiLicenseUntil', '').size() <= 10;
+      }
+      function parkMayTariffs() {
+        return parkCan(existing().parkId, 'tariffs', false) &&
+               onlyChanged(['tariffs']) &&
+               incoming().tariffs is list && incoming().tariffs.size() >= 1 && incoming().tariffs.size() <= 25;
+      }
+      function parkMayAskLeave() {
+        return parkCan(existing().parkId, 'remove', false) &&
+               onlyChanged(['leaveAsked']) &&
+               incoming().get('leaveAsked', true) == true;
+      }
+      allow update: if isSignedIn() && request.auth.uid != uid &&
+                       isParkDriver(uid) &&
+                       existing().role in ['driver', 'driver_blocked'] &&
+                       (parkMayBlock() || parkMayDates() || parkMayTariffs() || parkMayAskLeave());
     }
 
     // App settings the owner changes from the owner panel: tariff prices, commission, promo code.
@@ -432,8 +485,18 @@ service cloud.firestore {
                        incoming().text is string && incoming().text.size() >= 1 && incoming().text.size() <= 500 &&
                        incoming().createdBy == request.auth.uid &&
                        isValidTimestamp(incoming().createdAt);
+      // A park writes to its own drivers only.
+      allow create: if isSignedIn() &&
+                       incoming().keys().hasOnly(['audience', 'parkId', 'city', 'text', 'createdBy', 'createdAt']) &&
+                       incoming().audience == 'park' &&
+                       incoming().parkId is string && isParkStaff(incoming().parkId) &&
+                       parkCan(incoming().parkId, 'news', false) &&
+                       incoming().city == '' &&
+                       incoming().text is string && incoming().text.size() >= 1 && incoming().text.size() <= 500 &&
+                       incoming().createdBy == request.auth.uid &&
+                       isValidTimestamp(incoming().createdAt);
       allow update: if false;
-      allow delete: if isAdmin();
+      allow delete: if isAdmin() || ('parkId' in resource.data && isParkStaff(resource.data.parkId));
     }
 
     // Messages to support and complaints about rides. The owner reads and resolves them.
@@ -458,7 +521,7 @@ service cloud.firestore {
     // Driver face photo shown to passengers. Copied by the owner when approving a driver.
     // What a driver has paid to the service (commission). Only the owner writes it.
     match /driver_balances/{uid} {
-      allow get: if isOwner(uid) || isAdmin() || isParkDriver(uid);
+      allow get: if isOwner(uid) || isAdmin() || (isParkDriver(uid) && parkCan(parkOf(uid), 'debts', true));
       allow list: if isAdmin();
       allow write: if isAdmin() &&
                       incoming().keys().hasOnly(['paidSom', 'updatedAt']) &&
@@ -595,8 +658,9 @@ service cloud.firestore {
                        incoming().resolved == false &&
                        isValidTimestamp(incoming().createdAt);
       allow get: if isDispatcher() || (isSignedIn() && existing().userId == request.auth.uid) ||
-                    isParkDriver(resource.data.userId);
-      allow list: if isDispatcher() || isParkDriver(resource.data.userId);
+                    (isParkDriver(resource.data.userId) && parkCan(parkOf(resource.data.userId), 'sos', true));
+      allow list: if isDispatcher() ||
+                     (isParkDriver(resource.data.userId) && parkCan(parkOf(resource.data.userId), 'sos', true));
       allow update: if isDispatcher() &&
                        onlyChanged(['resolved', 'resolvedBy', 'resolvedAt']) &&
                        incoming().resolved == true &&
@@ -641,8 +705,8 @@ service cloud.firestore {
 
       allow get: if isDispatcher() ||
                     (isSignedIn() && resource != null &&
-                     (resource.data.driverId == request.auth.uid || isParkDriver(resource.data.driverId)));
-      allow list: if isDispatcher() || isParkDriver(resource.data.driverId);
+                     (resource.data.driverId == request.auth.uid || parkSeesRides(resource.data.driverId)));
+      allow list: if isDispatcher() || parkSeesRides(resource.data.driverId);
       allow create, update: if isSignedIn() &&
                                (isDispatcher() || ride().driverId == request.auth.uid) &&
                                incoming().keys().hasOnly(['driverId', 'status', 'priceSom', 'paymentMethod',
@@ -871,7 +935,8 @@ service cloud.firestore {
 
     // Live positions of drivers on the line: the driver writes his own, the owner and dispatchers read.
     match /driver_locations/{uid} {
-      allow read: if isDispatcher() || (isSignedIn() && request.auth.uid == uid) || isParkDriver(uid);
+      allow read: if isDispatcher() || (isSignedIn() && request.auth.uid == uid) ||
+                     (isParkDriver(uid) && parkCan(parkOf(uid), 'map', true));
       allow create, update: if isDriver() && request.auth.uid == uid &&
                                incoming().keys().hasOnly(['lat', 'lng', 'city', 'name', 'car', 'plate', 'busy', 'updatedAt']) &&
                                incoming().lat is number && incoming().lat >= -90 && incoming().lat <= 90 &&

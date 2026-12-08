@@ -59,6 +59,16 @@ class TaxiParkRepository(context: Context) {
                 handleFirestoreError(e, OperationType.GET, "roles/$uid/park")
             }
 
+    /** The park the driver is in now, or empty. */
+    fun parkId(uid: String): Flow<String> =
+        db.collection("roles").document(uid).snapshots()
+            .map { it.getString("parkId").orEmpty() }
+            .distinctUntilChanged()
+            .catch { e ->
+                if (e is CancellationException) throw e
+                emit("")
+            }
+
     /**
      * While the driver is in a park, keeps park_rides/ copies of the driver's orders up to date.
      * The copies have no passenger name or phone. [sent] remembers what is already written.
