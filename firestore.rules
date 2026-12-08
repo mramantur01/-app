@@ -640,6 +640,14 @@ service cloud.firestore {
          (!('cancelReason' in incoming()) || incoming().status == 'CANCELLED' ||
           ('cancelReason' in existing() && incoming().cancelReason == existing().cancelReason)) &&
          (!('cancelReason' in incoming()) || (incoming().cancelReason is string && incoming().cancelReason.size() <= 100))) ||
+        // The passenger switches cash <-> transfer; once the trip has started only towards a transfer.
+        (existing().passengerId == request.auth.uid &&
+         existing().paymentMethod in ['CASH', 'TRANSFER'] &&
+         incoming().paymentMethod in ['CASH', 'TRANSFER'] &&
+         incoming().status == existing().status &&
+         (existing().status in ['ASSIGNED', 'ARRIVED'] ||
+          (existing().status == 'IN_PROGRESS' && incoming().paymentMethod == 'TRANSFER')) &&
+         onlyChanged(['paymentMethod', 'updatedAt'])) ||
         // The driver arrived: the time is remembered for paid waiting.
         (isDriver() &&
          existing().driverId == request.auth.uid &&

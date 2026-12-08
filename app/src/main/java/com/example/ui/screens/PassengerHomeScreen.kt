@@ -243,6 +243,7 @@ private fun PassengerControlSheet(
                 onEditDestination = { viewModel.editDestinationInTrip(it) },
                 onCompleteNow = viewModel::completeActiveRideNow,
                 onCancelRide = { reason -> viewModel.cancelActiveRide(reason) },
+                onSetPayment = viewModel::setActiveRidePayment,
                 onRequestRouteChange = if (com.example.FeatureFlags.REAL_RIDES) { drop, stop -> viewModel.requestRouteChange(drop, stop) } else null,
                 routeRequestStatus = state.passengerRouteRequestStatus,
                 closePhones = state.passengerPeople.filter { it.shareTrips }.map { it.phone },
@@ -1369,7 +1370,7 @@ private fun PaymentMethodRow(selected: String, onSelect: (String) -> Unit, modif
                     PaymentOption(
                         icon = Icons.Default.Payments,
                         title = com.example.i18n.t("Наличные или QR", "Накталай же QR"),
-                        subtitle = t("Наличными водителю или по QR / переводом на его номер", "Айдоочуга накталай же QR / анын номерине которуу"),
+                        subtitle = t("Наличными водителю или по QR / на его карту по номеру", "Айдоочуга накталай же QR / номери боюнча картасына"),
                         selected = !isCard,
                         enabled = true,
                         tag = "payment_cash"

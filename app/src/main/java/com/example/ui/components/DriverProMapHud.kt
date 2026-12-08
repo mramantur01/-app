@@ -2106,7 +2106,7 @@ private fun DriverNavBanner(nav: com.example.util.NavGuidance, stage: DriverOrde
     }
     Surface(
         shape = RoundedCornerShape(18.dp),
-        color = Color(0xFF0B5D4B),
+        color = UberBlue,
         shadowElevation = 8.dp,
         modifier = Modifier.fillMaxWidth().testTag("driver_nav_banner")
     ) {

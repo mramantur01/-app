@@ -468,6 +468,13 @@ class RideRepository(
         return setStatusAsDriver(rideId, RideStatus.IN_PROGRESS).map { 0 }
     }
 
+    /** The passenger switches between cash and a transfer to the driver ("CASH" / "TRANSFER"). */
+    suspend fun setPaymentAsPassenger(rideId: String, method: String): Result<Unit> =
+        runWrite(OperationType.UPDATE, "rides/$rideId") {
+            rides.document(rideId).update(mapOf("paymentMethod" to method, "updatedAt" to FieldValue.serverTimestamp())).await()
+            Unit
+        }
+
     /** How much the driver has already paid to the service (written by the owner). */
     fun observeMyPaidSom(): Flow<Int> {
         val uid = currentUid ?: return emptyFlow()

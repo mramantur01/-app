@@ -58,7 +58,9 @@ fun ActiveTripCard(
     /** Real rides: link to the live tracking page for loved ones. */
     trackingLink: (() -> String?)? = null,
     /** Owner's fee for cancelling after the driver arrived (paid to the driver), 0 = none. */
-    lateCancelSom: Int = 0
+    lateCancelSom: Int = 0,
+    /** Switch the payment: true = to the driver's card, false = cash. */
+    onSetPayment: (Boolean) -> Unit = {}
 ) {
     val context = LocalContext.current
     var showEditDestDialog by remember { mutableStateOf(false) }
@@ -577,14 +579,39 @@ fun ActiveTripCard(
                             t("К оплате: ${ride.totalPriceSom} сом", "Төлөө керек: ${ride.totalPriceSom} сом"),
                             fontWeight = FontWeight.Bold
                         )
-                        if (payPhone.isNullOrBlank()) {
+                        val transfer = ride.paymentMethod == com.example.data.model.PaymentMethod.MBANK
+                        val started = ride.status == TripStatus.IN_PROGRESS
+                        if (ride.status != TripStatus.COMPLETED && ride.paymentMethod != com.example.data.model.PaymentMethod.CARD) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                FilterChip(
+                                    selected = !transfer,
+                                    // During the trip a transfer cannot be changed back to cash.
+                                    enabled = !(started && transfer),
+                                    onClick = { if (transfer) onSetPayment(false) },
+                                    label = { Text(t("Наличные", "Накталай")) },
+                                    modifier = Modifier.testTag("trip_pay_cash")
+                                )
+                                FilterChip(
+                                    selected = transfer,
+                                    onClick = { if (!transfer) onSetPayment(true) },
+                                    label = { Text(t("Картой", "Карта менен")) },
+                                    modifier = Modifier.testTag("trip_pay_transfer")
+                                )
+                            }
+                        }
+                        if (!transfer) {
                             Text(
                                 t("Оплата наличными водителю после поездки.", "Сапардан кийин айдоочуга накталай төлөнөт."),
                                 style = MaterialTheme.typography.bodySmall
                             )
+                        } else if (payPhone.isNullOrBlank()) {
+                            Text(
+                                t("Оплатите на карту водителя после поездки. Номер спросите в чате.", "Сапардан кийин айдоочунун картасына төлөңүз. Номерин чаттан сураңыз."),
+                                style = MaterialTheme.typography.bodySmall
+                            )
                         } else {
                             Text(
-                                t("Наличными или переводом водителю (MBank / O!Деньги) по номеру $payPhone", "Айдоочуга накталай же $payPhone номерине которуу (MBank / O!Деньги)"),
+                                t("Оплатите на карту водителя (MBank / O!Деньги) по номеру $payPhone", "Айдоочунун картасына $payPhone номери боюнча төлөңүз (MBank / O!Деньги)"),
                                 style = MaterialTheme.typography.bodySmall
                             )
                             val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
@@ -688,7 +715,8 @@ fun ActiveTripCard(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                OutlinedButton(
+                // No cancelling once the trip has started.
+                if (ride.status != TripStatus.IN_PROGRESS) OutlinedButton(
                     onClick = { showCancelDialog = true },
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.weight(1f).testTag("cancel_ride_button")
@@ -1047,6 +1075,7 @@ fun PostTripReceiptDialog(
 private fun paymentLabelRu(code: String): String = when (code.uppercase()) {
     "CASH" -> t("наличные или QR", "накталай же QR")
     "CARD" -> t("карта", "карта")
+    "MBANK", "TRANSFER" -> t("на карту водителя", "айдоочунун картасына")
     else -> code
 }
 

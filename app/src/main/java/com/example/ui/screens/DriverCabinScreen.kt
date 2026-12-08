@@ -515,7 +515,11 @@ private fun RideDetailsDialog(ride: com.example.data.firebase.SharedRide, commis
                     color = if (cancelled) UberRed else MaterialTheme.colorScheme.onSurface
                 )
                 ride.tariffName?.takeIf { it.isNotBlank() }?.let { line(t("Тариф", "Тариф"), it) }
-                line(t("Оплата", "Төлөм"), if (ride.paymentMethod == "CARD") t("Картой в приложении", "Тиркемеде карта менен") else t("Наличные или перевод", "Накталай же которуу"))
+                line(t("Оплата", "Төлөм"), when (ride.paymentMethod) {
+                    "CARD" -> t("Картой в приложении", "Тиркемеде карта менен")
+                    "TRANSFER" -> t("На вашу карту", "Картаңызга")
+                    else -> t("Наличные или перевод", "Накталай же которуу")
+                })
                 line(t("Пассажир", "Жүргүнчү"), ride.passengerName.ifBlank { "—" })
                 ride.comment?.takeIf { it.isNotBlank() }?.let { line(t("Комментарий", "Комментарий"), it) }
                 ride.driverRating?.let { line(t("Вам поставили", "Сизге коюлду"), "★".repeat(it) + "☆".repeat((5 - it).coerceAtLeast(0))) }

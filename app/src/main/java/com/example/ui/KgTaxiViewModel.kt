@@ -3168,7 +3168,31 @@ class KgTaxiViewModel(
         }
     }
 
+    /** Cash or transfer to the driver. Once the trip has started it can only be switched to a transfer. */
+    fun setActiveRidePayment(transfer: Boolean) {
+        val ride = _uiState.value.activeRide ?: return
+        if (!transfer && ride.status == TripStatus.IN_PROGRESS) {
+            _uiState.update { it.copy(statusBanner = t("Поездка уже идёт: сменить карту на наличные нельзя.", "Сапар башталды: которууну накталайга алмаштырууга болбойт.")) }
+            return
+        }
+        val method = if (transfer) PaymentMethod.MBANK else PaymentMethod.CASH
+        val realId = passengerRideId
+        if (realId == null) {
+            _uiState.update { st -> st.activeRide?.let { st.copy(activeRide = it.copy(paymentMethod = method)) } ?: st }
+            return
+        }
+        viewModelScope.launch {
+            if (rides.setPaymentAsPassenger(realId, if (transfer) "TRANSFER" else "CASH").isFailure) {
+                _uiState.update { it.copy(statusBanner = t("Не получилось сменить оплату: проверьте интернет.", "Төлөм алмашкан жок: интернетти текшериңиз.")) }
+            }
+        }
+    }
+
     fun cancelActiveRide(reason: String? = null) {
+        if (_uiState.value.activeRide?.status == TripStatus.IN_PROGRESS && passengerRideId != null) {
+            _uiState.update { it.copy(statusBanner = t("Поездка уже идёт, отменить нельзя.", "Сапар башталды, жокко чыгарууга болбойт.")) }
+            return
+        }
         rideSimulationJob?.cancel()
         val realId = passengerRideId
         if (realId != null) {
@@ -3541,6 +3565,11 @@ class KgTaxiViewModel(
                     totalPriceSom = if (rq?.status == "accepted" || shared.waitingFeeSom > 0) shared.priceSom else r.totalPriceSom,
                     status = status,
                     progress = progress,
+                    paymentMethod = when (shared.paymentMethod) {
+                        "TRANSFER" -> PaymentMethod.MBANK
+                        "CARD" -> PaymentMethod.CARD
+                        else -> PaymentMethod.CASH
+                    },
                     driverName = shared.driverName ?: r.driverName,
                     driverRating = shared.driverRatingAvg?.takeIf { it > 0 } ?: r.driverRating,
                     driverTrips = shared.driverTrips ?: r.driverTrips,
@@ -3996,7 +4025,7 @@ class KgTaxiViewModel(
             dropoffPoint = dropoff,
             pickupEtaMin = max(1, (toPickupKm / 0.4).roundToInt()),
             pickupDistanceKm = (toPickupKm * 10).roundToInt() / 10.0,
-            paymentMethodLabel = if (paymentMethod == "CARD") "Оплата по карте" else "Наличные или QR",
+            paymentMethodLabel = when (paymentMethod) { "CARD" -> "Оплата по карте"; "TRANSFER" -> "Оплата по карте"; else -> "Наличные или QR" },
             passengerPin = pin.ifBlank { "—" },
             passengerPhone = passengerPhone,
             // Only a real airport meet-and-greet gives the long free waiting; other comments do not.
@@ -4037,6 +4066,17 @@ class KgTaxiViewModel(
                     if (_uiState.value.driverVoiceAnnounce) VoiceAnnouncer.speak(appContext, "Пассажир хочет изменить маршрут")
                 }
                 _uiState.update { it.copy(driverRouteRequest = req) }
+                // The passenger switched between cash and transfer: show it on the order.
+                val order = _uiState.value.driverAcceptedOrder
+                if (shared != null && order != null && order.id == rideId && shared.paymentMethod != "CARD") {
+                    val label = if (shared.paymentMethod == "TRANSFER") "Оплата по карте" else "Наличные или QR"
+                    val switched = order.paymentMethodLabel != label && (label == "Оплата по карте" || order.paymentMethodLabel == "Оплата по карте")
+                    if (switched) {
+                        val text = if (label == "Оплата по карте") t("Пассажир оплатит на вашу карту", "Жүргүнчү картаңызга төлөйт") else t("Пассажир оплатит наличными", "Жүргүнчү накталай төлөйт")
+                        SoundAndNotificationManager.postNotification(appContext, text, shared.pickupAddress)
+                        _uiState.update { it.copy(driverAcceptedOrder = order.copy(paymentMethodLabel = label), statusBanner = text) }
+                    }
+                }
                 if (shared?.status == RideStatus.CANCELLED && driverRideId == rideId) {
                     finishDriverRealRide()
                     applyDriverCancel()
@@ -5301,7 +5341,7 @@ class KgTaxiViewModel(
 
     fun withdrawDriverEarnings(bankName: String, targetAccount: String, amountSom: Int) {
         if (!FeatureFlags.ONLINE_PAYMENTS) {
-            _uiState.update { it.copy(statusBanner = "Пассажиры платят вам напрямую (наличными или переводом), выводить ничего не нужно.") }
+            _uiState.update { it.copy(statusBanner = "Пассажиры платят вам напрямую (наличными или на карту), выводить ничего не нужно.") }
             return
         }
         if (amountSom <= 0 || amountSom > _uiState.value.driverTodayEarningsSom) return
