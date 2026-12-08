@@ -1,7 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert");
-const { parkPeriods, driverTotals, post } = require("../accounting");
-const { withdraw } = require("../withdraw");
+const { parkPeriods, driverTotals, parkShare, collected, post } = require("../accounting");
+const { driverSource, parkSource, withdraw } = require("../withdraw");
 
 const inc = (n) => ({ inc: n });
 function fakeDb(docs = new Map()) {
@@ -53,7 +53,7 @@ test("only card money can be taken out, and not twice", async () => {
   const totals = driverTotals([ride(1, 1000, true)], rules); // 830 on the account, 200 stay
   const sent = [];
   const send = async (p) => sent.push(p);
-  const ask = (id, amountSom) => withdraw(db, { id, uid: "d1", amountSom, phone: "+996700000000", totals }, { ...writes, send });
+  const ask = (id, amountSom) => withdraw(db, { id, amountSom, phone: "+996700000000", source: driverSource("d1", totals) }, { ...writes, send });
   assert.deepEqual(await ask("a", 700), { result: "not_enough", availableSom: 630 });
   assert.deepEqual(await ask("b", 500), { result: "sent" });
   assert.deepEqual(await ask("b", 500), { result: "duplicate" });
@@ -65,7 +65,7 @@ test("only card money can be taken out, and not twice", async () => {
 test("a top-up cannot be taken out", async () => {
   const db = fakeDb(new Map([["driver_balances/d1", { paidSom: 5000 }]]));
   const totals = driverTotals([ride(1, 1000)], rules);
-  const answer = await withdraw(db, { id: "a", uid: "d1", amountSom: 500, phone: "x", totals }, { ...writes, send: async () => {} });
+  const answer = await withdraw(db, { id: "a", amountSom: 500, phone: "x", source: driverSource("d1", totals) }, { ...writes, send: async () => {} });
   assert.deepEqual(answer, { result: "not_enough", availableSom: 0 });
 });
 
@@ -73,7 +73,7 @@ test("money returns only when the bank clearly refused", async () => {
   const totals = driverTotals([ride(1, 1000, true)], rules);
   const run = async (error) => {
     const db = fakeDb();
-    const answer = await withdraw(db, { id: "a", uid: "d1", amountSom: 500, phone: "x", totals }, {
+    const answer = await withdraw(db, { id: "a", amountSom: 500, phone: "x", source: driverSource("d1", totals) }, {
       ...writes, send: async () => { throw error; },
     });
     return [answer.result, db.docs.get("driver_balances/d1").withdrawnSom, db.docs.has("support_tickets/payout_a")];
@@ -81,3 +81,18 @@ test("money returns only when the bank clearly refused", async () => {
   assert.deepEqual(await run(Object.assign(new Error("no"), { notSent: true })), ["refused", 0, false]);
   assert.deepEqual(await run(new Error("timeout")), ["checking", 500, true]);
 });
+
+test("a park takes its share once, and only what drivers have covered", async () => {
+  assert.equal(parkShare([ride(1, 1000), ride(2, 1000, true)], rules, "p1"), 100);
+  assert.equal(collected(100, 50), 100);
+  assert.equal(collected(100, -30), 70);
+  assert.equal(collected(100, -500), 0);
+  // The owner already handed over 200 by hand; 100 is carried over from a driver who left.
+  const db = fakeDb(new Map([["park_balances/p1", { paidSom: 200, carriedSom: 100 }]]));
+  const ask = (id, amountSom) => withdraw(db, { id, amountSom, phone: "x", source: parkSource("p1", 400) }, { ...writes, send: async () => {} });
+  assert.deepEqual(await ask("a", 400), { result: "not_enough", availableSom: 300 });
+  assert.deepEqual(await ask("b", 300), { result: "sent" });
+  assert.deepEqual(await ask("c", 100), { result: "not_enough", availableSom: 0 });
+  assert.equal(db.docs.get("park_balances/p1").paidSom, 200);
+});
+

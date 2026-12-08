@@ -102,6 +102,24 @@ function driverTotals(items, rules) {
   return { changeSom, cardSom };
 }
 
+/** What a park has earned on one driver's orders ([rules.parks] says which periods count). */
+function parkShare(items, rules, park) {
+  let state = emptyState();
+  let som = 0;
+  for (const item of [...items].sort((a, b) => a.at - b.at)) {
+    const s = split(state, item, rules);
+    state = s.state;
+    som += s.parks[park] || 0;
+  }
+  return som;
+}
+
+/**
+ * Only what the driver has really covered can be sent to the park: while a driver's account is
+ * below zero, that much of the park's share has not reached the company yet.
+ */
+const collected = (shareSom, accountSom) => Math.max(0, shareSom - Math.max(0, -accountSom));
+
 /**
  * Automatic distribution: writes one finished order into the books exactly once and adds the
  * shares to the company's separate accounts (service, tax, each park).
@@ -133,4 +151,4 @@ async function post(db, { key, driverId, item, rules }, { now, increment }) {
   });
 }
 
-module.exports = { driverNet, parkPeriods, split, driverTotals, post, emptyState };
+module.exports = { driverNet, parkPeriods, split, driverTotals, parkShare, collected, post, emptyState };

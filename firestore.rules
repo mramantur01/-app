@@ -384,8 +384,10 @@ service cloud.firestore {
     match /park_balances/{parkId} {
       allow get: if isAdmin() || (isParkStaff(parkId) && parkCan(parkId, 'earnings', true));
       allow list: if isAdmin();
+      // withdrawnSom (what the park took out itself) is written only by the server.
       allow write: if isAdmin() &&
-                      incoming().keys().hasOnly(['paidSom', 'carriedSom', 'updatedAt']);
+                      incoming().keys().hasOnly(['paidSom', 'carriedSom', 'withdrawnSom', 'updatedAt']) &&
+                      incoming().get('withdrawnSom', 0) == (resource == null ? 0 : resource.data.get('withdrawnSom', 0));
     }
 
     // Phone numbers of drivers a park is bringing in; the owner still approves each one.

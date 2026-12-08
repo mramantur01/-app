@@ -1,4 +1,4 @@
-// A driver takes out money that passengers paid by card. Money is first set aside on the account,
+// A driver takes out money that passengers paid by card, a taxi park takes out its share. Money is first set aside on the account,
 // then sent; it comes back only when the bank clearly says it was not sent.
 // No Firebase imports here, so the rules can be tested without a server.
 
@@ -14,34 +14,54 @@ function available({ paidSom, withdrawnSom, changeSom, cardSom, keepSom = KEEP_S
 }
 
 /**
- * [totals] is the driver's history from accounting.driverTotals. The balance document is read inside
- * the transaction, so two requests at once cannot take the same money.
+ * Where the money is taken from. [can] counts what is allowed from the balance document, which is read
+ * inside the transaction, so two requests at once cannot take the same money.
  */
-async function reserve(db, { id, uid, amountSom, phone, totals, keepSom }, { now, increment }) {
+const driverSource = (uid, totals, keepSom) => ({
+  balance: `driver_balances/${uid}`,
+  history: `driver_balances/${uid}/topups`,
+  owner: { uid },
+  start: { paidSom: 0 },
+  can: (data) => available({ paidSom: data.paidSom || 0, withdrawnSom: data.withdrawnSom || 0, keepSom, ...totals }),
+});
+
+/** [openSom] is the share from the park's current drivers; the rest comes from the owner's own records. */
+const parkSource = (parkId, openSom) => ({
+  balance: `park_balances/${parkId}`,
+  history: null,
+  owner: { parkId },
+  start: {},
+  can: (data) => Math.max(0, (data.carriedSom || 0) + openSom - (data.paidSom || 0) - (data.withdrawnSom || 0)),
+});
+
+async function reserve(db, { id, amountSom, phone, source }, { now, increment }) {
   const payout = db.doc(`payouts/${id}`);
-  const balance = db.doc(`driver_balances/${uid}`);
+  const balance = db.doc(source.balance);
   return db.runTransaction(async (tx) => {
     if ((await tx.get(payout)).exists) return { result: "duplicate" };
-    const data = (await tx.get(balance)).data() || {};
-    const can = available({ paidSom: data.paidSom || 0, withdrawnSom: data.withdrawnSom || 0, keepSom, ...totals });
+    const can = source.can((await tx.get(balance)).data() || {});
     if (amountSom > can) return { result: "not_enough", availableSom: can };
-    tx.set(payout, { uid, amountSom, phone, status: "pending", createdAt: now() });
-    tx.set(balance, { paidSom: increment(0), withdrawnSom: increment(amountSom), updatedAt: now() }, { merge: true });
-    tx.set(db.doc(`driver_balances/${uid}/topups/${id}`), { amountSom: -amountSom, createdAt: now(), source: "withdraw" });
+    tx.set(payout, {
+      ...source.owner, balance: source.balance, history: source.history,
+      amountSom, phone, status: "pending", createdAt: now(),
+    });
+    const added = Object.fromEntries(Object.entries(source.start).map(([k, v]) => [k, increment(v)]));
+    tx.set(balance, { ...added, withdrawnSom: increment(amountSom), updatedAt: now() }, { merge: true });
+    if (source.history) tx.set(db.doc(`${source.history}/${id}`), { amountSom: -amountSom, createdAt: now(), source: "withdraw" });
     return { result: "reserved" };
   });
 }
 
-/** The bank refused: the money returns to the account. Only a pending payout can be returned, once. */
+/** The bank refused: the money returns. Only a pending payout can be returned, once. */
 async function giveBack(db, id, { now, increment }) {
   const payout = db.doc(`payouts/${id}`);
   return db.runTransaction(async (tx) => {
     const snap = await tx.get(payout);
     if (!snap.exists || snap.data().status !== "pending") return false;
-    const { uid, amountSom } = snap.data();
+    const { balance, history, amountSom } = snap.data();
     tx.set(payout, { status: "refused", finishedAt: now() }, { merge: true });
-    tx.set(db.doc(`driver_balances/${uid}`), { withdrawnSom: increment(-amountSom), updatedAt: now() }, { merge: true });
-    tx.set(db.doc(`driver_balances/${uid}/topups/${id}_back`), { amountSom, createdAt: now(), source: "withdraw_back" });
+    tx.set(db.doc(balance), { withdrawnSom: increment(-amountSom), updatedAt: now() }, { merge: true });
+    if (history) tx.set(db.doc(`${history}/${id}_back`), { amountSom, createdAt: now(), source: "withdraw_back" });
     return true;
   });
 }
@@ -75,4 +95,4 @@ async function withdraw(db, request, { now, increment, send }) {
   return { result: "sent" };
 }
 
-module.exports = { MIN_SOM, KEEP_SOM, available, withdraw };
+module.exports = { MIN_SOM, KEEP_SOM, available, driverSource, parkSource, withdraw };

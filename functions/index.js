@@ -8,6 +8,7 @@
  * - createTopupQr: the driver app asks for a QR to pay into its own account.
  * - createRidePayment: the passenger app asks for the bank's card page for a ride.
  * - requestPayout: a driver takes out card earnings.
+ * - requestParkPayout: a taxi park's director takes out the park's share.
  * - postRide / postIntercity: every finished order is split into the service, tax and park accounts.
  *
  * Needs the Firebase Blaze plan. Deploy:  firebase deploy --only functions
@@ -22,8 +23,8 @@ const { getMessaging } = require("firebase-admin/messaging");
 const { creditPayment } = require("./payments");
 const { providers, NotConnected } = require("./providers");
 const { onSchedule } = require("firebase-functions/v2/scheduler");
-const { parkPeriods, driverTotals, post } = require("./accounting");
-const { MIN_SOM, KEEP_SOM, withdraw } = require("./withdraw");
+const { parkPeriods, driverTotals, parkShare, collected, post } = require("./accounting");
+const { MIN_SOM, KEEP_SOM, driverSource, parkSource, withdraw } = require("./withdraw");
 
 // The KG Taxi data lives in a named Firestore database (not "(default)").
 const DATABASE = "ai-studio-android-kgtaxi-68b2dabe-46af-41b4-a972-626508d00f13";
@@ -273,23 +274,25 @@ async function historyOf(driverId) {
 }
 
 // A driver takes out card earnings. The balance is counted here, never taken from the phone.
-exports.requestPayout = onCall({ secrets: [PAYMENT_SECRET] }, async (request) => {
-  const uid = request.auth && request.auth.uid;
-  if (!uid) throw new HttpsError("unauthenticated", "Войдите в аккаунт");
-  const { amountSom, phone, requestId } = request.data || {};
+/** The sum, the phone and the request number must be well formed. */
+function payoutRequest(data) {
+  const { amountSom, phone, requestId } = data || {};
   if (!Number.isInteger(amountSom) || amountSom < MIN_SOM || amountSom > 100000) {
     throw new HttpsError("invalid-argument", `Вывести можно от ${MIN_SOM} до 100000 сом`);
   }
   if (!/^\+996\d{9}$/.test(String(phone))) throw new HttpsError("invalid-argument", "Номер телефона: +996 и 9 цифр");
   if (!/^[A-Za-z0-9-]{8,60}$/.test(String(requestId))) throw new HttpsError("invalid-argument", "Повторите ещё раз");
-  if ((await db.doc(`roles/${uid}`).get()).get("role") !== "driver") {
-    throw new HttpsError("permission-denied", "Напишите в поддержку");
-  }
+  return { amountSom, phone, requestId };
+}
+
+function connectedBank() {
   const provider = providers[PAYMENT_PROVIDER.value()];
   if (!provider) throw new HttpsError("unavailable", "Банк ещё не подключён");
-  const totals = driverTotals(await historyOf(uid), await rulesFor(uid));
-  const keepSom = (await db.doc("config/payments").get()).get("keepSom") ?? KEEP_SOM;
-  const answer = await withdraw(db, { id: `${uid}_${requestId}`, uid, amountSom, phone, totals, keepSom }, {
+  return provider;
+}
+
+async function sendOut(provider, request) {
+  const answer = await withdraw(db, request, {
     ...writes,
     send: (payout) => provider.sendPayout({ ...payout, secret: PAYMENT_SECRET.value() }),
   });
@@ -298,4 +301,50 @@ exports.requestPayout = onCall({ secrets: [PAYMENT_SECRET] }, async (request) =>
   }
   if (answer.result === "refused") throw new HttpsError("unavailable", "Банк не принял перевод. Деньги остались на счёте");
   return { result: answer.result };
+}
+
+exports.requestPayout = onCall({ secrets: [PAYMENT_SECRET] }, async (request) => {
+  const uid = request.auth && request.auth.uid;
+  if (!uid) throw new HttpsError("unauthenticated", "Войдите в аккаунт");
+  const { amountSom, phone, requestId } = payoutRequest(request.data);
+  if ((await db.doc(`roles/${uid}`).get()).get("role") !== "driver") {
+    throw new HttpsError("permission-denied", "Напишите в поддержку");
+  }
+  const provider = connectedBank();
+  const totals = driverTotals(await historyOf(uid), await rulesFor(uid));
+  const keepSom = (await db.doc("config/payments").get()).get("keepSom") ?? KEEP_SOM;
+  return sendOut(provider, { id: `${uid}_${requestId}`, amountSom, phone, source: driverSource(uid, totals, keepSom) });
+});
+
+/** The park's share from its current drivers, counting only what those drivers have covered. */
+async function parkOpenShare(parkId) {
+  const drivers = await db.collection("roles").where("parkId", "==", parkId).get();
+  let total = 0;
+  for (const d of drivers.docs) {
+    const rules = await rulesFor(d.id);
+    const items = await historyOf(d.id);
+    const open = (d.get("parkSpans") || []).filter((s) => s.park === parkId && !s.to);
+    const rates = await db.collection(`parks/${parkId}/rates`).get();
+    const list = rates.docs.map((r) => ({ percent: r.get("percent") || 0, from: millis(r.get("from")) }));
+    const share = parkShare(items, { ...rules, parks: parkPeriods(open, { [parkId]: list }) }, parkId);
+    const money = (await db.doc(`driver_balances/${d.id}`).get()).data() || {};
+    const account = (money.paidSom || 0) - (money.withdrawnSom || 0) + driverTotals(items, rules).changeSom;
+    total += collected(share, account);
+  }
+  return total;
+}
+
+// The director of a taxi park takes out the park's share.
+exports.requestParkPayout = onCall({ secrets: [PAYMENT_SECRET] }, async (request) => {
+  const token = request.auth && request.auth.token;
+  if (!token || !token.email || !token.email_verified) throw new HttpsError("unauthenticated", "Войдите через Google");
+  const { amountSom, phone, requestId } = payoutRequest(request.data);
+  const parkId = (await db.doc(`park_invites/${token.email.toLowerCase()}`).get()).get("parkId");
+  const park = parkId ? (await db.doc(`parks/${parkId}`).get()).data() : null;
+  if (!park || park.active !== true || (park.perms || {}).withdraw === false) {
+    throw new HttpsError("permission-denied", "Вывод закрыт. Напишите владельцу KG Taxi");
+  }
+  const provider = connectedBank();
+  const source = parkSource(parkId, await parkOpenShare(parkId));
+  return sendOut(provider, { id: `park_${parkId}_${requestId}`, amountSom, phone, source });
 });
