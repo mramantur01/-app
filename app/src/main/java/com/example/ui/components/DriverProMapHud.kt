@@ -583,16 +583,16 @@ fun DriverLineMapCockpit(
                     )
                 }
 
-                // STATE A2: ONLINE — waiting for orders. Clean screen, one big button to leave the line.
+                // STATE A2: ONLINE — waiting for orders. The map stays clean, the tabs stay below.
                 state.driverOnline -> {
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        DriverLineQuickChips(state = state, onToggleLastOrder = onToggleLastOrder, onToggleHomeMode = onToggleHomeMode, onOpenRadar = { showRadar = true })
-                        DriverWaitingForOrdersCard(
-                            city = state.selectedCity.name,
-                            todayEarningsSom = state.driverTodayEarningsSom,
-                            tripsToday = state.driverQuestTripsDone,
-                            onGoOffline = onToggleOnline
-                        )
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        if (state.driverRadarOrders.isNotEmpty()) DriverRadarChip(t("Все заказы (${state.driverRadarOrders.size})", "Бардык буйрутмалар (${state.driverRadarOrders.size})")) { showRadar = true }
+                        if (state.driverLastOrder) DriverLastOrderChip(on = true, onClick = onToggleLastOrder)
+                        DriverSearchingPill(homeMode = state.driverHomeModeOn, onlineMinutes = state.driverOnlineMinutes24h)
                     }
                 }
 
@@ -659,6 +659,8 @@ fun DriverLineMapCockpit(
             onSetMinTripKm = onSetMinTripKm,
             onSetDeaf = onSetDeaf,
             onSetTakesDelivery = onSetTakesDelivery,
+            onToggleHomeMode = onToggleHomeMode,
+            onToggleLastOrder = onToggleLastOrder,
             onDismiss = { showLineSettings = false }
         )
     }
@@ -1610,62 +1612,27 @@ private fun PreorderRow(r: com.example.data.firebase.SharedRide, actions: @Compo
     }
 }
 
+/** On the line with no order: one small line with a blinking green dot. */
 @Composable
-private fun DriverWaitingForOrdersCard(
-    city: String,
-    todayEarningsSom: Int,
-    tripsToday: Int,
-    onGoOffline: () -> Unit
-) {
-    Surface(
-        shape = RoundedCornerShape(22.dp),
-        color = MaterialTheme.colorScheme.surface,
-        shadowElevation = 12.dp,
-        modifier = Modifier.fillMaxWidth().testTag("driver_waiting_card")
-    ) {
-        Column(
-            modifier = Modifier.padding(horizontal = 18.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+private fun DriverSearchingPill(homeMode: Boolean, onlineMinutes: Int) {
+    val blink = rememberInfiniteTransition(label = "searching")
+    val dotAlpha by blink.animateFloat(
+        initialValue = 1f,
+        targetValue = 0.25f,
+        animationSpec = infiniteRepeatable(tween(900), RepeatMode.Reverse),
+        label = "searching_dot"
+    )
+    Surface(shape = RoundedCornerShape(22.dp), color = Color.White, shadowElevation = 4.dp, modifier = Modifier.testTag("driver_waiting_card")) {
+        Row(
+            modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Box(
-                    modifier = Modifier
-                        .size(12.dp)
-                        .clip(CircleShape)
-                        .background(UberGreen)
-                )
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(t("Вы на линии", "Сиз линиядасыз"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold)
-                    Text(
-                        t("$city • ищем заказы рядом с вами", "$city • жакын жердеги буйрутмаларды издеп жатабыз"),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.5.dp, color = UberGreen)
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = MaterialTheme.colorScheme.surfaceVariant,
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Column(modifier = Modifier.padding(12.dp)) {
-                        Text(t("Сегодня", "Бүгүн"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text("$todayEarningsSom сом", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    }
-                }
-                Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = MaterialTheme.colorScheme.surfaceVariant,
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Column(modifier = Modifier.padding(12.dp)) {
-                        Text(t("Поездок", "Сапарлар"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text("$tripsToday", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    }
-                }
-            }
+            Box(Modifier.size(10.dp).clip(CircleShape).background(UberGreen.copy(alpha = dotAlpha)))
+            val base = if (homeMode) t("Ищем заказы по пути домой", "Үйгө кетчү жолдогу буйрутмаларды издөөдөбүз") else t("Ищем заказы", "Буйрутма издеп жатабыз")
+            // The 12-hour limit is shown only when it is close.
+            val rest = if (onlineMinutes >= 11 * 60) t(" • на линии ${onlineMinutes / 60} ч из 12", " • линияда ${onlineMinutes / 60} с / 12") else ""
+            Text(base + rest, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = Color(0xFF263238))
         }
     }
 }
@@ -1696,6 +1663,8 @@ internal fun DriverLineSettingsSheet(
     onSetMinTripKm: (Int) -> Unit = {},
     onSetDeaf: (Boolean) -> Unit = {},
     onSetTakesDelivery: (Boolean) -> Unit = {},
+    onToggleHomeMode: () -> Unit = {},
+    onToggleLastOrder: () -> Unit = {},
     onDismiss: () -> Unit
 ) {
     com.example.ui.components.DriverPageTheme {
@@ -1797,6 +1766,17 @@ internal fun DriverLineSettingsSheet(
                     onClick = { pickHome = true }
                 )
                 HorizontalDivider()
+                DriverMenuRow(
+                    Icons.Default.NearMe, t("Еду домой", "Үйгө баратам"),
+                    note = t("Только заказы по пути домой. Осталось раз: ${state.driverHomeUsesLeft}", "Үйгө кетчү жолдогу буйрутмалар гана. Калганы: ${state.driverHomeUsesLeft}"),
+                    trailing = { Switch(checked = state.driverHomeModeOn, onCheckedChange = { onToggleHomeMode() }, modifier = Modifier.testTag("driver_home_mode")) }
+                )
+                DriverMenuRow(
+                    Icons.Default.FlagCircle, t("Последний заказ", "Акыркы буйрутма"),
+                    note = t("После него уйдёте с линии", "Андан кийин линиядан чыгасыз"),
+                    trailing = { Switch(checked = state.driverLastOrder, onCheckedChange = { onToggleLastOrder() }, modifier = Modifier.testTag("driver_last_order_switch")) }
+                )
+                HorizontalDivider()
                 DriverMenuRow(Icons.Default.LocationCity, t("Город", "Шаар"), note = t("По геолокации: ${state.selectedCity.name}", "Геолокация боюнча: ${state.selectedCity.name}"))
             }
 
@@ -1856,45 +1836,6 @@ private fun DriverDemandFab(on: Boolean, count: Int, onClick: () -> Unit) {
                 Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 5.dp)) {
                     Text("$count", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 }
-            }
-        }
-    }
-}
-
-/** On the line: time on the line, "Последний заказ" and "Домой". */
-@Composable
-private fun DriverLineQuickChips(state: KgTaxiUiState, onToggleLastOrder: () -> Unit, onToggleHomeMode: () -> Unit, onOpenRadar: () -> Unit = {}) {
-    val h = state.driverOnlineMinutes24h / 60
-    val m = state.driverOnlineMinutes24h % 60
-    Row(
-        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Surface(shape = RoundedCornerShape(18.dp), color = Color.White, shadowElevation = 4.dp) {
-            Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Default.Schedule, contentDescription = null, tint = if (state.driverOnlineMinutes24h >= 11 * 60) UberRed else KgTurquoiseDark, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.width(4.dp))
-                Text(t("${h} ч ${m} мин из 12", "${h} с ${m} мүн / 12"), style = MaterialTheme.typography.labelLarge, color = Color(0xFF263238))
-            }
-        }
-        if (state.driverRadarOrders.isNotEmpty()) DriverRadarChip(t("Все заказы (${state.driverRadarOrders.size})", "Бардык буйрутмалар (${state.driverRadarOrders.size})"), onOpenRadar)
-        DriverLastOrderChip(on = state.driverLastOrder, onClick = onToggleLastOrder)
-        Surface(
-            onClick = onToggleHomeMode,
-            shape = RoundedCornerShape(18.dp),
-            color = if (state.driverHomeModeOn) KgTurquoise else Color.White,
-            shadowElevation = 4.dp,
-            modifier = Modifier.testTag("driver_home_mode")
-        ) {
-            Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Default.Home, contentDescription = null, tint = if (state.driverHomeModeOn) Color.White else KgTurquoiseDark, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.width(4.dp))
-                Text(
-                    if (state.driverHomeModeOn) t("Домой: вкл", "Үйгө: күйүк") else t("Домой (${state.driverHomeUsesLeft})", "Үйгө (${state.driverHomeUsesLeft})"),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = if (state.driverHomeModeOn) Color.White else Color(0xFF263238)
-                )
             }
         }
     }

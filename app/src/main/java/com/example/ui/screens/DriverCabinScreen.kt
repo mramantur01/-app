@@ -78,6 +78,11 @@ fun DriverCabinScreen(
     var showDriverQrDialog by remember { mutableStateOf(false) }
     var showMeetGreetPlacard by remember { mutableStateOf(false) }
     var showDriverPassengerChat by remember { mutableStateOf(false) }
+    // An order or a ride always brings the driver back to the map, whatever tab is open.
+    val offerWaiting = state.driverOnline && !state.driverCoffeeBreakActive && state.driverIncomingOrders.isNotEmpty()
+    androidx.compose.runtime.LaunchedEffect(offerWaiting, state.driverAcceptedOrder?.id) {
+        if (offerWaiting || state.driverAcceptedOrder != null) activeTab = DriverCabinTab.LINE
+    }
 
     Column(modifier = modifier.fillMaxSize()) {
         // Main Tab Content Area
@@ -155,8 +160,8 @@ fun DriverCabinScreen(
         }
 
         // Authentic Uber Driver / Yandex Pro 4-Tab Bottom Navigation Bar
-        // Hidden while on the line so the driver sees only the map and the order.
-        if (!state.driverOnline && state.driverAcceptedOrder == null) {
+        // Stays while waiting on the line; hidden for an offer or a ride so nothing else is on screen.
+        if (state.driverAcceptedOrder == null && !offerWaiting) {
         NavigationBar(
             containerColor = MaterialTheme.colorScheme.surface,
             tonalElevation = 6.dp,
@@ -1009,6 +1014,8 @@ private fun DriverProStatusTabContent(
             onSetMinTripKm = viewModel::setDriverMinTripKm,
             onSetDeaf = viewModel::setDriverDeafMode,
             onSetTakesDelivery = viewModel::setDriverTakesDelivery,
+            onToggleHomeMode = viewModel::toggleDriverHomeMode,
+            onToggleLastOrder = viewModel::toggleDriverLastOrder,
             onDismiss = { settingsOpen = false }
         )
     }

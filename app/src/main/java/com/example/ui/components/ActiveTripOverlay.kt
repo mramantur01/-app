@@ -976,8 +976,10 @@ fun PostTripReceiptDialog(
                         Text(t("Оплатить по ELQR / MBank (${trip.totalPriceSom + tipSom} сом)", "ELQR / MBank менен төлөө (${trip.totalPriceSom + tipSom} сом)"), fontWeight = FontWeight.Bold)
                     }
                 } else {
+                    val byCard = trip.paymentMethod.uppercase() in setOf("MBANK", "TRANSFER")
                     Text(
-                        t("Оплата наличными водителю: ${trip.totalPriceSom + tipSom} сом", "Айдоочуга накталай төлөө: ${trip.totalPriceSom + tipSom} сом"),
+                        if (byCard) t("Оплата на карту водителя: ${trip.totalPriceSom + tipSom} сом", "Айдоочунун картасына төлөө: ${trip.totalPriceSom + tipSom} сом")
+                        else t("Оплата наличными водителю: ${trip.totalPriceSom + tipSom} сом", "Айдоочуга накталай төлөө: ${trip.totalPriceSom + tipSom} сом"),
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.Bold
                     )
