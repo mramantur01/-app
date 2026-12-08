@@ -395,7 +395,7 @@ private fun DriverEarningsHero(state: KgTaxiUiState) {
         EarningsPeriod.MONTH -> startOfDay(now, java.util.Calendar.MONTH) to Long.MAX_VALUE
         EarningsPeriod.DATE -> (pickedDay ?: startOfDay(now)).let { it to it + 24 * 60 * 60 * 1000L }
     }
-    val trips = state.driverHistory.filter {
+    val trips = com.example.data.model.DemoExamples.rides(state.driverHistory).filter {
         it.status == com.example.data.firebase.RideStatus.COMPLETED && it.createdAtMillis >= from && it.createdAtMillis < to
     }
     val gross = trips.sumOf { it.priceSom }
@@ -557,7 +557,8 @@ private fun DriverHistorySection(state: KgTaxiUiState) {
         DriverChoiceChip(t("Выполненные", "Аткарылган"), filter == HistoryFilter.DONE, { filter = HistoryFilter.DONE; limit = 20 })
         DriverChoiceChip(t("Отменённые", "Жокко чыккан"), filter == HistoryFilter.CANCELLED, { filter = HistoryFilter.CANCELLED; limit = 20 })
     }
-    val list = state.driverHistory.filter {
+    val history = com.example.data.model.DemoExamples.rides(state.driverHistory)
+    val list = history.filter {
         when (filter) {
             HistoryFilter.ALL -> true
             HistoryFilter.DONE -> it.status == com.example.data.firebase.RideStatus.COMPLETED
@@ -567,8 +568,8 @@ private fun DriverHistorySection(state: KgTaxiUiState) {
     if (list.isEmpty()) {
         DriverEmptyState(
             Icons.Default.Receipt,
-            if (state.driverHistory.isEmpty()) t("Поездок пока нет", "Азырынча сапар жок") else t("Ничего не найдено", "Эч нерсе табылган жок"),
-            if (state.driverHistory.isEmpty()) t("Выйдите на линию — здесь появится каждая поездка и сколько вы получили.", "Линияга чыгыңыз — ар бир сапар жана канча алганыңыз ушул жерде көрүнөт.")
+            if (history.isEmpty()) t("Поездок пока нет", "Азырынча сапар жок") else t("Ничего не найдено", "Эч нерсе табылган жок"),
+            if (history.isEmpty()) t("Выйдите на линию — здесь появится каждая поездка и сколько вы получили.", "Линияга чыгыңыз — ар бир сапар жана канча алганыңыз ушул жерде көрүнөт.")
             else t("Попробуйте другой фильтр.", "Башка чыпканы тандаңыз.")
         )
         return
@@ -598,7 +599,7 @@ private fun DriverHistorySection(state: KgTaxiUiState) {
                 val cancelled = ride.status == com.example.data.firebase.RideStatus.CANCELLED
                 val netSom = com.example.util.OwnerPayoutGatewayClient.calculateOrderSplit(ride.priceSom, commission).driverNetSom
                 Row(
-                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { opened = ride }.padding(vertical = 4.dp).testTag("driver_history_${ride.id}"),
+                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable(enabled = !com.example.data.model.DemoExamples.isDemo(ride.id)) { opened = ride }.padding(vertical = 4.dp).testTag("driver_history_${ride.id}"),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(Modifier.weight(1f)) {

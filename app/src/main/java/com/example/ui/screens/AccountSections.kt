@@ -37,7 +37,7 @@ fun AccountExtrasSection(state: KgTaxiUiState, viewModel: KgTaxiViewModel, onClo
     ) {
         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(t("Мои поездки", "Менин сапарларым"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            val rides = state.passengerRides
+            val rides = com.example.data.model.DemoExamples.rides(state.passengerRides)
             if (rides.isEmpty()) {
                 Text(t("Здесь появятся ваши заказы.", "Буйрутмаларыңыз ушул жерде чыгат."), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -138,7 +138,7 @@ private fun RideRow(ride: SharedRide, onRepeat: () -> Unit, onComplain: () -> Un
                 style = MaterialTheme.typography.bodySmall,
                 color = if (ride.status == RideStatus.CANCELLED) Color(0xFFC62828) else MaterialTheme.colorScheme.primary
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            if (!com.example.data.model.DemoExamples.isDemo(ride.id)) Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 TextButton(onClick = onRepeat, contentPadding = PaddingValues(horizontal = 8.dp)) {
                     Icon(Icons.Default.Replay, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(4.dp))

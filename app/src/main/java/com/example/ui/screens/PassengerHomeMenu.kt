@@ -493,7 +493,7 @@ private fun MyRidesSheet(
             if (state.passengerRides.isEmpty()) {
                 Text(com.example.i18n.t("Здесь появятся ваши заказы.", "Бул жерде заказдарыңыз пайда болот."), color = KgInk.copy(alpha = 0.6f))
             }
-            state.passengerRides.take(30).forEach { r ->
+            com.example.data.model.DemoExamples.rides(state.passengerRides).take(30).forEach { r ->
                 RideHistoryRow(
                     ride = r,
                     onRepeat = { onDismiss(); viewModel.repeatRide(r) },
@@ -552,7 +552,8 @@ private fun RideHistoryRow(ride: com.example.data.firebase.SharedRide, onRepeat:
                 style = MaterialTheme.typography.bodySmall,
                 color = if (ride.status == RideStatus.CANCELLED) Color(0xFFC62828) else KgTurquoise
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            // A sample row has no buttons: there is nothing to repeat or complain about.
+            if (!com.example.data.model.DemoExamples.isDemo(ride.id)) Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 TextButton(onClick = onRepeat, contentPadding = PaddingValues(horizontal = 8.dp)) {
                     Icon(Icons.Default.Replay, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(4.dp))

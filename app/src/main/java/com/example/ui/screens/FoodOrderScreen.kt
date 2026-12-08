@@ -166,7 +166,7 @@ private fun FoodAdSlot() {
         modifier = Modifier.fillMaxWidth().height(64.dp).testTag("food_ad_slot")
     ) {
         Box(contentAlignment = Alignment.Center) {
-            Text(t("Здесь будет предложение партнёра", "Бул жерде өнөктөштүн сунушу болот"), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+            Text(if (com.example.data.model.DemoExamples.ON) t("Пример: кафе «Ала-Тоо» — скидка 10% по четвергам", "Мисал: «Ала-Тоо» кафеси — бейшемби күнү 10% арзандатуу") else t("Здесь будет предложение партнёра", "Бул жерде өнөктөштүн сунушу болот"), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
         }
     }
 }
