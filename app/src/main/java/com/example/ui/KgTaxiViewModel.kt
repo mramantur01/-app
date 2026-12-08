@@ -212,6 +212,8 @@ data class KgTaxiUiState(
     val driverBalance: com.example.data.model.DriverBalance = com.example.data.model.DriverBalance(),
     /** Tax and park percents that will be taken from the next order. */
     val driverFeePeriods: List<com.example.data.model.TaxPeriod> = emptyList(),
+    /** Six-digit account number the driver names when sending money. */
+    val driverAccountNo: String = "",
     /** Where passengers are waiting for a car right now (demand map). */
     val driverDemandPoints: List<GeoPoint> = emptyList(),
     val driverShowDemand: Boolean = false,
@@ -1642,6 +1644,11 @@ class KgTaxiViewModel(
                         recomputeDriverBalance()
                     }
                 }
+            }
+        }
+        if (_uiState.value.driverAccountNo.isEmpty()) {
+            viewModelScope.launch {
+                rides.myAccountNumber()?.let { number -> _uiState.update { it.copy(driverAccountNo = number) } }
             }
         }
         if (driverPaidJob == null) {

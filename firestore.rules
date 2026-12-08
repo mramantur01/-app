@@ -539,6 +539,29 @@ service cloud.firestore {
       }
     }
 
+    // Account numbers («лицевой счёт»). A driver takes one number once; a payment is matched to the driver by it.
+    match /account_numbers/{number} {
+      allow get: if isAdmin() || (isSignedIn() && existing().uid == request.auth.uid);
+      allow list: if isAdmin();
+      allow create: if isDriver() &&
+                       number.matches('^[1-9][0-9]{5}$') &&
+                       incoming().keys().hasOnly(['uid', 'createdAt']) &&
+                       incoming().uid == request.auth.uid &&
+                       getAfter(/databases/$(database)/documents/driver_account_ids/$(request.auth.uid)).data.number == number &&
+                       isValidTimestamp(incoming().createdAt);
+      allow update, delete: if false;
+    }
+    match /driver_account_ids/{uid} {
+      allow get: if isOwner(uid) || isAdmin();
+      allow list: if isAdmin();
+      allow create: if isOwner(uid) && isDriver() &&
+                       incoming().keys().hasOnly(['number', 'createdAt']) &&
+                       incoming().number is string &&
+                       getAfter(/databases/$(database)/documents/account_numbers/$(incoming().number)).data.uid == uid &&
+                       isValidTimestamp(incoming().createdAt);
+      allow update, delete: if false;
+    }
+
     match /driver_avatars/{uid} {
       allow get: if isSignedIn();
       allow list: if false;

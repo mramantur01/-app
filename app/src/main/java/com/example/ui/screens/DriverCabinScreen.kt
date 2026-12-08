@@ -1180,6 +1180,25 @@ private fun DriverAccountCard(state: KgTaxiUiState, onSupport: (String) -> Unit)
                 color = if (account <= 0) com.example.ui.components.driverDanger() else com.example.ui.components.driverAccent()
             )
         }
+        val number = state.driverAccountNo
+        if (number.isNotEmpty()) {
+            val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
+            var copied by remember { mutableStateOf(false) }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(t("Номер счёта", "Эсеп номери"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(number.chunked(3).joinToString(" "), fontSize = 22.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp, modifier = Modifier.testTag("driver_account_number"))
+                }
+                TextButton(onClick = { clipboard.setText(androidx.compose.ui.text.AnnotatedString(number)); copied = true }, modifier = Modifier.testTag("copy_account_number")) {
+                    Text(if (copied) t("Скопировано", "Көчүрүлдү") else t("Скопировать", "Көчүрүү"), color = com.example.ui.components.driverAccent())
+                }
+            }
+            Text(
+                t("Пишите этот номер в комментарии к переводу.", "Которууда комментарийге ушул номерди жазыңыз."),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
         Text(
             if (account <= 0) t("Заказы не приходят. Пополните счёт и нажмите GO.", "Буйрутмалар келбейт. Эсепти толуктап, GO басыңыз.")
             else t("После каждой поездки комиссия списывается со счёта.", "Ар бир сапардан кийин комиссия эсептен алынат."),
@@ -1188,7 +1207,10 @@ private fun DriverAccountCard(state: KgTaxiUiState, onSupport: (String) -> Unit)
         )
         if (state.appConfig.payPhone.isNotBlank()) PayCommission(
             state.appConfig.payPhone, state.appConfig.payName, state.profile.displayName,
-            t("Пополнение счёта KG Taxi. Водитель: ${state.profile.displayName}. Чек прикрепляю.", "KG Taxi эсебин толуктоо. Айдоочу: ${state.profile.displayName}. Чекти тиркеп жатам.")
+            t(
+                "Пополнение счёта KG Taxi ${if (number.isEmpty()) "" else "№ $number. "}Водитель: ${state.profile.displayName}. Чек прикрепляю.",
+                "KG Taxi эсебин толуктоо ${if (number.isEmpty()) "" else "№ $number. "}Айдоочу: ${state.profile.displayName}. Чекти тиркеп жатам."
+            )
         ) else OutlinedButton(
             onClick = {
                 onSupport(t("Хочу пополнить лицевой счёт. Подскажите номер, куда перевести.", "Жеке эсебимди толуктагым келет. Кайда которууну айтып бериңизчи."))

@@ -510,6 +510,35 @@ class RideRepository(
             }
     }
 
+    /**
+     * The driver's account number («лицевой счёт»): six digits, given once and never changed.
+     * The two documents are written together, so a number already taken is refused and another is tried.
+     */
+    suspend fun myAccountNumber(): String? {
+        val uid = currentUid ?: return null
+        val mine = db.collection("driver_account_ids").document(uid)
+        return try {
+            mine.get().await().getString("number") ?: (1..5).firstNotNullOfOrNull {
+                val number = (100_000..999_999).random().toString()
+                try {
+                    db.batch()
+                        .set(db.collection("account_numbers").document(number), mapOf("uid" to uid, "createdAt" to FieldValue.serverTimestamp()))
+                        .set(mine, mapOf("number" to number, "createdAt" to FieldValue.serverTimestamp()))
+                        .commit().await()
+                    number
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    null
+                }
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            null
+        }
+    }
+
     /** Passenger asks to change where to go (and maybe a stop on the way). The driver must accept it. */
     suspend fun requestRouteChange(rideId: String, req: com.example.data.model.RouteRequest): Result<Unit> =
         runWrite(OperationType.UPDATE, "rides/$rideId") {
