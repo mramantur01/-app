@@ -96,7 +96,10 @@ data class SharedRide(
     val startedAtMillis: Long? = null,
     val completedAtMillis: Long? = null,
     val cancelledAtMillis: Long? = null,
-    val tipSom: Int = 0
+    val tipSom: Int = 0,
+    /** Driver uids the passenger does not want, and the ones who see the order first. */
+    val blockedDrivers: List<String> = emptyList(),
+    val favoriteDrivers: List<String> = emptyList()
 ) {
     val isActive: Boolean get() = status in RideStatus.ACTIVE
 
@@ -155,7 +158,9 @@ data class SharedRide(
                 startedAtMillis = snap.getTimestamp("startedAt")?.toDate()?.time,
                 completedAtMillis = snap.getTimestamp("completedAt")?.toDate()?.time,
                 cancelledAtMillis = snap.getTimestamp("cancelledAt")?.toDate()?.time,
-                tipSom = snap.getLong("tipSom")?.toInt() ?: 0
+                tipSom = snap.getLong("tipSom")?.toInt() ?: 0,
+                blockedDrivers = (snap.get("blockedDrivers") as? List<*>).orEmpty().filterIsInstance<String>(),
+                favoriteDrivers = (snap.get("favoriteDrivers") as? List<*>).orEmpty().filterIsInstance<String>()
             )
         }
     }
@@ -199,7 +204,9 @@ class RideRepository(
         tariffName: String? = null,
         paymentMethod: String = "CASH",
         passengerRatingAvg: Double? = null,
-        passengerTrips: Int = 0
+        passengerTrips: Int = 0,
+        blockedDrivers: List<String> = emptyList(),
+        favoriteDrivers: List<String> = emptyList()
     ): Result<String> {
         val uid = currentUid ?: return Result.failure(IllegalStateException("Войдите в аккаунт, чтобы заказать"))
         val doc = rides.document()
@@ -231,6 +238,8 @@ class RideRepository(
         payload["passengerTrips"] = passengerTrips.coerceIn(0, 100000)
         if (passengerRatingAvg != null) payload["passengerRatingAvg"] = passengerRatingAvg.coerceIn(0.0, 5.0)
         if (!tariffName.isNullOrBlank()) payload["tariffName"] = tariffName.take(30)
+        if (blockedDrivers.isNotEmpty()) payload["blockedDrivers"] = blockedDrivers.take(com.example.data.model.DriverMarks.MAX)
+        if (favoriteDrivers.isNotEmpty()) payload["favoriteDrivers"] = favoriteDrivers.take(com.example.data.model.DriverMarks.MAX)
         return runWrite(OperationType.CREATE, "rides/${doc.id}") {
             doc.set(payload).await()
             doc.id
@@ -256,7 +265,8 @@ class RideRepository(
             .orderBy("createdAt", Query.Direction.DESCENDING)
             .limit(30)
             .snapshots()
-            .map { qs -> qs.documents.mapNotNull { SharedRide.from(it) } }
+            // A driver the passenger blocked never sees the order.
+            .map { qs -> qs.documents.mapNotNull { SharedRide.from(it) }.filter { currentUid !in it.blockedDrivers } }
             .catch { e ->
                 if (e is CancellationException) throw e
                 handleFirestoreError(e, OperationType.LIST, "rides?status=SEARCHING&city=$city")
@@ -276,7 +286,7 @@ class RideRepository(
             .await()
             .documents
             .mapNotNull { SharedRide.from(it) }
-            .filter { it.scheduledAtMillis != null }
+            .filter { it.scheduledAtMillis != null && currentUid !in it.blockedDrivers }
     }
 
     /** All active rides (searching or on the way), newest first — the dispatcher's board. */

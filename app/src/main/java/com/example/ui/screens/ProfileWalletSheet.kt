@@ -352,7 +352,7 @@ fun ProfileWalletOverlay(
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(strings.businessProfile, fontWeight = FontWeight.Bold)
-                                Text(t("Чеки и отчёт для вашей фирмы", "Фирмаңыз үчүн чектер жана отчёт"), style = MaterialTheme.typography.bodySmall)
+                                Text(t("Чеки с названием и ИНН фирмы", "Фирманын аталышы жана ИНН менен чектер"), style = MaterialTheme.typography.bodySmall)
                             }
                             Switch(
                                 checked = state.profile.businessProfileActive,
@@ -666,7 +666,7 @@ private fun profileSectionTitle(section: String?): String = when (section) {
     "settings" -> t("Настройки", "Жөндөөлөр")
     "promo" -> t("Скидки и промокод", "Арзандатуу жана промокод")
     "payment" -> t("Способы оплаты", "Төлөө жолдору")
-    "business" -> t("Бизнес-аккаунт", "Бизнес-аккаунт")
+    "business" -> t("Поездки по работе", "Жумуш боюнча сапарлар")
     "family" -> t("Близкие и семья", "Жакындар жана үй-бүлө")
     "safety" -> t("Безопасность", "Коопсуздук")
     "info" -> t("Информация", "Маалымат")
@@ -706,7 +706,7 @@ private fun PassengerProfileMenu(state: KgTaxiUiState, onOpen: (String) -> Unit,
         Spacer(Modifier.height(12.dp))
         ProfileMenuGroup {
             ProfileMenuItem(Icons.Default.DirectionsCar, t("Работа в такси", "Таксиде иштөө"), if (com.example.data.model.AppRole.DRIVER in state.allowedRoles) t("Открыть KG Водитель", "KG Водителди ачуу") else t("Стать водителем KG Taxi", "KG Taxi айдоочусу болуу"), onWorkInTaxi)
-            ProfileMenuItem(Icons.Default.BusinessCenter, t("Бизнес-аккаунт", "Бизнес-аккаунт"), t("Поездки на компанию и чеки", "Компания эсебинен сапарлар жана чектер")) { onOpen("business") }
+            ProfileMenuItem(Icons.Default.BusinessCenter, t("Поездки по работе", "Жумуш боюнча сапарлар"), t("Чеки на фирму", "Фирмага чектер")) { onOpen("business") }
             ProfileMenuItem(Icons.Default.FamilyRestroom, t("Близкие и семья", "Жакындар жана үй-бүлө"), if (state.passengerPeople.isEmpty()) t("Заказывать для близких", "Жакындарга буйрутма кылуу") else t("${state.passengerPeople.size} чел.", "${state.passengerPeople.size} киши")) { onOpen("family") }
             ProfileMenuItem(Icons.Default.Shield, t("Безопасность", "Коопсуздук"), t("SOS, PIN-код, поездка близким", "SOS, PIN-код, сапарды жакындарга жөнөтүү")) { onOpen("safety") }
         }

@@ -328,6 +328,8 @@ data class KgTaxiUiState(
     // Favorite / Blocked Drivers & Lost & Found Tickets
     val favoriteDrivers: Set<String> = emptySet(),
     val blockedDrivers: Set<String> = emptySet(),
+    /** Driver of the trip shown in the receipt, for "В избранные" / "Не назначать". */
+    val receiptDriverId: String? = null,
     val lostItemTickets: List<LostItemTicket> = emptyList(),
     // Driver Pro: Destination Filter, Tips & Instant Payouts
     val driverHomeFilterEnabled: Boolean = false,
@@ -3677,6 +3679,8 @@ class KgTaxiViewModel(
             _uiState.update { it.copy(statusBanner = t("Отправляем предзаказ водителям…", "Алдын ала буйрутма айдоочуларга жөнөтүлүүдө…")) }
             viewModelScope.launch {
                 val created = rides.createRide(
+                    blockedDrivers = com.example.data.model.DriverMarks.ids(s.blockedDrivers),
+                    favoriteDrivers = com.example.data.model.DriverMarks.ids(s.favoriteDrivers),
                     passengerName = s.profile.displayName,
                     serviceType = s.serviceType.name,
                     city = s.selectedCity.name,
@@ -3735,6 +3739,8 @@ class KgTaxiViewModel(
 
         viewModelScope.launch {
             val created = rides.createRide(
+                blockedDrivers = com.example.data.model.DriverMarks.ids(s.blockedDrivers),
+                favoriteDrivers = com.example.data.model.DriverMarks.ids(s.favoriteDrivers),
                 passengerName = s.profile.displayName,
                 serviceType = s.serviceType.name,
                 city = s.selectedCity.name,
@@ -3825,6 +3831,8 @@ class KgTaxiViewModel(
         _uiState.update { it.copy(activeRide = pending, driverChatMessages = emptyList(), statusBanner = t("Отправляем заказ курьерам…", "Буйрутма курьерлерге жөнөтүлүүдө…")) }
         viewModelScope.launch {
             val created = rides.createRide(
+                blockedDrivers = com.example.data.model.DriverMarks.ids(s.blockedDrivers),
+                favoriteDrivers = com.example.data.model.DriverMarks.ids(s.favoriteDrivers),
                 passengerName = s.profile.displayName,
                 serviceType = "FOOD",
                 city = s.selectedCity.name,
@@ -3900,6 +3908,7 @@ class KgTaxiViewModel(
                     }
                     RideStatus.COMPLETED -> {
                         applySharedRideToPassenger(shared)
+                        _uiState.update { it.copy(receiptDriverId = shared.driverId) }
                         stopPassengerRideObserver()
                         completeActiveRide()
                     }
@@ -4384,6 +4393,10 @@ class KgTaxiViewModel(
                         val r = open.firstOrNull { it.id == o.id }
                         r == null || r.comment?.contains(WAIT_SAVE_MARK) != true || r.createdAtMillis <= 0L ||
                             System.currentTimeMillis() - r.createdAtMillis > 3 * 60_000L
+                    }
+                    .filter { o ->
+                        val r = open.firstOrNull { it.id == o.id }
+                        r == null || !com.example.data.model.DriverMarks.heldBack(r.favoriteDrivers, rides.currentUid, r.createdAtMillis, System.currentTimeMillis())
                     }
                     .sortedByDescending { o -> open.firstOrNull { it.id == o.id }?.comment?.contains(PRIORITY_MARK) == true }
                     .filter { o ->
@@ -5729,10 +5742,11 @@ class KgTaxiViewModel(
     fun toggleFavoriteDriver(driverName: String) {
         val clean = driverName.trim()
         if (clean.isBlank()) return
+        val name = com.example.data.model.DriverMarks.name(clean)
         val wasFav = clean in _uiState.value.favoriteDrivers
         _uiState.update {
             it.copy(
-                statusBanner = if (wasFav) t("$clean удалён из Избранных", "$clean тандалгандардан өчүрүлдү") else t("★ $clean добавлен в Избранные водители (приоритет подачи)", "★ $clean тандалган айдоочуларга кошулду (артыкчылыктуу берүү)")
+                statusBanner = if (wasFav) t("$name удалён из Избранных", "$name тандалгандардан өчүрүлдү") else t("★ $name в избранных: увидит ваш заказ первым", "★ $name тандалмаларда: буйрутмаңызды биринчи көрөт")
             )
         }
         viewModelScope.launch { prefsStore.toggleFavoriteDriver(clean) }
@@ -5741,10 +5755,11 @@ class KgTaxiViewModel(
     fun toggleBlockedDriver(driverName: String) {
         val clean = driverName.trim()
         if (clean.isBlank()) return
+        val name = com.example.data.model.DriverMarks.name(clean)
         val wasBlocked = clean in _uiState.value.blockedDrivers
         _uiState.update {
             it.copy(
-                statusBanner = if (wasBlocked) t("$clean разблокирован", "$clean бөгөттөн чыгарылды") else t("$clean больше не будет назначаться на ваши заказы", "$clean мындан ары буйрутмаларыңызга дайындалбайт")
+                statusBanner = if (wasBlocked) t("$name разблокирован", "$name бөгөттөн чыгарылды") else t("$name больше не будет назначаться на ваши заказы", "$name мындан ары буйрутмаларыңызга дайындалбайт")
             )
         }
         viewModelScope.launch { prefsStore.toggleBlockedDriver(clean) }

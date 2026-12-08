@@ -81,7 +81,7 @@ exports.notifyDriversNewRide = onDocumentCreated(
       .get();
     const tokens = [];
     for (const d of online.docs) {
-      if (d.id === ride.passengerId) continue;
+      if (d.id === ride.passengerId || (ride.blockedDrivers || []).includes(d.id)) continue;
       const role = await db.collection("roles").doc(d.id).get();
       if (role.exists && role.get("role") === "driver") tokens.push(d.get("token"));
     }

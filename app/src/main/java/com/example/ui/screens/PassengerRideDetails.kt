@@ -47,7 +47,7 @@ fun rideTimes(ride: SharedRide): List<Pair<String, String>> {
 
 /** One trip as the passenger sees it. [onRepeat] and [onComplain] are null for a sample ride. */
 @Composable
-fun PassengerRideDetails(ride: SharedRide, onRepeat: (() -> Unit)?, onComplain: (() -> Unit)?, onClose: () -> Unit) {
+fun PassengerRideDetails(ride: SharedRide, onRepeat: (() -> Unit)?, onComplain: (() -> Unit)?, marks: (@Composable () -> Unit)? = null, onClose: () -> Unit) {
     val times = remember(ride) { rideTimes(ride) }
     val status = when (ride.status) {
         RideStatus.COMPLETED -> t("выполнен", "аткарылды")
@@ -102,6 +102,7 @@ fun PassengerRideDetails(ride: SharedRide, onRepeat: (() -> Unit)?, onComplain: 
                     Text(t("Итого", "Жалпы"), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
                     Text("${ride.priceSom} сом", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
                 }
+                marks?.invoke()
                 Row {
                     onRepeat?.let { TextButton(onClick = { onClose(); it() }) { Text(t("Повторить", "Кайталоо")) } }
                     if (finished) onComplain?.let { TextButton(onClick = { onClose(); it() }) { Text(t("Пожаловаться", "Арыздануу")) } }

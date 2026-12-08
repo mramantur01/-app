@@ -851,8 +851,9 @@ fun PostTripReceiptDialog(
     displayCurrency: DisplayCurrency,
     companyName: String,
     companyInn: String,
-    isFavoriteDriver: Boolean,
-    isBlockedDriver: Boolean,
+    driverId: String?,
+    favorites: Set<String>,
+    blocked: Set<String>,
     onToggleFavoriteDriver: (String) -> Unit,
     onToggleBlockedDriver: (String) -> Unit,
     onExportPdf: (LocalTripEntity) -> Unit,
@@ -962,26 +963,12 @@ fun PostTripReceiptDialog(
                     }
                 }
 
-                // Favorite / Block Driver Preferences (demo only: real orders do not use these lists yet)
-                if (!com.example.FeatureFlags.REAL_RIDES) Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    FilterChip(
-                        selected = isFavoriteDriver,
-                        onClick = { onToggleFavoriteDriver(trip.driverName) },
-                        label = { Text(if (isFavoriteDriver) t("★ В избранных", "★ Тандалмаларда") else t("В избранные", "Тандалмаларга"), style = MaterialTheme.typography.labelSmall) },
-                        leadingIcon = { Icon(Icons.Default.Favorite, contentDescription = null, modifier = Modifier.size(15.dp), tint = if (isFavoriteDriver) UberGreen else MaterialTheme.colorScheme.onSurfaceVariant) },
-                        modifier = Modifier.weight(1f).testTag("receipt_favorite_driver_chip")
-                    )
-                    FilterChip(
-                        selected = isBlockedDriver,
-                        onClick = { onToggleBlockedDriver(trip.driverName) },
-                        label = { Text(if (isBlockedDriver) t("Заблокирован", "Бөгөттөлгөн") else t("Не назначать", "Дайындабоо"), style = MaterialTheme.typography.labelSmall) },
-                        leadingIcon = { Icon(Icons.Default.Block, contentDescription = null, modifier = Modifier.size(15.dp), tint = if (isBlockedDriver) UberRed else MaterialTheme.colorScheme.onSurfaceVariant) },
-                        modifier = Modifier.weight(1f).testTag("receipt_block_driver_chip")
-                    )
-                }
+                // Favourite / do not assign this driver again.
+                if (driverId != null) DriverMarkChips(
+                    driverId, trip.driverName,
+                    favorites, blocked,
+                    onToggleFavoriteDriver, onToggleBlockedDriver
+                )
 
                 // ELQR / MBank QR payment: only when online payments are switched on.
                 if (com.example.FeatureFlags.ONLINE_PAYMENTS) {

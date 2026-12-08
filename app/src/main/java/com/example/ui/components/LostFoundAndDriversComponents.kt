@@ -90,8 +90,8 @@ fun LostFoundAndFavoriteDriversSection(
     modifier: Modifier = Modifier
 ) {
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        // Favorite & Blocked Drivers Management (demo only: real orders do not use these lists yet)
-        if (!com.example.FeatureFlags.REAL_RIDES) Surface(
+        // Favorite & Blocked Drivers Management
+        Surface(
             shape = RoundedCornerShape(16.dp),
             color = MaterialTheme.colorScheme.surfaceVariant,
             modifier = Modifier.fillMaxWidth()
@@ -101,9 +101,9 @@ fun LostFoundAndFavoriteDriversSection(
                     Icon(Icons.Default.Favorite, contentDescription = null, tint = UberGreen, modifier = Modifier.size(18.dp))
                     Text("Избранные и заблокированные водители", fontWeight = FontWeight.Bold)
                 }
-                if (favoriteDrivers.isEmpty()) {
+                if (favoriteDrivers.isEmpty() && blockedDrivers.isEmpty()) {
                     Text(
-                        "Ставьте ♥ водителю после поездки, чтобы получать приоритетную подачу.",
+                        com.example.i18n.t("После поездки нажмите «В избранные» — водитель увидит ваш следующий заказ первым. «Не назначать» — он ваших заказов не увидит.", "Сапардан кийин «Тандалмаларга» басыңыз — айдоочу кийинки буйрутмаңызды биринчи көрөт. «Дайындабоо» — ал буйрутмаларыңызды көрбөйт."),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -116,14 +116,14 @@ fun LostFoundAndFavoriteDriversSection(
                             InputChip(
                                 selected = true,
                                 onClick = { onToggleFavoriteDriver(name) },
-                                label = { Text("★ $name") },
+                                label = { Text("★ " + com.example.data.model.DriverMarks.name(name)) },
                                 trailingIcon = { Icon(Icons.Default.Close, contentDescription = "Remove favorite", modifier = Modifier.size(14.dp)) }
                             )
                         }
                     }
                 }
                 if (blockedDrivers.isNotEmpty()) {
-                    Text("Исключены из подачи:", style = MaterialTheme.typography.labelSmall, color = UberRed)
+                    Text("Не назначать:", style = MaterialTheme.typography.labelSmall, color = UberRed)
                     Row(
                         modifier = Modifier.horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -132,7 +132,7 @@ fun LostFoundAndFavoriteDriversSection(
                             InputChip(
                                 selected = false,
                                 onClick = { onToggleBlockedDriver(name) },
-                                label = { Text("✕ $name", color = UberRed) },
+                                label = { Text("✕ " + com.example.data.model.DriverMarks.name(name), color = UberRed) },
                                 trailingIcon = { Icon(Icons.Default.Undo, contentDescription = "Unblock", modifier = Modifier.size(14.dp)) }
                             )
                         }

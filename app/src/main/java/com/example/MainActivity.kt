@@ -461,8 +461,9 @@ fun KgTaxiAppRoot() {
                     displayCurrency = state.displayCurrency,
                     companyName = state.profile.companyName,
                     companyInn = state.businessCompanyInn,
-                    isFavoriteDriver = receipt.driverName in state.favoriteDrivers,
-                    isBlockedDriver = receipt.driverName in state.blockedDrivers,
+                    driverId = state.receiptDriverId,
+                    favorites = state.favoriteDrivers,
+                    blocked = state.blockedDrivers,
                     onToggleFavoriteDriver = viewModel::toggleFavoriteDriver,
                     onToggleBlockedDriver = viewModel::toggleBlockedDriver,
                     onExportPdf = { tripToExport ->

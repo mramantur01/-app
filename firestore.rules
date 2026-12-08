@@ -752,6 +752,8 @@ service cloud.firestore {
              (!('tariffName' in data) || (data.tariffName is string && data.tariffName.size() <= 30)) &&
              (!('passengerTrips' in data) || (data.passengerTrips is int && data.passengerTrips >= 0)) &&
              (!('passengerRatingAvg' in data) || (data.passengerRatingAvg is number && data.passengerRatingAvg >= 0 && data.passengerRatingAvg <= 5)) &&
+             (!('blockedDrivers' in data) || (data.blockedDrivers is list && data.blockedDrivers.size() <= 20)) &&
+             (!('favoriteDrivers' in data) || (data.favoriteDrivers is list && data.favoriteDrivers.size() <= 20)) &&
              isValidTimestamp(data.createdAt) &&
              isValidTimestamp(data.updatedAt);
     }
@@ -800,7 +802,7 @@ service cloud.firestore {
                                                   'city', 'pickupAddress', 'dropoffAddress', 'pickupLat', 'pickupLng',
                                                   'dropoffLat', 'dropoffLng', 'priceSom', 'paymentMethod', 'comment',
                                                   'scheduledAt', 'seats', 'tariffId', 'tariffName', 'passengerRatingAvg', 'passengerTrips',
-                                                  'createdAt', 'updatedAt']) &&
+                                                  'blockedDrivers', 'favoriteDrivers', 'createdAt', 'updatedAt']) &&
                        isValidRideCreate(incoming());
 
       allow get: if isSignedIn() && (
@@ -815,7 +817,10 @@ service cloud.firestore {
                     (isSignedIn() && (resource.data.passengerId == request.auth.uid ||
                                       resource.data.driverId == request.auth.uid));
 
-      allow update: if isSignedIn() && isValidTimestamp(incoming().updatedAt) && (
+      allow update: if isSignedIn() && isValidTimestamp(incoming().updatedAt) &&
+        // Nobody can give the order to a driver the passenger blocked.
+        (incoming().get('driverId', null) == existing().get('driverId', null) ||
+         !(incoming().get('driverId', null) in existing().get('blockedDrivers', []))) && (
         // The passenger cancels before the trip starts.
         (existing().passengerId == request.auth.uid &&
          existing().status in ['SEARCHING', 'BOOKED', 'ASSIGNED', 'ARRIVED'] &&

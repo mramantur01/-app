@@ -47,7 +47,9 @@ fun AccountExtrasSection(state: KgTaxiUiState, viewModel: KgTaxiViewModel, onClo
                 val repeat = { viewModel.repeatRide(r); onClose() }
                 val complain = { supportRide = r; showSupport = true }
                 RideRow(ride = r, onRepeat = repeat, onComplain = complain, onOpen = { openRide = r })
-                if (openRide?.id == r.id) PassengerRideDetails(r, repeat.takeIf { real }, complain.takeIf { real }) { openRide = null }
+                if (openRide?.id == r.id) PassengerRideDetails(r, repeat.takeIf { real }, complain.takeIf { real }, marks = r.driverId?.takeIf { real && r.status == com.example.data.firebase.RideStatus.COMPLETED }?.let { id ->
+                    { com.example.ui.components.DriverMarkChips(id, r.driverName.orEmpty(), state.favoriteDrivers, state.blockedDrivers, viewModel::toggleFavoriteDriver, viewModel::toggleBlockedDriver) }
+                }) { openRide = null }
             }
             if (rides.size > 5 && !showAll) {
                 TextButton(onClick = { showAll = true }) { Text(t("Показать все (${rides.size})", "Баарын көрсөтүү (${rides.size})")) }
