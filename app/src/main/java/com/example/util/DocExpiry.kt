@@ -3,7 +3,7 @@ package com.example.util
 import com.example.i18n.t
 import com.example.ui.screens.parseRuDate
 
-/** Driver documents with an end date: ОСАГО and техосмотр ("ДД.ММ.ГГГГ"). */
+/** Driver documents with an end date: ОСАГО, техосмотр and taxi licence ("ДД.ММ.ГГГГ"). */
 object DocExpiry {
     /** Start warning this many days before the end date. */
     const val WARN_DAYS = 14
@@ -17,10 +17,11 @@ object DocExpiry {
     fun isSoon(date: String): Boolean = daysLeft(date)?.let { it <= WARN_DAYS } == true
 
     /** One line for the driver about documents that end soon, or null when all is fine. */
-    fun warning(insuranceUntil: String, inspectionUntil: String): String? {
+    fun warning(insuranceUntil: String, inspectionUntil: String, taxiLicenseUntil: String = ""): String? {
         val parts = listOf(
             Triple(t("ОСАГО", "ОСАГО"), insuranceUntil, 0),
-            Triple(t("Техосмотр", "Техкароо"), inspectionUntil, 1)
+            Triple(t("Техосмотр", "Техкароо"), inspectionUntil, 1),
+            Triple(t("Лицензия такси", "Такси лицензиясы"), taxiLicenseUntil, 2)
         ).mapNotNull { (name, date, _) ->
             val d = daysLeft(date) ?: return@mapNotNull null
             when {

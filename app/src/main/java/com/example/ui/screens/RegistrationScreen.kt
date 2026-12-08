@@ -105,6 +105,7 @@ fun RegistrationScreen(
     var birthDate by rememberSaveable { mutableStateOf("") }
     var workType by rememberSaveable { mutableStateOf("Самозанятый") }
     var insuranceUntil by rememberSaveable { mutableStateOf("") }
+    var taxiLicenseUntil by rememberSaveable { mutableStateOf("") }
     var payPhone by rememberSaveable { mutableStateOf("") }
     var city by rememberSaveable { mutableStateOf(defaultCity) }
     var vehicleType by rememberSaveable { mutableStateOf(com.example.data.model.VehicleType.CAR) }
@@ -253,6 +254,8 @@ fun RegistrationScreen(
                             Text(t("Срок ОСАГО закончился — продлите полис", "ОСАГО мөөнөтү бүткөн — полисти узартыңыз"), color = Color(0xFFC62828), style = MaterialTheme.typography.bodySmall)
                         }
                         PhotoSlot(RegPhoto.NO_CRIMINAL, photos[RegPhoto.NO_CRIMINAL]) { photos[RegPhoto.NO_CRIMINAL] = it }
+                        PhotoSlot(RegPhoto.TAXI_LICENSE, photos[RegPhoto.TAXI_LICENSE]) { photos[RegPhoto.TAXI_LICENSE] = it }
+                        RegField(taxiLicenseUntil, { taxiLicenseUntil = formatRuDateInput(it) }, t("Лицензия такси до (ДД.ММ.ГГГГ), если есть", "Такси лицензиясы (КК.АА.ЖЖЖЖ), бар болсо"), "reg_taxi_license_until", KeyboardType.Number)
                         RegField(experience, { experience = it.filter { c -> c.isDigit() }.take(2) }, t("Стаж вождения, лет", "Айдоо стажы, жыл"), "reg_experience", KeyboardType.Number)
                         if (experience.isNotBlank() && (experience.toIntOrNull() ?: 0) < MIN_DRIVER_EXPERIENCE) {
                             Text(t("Нужен стаж от $MIN_DRIVER_EXPERIENCE лет", "Кеминде $MIN_DRIVER_EXPERIENCE жыл стаж керек"), color = Color(0xFFC62828), style = MaterialTheme.typography.bodySmall)
@@ -394,7 +397,8 @@ fun RegistrationScreen(
                                             tariffs = CarCatalog.tariffsFor(make, model, year ?: 0, vehicleType, com.example.data.model.DriverOptions(childSeat, ladyDriver, soberDriver && (experience.toIntOrNull() ?: 0) >= 5, courier, wheelchair, loaders)),
                                             birthDate = birthDate,
                                             workType = workType,
-                                            insuranceUntil = insuranceUntil
+                                            insuranceUntil = insuranceUntil,
+                                            taxiLicenseUntil = taxiLicenseUntil
                                         ),
                                         photos.toMap()
                                     )

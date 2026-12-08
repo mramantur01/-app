@@ -847,6 +847,7 @@ class KgTaxiViewModel(
         configJob?.cancel(); configJob = null
         taxJob?.cancel(); taxJob = null
         parkJob?.cancel(); parkJob = null
+        parkMirrorJob?.cancel(); parkMirrorJob = null
         driverParkPeriods = emptyList()
         newsJob?.cancel(); newsJob = null
         _uiState.update { it.copy(announcements = emptyList()) }
@@ -918,7 +919,7 @@ class KgTaxiViewModel(
                     driverPlate = info.plate,
                     isAdmin = info.role == "admin",
                     driverAllowedTariffs = info.tariffs.toSet(),
-                    driverDocWarning = if (info.role == "driver") com.example.util.DocExpiry.warning(info.insuranceUntil, info.inspectionUntil) else null,
+                    driverDocWarning = if (info.role == "driver") com.example.util.DocExpiry.warning(info.insuranceUntil, info.inspectionUntil, info.taxiLicenseUntil) else null,
                     isCourier = "courier" in info.tariffs,
                     driverEnabledTariffs = DriverWorkPrefs.enabledTariffs(appContext, if (info.tariffs.isNotEmpty()) info.tariffs.toSet() else it.driverEnabledTariffs)
                 )
@@ -2145,6 +2146,7 @@ class KgTaxiViewModel(
 
     private var taxJob: Job? = null
     private var parkJob: Job? = null
+    private var parkMirrorJob: Job? = null
     private var driverParkPeriods: List<com.example.data.model.TaxPeriod> = emptyList()
     private val taxiParks by lazy { com.example.data.firebase.TaxiParkRepository(appContext) }
     private var newsJob: Job? = null
@@ -2181,6 +2183,10 @@ class KgTaxiViewModel(
                 driverParkPeriods = periods
                 recomputeDriverBalance()
             }
+        }
+        parkMirrorJob?.cancel()
+        if (AppKind.isDriver && uid != null) parkMirrorJob = viewModelScope.launch {
+            taxiParks.mirrorRides(uid, appContext.getSharedPreferences("kg_park_rides_$uid", android.content.Context.MODE_PRIVATE)).collect { }
         }
         taxJob?.cancel()
         taxJob = viewModelScope.launch {

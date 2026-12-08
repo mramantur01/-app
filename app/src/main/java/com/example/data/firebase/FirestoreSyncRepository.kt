@@ -285,7 +285,8 @@ class FirestoreSyncRepository(
                 payPhone = snap.getString("payPhone").orEmpty(),
                 tariffs = (snap.get("tariffs") as? List<*>)?.filterIsInstance<String>().orEmpty(),
                 insuranceUntil = snap.getString("insuranceUntil").orEmpty(),
-                inspectionUntil = snap.getString("inspectionUntil").orEmpty()
+                inspectionUntil = snap.getString("inspectionUntil").orEmpty(),
+                taxiLicenseUntil = snap.getString("taxiLicenseUntil").orEmpty()
             )
         } catch (e: CancellationException) {
             throw e
@@ -371,7 +372,8 @@ class FirestoreSyncRepository(
         val tariffs: List<String> = emptyList(),
         /** Document end dates set by the owner, "ДД.ММ.ГГГГ". */
         val insuranceUntil: String = "",
-        val inspectionUntil: String = ""
+        val inspectionUntil: String = "",
+        val taxiLicenseUntil: String = ""
     )
 
     /**

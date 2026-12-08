@@ -1,6 +1,7 @@
 package com.example.data.firebase
 
 import android.content.Context
+import android.content.SharedPreferences
 import com.example.R
 import com.example.data.model.ParkRate
 import com.example.data.model.ParkSpan
@@ -8,12 +9,16 @@ import com.example.data.model.TaxPeriod
 import com.example.data.model.TaxiParks
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.Query
+import com.google.firebase.firestore.QuerySnapshot
 import com.google.firebase.firestore.snapshots
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -53,6 +58,58 @@ class TaxiParkRepository(context: Context) {
                 if (e is CancellationException) throw e
                 handleFirestoreError(e, OperationType.GET, "roles/$uid/park")
             }
+
+    /**
+     * While the driver is in a park, keeps park_rides/ copies of the driver's orders up to date.
+     * The copies have no passenger name or phone. [sent] remembers what is already written.
+     */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun mirrorRides(uid: String, sent: SharedPreferences): Flow<Unit> =
+        db.collection("roles").document(uid).snapshots()
+            .map { it.getString("parkId").orEmpty() }
+            .distinctUntilChanged()
+            .flatMapLatest { park ->
+                if (park.isEmpty()) emptyFlow()
+                else db.collection("rides").whereEqualTo("driverId", uid)
+                    .orderBy("createdAt", Query.Direction.DESCENDING).limit(100)
+                    .snapshots().map { copy(it, sent) }
+            }
+            .catch { e ->
+                if (e is CancellationException) throw e
+                handleFirestoreError(e, OperationType.LIST, "park_rides")
+            }
+
+    private fun copy(rides: QuerySnapshot, sent: SharedPreferences) {
+        if (rides.metadata.isFromCache || rides.metadata.hasPendingWrites()) return
+        val seen = HashSet<String>()
+        for (d in rides.documents) {
+            seen += d.id
+            val status = d.getString("status") ?: continue
+            val createdAt = d.getTimestamp("createdAt") ?: continue
+            val price = d.getLong("priceSom") ?: continue
+            val payment = d.getString("paymentMethod") ?: "CASH"
+            val mark = "$status|$price|$payment"
+            if (sent.getString(d.id, null) == mark) continue
+            db.collection("park_rides").document(d.id).set(
+                mapOf(
+                    "driverId" to d.getString("driverId"),
+                    "status" to status,
+                    "priceSom" to price,
+                    "paymentMethod" to payment,
+                    "pickupAddress" to d.getString("pickupAddress"),
+                    "dropoffAddress" to d.getString("dropoffAddress"),
+                    "createdAt" to createdAt
+                )
+            ).addOnSuccessListener { sent.edit().putString(d.id, mark).apply() }
+        }
+        // An unfinished order that is no longer this driver's: remove its copy.
+        sent.all.forEach { (id, mark) ->
+            if (id !in seen && (mark as? String)?.substringBefore('|') !in setOf("COMPLETED", "CANCELLED")) {
+                db.collection("park_rides").document(id).delete()
+                sent.edit().remove(id).apply()
+            }
+        }
+    }
 
     /** One reading, for the owner panel. */
     suspend fun fetch(uid: String): List<TaxPeriod> {

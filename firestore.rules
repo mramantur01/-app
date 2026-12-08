@@ -384,7 +384,8 @@ service cloud.firestore {
                                incoming().role in ['driver', 'driver_blocked', 'dispatcher', 'passenger'] &&
                                incoming().keys().hasOnly(['role', 'name', 'car', 'plate', 'payPhone', 'tariffs',
                                                           'blocked', 'approvedAt', 'insuranceUntil', 'inspectionUntil',
-                                                          'parkId', 'parkSpans']) &&
+                                                          'parkId', 'parkSpans', 'taxiLicenseUntil']) &&
+                               (!('taxiLicenseUntil' in incoming()) || (incoming().taxiLicenseUntil is string && incoming().taxiLicenseUntil.size() <= 10)) &&
                                (!('parkId' in incoming()) || (incoming().parkId is string && incoming().parkId.size() <= 40)) &&
                                (!('parkSpans' in incoming()) || (incoming().parkSpans is list && incoming().parkSpans.size() <= 30)) &&
                                (!('insuranceUntil' in incoming()) || (incoming().insuranceUntil is string && incoming().insuranceUntil.size() <= 10)) &&
@@ -504,7 +505,7 @@ service cloud.firestore {
       match /photos/{kind} {
         allow read: if isOwner(uid) || isAdmin();
         allow create, update: if isOwner(uid) &&
-                                 kind in ['passport', 'passport_back', 'selfie_passport', 'license', 'license_back', 'tech_passport', 'insurance', 'no_criminal', 'driver_face', 'car_front', 'car_back', 'car_left', 'car_right', 'car_interior'] &&
+                                 kind in ['passport', 'passport_back', 'selfie_passport', 'license', 'license_back', 'tech_passport', 'insurance', 'taxi_license', 'no_criminal', 'driver_face', 'car_front', 'car_back', 'car_left', 'car_right', 'car_interior'] &&
                                  incoming().keys().hasOnly(['kind', 'data', 'createdAt']) &&
                                  incoming().kind == kind &&
                                  incoming().data is string && incoming().data.size() > 100 && incoming().data.size() < 900000 &&
@@ -552,7 +553,8 @@ service cloud.firestore {
                                                           'licenseNumber', 'experienceYears', 'payPhone',
                                                           'passportNumber', 'carMake', 'carModel', 'carYear',
                                                           'carColor', 'tariffs', 'status', 'createdAt',
-                                                          'birthDate', 'workType', 'insuranceUntil']) &&
+                                                          'birthDate', 'workType', 'insuranceUntil', 'taxiLicenseUntil']) &&
+                               (!('taxiLicenseUntil' in incoming()) || (incoming().taxiLicenseUntil is string && incoming().taxiLicenseUntil.size() <= 10)) &&
                                (!('birthDate' in incoming()) || (incoming().birthDate is string && incoming().birthDate.size() <= 10)) &&
                                (!('workType' in incoming()) || (incoming().workType is string && incoming().workType.size() <= 30)) &&
                                (!('insuranceUntil' in incoming()) || (incoming().insuranceUntil is string && incoming().insuranceUntil.size() <= 10)) &&
@@ -632,6 +634,32 @@ service cloud.firestore {
              isValidTimestamp(data.updatedAt);
     }
 
+    // Copies of park drivers' orders without the passenger: a park never reads rides/ itself.
+    // The driver app and the owner panel write them; every field must match the real order.
+    match /park_rides/{rideId} {
+      function ride() { return get(/databases/$(database)/documents/rides/$(rideId)).data; }
+
+      allow get: if isDispatcher() ||
+                    (isSignedIn() && resource != null &&
+                     (resource.data.driverId == request.auth.uid || isParkDriver(resource.data.driverId)));
+      allow list: if isDispatcher() || isParkDriver(resource.data.driverId);
+      allow create, update: if isSignedIn() &&
+                               (isDispatcher() || ride().driverId == request.auth.uid) &&
+                               incoming().keys().hasOnly(['driverId', 'status', 'priceSom', 'paymentMethod',
+                                                          'pickupAddress', 'dropoffAddress', 'createdAt']) &&
+                               incoming().driverId == ride().driverId &&
+                               incoming().status == ride().status &&
+                               incoming().priceSom == ride().priceSom &&
+                               incoming().paymentMethod == ride().get('paymentMethod', 'CASH') &&
+                               incoming().pickupAddress == ride().pickupAddress &&
+                               incoming().dropoffAddress == ride().dropoffAddress &&
+                               incoming().createdAt == ride().createdAt;
+      // The order was taken away from this driver.
+      allow delete: if isSignedIn() &&
+                       (isDispatcher() || resource.data.driverId == request.auth.uid) &&
+                       ride().driverId != resource.data.driverId;
+    }
+
     match /rides/{rideId} {
       allow create: if isSignedIn() &&
                        isValidId(rideId) &&
@@ -650,15 +678,13 @@ service cloud.firestore {
                     existing().passengerId == request.auth.uid ||
                     existing().driverId == request.auth.uid ||
                     (isDriver() && existing().status == 'SEARCHING') ||
-                    isDispatcher() ||
-                    (existing().driverId != null && isParkDriver(existing().driverId)));
+                    isDispatcher());
 
       // Drivers may list only open orders (their query must filter status == 'SEARCHING').
       allow list: if isDispatcher() ||
                     (isDriver() && resource.data.status == 'SEARCHING') ||
                     (isSignedIn() && (resource.data.passengerId == request.auth.uid ||
-                                      resource.data.driverId == request.auth.uid)) ||
-                    (resource.data.driverId != null && isParkDriver(resource.data.driverId));
+                                      resource.data.driverId == request.auth.uid));
 
       allow update: if isSignedIn() && isValidTimestamp(incoming().updatedAt) && (
         // The passenger cancels before the trip starts.

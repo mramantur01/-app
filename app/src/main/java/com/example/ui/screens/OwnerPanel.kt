@@ -471,6 +471,7 @@ private fun DriverRow(
             )
             DocLine("ОСАГО", d.insuranceUntil)
             DocLine("Техосмотр", d.inspectionUntil)
+            DocLine("Лицензия такси", d.taxiLicenseUntil)
         }
         if (d.blocked) {
             TextButton(onClick = { onSetBlocked(d.uid, false) }) { Text("Разблокировать") }
@@ -579,6 +580,7 @@ private fun DriverDocsDialog(d: OwnerDriver, onClose: () -> Unit) {
     val scope = rememberCoroutineScope()
     var insurance by remember { mutableStateOf(d.insuranceUntil) }
     var inspection by remember { mutableStateOf(d.inspectionUntil) }
+    var taxiLicense by remember { mutableStateOf(d.taxiLicenseUntil) }
     var saving by remember { mutableStateOf(false) }
     fun ok(s: String) = s.isEmpty() || parseRuDate(s) != null
     AlertDialog(
@@ -595,17 +597,21 @@ private fun DriverDocsDialog(d: OwnerDriver, onClose: () -> Unit) {
                     singleLine = true, isError = !ok(inspection),
                     keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number),
                     modifier = Modifier.fillMaxWidth().testTag("owner_doc_inspection"))
+                OutlinedTextField(taxiLicense, { taxiLicense = formatRuDateInput(it) }, label = { Text("Лицензия такси до (ДД.ММ.ГГГГ)") },
+                    singleLine = true, isError = !ok(taxiLicense),
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number),
+                    modifier = Modifier.fillMaxWidth().testTag("owner_doc_taxi_license"))
                 Text("Водитель получит напоминание за ${com.example.util.DocExpiry.WARN_DAYS} дней до конца срока.",
                     style = MaterialTheme.typography.bodySmall, color = KgInk.copy(alpha = 0.6f))
             }
         },
         confirmButton = {
             Button(
-                enabled = !saving && ok(insurance) && ok(inspection),
+                enabled = !saving && ok(insurance) && ok(inspection) && ok(taxiLicense),
                 onClick = {
                     saving = true
                     scope.launch {
-                        val r = com.example.data.firebase.OwnerRepository(context).setDocDates(d.uid, insurance, inspection)
+                        val r = com.example.data.firebase.OwnerRepository(context).setDocDates(d.uid, insurance, inspection, taxiLicense)
                         saving = false
                         android.widget.Toast.makeText(context, if (r.isSuccess) "Сохранено" else "Не удалось сохранить", android.widget.Toast.LENGTH_SHORT).show()
                         if (r.isSuccess) onClose()
@@ -643,6 +649,7 @@ private fun ApplicationDialog(
                 if (app.birthDate.isNotBlank()) Text("Дата рождения: ${app.birthDate}" + (com.example.ui.screens.ageFromRuDate(app.birthDate)?.let { " ($it лет)" } ?: ""))
                 if (app.workType.isNotBlank()) Text("Работает: ${app.workType}")
                 if (app.insuranceUntil.isNotBlank()) Text("ОСАГО до: ${app.insuranceUntil}")
+                Text("Лицензия такси до: ${app.taxiLicenseUntil.ifBlank { "нет" }}")
                 Text("Авто: ${app.car} • ${app.plate}")
                 Text("Тарифы: ${app.tariffs.joinToString { CarCatalog.tariffLabel(it) }.ifBlank { "—" }}")
                 if (app.payPhone.isNotBlank()) Text("Для переводов: ${app.payPhone}")
@@ -791,7 +798,8 @@ private fun OwnerNowSummary(state: KgTaxiUiState, onLoadBalances: () -> Unit) {
                 OwnerStat("Долги водителей", if (debt > 0) "$debt сом ($debtors)" else "нет", Modifier.weight(1f))
             }
             val docsSoon = state.ownerDrivers.filter {
-                com.example.util.DocExpiry.isSoon(it.insuranceUntil) || com.example.util.DocExpiry.isSoon(it.inspectionUntil)
+                com.example.util.DocExpiry.isSoon(it.insuranceUntil) || com.example.util.DocExpiry.isSoon(it.inspectionUntil) ||
+                    com.example.util.DocExpiry.isSoon(it.taxiLicenseUntil)
             }
             if (docsSoon.isNotEmpty()) Text(
                 "Документы заканчиваются: " + docsSoon.joinToString(", ") { it.name.ifBlank { it.uid.take(6) } } + " (вкладка «Водители»)",

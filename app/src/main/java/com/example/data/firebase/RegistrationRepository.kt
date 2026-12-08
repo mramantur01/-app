@@ -27,6 +27,7 @@ enum class RegPhoto(val id: String, val title: String) {
     LICENSE_BACK("license_back", "Водительское удостоверение — обратная сторона"),
     TECH_PASSPORT("tech_passport", "Техпаспорт авто (свидетельство о регистрации)"),
     INSURANCE("insurance", "Полис ОСАГО (страховка авто)"),
+    TAXI_LICENSE("taxi_license", "Лицензия такси (если есть)"),
     NO_CRIMINAL("no_criminal", "Справка о несудимости (МВД / Тундук)"),
     CAR_FRONT("car_front", "Авто спереди (виден номер)"),
     CAR_BACK("car_back", "Авто сзади (виден номер)"),
@@ -75,7 +76,9 @@ data class DriverRegistration(
     /** "Самозанятый", "ИП" or "Через таксопарк". */
     val workType: String = "",
     /** ОСАГО valid until, "ДД.ММ.ГГГГ". */
-    val insuranceUntil: String = ""
+    val insuranceUntil: String = "",
+    /** Taxi licence valid until, "ДД.ММ.ГГГГ" (empty = no licence yet). */
+    val taxiLicenseUntil: String = ""
 )
 
 /**
@@ -205,6 +208,7 @@ class RegistrationRepository(
                     "birthDate" to reg.birthDate.take(10),
                     "workType" to reg.workType.take(30),
                     "insuranceUntil" to reg.insuranceUntil.take(10),
+                    ("taxiLicenseUntil" to reg.taxiLicenseUntil.take(10)).takeIf { reg.taxiLicenseUntil.isNotBlank() },
                     "status" to "pending",
                     "createdAt" to FieldValue.serverTimestamp()
                 ).toMap()

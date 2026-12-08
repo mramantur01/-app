@@ -30,7 +30,8 @@ data class OwnerApplication(
     val createdAtMillis: Long,
     val birthDate: String = "",
     val workType: String = "",
-    val insuranceUntil: String = ""
+    val insuranceUntil: String = "",
+    val taxiLicenseUntil: String = ""
 )
 
 data class OwnerDriver(
@@ -42,7 +43,8 @@ data class OwnerDriver(
     val blocked: Boolean,
     /** ОСАГО and техосмотр end dates, "ДД.ММ.ГГГГ" (empty = not set). */
     val insuranceUntil: String = "",
-    val inspectionUntil: String = ""
+    val inspectionUntil: String = "",
+    val taxiLicenseUntil: String = ""
 )
 
 data class OwnerDayStats(
@@ -107,7 +109,8 @@ class OwnerRepository(context: Context) {
                         createdAtMillis = d.getTimestamp("createdAt")?.toDate()?.time ?: 0L,
                         birthDate = d.getString("birthDate").orEmpty(),
                         workType = d.getString("workType").orEmpty(),
-                        insuranceUntil = d.getString("insuranceUntil").orEmpty()
+                        insuranceUntil = d.getString("insuranceUntil").orEmpty(),
+                        taxiLicenseUntil = d.getString("taxiLicenseUntil").orEmpty()
                     )
                 }
             }
@@ -150,7 +153,9 @@ class OwnerRepository(context: Context) {
                 "tariffs" to app.tariffs,
                 "blocked" to false,
                 "approvedAt" to FieldValue.serverTimestamp()
-            )
+            ),
+            // Merge: a re-approved driver keeps the taxi park and document dates.
+            com.google.firebase.firestore.SetOptions.merge()
         )
         batch.update(
             db.collection("driver_applications").document(app.uid),
@@ -161,13 +166,16 @@ class OwnerRepository(context: Context) {
         if (app.insuranceUntil.length == 10) {
             runCatching { db.collection("roles").document(app.uid).update("insuranceUntil", app.insuranceUntil).await() }
         }
+        if (app.taxiLicenseUntil.length == 10) {
+            runCatching { db.collection("roles").document(app.uid).update("taxiLicenseUntil", app.taxiLicenseUntil).await() }
+        }
     }
 
-    /** Owner sets the ОСАГО and техосмотр end dates of a driver ("ДД.ММ.ГГГГ" or empty). */
-    suspend fun setDocDates(uid: String, insuranceUntil: String, inspectionUntil: String): Result<Unit> = write("roles/$uid") {
-        db.collection("roles").document(uid).update(
-            mapOf("insuranceUntil" to insuranceUntil.take(10), "inspectionUntil" to inspectionUntil.take(10))
-        ).await()
+    /** Owner sets the ОСАГО, техосмотр and taxi licence end dates of a driver ("ДД.ММ.ГГГГ" or empty). */
+    suspend fun setDocDates(uid: String, insuranceUntil: String, inspectionUntil: String, taxiLicenseUntil: String): Result<Unit> = write("roles/$uid") {
+        val dates = mutableMapOf<String, Any>("insuranceUntil" to insuranceUntil.take(10), "inspectionUntil" to inspectionUntil.take(10))
+        dates["taxiLicenseUntil"] = taxiLicenseUntil.take(10)
+        db.collection("roles").document(uid).update(dates).await()
     }
 
     /** Owner opens or closes tariffs of an approved driver (a new child seat, another car). */
@@ -198,7 +206,8 @@ class OwnerRepository(context: Context) {
                         tariffs = (d.get("tariffs") as? List<String>).orEmpty(),
                         blocked = d.getBoolean("blocked") == true,
                         insuranceUntil = d.getString("insuranceUntil").orEmpty(),
-                        inspectionUntil = d.getString("inspectionUntil").orEmpty()
+                        inspectionUntil = d.getString("inspectionUntil").orEmpty(),
+                        taxiLicenseUntil = d.getString("taxiLicenseUntil").orEmpty()
                     )
                 }
             }
