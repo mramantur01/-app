@@ -78,6 +78,7 @@ data class OwnerRideRow(
  * approve or reject, list drivers, see today's numbers. Every write matches firestore.rules.
  */
 class OwnerRepository(context: Context) {
+    private val parks = TaxiParkRepository(context)
     private val db: FirebaseFirestore = FirebaseFirestore.getInstance(
         context.applicationContext.getString(R.string.firestore_database_id)
     )
@@ -221,8 +222,10 @@ class OwnerRepository(context: Context) {
         val paid = db.collection("driver_balances").document(uid).get().await().getLong("paidSom")?.toInt() ?: 0
         val intercity = db.collection("intercity_trips").whereEqualTo("driverId", uid).limit(2000).get().await()
             .documents.mapNotNull { IntercityTrip.from(it) }
+        val park = parks.fetch(uid)
         com.example.data.model.DriverBalance.compute(rides, commissionPercent, goalTrips, goalBonusSom, paid)
             .copy(
+                parkSom = com.example.data.model.DriverBalance.tax(rides, intercity, park),
                 intercityCommissionSom = com.example.data.model.DriverBalance.intercityCommission(intercity, commissionPercent),
                 taxSom = com.example.data.model.DriverBalance.tax(rides, intercity, taxPeriods)
             )

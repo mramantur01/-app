@@ -91,9 +91,11 @@ data class DriverBalance(
     /** Commission from seats sold on the driver's own intercity trips. */
     val intercityCommissionSom: Int = 0,
     /** State tax and social fund on the driver's orders, cash and card alike. */
-    val taxSom: Int = 0
+    val taxSom: Int = 0,
+    /** The taxi park's own percent on the driver's orders; the owner passes it on to the park. */
+    val parkSom: Int = 0
 ) {
-    val debtSom: Int get() = commissionSom + intercityCommissionSom + taxSom - cardPayoutSom - bonusSom - paidSom
+    val debtSom: Int get() = commissionSom + intercityCommissionSom + taxSom + parkSom - cardPayoutSom - bonusSom - paidSom
 
     companion object {
         /**

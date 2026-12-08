@@ -846,6 +846,8 @@ class KgTaxiViewModel(
         stopOwnerFeeds()
         configJob?.cancel(); configJob = null
         taxJob?.cancel(); taxJob = null
+        parkJob?.cancel(); parkJob = null
+        driverParkPeriods = emptyList()
         newsJob?.cancel(); newsJob = null
         _uiState.update { it.copy(announcements = emptyList()) }
         applicationWatchJob?.cancel(); applicationWatchJob = null
@@ -1228,7 +1230,8 @@ class KgTaxiViewModel(
             driverHistoryCache, s.ownerBankConfig.commissionPercent, s.appConfig.goalTrips, s.appConfig.goalBonusSom, driverPaidSom
         ).copy(
             intercityCommissionSom = com.example.data.model.DriverBalance.intercityCommission(driverIntercityCache, s.ownerBankConfig.commissionPercent),
-            taxSom = com.example.data.model.DriverBalance.tax(driverHistoryCache, driverIntercityCache, s.taxPeriods)
+            taxSom = com.example.data.model.DriverBalance.tax(driverHistoryCache, driverIntercityCache, s.taxPeriods),
+            parkSom = com.example.data.model.DriverBalance.tax(driverHistoryCache, driverIntercityCache, driverParkPeriods)
         )
         val mine = driverHistoryCache.filter { it.status != RideStatus.SEARCHING && it.status != RideStatus.BOOKED }.take(100)
         val byDriver = mine.count { it.status == RideStatus.CANCELLED && it.cancelReason?.startsWith("Водитель") == true }
@@ -2141,6 +2144,9 @@ class KgTaxiViewModel(
     }
 
     private var taxJob: Job? = null
+    private var parkJob: Job? = null
+    private var driverParkPeriods: List<com.example.data.model.TaxPeriod> = emptyList()
+    private val taxiParks by lazy { com.example.data.firebase.TaxiParkRepository(appContext) }
     private var newsJob: Job? = null
     private val announcementRepo by lazy { com.example.data.firebase.AnnouncementRepository(appContext) }
     private val newsPrefs by lazy { appContext.getSharedPreferences("kg_news", android.content.Context.MODE_PRIVATE) }
@@ -2168,6 +2174,14 @@ class KgTaxiViewModel(
 
     private fun startAppConfig() {
         startAnnouncements()
+        parkJob?.cancel()
+        val uid = rides.currentUid
+        if (AppKind.isDriver && uid != null) parkJob = viewModelScope.launch {
+            taxiParks.observe(uid).collect { periods ->
+                driverParkPeriods = periods
+                recomputeDriverBalance()
+            }
+        }
         taxJob?.cancel()
         taxJob = viewModelScope.launch {
             configRepo.observeTax().collect { periods ->
