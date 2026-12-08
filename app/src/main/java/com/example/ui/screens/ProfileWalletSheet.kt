@@ -676,8 +676,10 @@ private fun profileSectionTitle(section: String?): String = when (section) {
 /** Main profile screen: photo, name, phone, 4 round buttons and a list (like Yandex Go). */
 @Composable
 private fun PassengerProfileMenu(state: KgTaxiUiState, onOpen: (String) -> Unit, onWorkInTaxi: () -> Unit) {
+    // The driver app shows this only before the driver is let in: no passenger things there.
+    val driver = com.example.util.AppKind.isDriver
     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth().testTag("profile_menu")) {
-        val name = state.profile.displayName.ifBlank { t("Пассажир", "Жүргүнчү") }
+        val name = state.profile.displayName.ifBlank { if (driver) t("Водитель", "Айдоочу") else t("Пассажир", "Жүргүнчү") }
         Surface(shape = androidx.compose.foundation.shape.CircleShape, color = KgTurquoiseLight, modifier = Modifier.size(92.dp)) {
             Box(contentAlignment = Alignment.Center) {
                 Text(name.take(1).uppercase(), style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold, color = KgTurquoiseDark)
@@ -686,19 +688,22 @@ private fun PassengerProfileMenu(state: KgTaxiUiState, onOpen: (String) -> Unit,
         Spacer(Modifier.height(10.dp))
         Text(name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
         Text(state.profile.phone.ifBlank { t("Телефон не указан", "Телефон көрсөтүлгөн эмес") }, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (!driver) {
         val myStars = state.passengerRides.mapNotNull { it.passengerRating }
         Text(
             if (myStars.isEmpty()) t("Мой рейтинг: появится после первых оценок", "Менин рейтингим: алгачкы баалардан кийин чыгат") else t("Мой рейтинг ★ ${String.format(java.util.Locale.US, "%.2f", myStars.average())} (${myStars.size})", "Менин рейтингим ★ ${String.format(java.util.Locale.US, "%.2f", myStars.average())} (${myStars.size})"),
             style = MaterialTheme.typography.labelLarge, color = KgTurquoiseDark, modifier = Modifier.testTag("profile_my_rating")
         )
+        }
         Spacer(Modifier.height(18.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
             ProfileRoundButton(Icons.Default.Schedule, t("Заказы", "Буйрутмалар")) { onOpen("orders") }
             ProfileRoundButton(Icons.Default.SupportAgent, t("Поддержка", "Колдоо")) { onOpen("support") }
-            ProfileRoundButton(Icons.Default.Place, t("Адреса", "Даректер")) { onOpen("addresses") }
+            if (!driver) ProfileRoundButton(Icons.Default.Place, t("Адреса", "Даректер")) { onOpen("addresses") }
             ProfileRoundButton(Icons.Default.Settings, t("Настройки", "Жөндөөлөр")) { onOpen("settings") }
         }
         Spacer(Modifier.height(18.dp))
+        if (!driver) {
         ProfileMenuGroup {
             ProfileMenuItem(Icons.Default.CardGiftcard, t("Скидки и промокод", "Арзандатуу жана промокод"), t("Ввести промокод, пригласить друга", "Промокод киргизүү, дос чакыруу")) { onOpen("promo") }
             ProfileMenuItem(Icons.Default.Payments, t("Способы оплаты", "Төлөө жолдору"), if (state.cardPayOn && state.cardMask != null) t("Карта •••• ${state.cardMask}", "Карта •••• ${state.cardMask}") else t("Наличные или QR", "Накталай же QR")) { onOpen("payment") }
@@ -711,6 +716,7 @@ private fun PassengerProfileMenu(state: KgTaxiUiState, onOpen: (String) -> Unit,
             ProfileMenuItem(Icons.Default.Shield, t("Безопасность", "Коопсуздук"), t("SOS, PIN-код, поездка близким", "SOS, PIN-код, сапарды жакындарга жөнөтүү")) { onOpen("safety") }
         }
         Spacer(Modifier.height(12.dp))
+        }
         ProfileMenuGroup {
             ProfileMenuItem(Icons.Default.Info, t("Информация", "Маалымат"), t("О приложении, правила", "Тиркеме жөнүндө, эрежелер")) { onOpen("info") }
         }
