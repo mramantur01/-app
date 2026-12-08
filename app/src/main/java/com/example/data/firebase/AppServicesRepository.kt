@@ -88,6 +88,65 @@ data class SupportTicket(
 private fun db(context: Context): FirebaseFirestore =
     FirebaseFirestore.getInstance(context.applicationContext.getString(R.string.firestore_database_id))
 
+/** Automatic top-up through the bank. The server (functions/) does the work; the app only asks for a payment link. */
+class PaymentRepository(context: Context) {
+    private val switch = db(context).collection("config").document("payments")
+
+    /** How much always stays on the account when money is taken out. */
+    fun observeKeepSom(): Flow<Int> =
+        switch.snapshots()
+            .map { it.getLong("keepSom")?.toInt() ?: 300 }
+            .catch { e ->
+                if (e is CancellationException) throw e
+                emit(300)
+            }
+
+    /** True once the bank can send money out. */
+    fun observePayoutOn(): Flow<Boolean> =
+        switch.snapshots()
+            .map { it.getBoolean("payout") == true }
+            .catch { e ->
+                if (e is CancellationException) throw e
+                emit(false)
+            }
+
+    /** Takes card earnings out to the card linked to [phone]. The server checks how much is allowed. */
+    suspend fun requestPayout(amountSom: Int, phone: String, requestId: String): Result<String> = try {
+        val answer = com.google.firebase.functions.FirebaseFunctions.getInstance("asia-southeast1")
+            .getHttpsCallable("requestPayout")
+            .call(mapOf("amountSom" to amountSom, "phone" to phone, "requestId" to requestId))
+            .await()
+        Result.success((answer.getData() as? Map<*, *>)?.get("result") as? String ?: "checking")
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Result.failure(e)
+    }
+
+    /** True once the bank is connected; until then the app shows nothing about it. */
+    fun observeQrOn(): Flow<Boolean> =
+        switch.snapshots()
+            .map { it.getBoolean("qr") == true }
+            .catch { e ->
+                if (e is CancellationException) throw e
+                emit(false)
+            }
+
+    suspend fun createTopupLink(amountSom: Int): Result<String> = try {
+        val answer = com.google.firebase.functions.FirebaseFunctions.getInstance("asia-southeast1")
+            .getHttpsCallable("createTopupQr")
+            .call(mapOf("amountSom" to amountSom))
+            .await()
+        val link = (answer.getData() as? Map<*, *>)?.get("link") as? String
+        // Only a web address is ever drawn or opened.
+        if (link != null && link.startsWith("https://")) Result.success(link) else Result.failure(IllegalStateException("no link"))
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Result.failure(e)
+    }
+}
+
 class AppConfigRepository(context: Context) {
     private val doc = db(context).collection("config").document("app")
     private val taxDoc = db(context).collection("config").document("tax")

@@ -31,6 +31,7 @@ import com.example.data.model.KgGeoCatalog
 import com.example.i18n.KgStrings
 import com.example.ui.KgTaxiUiState
 import com.example.ui.commissionAt
+import androidx.compose.ui.graphics.asImageBitmap
 import com.example.ui.KgTaxiViewModel
 import com.example.ui.components.DriverDestinationFilterCard
 import com.example.ui.components.DriverFatigueAndCoffeeBreakCard
@@ -143,7 +144,10 @@ fun DriverCabinScreen(
                     state = state,
                     onSelectShiftPass = viewModel::purchaseDriverShiftPass,
                     onWithdrawEarnings = viewModel::withdrawDriverEarnings,
-                    onSupport = { viewModel.sendSupportMessage(it, null) }
+                    onSupport = { viewModel.sendSupportMessage(it, null) },
+                    onTopupQr = viewModel::requestTopupQr,
+                    onCloseQr = viewModel::closeTopupQr,
+                    onPayout = viewModel::requestCardPayout
                 )
 
                 DriverCabinTab.VEHICLE -> DriverVehicleAndDocsTabContent(
@@ -336,7 +340,10 @@ private fun DriverEarningsTabContent(
     state: KgTaxiUiState,
     onSelectShiftPass: (DriverShiftPass) -> Unit,
     onWithdrawEarnings: (bankName: String, targetAccount: String, amountSom: Int) -> Unit,
-    onSupport: (String) -> Unit
+    onSupport: (String) -> Unit,
+    onTopupQr: (Int) -> Unit,
+    onCloseQr: () -> Unit,
+    onPayout: (Int, String) -> Unit
 ) {
     com.example.ui.components.DriverPageTheme(darkCards = true) {
     Column(
@@ -348,7 +355,7 @@ private fun DriverEarningsTabContent(
     ) {
         DriverPageTitle(t("Деньги", "Акча"))
         DriverEarningsHero(state)
-        if (state.appConfig.prepaid) DriverAccountCard(state = state, onSupport = onSupport)
+        if (state.appConfig.prepaid) DriverAccountCard(state = state, onSupport = onSupport, onTopupQr = onTopupQr, onCloseQr = onCloseQr, onPayout = onPayout)
         else DriverBalanceCard(state = state, onSupport = onSupport)
         DriverGoalCard(state = state)
         DriverHistorySection(state = state)
@@ -1164,7 +1171,13 @@ private fun DriverBalanceCard(state: KgTaxiUiState, onSupport: (String) -> Unit)
 
 /** Prepaid mode: what is left on the account and how to top it up. */
 @Composable
-private fun DriverAccountCard(state: KgTaxiUiState, onSupport: (String) -> Unit) {
+private fun DriverAccountCard(
+    state: KgTaxiUiState,
+    onSupport: (String) -> Unit,
+    onTopupQr: (Int) -> Unit,
+    onCloseQr: () -> Unit,
+    onPayout: (Int, String) -> Unit
+) {
     val b = state.driverBalance
     val account = b.accountSom
     var details by remember { mutableStateOf(false) }
@@ -1206,6 +1219,40 @@ private fun DriverAccountCard(state: KgTaxiUiState, onSupport: (String) -> Unit)
             style = MaterialTheme.typography.bodySmall,
             color = if (account <= 0) com.example.ui.components.driverDanger() else MaterialTheme.colorScheme.onSurfaceVariant
         )
+        if (state.qrTopupOn) {
+            Text(t("Пополнить по QR", "QR менен толуктоо"), fontWeight = FontWeight.SemiBold)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(200, 500, 1000).forEach { sum ->
+                    Button(
+                        onClick = { onTopupQr(sum) },
+                        enabled = !state.qrTopupBusy,
+                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary),
+                        modifier = Modifier.weight(1f).testTag("topup_qr_$sum")
+                    ) { Text("$sum") }
+                }
+            }
+        }
+        state.qrTopupLink?.let { TopupQrDialog(it, state.driverAccountNo, onCloseQr) }
+        // Only money that came by card can be taken out, and part of the account stays for tomorrow.
+        // The server makes the final count.
+        val canTake = minOf(state.driverBalance.accountSom - state.payoutKeepSom, state.driverBalance.cardPayoutSom)
+        if (state.payoutOn && canTake >= 100) {
+            var asking by remember { mutableStateOf(false) }
+            OutlinedButton(
+                onClick = { asking = true },
+                enabled = !state.payoutBusy,
+                modifier = Modifier.fillMaxWidth().testTag("withdraw_to_card")
+            ) { Text(t("Вывести на карту", "Картага чыгаруу")) }
+            Text(
+                t("${state.payoutKeepSom} сом всегда остаются на счёте, чтобы завтра сразу работать.",
+                    "Эртең дароо иштеш үчүн ${state.payoutKeepSom} сом ар дайым эсепте калат."),
+                style = MaterialTheme.typography.bodySmall
+            )
+            if (asking) PayoutDialog(canTake, onClose = { asking = false }) { sum, phone ->
+                asking = false
+                onPayout(sum, phone)
+            }
+        }
         if (state.appConfig.payPhone.isNotBlank()) PayCommission(
             state.appConfig.payPhone, state.appConfig.payName, state.profile.displayName,
             t(
@@ -1234,6 +1281,75 @@ private fun DriverAccountCard(state: KgTaxiUiState, onSupport: (String) -> Unit)
             if (b.parkSom > 0) BalanceLine(t("Доля таксопарка", "Таксопарктын үлүшү"), "−${b.parkSom} сом")
         }
     }
+}
+
+/**
+ * The bank's QR for this account. The driver's own phone cannot scan its own screen,
+ * so the main button opens the same payment in the bank app.
+ */
+@Composable
+private fun TopupQrDialog(link: String, accountNo: String, onClose: () -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val picture = remember(link) {
+        val size = 600
+        val dots = com.google.zxing.qrcode.QRCodeWriter().encode(link, com.google.zxing.BarcodeFormat.QR_CODE, size, size)
+        val pixels = IntArray(size * size) { if (dots[it % size, it / size]) android.graphics.Color.BLACK else android.graphics.Color.WHITE }
+        android.graphics.Bitmap.createBitmap(pixels, size, size, android.graphics.Bitmap.Config.ARGB_8888).asImageBitmap()
+    }
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text(t("Лицевой счёт $accountNo", "Жеке эсеп $accountNo")) },
+        text = {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                androidx.compose.foundation.Image(picture, contentDescription = "QR", modifier = Modifier.size(220.dp))
+                Text(t("Деньги зачислятся сами.", "Акча өзү эсепке түшөт."), style = MaterialTheme.typography.bodyMedium)
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = { runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(link))) } },
+                modifier = Modifier.testTag("topup_open_bank")
+            ) { Text(t("Открыть в банке", "Банкта ачуу")) }
+        },
+        dismissButton = { TextButton(onClick = onClose) { Text(t("Закрыть", "Жабуу")) } }
+    )
+}
+
+/** How much and to which phone number the driver's card is linked. */
+@Composable
+private fun PayoutDialog(maxSom: Int, onClose: () -> Unit, onSend: (Int, String) -> Unit) {
+    var sum by remember { mutableStateOf(maxSom.toString()) }
+    var digits by remember { mutableStateOf("") }
+    val amount = sum.toIntOrNull() ?: 0
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text(t("Вывести на карту", "Картага чыгаруу")) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                androidx.compose.material3.OutlinedTextField(
+                    value = sum,
+                    onValueChange = { v -> sum = v.filter { it.isDigit() }.take(6) },
+                    label = { Text(t("Сумма, от 100 сом", "Сумма, 100 сомдон")) },
+                    singleLine = true
+                )
+                androidx.compose.material3.OutlinedTextField(
+                    value = digits,
+                    onValueChange = { v -> digits = v.filter { it.isDigit() }.take(9) },
+                    prefix = { Text("+996 ") },
+                    label = { Text(t("Телефон вашей карты", "Картаңыздын телефону")) },
+                    singleLine = true
+                )
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = { onSend(amount, "+996$digits") },
+                enabled = amount in 100..maxSom && digits.length == 9,
+                modifier = Modifier.testTag("withdraw_send")
+            ) { Text(t("Отправить", "Жөнөтүү")) }
+        },
+        dismissButton = { TextButton(onClick = onClose) { Text(t("Отмена", "Жокко чыгаруу")) } }
+    )
 }
 
 /** The owner's number to send money to, and a ready message for the receipt. */

@@ -133,7 +133,8 @@ data class DriverBalance(
             var cardPayout = 0
             done.forEach { r ->
                 val split = OwnerPayoutGatewayClient.calculateOrderSplit(r.priceSom, history.rateAt(r.createdAtMillis, commissionPercent))
-                if (r.paymentMethod == "CARD") cardPayout += split.driverNetSom
+                // The driver's share is added only when the bank has confirmed the money reached the service.
+                if (r.paidOnline) cardPayout += split.driverNetSom
                 else commission += r.priceSom - split.driverNetSom
             }
             val days = if (goalTrips > 0 && goalBonusSom > 0) {

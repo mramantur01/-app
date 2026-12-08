@@ -75,6 +75,8 @@ data class SharedRide(
     val tariffName: String? = null,
     /** "CASH" = cash or QR / transfer to the driver, "CARD" = card linked in the app. */
     val paymentMethod: String = "CASH",
+    /** Paid by card to the service. Written only by the server after the bank confirms. */
+    val paidOnline: Boolean = false,
     val passengerRatingAvg: Double? = null,
     val passengerTrips: Int? = null,
     val driverTrips: Int? = null,
@@ -139,6 +141,7 @@ data class SharedRide(
                 tariffId = snap.getString("tariffId"),
                 tariffName = snap.getString("tariffName"),
                 paymentMethod = snap.getString("paymentMethod") ?: "CASH",
+                paidOnline = snap.getBoolean("paidOnline") == true,
                 passengerRatingAvg = snap.getDouble("passengerRatingAvg"),
                 passengerTrips = snap.getLong("passengerTrips")?.toInt(),
                 driverTrips = snap.getLong("driverTrips")?.toInt(),
@@ -507,7 +510,8 @@ class RideRepository(
         // Nothing is reported until the amount is really known: a failed or empty read must not look like an empty account.
         return db.collection("driver_balances").document(uid).snapshots(com.google.firebase.firestore.MetadataChanges.INCLUDE)
             .filter { it.exists() || !it.metadata.isFromCache }
-            .map { it.getLong("paidSom")?.toInt() ?: 0 }
+            // Minus what the driver has taken out to a card.
+            .map { ((it.getLong("paidSom") ?: 0L) - (it.getLong("withdrawnSom") ?: 0L)).toInt() }
             .distinctUntilChanged()
             .catch { e ->
                 if (e is CancellationException) throw e

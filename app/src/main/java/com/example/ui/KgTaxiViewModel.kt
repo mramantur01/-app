@@ -215,6 +215,15 @@ data class KgTaxiUiState(
     val driverFeePeriods: List<com.example.data.model.TaxPeriod> = emptyList(),
     /** Six-digit account number the driver names when sending money. */
     val driverAccountNo: String = "",
+    /** The bank is connected: the account can be topped up by QR. */
+    val qrTopupOn: Boolean = false,
+    /** Payment link of the QR on screen, or null. */
+    val qrTopupLink: String? = null,
+    val qrTopupBusy: Boolean = false,
+    /** The bank can send money out: card earnings may be withdrawn. */
+    val payoutOn: Boolean = false,
+    val payoutBusy: Boolean = false,
+    val payoutKeepSom: Int = 300,
     /** Where passengers are waiting for a car right now (demand map). */
     val driverDemandPoints: List<GeoPoint> = emptyList(),
     val driverShowDemand: Boolean = false,
@@ -1657,6 +1666,11 @@ class KgTaxiViewModel(
         if (driverPaidJob == null) {
             driverPaidJob = viewModelScope.launch {
                 rides.observeMyPaidSom().collect { paid ->
+                    // The money has arrived: the QR is no longer needed.
+                    if (driverPaidLoaded && paid > driverPaidSom && _uiState.value.qrTopupLink != null) {
+                        val text = t("Оплата получена: ${paid - driverPaidSom} сом", "Төлөм алынды: ${paid - driverPaidSom} сом")
+                        _uiState.update { it.copy(qrTopupLink = null, statusBanner = text) }
+                    }
                     driverPaidSom = paid
                     driverPaidLoaded = true
                     recomputeDriverBalance()
@@ -1900,7 +1914,7 @@ class KgTaxiViewModel(
     fun bookDriverPreorder(rideId: String) {
         val s = _uiState.value
         val wanted = s.driverOpenPreorders.firstOrNull { it.id == rideId }
-        if (prepaidOn() && wanted != null && wanted.paymentMethod != "CARD") {
+        if (prepaidOn() && wanted != null && !wanted.paidOnline) {
             val need = com.example.data.model.DriverBalance.orderFee(wanted.priceSom, s.ownerBankConfig.commissionPercent, s.driverFeePeriods)
             if (s.driverBalance.accountSom < need) {
                 _uiState.update { it.copy(statusBanner = t("На счету ${s.driverBalance.accountSom} сом, а нужно $need сом. Пополните счёт.", "Эсепте ${s.driverBalance.accountSom} сом, керектүүсү $need сом. Эсепти толуктаңыз.")) }
@@ -1961,6 +1975,41 @@ class KgTaxiViewModel(
     // --- DRIVER APPLICATION ---
 
     // --- REGISTRATION (passenger: passport; driver: passport, licence, car, photo check) ---
+
+    private val payments by lazy { com.example.data.firebase.PaymentRepository(appContext) }
+    private var qrSwitchJob: Job? = null
+
+    fun requestTopupQr(amountSom: Int) {
+        if (_uiState.value.qrTopupBusy) return
+        _uiState.update { it.copy(qrTopupBusy = true) }
+        viewModelScope.launch {
+            val res = payments.createTopupLink(amountSom)
+            _uiState.update {
+                it.copy(
+                    qrTopupBusy = false,
+                    qrTopupLink = res.getOrNull(),
+                    statusBanner = if (res.isSuccess) it.statusBanner
+                    else res.exceptionOrNull()?.message ?: t("Не получилось. Проверьте интернет.", "Болбой калды. Интернетти текшериңиз.")
+                )
+            }
+        }
+    }
+
+    fun closeTopupQr() = _uiState.update { it.copy(qrTopupLink = null) }
+
+    fun requestCardPayout(amountSom: Int, phone: String) {
+        if (_uiState.value.payoutBusy) return
+        _uiState.update { it.copy(payoutBusy = true) }
+        viewModelScope.launch {
+            val res = payments.requestPayout(amountSom, phone, java.util.UUID.randomUUID().toString())
+            val text = when (res.getOrNull()) {
+                "sent" -> t("Деньги отправлены: $amountSom сом", "Акча жөнөтүлдү: $amountSom сом")
+                null -> res.exceptionOrNull()?.message ?: t("Не получилось. Проверьте интернет.", "Болбой калды. Интернетти текшериңиз.")
+                else -> t("Перевод проверяется. Поддержка свяжется с вами.", "Которуу текшерилүүдө. Колдоо кызматы байланышат.")
+            }
+            _uiState.update { it.copy(payoutBusy = false, statusBanner = text) }
+        }
+    }
 
     /** Given at driver registration; people registered before get it the next time the app opens. */
     private fun loadAccountNumber() {
@@ -2294,6 +2343,13 @@ class KgTaxiViewModel(
             configRepo.observeTax().collect { periods ->
                 _uiState.update { it.copy(taxPeriods = periods) }
                 if (AppKind.isDriver) recomputeDriverBalance()
+            }
+        }
+        if (AppKind.isDriver && qrSwitchJob == null) {
+            qrSwitchJob = viewModelScope.launch {
+                launch { payments.observeKeepSom().collect { som -> _uiState.update { it.copy(payoutKeepSom = som) } } }
+                launch { payments.observePayoutOn().collect { on -> _uiState.update { it.copy(payoutOn = on) } } }
+                payments.observeQrOn().collect { on -> _uiState.update { it.copy(qrTopupOn = on) } }
             }
         }
         configJob?.cancel()
@@ -4294,7 +4350,7 @@ class KgTaxiViewModel(
             pickupEtaMin = max(1, (toPickupKm / 0.4).roundToInt()),
             pickupDistanceKm = (toPickupKm * 10).roundToInt() / 10.0,
             paymentMethodLabel = when (paymentMethod) { "CARD" -> "Оплата по карте"; "TRANSFER" -> "Оплата по карте"; else -> "Наличные или QR" },
-            paidToService = paymentMethod == "CARD",
+            paidToService = paidOnline,
             passengerPin = pin.ifBlank { "—" },
             passengerPhone = passengerPhone,
             // Only a real airport meet-and-greet gives the long free waiting; other comments do not.
@@ -4337,7 +4393,11 @@ class KgTaxiViewModel(
                 _uiState.update { it.copy(driverRouteRequest = req) }
                 // The passenger switched between cash and transfer: show it on the order.
                 val order = _uiState.value.driverAcceptedOrder
-                if (shared != null && order != null && order.id == rideId && shared.paymentMethod != "CARD") {
+                if (shared != null && order != null && order.id == rideId && shared.paidOnline && !order.paidToService) {
+                    val text = t("Пассажир оплатил картой. Деньги с него не берите.", "Жүргүнчү карта менен төлөдү. Андан акча албаңыз.")
+                    SoundAndNotificationManager.postNotification(appContext, text, shared.pickupAddress)
+                    _uiState.update { it.copy(driverAcceptedOrder = order.copy(paymentMethodLabel = "Оплата по карте", paidToService = true), statusBanner = text) }
+                } else if (shared != null && order != null && order.id == rideId && shared.paymentMethod != "CARD") {
                     val label = if (shared.paymentMethod == "TRANSFER") "Оплата по карте" else "Наличные или QR"
                     val switched = order.paymentMethodLabel != label && (label == "Оплата по карте" || order.paymentMethodLabel == "Оплата по карте")
                     if (switched) {

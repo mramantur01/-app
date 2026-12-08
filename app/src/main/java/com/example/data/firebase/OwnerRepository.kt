@@ -229,7 +229,9 @@ class OwnerRepository(context: Context) {
     ): com.example.data.model.DriverBalance? = try {
         val rides = db.collection("rides").whereEqualTo("driverId", uid).whereEqualTo("status", RideStatus.COMPLETED)
             .limit(10000).get().await().documents.mapNotNull { SharedRide.from(it) }
-        val paid = db.collection("driver_balances").document(uid).get().await().getLong("paidSom")?.toInt() ?: 0
+        // Money the driver has taken out to a card (written by the server) lowers the account.
+        val money = db.collection("driver_balances").document(uid).get().await()
+        val paid = ((money.getLong("paidSom") ?: 0L) - (money.getLong("withdrawnSom") ?: 0L)).toInt()
         val intercity = db.collection("intercity_trips").whereEqualTo("driverId", uid).limit(10000).get().await()
             .documents.mapNotNull { IntercityTrip.from(it) }
         val park = parks.fetch(uid)

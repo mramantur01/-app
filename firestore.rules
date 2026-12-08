@@ -375,6 +375,11 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
+    // The company's separate accounts (service, tax, parks). Only the server writes them.
+    match /company_accounts/{id} {
+      allow read: if isAdmin();
+    }
+
     // What the owner paid to a park, and shares kept from drivers who have left it.
     match /park_balances/{parkId} {
       allow get: if isAdmin() || (isParkStaff(parkId) && parkCan(parkId, 'earnings', true));
@@ -528,8 +533,10 @@ service cloud.firestore {
     match /driver_balances/{uid} {
       allow get: if isOwner(uid) || isAdmin() || (isParkDriver(uid) && parkCan(parkOf(uid), 'debts', true));
       allow list: if isAdmin();
+      // withdrawnSom (money the driver took out to a card) is written only by the server.
       allow write: if isAdmin() &&
-                      incoming().keys().hasOnly(['paidSom', 'updatedAt']) &&
+                      incoming().keys().hasOnly(['paidSom', 'withdrawnSom', 'updatedAt']) &&
+                      incoming().get('withdrawnSom', 0) == (resource == null ? 0 : resource.data.get('withdrawnSom', 0)) &&
                       incoming().paidSom is int && incoming().paidSom >= 0 && incoming().paidSom <= 100000000;
 
       // History of money received: lines are only added, never changed.
