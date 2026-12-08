@@ -224,18 +224,19 @@ class OwnerRepository(context: Context) {
         commissionPercent: Int,
         goalTrips: Int,
         goalBonusSom: Int,
-        taxPeriods: List<com.example.data.model.TaxPeriod> = emptyList()
+        taxPeriods: List<com.example.data.model.TaxPeriod> = emptyList(),
+        history: List<com.example.data.model.CommissionPeriod> = emptyList()
     ): com.example.data.model.DriverBalance? = try {
         val rides = db.collection("rides").whereEqualTo("driverId", uid).whereEqualTo("status", RideStatus.COMPLETED)
-            .limit(2000).get().await().documents.mapNotNull { SharedRide.from(it) }
+            .limit(10000).get().await().documents.mapNotNull { SharedRide.from(it) }
         val paid = db.collection("driver_balances").document(uid).get().await().getLong("paidSom")?.toInt() ?: 0
-        val intercity = db.collection("intercity_trips").whereEqualTo("driverId", uid).limit(2000).get().await()
+        val intercity = db.collection("intercity_trips").whereEqualTo("driverId", uid).limit(10000).get().await()
             .documents.mapNotNull { IntercityTrip.from(it) }
         val park = parks.fetch(uid)
-        com.example.data.model.DriverBalance.compute(rides, commissionPercent, goalTrips, goalBonusSom, paid)
+        com.example.data.model.DriverBalance.compute(rides, commissionPercent, goalTrips, goalBonusSom, paid, history)
             .copy(
                 parkSom = com.example.data.model.DriverBalance.tax(rides, intercity, park),
-                intercityCommissionSom = com.example.data.model.DriverBalance.intercityCommission(intercity, commissionPercent),
+                intercityCommissionSom = com.example.data.model.DriverBalance.intercityCommission(intercity, commissionPercent, history = history),
                 taxSom = com.example.data.model.DriverBalance.tax(rides, intercity, taxPeriods)
             )
     } catch (e: CancellationException) {

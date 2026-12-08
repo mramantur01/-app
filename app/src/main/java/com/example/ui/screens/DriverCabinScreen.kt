@@ -30,6 +30,7 @@ import com.example.data.model.DriverShiftPass
 import com.example.data.model.KgGeoCatalog
 import com.example.i18n.KgStrings
 import com.example.ui.KgTaxiUiState
+import com.example.ui.commissionAt
 import com.example.ui.KgTaxiViewModel
 import com.example.ui.components.DriverDestinationFilterCard
 import com.example.ui.components.DriverFatigueAndCoffeeBreakCard
@@ -400,7 +401,7 @@ private fun DriverEarningsHero(state: KgTaxiUiState) {
         it.status == com.example.data.firebase.RideStatus.COMPLETED && it.createdAtMillis >= from && it.createdAtMillis < to
     }
     val gross = trips.sumOf { it.priceSom }
-    val net = trips.sumOf { com.example.util.OwnerPayoutGatewayClient.calculateOrderSplit(it.priceSom, commission).driverNetSom }
+    val net = trips.sumOf { com.example.util.OwnerPayoutGatewayClient.calculateOrderSplit(it.priceSom, state.commissionAt(it.createdAtMillis)).driverNetSom }
     val title = when (period) {
         EarningsPeriod.DAY -> t("Сегодня, чистыми", "Бүгүн, таза")
         EarningsPeriod.WEEK -> t("С понедельника, чистыми", "Дүйшөмбүдөн бери, таза")
@@ -548,7 +549,7 @@ private fun DriverHistorySection(state: KgTaxiUiState) {
     var limit by remember { mutableIntStateOf(20) }
     val commission = state.ownerBankConfig.commissionPercent
     var opened by remember { mutableStateOf<com.example.data.firebase.SharedRide?>(null) }
-    opened?.let { RideDetailsDialog(it, commission) { opened = null } }
+    opened?.let { RideDetailsDialog(it, state.commissionAt(it.createdAtMillis)) { opened = null } }
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
         Text(t("История поездок", "Сапарлар тарыхы"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
     }
@@ -1271,8 +1272,8 @@ private val driverFaq get() = listOf(
     t("Как выйти на линию?", "Линияга кантип чыгам?") to t("На вкладке «Заказы» нажмите большую кнопку GO. Чтобы уйти — «Уйти с линии» или включите «Последний заказ».", "«Буйрутмалар» бөлүмүндө чоң GO баскычын басыңыз. Чыгуу үчүн — «Линиядан чыгуу» же «Акыркы буйрутма»."),
     t("Почему нет заказов?", "Эмне үчүн буйрутма жок?") to t("Проверьте тарифы и радиус подачи в настройках (кнопка справа вверху). Включите карту спроса — там видно, где ждут машину.", "Жөндөөлөрдөн тарифтерди жана радиусту текшериңиз (жогорку оң баскыч). Суроо-талап картасын күйгүзүңүз — унаа кайда күтүлүп жатканы көрүнөт."),
     t("Как работает «Домой»?", "«Үйгө» кантип иштейт?") to t("Укажите дом в настройках. Включайте «Домой» до 2 раз в день — будут приходить заказы в сторону дома.", "Жөндөөлөрдө үйүңүздү көрсөтүңүз. «Үйгө» режимин күнүнө 2 жолуга чейин күйгүзсөңүз, үй тарапка буйрутмалар келет."),
-    t("Почему нельзя выйти на линию?", "Эмне үчүн линияга чыга албайм?") to t("После 12 часов на линии нужен отдых 6 часов. Также нельзя выйти, если долг по комиссии больше лимита.", "Линияда 12 сааттан кийин 6 саат эс алуу керек. Комиссия карызы чектен ашса да чыгууга болбойт."),
-    t("Как платить комиссию?", "Комиссияны кантип төлөйм?") to t("Сумма видна во вкладке «Деньги» → «Расчёт с сервисом». Передайте её владельцу сервиса, он отметит оплату.", "Сумма «Акча» → «Кызмат менен эсептешүү» бөлүмүндө көрүнөт. Аны кызмат ээсине бериңиз, ал төлөмдү белгилейт."),
+    t("Почему нельзя выйти на линию?", "Эмне үчүн линияга чыга албайм?") to t("После 12 часов на линии нужен отдых 6 часов. Также нельзя выйти, если на лицевом счёте пусто или долг по комиссии больше лимита.", "Линияда 12 сааттан кийин 6 саат эс алуу керек. Жеке эсеп бош болсо же комиссия карызы чектен ашса да чыгууга болбойт."),
+    t("Как платить комиссию?", "Комиссияны кантип төлөйм?") to t("Всё видно во вкладке «Деньги». Если там «Лицевой счёт», пополняйте его заранее: комиссия списывается сама после каждой поездки. Если там долг — переведите его владельцу сервиса.", "Баары «Акча» бөлүмүндө көрүнөт. «Жеке эсеп» болсо, аны алдын ала толуктаңыз: комиссия ар бир сапардан кийин өзү алынат. Карыз болсо — кызмат ээсине которуңуз."),
     t("Пассажир хочет изменить маршрут", "Жүргүнчү маршрутту өзгөрткүсү келет") to t("Появится окно с новым адресом и ценой. Нажмите «Да, поеду» или «Нет» — без вашего согласия маршрут не меняется.", "Жаңы дарек жана баа менен терезе чыгат. «Ооба, барам» же «Жок» басыңыз — макулдугуңузсуз маршрут өзгөрбөйт."),
     t("Что делать при ДТП или опасности?", "Кырсыкта же коркунучта эмне кылуу керек?") to t("Нажмите SOS в поездке. При отмене заказа выберите причину — так мы быстрее разберёмся.", "Сапар учурунда SOS басыңыз. Буйрутманы жокко чыгарганда себебин тандаңыз — ошондо тезирээк аныктайбыз.")
 )

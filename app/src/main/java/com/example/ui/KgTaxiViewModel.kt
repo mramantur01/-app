@@ -1,5 +1,6 @@
 package com.example.ui
 
+import com.example.data.model.rateAt
 import com.example.i18n.t
 import com.example.util.DriverWorkPrefs
 import com.example.util.VoiceAnnouncer
@@ -515,11 +516,15 @@ const val WAIT_SAVE_MARK = "Подождать: дешевле, подача п�
 /** Drivers repeat the photo check of the car and themselves this often. */
 const val PHOTO_CHECK_DAYS = 30
 
+/** The commission that applied to an order made at [millis]. */
+fun KgTaxiUiState.commissionAt(millis: Long): Int =
+    appConfig.commissionHistory.rateAt(millis, ownerBankConfig.commissionPercent)
+
 /** Money the account must hold to take this order, or null when it can be taken. */
 fun KgTaxiUiState.accountNeedFor(order: DriverIncomingOrder): Int? {
     if (!appConfig.prepaid || !com.example.util.AppKind.isDriver) return null
-    // Card orders are paid to the service, so nothing is taken from the account.
-    if (order.paymentMethodLabel == "Оплата по карте") return null
+    // Money paid to the service itself costs the driver nothing in advance. A transfer to the driver's card does.
+    if (order.paidToService) return null
     fun fee(price: Int) = com.example.data.model.DriverBalance.orderFee(price, ownerBankConfig.commissionPercent, driverFeePeriods)
     // The trip being driven now has not been charged yet.
     val need = fee(order.grossFareSom) + (driverAcceptedOrder?.let { fee(it.grossFareSom) } ?: 0)
@@ -993,13 +998,12 @@ class KgTaxiViewModel(
         driverHistoryJob?.cancel()
         driverHistoryJob = viewModelScope.launch {
             // The same depth as the owner panel: the account is the sum of every order.
-            rides.observeMyRides(asDriver = true, limit = 2000).collect { list ->
+            rides.observeMyRides(asDriver = true, limit = 10000).collect { list ->
                 restoreDriverActiveRide(list)
                 driverHistoryCache = list
                 driverHistoryLoaded = true
                 recomputeDriverBalance()
-                val commission = _uiState.value.ownerBankConfig.commissionPercent
-                fun net(r: SharedRide) = OwnerPayoutGatewayClient.calculateOrderSplit(r.priceSom, commission).driverNetSom
+                fun net(r: SharedRide) = OwnerPayoutGatewayClient.calculateOrderSplit(r.priceSom, _uiState.value.commissionAt(r.createdAtMillis)).driverNetSom
                 val done = list.filter { it.status == RideStatus.COMPLETED }
                 val cal = java.util.Calendar.getInstance()
                 fun dayStart(daysAgo: Int): Long {
@@ -1292,9 +1296,12 @@ class KgTaxiViewModel(
     private fun recomputeDriverBalance() {
         val s = _uiState.value
         val b = com.example.data.model.DriverBalance.compute(
-            driverHistoryCache, s.ownerBankConfig.commissionPercent, s.appConfig.goalTrips, s.appConfig.goalBonusSom, driverPaidSom
+            driverHistoryCache, s.ownerBankConfig.commissionPercent, s.appConfig.goalTrips, s.appConfig.goalBonusSom, driverPaidSom,
+            s.appConfig.commissionHistory
         ).copy(
-            intercityCommissionSom = com.example.data.model.DriverBalance.intercityCommission(driverIntercityCache, s.ownerBankConfig.commissionPercent),
+            intercityCommissionSom = com.example.data.model.DriverBalance.intercityCommission(
+                driverIntercityCache, s.ownerBankConfig.commissionPercent, history = s.appConfig.commissionHistory
+            ),
             taxSom = com.example.data.model.DriverBalance.tax(driverHistoryCache, driverIntercityCache, s.taxPeriods),
             parkSom = com.example.data.model.DriverBalance.tax(driverHistoryCache, driverIntercityCache, driverParkPeriods)
         )
@@ -1866,7 +1873,7 @@ class KgTaxiViewModel(
         viewModelScope.launch {
             val map = mutableMapOf<String, com.example.data.model.DriverBalance>()
             drivers.forEach { d ->
-                ownerRepo.fetchDriverBalance(d.uid, s.ownerBankConfig.commissionPercent, s.appConfig.goalTrips, s.appConfig.goalBonusSom, s.taxPeriods)
+                ownerRepo.fetchDriverBalance(d.uid, s.ownerBankConfig.commissionPercent, s.appConfig.goalTrips, s.appConfig.goalBonusSom, s.taxPeriods, s.appConfig.commissionHistory)
                     ?.let { map[d.uid] = it }
             }
             _uiState.update { it.copy(ownerDriverBalances = map) }
@@ -1891,6 +1898,15 @@ class KgTaxiViewModel(
     }
 
     fun bookDriverPreorder(rideId: String) {
+        val s = _uiState.value
+        val wanted = s.driverOpenPreorders.firstOrNull { it.id == rideId }
+        if (prepaidOn() && wanted != null && wanted.paymentMethod != "CARD") {
+            val need = com.example.data.model.DriverBalance.orderFee(wanted.priceSom, s.ownerBankConfig.commissionPercent, s.driverFeePeriods)
+            if (s.driverBalance.accountSom < need) {
+                _uiState.update { it.copy(statusBanner = t("На счету ${s.driverBalance.accountSom} сом, а нужно $need сом. Пополните счёт.", "Эсепте ${s.driverBalance.accountSom} сом, керектүүсү $need сом. Эсепти толуктаңыз.")) }
+                return
+            }
+        }
         viewModelScope.launch {
             val res = rides.bookPreorder(
                 rideId = rideId,
@@ -2289,6 +2305,7 @@ class KgTaxiViewModel(
                         ownerBankConfig = cfg.commissionPercent?.let { pct -> it.ownerBankConfig.copy(commissionPercent = pct) } ?: it.ownerBankConfig
                     ).dropHiddenOptions()
                 }
+                if (driverHistoryLoaded) recomputeDriverBalance()
                 refreshLiveRoadRoute()
             }
         }
@@ -4277,6 +4294,7 @@ class KgTaxiViewModel(
             pickupEtaMin = max(1, (toPickupKm / 0.4).roundToInt()),
             pickupDistanceKm = (toPickupKm * 10).roundToInt() / 10.0,
             paymentMethodLabel = when (paymentMethod) { "CARD" -> "Оплата по карте"; "TRANSFER" -> "Оплата по карте"; else -> "Наличные или QR" },
+            paidToService = paymentMethod == "CARD",
             passengerPin = pin.ifBlank { "—" },
             passengerPhone = passengerPhone,
             // Only a real airport meet-and-greet gives the long free waiting; other comments do not.

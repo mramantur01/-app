@@ -454,6 +454,10 @@ service cloud.firestore {
       allow write: if isAdmin() && docId == 'tax' &&
                       incoming().keys().hasOnly(['periods', 'updatedAt']) &&
                       incoming().periods is list && incoming().periods.size() <= 40;
+      // Commission rates by date, so a new rate does not recount old orders.
+      allow write: if isAdmin() && docId == 'commission' &&
+                      incoming().keys().hasOnly(['periods', 'updatedAt']) &&
+                      incoming().periods is list && incoming().periods.size() >= 1 && incoming().periods.size() <= 100;
       allow write: if isAdmin() && docId == 'app' &&
                       incoming().keys().hasOnly(['commissionPercent', 'tariffs', 'cityTariffs', 'hiddenOptions', 'promoCode', 'promoPercent',
                                                  'promoActive', 'intercity', 'referralPercent',
@@ -533,7 +537,9 @@ service cloud.firestore {
         allow read: if isOwner(uid) || isAdmin();
         allow create: if isAdmin() &&
                          incoming().keys().hasOnly(['amountSom', 'createdAt']) &&
-                         incoming().amountSom is int && incoming().amountSom > 0 && incoming().amountSom <= 1000000 &&
+                         // Below zero: the owner takes back money entered by mistake.
+                         incoming().amountSom is int && incoming().amountSom != 0 &&
+                         incoming().amountSom >= -1000000 && incoming().amountSom <= 1000000 &&
                          isValidTimestamp(incoming().createdAt);
         allow update, delete: if false;
       }
@@ -720,7 +726,8 @@ service cloud.firestore {
              data.dropoffLat is number && data.dropoffLat >= -90 && data.dropoffLat <= 90 &&
              data.dropoffLng is number && data.dropoffLng >= -180 && data.dropoffLng <= 180 &&
              data.priceSom is int && data.priceSom > 0 && data.priceSom <= 100000 &&
-             data.paymentMethod in ['CASH', 'CARD'] &&
+             // Online card payments are not connected: a "CARD" order would add money to the driver's account that nobody paid.
+             data.paymentMethod == 'CASH' &&
              // Intercity pre-order: departure from now up to 14 days ahead, 1..6 seats.
              (!('scheduledAt' in data) ||
               (data.scheduledAt is timestamp && data.scheduledAt > request.time &&

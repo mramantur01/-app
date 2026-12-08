@@ -13,6 +13,8 @@ import com.google.firebase.firestore.snapshots
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.tasks.await
@@ -502,11 +504,13 @@ class RideRepository(
     /** How much the driver has already paid to the service (written by the owner). */
     fun observeMyPaidSom(): Flow<Int> {
         val uid = currentUid ?: return emptyFlow()
-        return db.collection("driver_balances").document(uid).snapshots()
+        // Nothing is reported until the amount is really known: a failed or empty read must not look like an empty account.
+        return db.collection("driver_balances").document(uid).snapshots(com.google.firebase.firestore.MetadataChanges.INCLUDE)
+            .filter { it.exists() || !it.metadata.isFromCache }
             .map { it.getLong("paidSom")?.toInt() ?: 0 }
+            .distinctUntilChanged()
             .catch { e ->
                 if (e is CancellationException) throw e
-                emit(0)
             }
     }
 

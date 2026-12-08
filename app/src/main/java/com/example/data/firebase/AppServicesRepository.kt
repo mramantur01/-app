@@ -13,6 +13,8 @@ import com.google.firebase.firestore.snapshots
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
+import com.example.data.model.changedTo
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.tasks.await
@@ -26,6 +28,8 @@ data class TariffPrice(val baseSom: Int, val perKmSom: Int)
  */
 data class AppConfig(
     val commissionPercent: Int? = null,
+    /** Rates by date (config/commission); empty until the owner changes the rate for the first time. */
+    val commissionHistory: List<com.example.data.model.CommissionPeriod> = emptyList(),
     val tariffs: Map<String, TariffPrice> = emptyMap(),
     /** Prices that differ in one city: city name -> tariff id -> price. Other tariffs use [tariffs]. */
     val cityTariffs: Map<String, Map<String, TariffPrice>> = emptyMap(),
@@ -87,6 +91,15 @@ private fun db(context: Context): FirebaseFirestore =
 class AppConfigRepository(context: Context) {
     private val doc = db(context).collection("config").document("app")
     private val taxDoc = db(context).collection("config").document("tax")
+    private val commissionDoc = db(context).collection("config").document("commission")
+
+    private fun commissionPeriods(snap: com.google.firebase.firestore.DocumentSnapshot) =
+        (snap.get("periods") as? List<*>).orEmpty().mapNotNull { item ->
+            val m = item as? Map<*, *> ?: return@mapNotNull null
+            val from = (m["from"] as? Number)?.toLong() ?: return@mapNotNull null
+            val percent = (m["percent"] as? Number)?.toInt() ?: return@mapNotNull null
+            com.example.data.model.CommissionPeriod(from, percent)
+        }.sortedBy { it.from }
 
     /** Periods of state tax withholding. Kept apart from config/app so saving prices never erases them. */
     fun observeTax(): Flow<List<com.example.data.model.TaxPeriod>> =
@@ -108,7 +121,18 @@ class AppConfigRepository(context: Context) {
                 emit(emptyList())
             }
 
+    /** Prices and settings together with the commission history, so a balance is never counted with only half of them. */
     fun observe(): Flow<AppConfig> =
+        observeApp().combine(
+            commissionDoc.snapshots()
+                .map { commissionPeriods(it) }
+                .catch { e ->
+                    if (e is CancellationException) throw e
+                    emit(emptyList())
+                }
+        ) { config, history -> config.copy(commissionHistory = history) }
+
+    private fun observeApp(): Flow<AppConfig> =
         doc.snapshots()
             .map { snap ->
                 @Suppress("UNCHECKED_CAST")
@@ -171,9 +195,19 @@ class AppConfigRepository(context: Context) {
             if (config.lateCancelSom > 0) put("lateCancelSom", config.lateCancelSom.coerceIn(0, 5000))
             if (config.prepaid) put("prepaid", true)
         }
-        doc.set(
+        val percent = (config.commissionPercent ?: 14).coerceIn(0, 50)
+        val previous = doc.get().await().getLong("commissionPercent")?.toInt() ?: 14
+        val history = commissionPeriods(commissionDoc.get().await())
+        val next = history.changedTo(percent, previous, System.currentTimeMillis())
+        val batch = doc.firestore.batch()
+        if (next != history) batch.set(
+            commissionDoc,
+            mapOf("periods" to next.map { mapOf("from" to it.from, "percent" to it.percent) }, "updatedAt" to FieldValue.serverTimestamp())
+        )
+        batch.set(
+            doc,
             mapOf<String, Any>(
-                "commissionPercent" to (config.commissionPercent ?: 14).coerceIn(0, 50),
+                "commissionPercent" to percent,
                 "tariffs" to config.tariffs.mapValues { (_, p) ->
                     mapOf("baseSom" to p.baseSom.coerceIn(0, 5000), "perKmSom" to p.perKmSom.coerceIn(0, 500))
                 },
@@ -191,7 +225,8 @@ class AppConfigRepository(context: Context) {
                 "debtLimitSom" to config.debtLimitSom.coerceIn(0, 1000000),
                 "updatedAt" to FieldValue.serverTimestamp()
             ) + payment + extras
-        ).await()
+        )
+        batch.commit().await()
         Result.success(Unit)
     } catch (e: CancellationException) {
         throw e

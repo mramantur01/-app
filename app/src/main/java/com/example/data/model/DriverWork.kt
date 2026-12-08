@@ -82,6 +82,19 @@ data class TaxPeriod(val from: Long, val to: Long, val incomePercent: Int, val s
 }
 
 /** Money between the driver and the service. Debt > 0: the driver owes the service. */
+/** The commission that applies to orders made from [from] on. Kept oldest first. */
+data class CommissionPeriod(val from: Long, val percent: Int)
+
+/** Percent for an order made at [millis], so a new rate never changes what old orders cost. */
+fun List<CommissionPeriod>.rateAt(millis: Long, current: Int): Int =
+    if (isEmpty()) current else (lastOrNull { it.from <= millis } ?: first()).percent
+
+/** The history after the owner saves [percent]; [previous] was in force until now. Unchanged when the rate is the same. */
+fun List<CommissionPeriod>.changedTo(percent: Int, previous: Int, now: Long): List<CommissionPeriod> {
+    if (percent == (lastOrNull()?.percent ?: previous)) return this
+    return (ifEmpty { listOf(CommissionPeriod(0L, previous)) } + CommissionPeriod(now, percent)).takeLast(100)
+}
+
 data class DriverBalance(
     val commissionSom: Int = 0,
     val cardPayoutSom: Int = 0,
@@ -107,12 +120,19 @@ data class DriverBalance(
          * Card ride: the service got the money and owes the driver his part.
          * Bonus: for each day with at least [goalTrips] trips the driver gets [goalBonusSom].
          */
-        fun compute(rides: List<SharedRide>, commissionPercent: Int, goalTrips: Int, goalBonusSom: Int, paidSom: Int): DriverBalance {
+        fun compute(
+            rides: List<SharedRide>,
+            commissionPercent: Int,
+            goalTrips: Int,
+            goalBonusSom: Int,
+            paidSom: Int,
+            history: List<CommissionPeriod> = emptyList()
+        ): DriverBalance {
             val done = rides.filter { it.status == RideStatus.COMPLETED }
             var commission = 0
             var cardPayout = 0
             done.forEach { r ->
-                val split = OwnerPayoutGatewayClient.calculateOrderSplit(r.priceSom, commissionPercent)
+                val split = OwnerPayoutGatewayClient.calculateOrderSplit(r.priceSom, history.rateAt(r.createdAtMillis, commissionPercent))
                 if (r.paymentMethod == "CARD") cardPayout += split.driverNetSom
                 else commission += r.priceSom - split.driverNetSom
             }
@@ -129,12 +149,13 @@ data class DriverBalance(
         fun intercityCommission(
             trips: List<com.example.data.firebase.IntercityTrip>,
             commissionPercent: Int,
-            now: Long = System.currentTimeMillis()
+            now: Long = System.currentTimeMillis(),
+            history: List<CommissionPeriod> = emptyList()
         ): Int = trips
             .filter { it.status != com.example.data.firebase.IntercityTrip.CANCELLED && it.departureMillis <= now }
             .sumOf { t ->
                 val gross = (t.seatsTotal - t.seatsLeft).coerceAtLeast(0) * t.pricePerSeat
-                if (gross == 0) 0 else gross - OwnerPayoutGatewayClient.calculateOrderSplit(gross, commissionPercent).driverNetSom
+                if (gross == 0) 0 else gross - OwnerPayoutGatewayClient.calculateOrderSplit(gross, history.rateAt(t.departureMillis, commissionPercent)).driverNetSom
             }
 
         /** Tax on the full price of completed orders and departed intercity seats inside each period. */
