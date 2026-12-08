@@ -35,6 +35,11 @@ object PreorderAlerts {
         schedule(context)
     }
 
+    /** Set while a prepaid account is empty: no notifications about new pre-orders. */
+    fun setPaused(context: Context, paused: Boolean) {
+        prefs(context).edit().putBoolean("paused", paused).apply()
+    }
+
     fun setCity(context: Context, city: String) {
         prefs(context).edit().putString(KEY_CITY, city).apply()
     }
@@ -65,7 +70,7 @@ object PreorderAlerts {
             at > now && r.id !in seen && dayOf(at) in days
         }
         // The first time: remember what is already there, so we don't send a pile of old ones.
-        if (ready && days.isNotEmpty()) {
+        if (ready && days.isNotEmpty() && !p.getBoolean("paused", false)) {
             fresh.take(5).forEach { r ->
                 val whenText = r.scheduledAtMillis?.let { formatDeparture(it) }.orEmpty()
                 SoundAndNotificationManager.postNotification(

@@ -48,6 +48,7 @@ import com.example.BuildConfig
 import com.example.data.model.*
 import com.example.i18n.KgStrings
 import com.example.ui.KgTaxiUiState
+import com.example.ui.accountNeedFor
 import com.example.ui.theme.*
 import com.example.util.ExternalMapNavigator
 import com.google.android.gms.maps.model.CameraPosition
@@ -587,6 +588,7 @@ fun DriverLineMapCockpit(
                         secondsLeft = offerSecondsLeft,
                         isOnTheWayHome = isHomeMatch,
                         autoAcceptOn = state.driverAutoAccept,
+                        needSom = state.accountNeedFor(currentOffer),
                         onAccept = { onAcceptOrder(currentOffer) },
                         onSkip = { onSkipOrder(currentOffer) },
                         onGoOffline = onToggleOnline
@@ -743,6 +745,7 @@ private fun DriverIncomingOfferSheet(
     secondsLeft: Int,
     isOnTheWayHome: Boolean,
     autoAcceptOn: Boolean,
+    needSom: Int?,
     onAccept: () -> Unit,
     onSkip: () -> Unit,
     onGoOffline: () -> Unit
@@ -911,12 +914,13 @@ private fun DriverIncomingOfferSheet(
                 }
                 Button(
                     onClick = onAccept,
+                    enabled = needSom == null,
                     colors = ButtonDefaults.buttonColors(containerColor = UberBlue, contentColor = Color.White),
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.weight(1f).height(54.dp).testTag("driver_accept_${order.id}")
                 ) {
                     Text(
-                        text = t("ПРИНЯТЬ ЗАКАЗ", "БУЙРУТМАНЫ АЛУУ"),
+                        text = if (needSom == null) t("ПРИНЯТЬ ЗАКАЗ", "БУЙРУТМАНЫ АЛУУ") else t("НУЖНО $needSom СОМ НА СЧЁТУ", "ЭСЕПТЕ $needSom СОМ КЕРЕК"),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Black,
                         letterSpacing = 0.5.sp
@@ -1438,7 +1442,8 @@ private fun DriverOfflineGo(state: KgTaxiUiState, onGoOnline: () -> Unit) {
                 t("Пройдите фотоконтроль во вкладке «Авто»", "«Унаа» бөлүмүндө фотоконтролдон өтүңүз")
             state.driverDocWarning != null -> state.driverDocWarning
             rest != null -> t("Отдых после 12 часов на линии до ", "Линияда 12 сааттан кийин эс алуу, чейин:") + java.text.SimpleDateFormat("HH:mm", Locale.US).format(java.util.Date(rest))
-            limit > 0 && state.driverBalance.debtSom > limit -> t("Долг сервису ${state.driverBalance.debtSom} сом — оплатите, чтобы выйти на линию", "Кызматка карыз ${state.driverBalance.debtSom} сом — линияга чыгуу үчүн төлөңүз")
+            state.appConfig.prepaid && state.driverBalance.accountSom <= 0 -> t("На счету ${state.driverBalance.accountSom} сом — пополните, чтобы нажать GO", "Эсепте ${state.driverBalance.accountSom} сом — GO басуу үчүн толуктаңыз")
+            !state.appConfig.prepaid && limit > 0 && state.driverBalance.debtSom > limit -> t("Долг сервису ${state.driverBalance.debtSom} сом — оплатите, чтобы выйти на линию", "Кызматка карыз ${state.driverBalance.debtSom} сом — линияга чыгуу үчүн төлөңүз")
             else -> null
         }
         if (warn != null) {

@@ -97,6 +97,9 @@ data class DriverBalance(
 ) {
     val debtSom: Int get() = commissionSom + intercityCommissionSom + taxSom + parkSom - cardPayoutSom - bonusSom - paidSom
 
+    /** Prepaid mode: what is left on the driver's account. Below zero while old charges are unpaid. */
+    val accountSom: Int get() = -debtSom
+
     companion object {
         /**
          * Same formula in the driver app and in the owner panel.
@@ -147,6 +150,11 @@ data class DriverBalance(
                 .sumOf { (it.seatsTotal - it.seatsLeft).coerceAtLeast(0) * it.pricePerSeat }
             p.taxOn(fromRides + fromSeats)
         }
+
+        /** What the service takes from one cash order: commission, tax and the park's share. */
+        fun orderFee(priceSom: Int, commissionPercent: Int, periods: List<TaxPeriod>, now: Long = System.currentTimeMillis()): Int =
+            priceSom - OwnerPayoutGatewayClient.calculateOrderSplit(priceSom, commissionPercent).driverNetSom +
+                periods.filter { it.covers(now) }.sumOf { it.taxOn(priceSom) }
 
         fun dayKey(millis: Long): Int {
             val c = java.util.Calendar.getInstance().apply { timeInMillis = millis }

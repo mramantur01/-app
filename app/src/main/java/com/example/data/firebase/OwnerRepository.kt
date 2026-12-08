@@ -247,10 +247,16 @@ class OwnerRepository(context: Context) {
 
     /** Owner got money from the driver: add it to what the driver has paid. */
     suspend fun addDriverPayment(uid: String, amountSom: Int): Result<Unit> = write("driver_balances/$uid") {
-        db.collection("driver_balances").document(uid).set(
+        val balance = db.collection("driver_balances").document(uid)
+        val batch = db.batch()
+        batch.set(
+            balance,
             mapOf("paidSom" to FieldValue.increment(amountSom.toLong()), "updatedAt" to FieldValue.serverTimestamp()),
             com.google.firebase.firestore.SetOptions.merge()
-        ).await()
+        )
+        // The history of payments, one row each.
+        batch.set(balance.collection("topups").document(), mapOf("amountSom" to amountSom, "createdAt" to FieldValue.serverTimestamp()))
+        batch.commit().await()
     }
 
     suspend fun setBlocked(uid: String, blocked: Boolean): Result<Unit> = write("roles/$uid") {

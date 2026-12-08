@@ -432,6 +432,7 @@ private fun NewTripScreen(
     val now = System.currentTimeMillis()
     val priceSom = price.toIntOrNull() ?: 0
     val problem = when {
+        state.appConfig.prepaid && state.driverBalance.accountSom <= 0 -> t("На счету нет денег. Пополните счёт, чтобы опубликовать поездку.", "Эсепте акча жок. Сапар жарыялоо үчүн эсепти толуктаңыз.")
         from.isBlank() || to.isBlank() -> t("Выберите, откуда и куда едете", "Кайдан жана кайда барарыңызды тандаңыз")
         from == to -> t("Города должны быть разными", "Шаарлар ар башка болушу керек")
         departure <= now -> t("Время выезда уже прошло", "Жолго чыгуу убактысы өтүп кеткен")

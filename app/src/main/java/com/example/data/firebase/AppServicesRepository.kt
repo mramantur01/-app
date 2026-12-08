@@ -43,6 +43,8 @@ data class AppConfig(
     val goalBonusSom: Int = 0,
     /** A driver who owes more than this cannot go on the line. 0 = no limit. */
     val debtLimitSom: Int = 0,
+    /** Drivers top up in advance: with an empty account no orders reach them. Replaces the debt limit. */
+    val prepaid: Boolean = false,
     /** Where drivers send the commission: a phone number (MBank etc.) and the name it shows. */
     val payPhone: String = "",
     val payName: String = "",
@@ -139,6 +141,7 @@ class AppConfigRepository(context: Context) {
                     goalTrips = snap.getLong("goalTrips")?.toInt() ?: 0,
                     goalBonusSom = snap.getLong("goalBonusSom")?.toInt() ?: 0,
                     debtLimitSom = snap.getLong("debtLimitSom")?.toInt() ?: 0,
+                    prepaid = snap.getBoolean("prepaid") == true,
                     payPhone = snap.getString("payPhone").orEmpty(),
                     payName = snap.getString("payName").orEmpty(),
                     nightPercent = snap.getLong("nightPercent")?.toInt() ?: 0,
@@ -166,6 +169,7 @@ class AppConfigRepository(context: Context) {
             }
             if (config.holidayPercent > 0) put("holidayPercent", config.holidayPercent.coerceIn(0, 200))
             if (config.lateCancelSom > 0) put("lateCancelSom", config.lateCancelSom.coerceIn(0, 5000))
+            if (config.prepaid) put("prepaid", true)
         }
         doc.set(
             mapOf<String, Any>(

@@ -210,6 +210,8 @@ data class KgTaxiUiState(
     /** Must rest until this time (12 h on the line rule). */
     val driverRestUntil: Long? = null,
     val driverBalance: com.example.data.model.DriverBalance = com.example.data.model.DriverBalance(),
+    /** Tax and park percents that will be taken from the next order. */
+    val driverFeePeriods: List<com.example.data.model.TaxPeriod> = emptyList(),
     /** Where passengers are waiting for a car right now (demand map). */
     val driverDemandPoints: List<GeoPoint> = emptyList(),
     val driverShowDemand: Boolean = false,
@@ -511,6 +513,17 @@ const val WAIT_SAVE_MARK = "Подождать: дешевле, подача п�
 /** Drivers repeat the photo check of the car and themselves this often. */
 const val PHOTO_CHECK_DAYS = 30
 
+/** Money the account must hold to take this order, or null when it can be taken. */
+fun KgTaxiUiState.accountNeedFor(order: DriverIncomingOrder): Int? {
+    if (!appConfig.prepaid || !com.example.util.AppKind.isDriver) return null
+    // Card orders are paid to the service, so nothing is taken from the account.
+    if (order.paymentMethodLabel == "Оплата по карте") return null
+    fun fee(price: Int) = com.example.data.model.DriverBalance.orderFee(price, ownerBankConfig.commissionPercent, driverFeePeriods)
+    // The trip being driven now has not been charged yet.
+    val need = fee(order.grossFareSom) + (driverAcceptedOrder?.let { fee(it.grossFareSom) } ?: 0)
+    return need.takeIf { driverBalance.accountSom < it }
+}
+
 class KgTaxiViewModel(
     private val appContext: Context,
     private val dao: KgTaxiDao,
@@ -562,6 +575,12 @@ class KgTaxiViewModel(
     private var cloudObserverJobs: MutableList<Job> = mutableListOf()
 
     init {
+        // A trip has ended while the account ran out: leave the line now.
+        viewModelScope.launch {
+            _uiState.map { it.driverOnline && it.driverAcceptedOrder == null && it.appConfig.prepaid }.distinctUntilChanged().collect { free ->
+                if (free && AppKind.isDriver) recomputeDriverBalance()
+            }
+        }
         _uiState.update { it.copy(passengerPeople = com.example.util.PassengerPeople.load(appContext)) }
         SoundAndNotificationManager.ensureChannels(appContext)
         DriverWorkPrefs.closeStaleShift(appContext)
@@ -971,9 +990,11 @@ class KgTaxiViewModel(
     private fun startDriverHistory() {
         driverHistoryJob?.cancel()
         driverHistoryJob = viewModelScope.launch {
-            rides.observeMyRides(asDriver = true, limit = 500).collect { list ->
+            // The same depth as the owner panel: the account is the sum of every order.
+            rides.observeMyRides(asDriver = true, limit = 2000).collect { list ->
                 restoreDriverActiveRide(list)
                 driverHistoryCache = list
+                driverHistoryLoaded = true
                 recomputeDriverBalance()
                 val commission = _uiState.value.ownerBankConfig.commissionPercent
                 fun net(r: SharedRide) = OwnerPayoutGatewayClient.calculateOrderSplit(r.priceSom, commission).driverNetSom
@@ -1022,6 +1043,7 @@ class KgTaxiViewModel(
     private fun stopDriverHistory() {
         driverHistoryJob?.cancel()
         driverHistoryJob = null
+        driverHistoryLoaded = false
         driverPreordersJob?.cancel()
         driverPreordersJob = null
         _uiState.update { it.copy(driverHistory = emptyList(), driverOpenPreorders = emptyList(), driverBookedPreorders = emptyList()) }
@@ -1198,7 +1220,7 @@ class KgTaxiViewModel(
         com.example.util.PreorderAlerts.schedule(appContext)
         driverPreordersJob = viewModelScope.launch {
             rides.observeOpenRides(city).collect { open ->
-                val pre = open.filter { r -> r.scheduledAtMillis != null }.sortedBy { r -> r.scheduledAtMillis ?: 0L }
+                val pre = if (accountEmpty()) emptyList() else open.filter { r -> r.scheduledAtMillis != null }.sortedBy { r -> r.scheduledAtMillis ?: 0L }
                 val demand = open.filter { r -> !r.isFuturePreorder && r.pickupLat != 0.0 }.map { r -> GeoPoint(r.pickupLat, r.pickupLng) }
                 _uiState.update { it.copy(driverOpenPreorders = pre, driverDemandPoints = demand) }
                 com.example.util.PreorderAlerts.check(appContext, pre)
@@ -1218,6 +1240,46 @@ class KgTaxiViewModel(
 
     private var driverHistoryCache: List<SharedRide> = emptyList()
     private var driverPaidSom = 0
+    /** The account is judged only after both the orders and the payments have arrived. */
+    private var driverPaidLoaded = false
+    private var driverHistoryLoaded = false
+    private var accountWasEmpty = false
+
+    private fun prepaidOn() = FeatureFlags.REAL_RIDES && AppKind.isDriver && _uiState.value.appConfig.prepaid
+
+    /** Prepaid and nothing on the account: no orders reach this driver. */
+    private fun accountEmpty() = prepaidOn() && driverPaidLoaded && driverHistoryLoaded && _uiState.value.driverBalance.accountSom <= 0
+
+    /** False (with a message) when the account cannot cover this order. */
+    private fun canAfford(order: DriverIncomingOrder): Boolean {
+        val s = _uiState.value
+        val need = s.accountNeedFor(order) ?: return true
+        _uiState.update { it.copy(statusBanner = t("На счету ${s.driverBalance.accountSom} сом, а нужно $need сом. Пополните счёт.", "Эсепте ${s.driverBalance.accountSom} сом, керектүүсү $need сом. Эсепти толуктаңыз.")) }
+        return false
+    }
+
+    /** Reacts to the prepaid account running out or being topped up. */
+    private fun watchAccount() {
+        val s = _uiState.value
+        if (prepaidOn() && !(driverPaidLoaded && driverHistoryLoaded)) return
+        val empty = accountEmpty()
+        com.example.util.PreorderAlerts.setPaused(appContext, empty)
+        if (empty && s.driverOnline && s.driverAcceptedOrder == null) {
+            toggleDriverOnline()
+            val text = t("На счету ${s.driverBalance.accountSom} сом — вы сняты с линии. Пополните счёт и нажмите GO.", "Эсепте ${s.driverBalance.accountSom} сом — линиядан чыгарылдыңыз. Эсепти толуктап, GO басыңыз.")
+            _uiState.update { it.copy(statusBanner = text) }
+            SoundAndNotificationManager.postNotification(appContext, t("Пополните счёт", "Эсепти толуктаңыз"), text)
+        }
+        if (empty == accountWasEmpty) return
+        accountWasEmpty = empty
+        // The pre-order list follows the account.
+        if (driverPreordersJob != null) startDriverPreorders(s.selectedCity.name)
+        if (!empty && prepaidOn()) {
+            val text = t("Счёт пополнен: ${s.driverBalance.accountSom} сом. Нажмите GO, чтобы выйти на линию.", "Эсеп толукталды: ${s.driverBalance.accountSom} сом. Линияга чыгуу үчүн GO басыңыз.")
+            _uiState.update { it.copy(statusBanner = text) }
+            SoundAndNotificationManager.postNotification(appContext, t("Счёт пополнен", "Эсеп толукталды"), text)
+        }
+    }
     private var driverPaidJob: Job? = null
     private var driverOnlineTickJob: Job? = null
     private var driverFix: GeoPoint? = null
@@ -1237,7 +1299,10 @@ class KgTaxiViewModel(
         val mine = driverHistoryCache.filter { it.status != RideStatus.SEARCHING && it.status != RideStatus.BOOKED }.take(100)
         val byDriver = mine.count { it.status == RideStatus.CANCELLED && it.cancelReason?.startsWith("Водитель") == true }
         val rate = if (mine.isEmpty()) 0 else (byDriver * 100 / mine.size)
-        _uiState.update { it.copy(driverBalance = b, driverCancelRatePercent = rate) }
+        _uiState.update { it.copy(driverBalance = b, driverCancelRatePercent = rate, driverFeePeriods = s.taxPeriods + driverParkPeriods) }
+        watchAccount()
+        // With prepayment switched on the debt limit below does not apply.
+        if (prepaidOn()) return
         // Debt went over the owner's limit while on the line: finish the current order, then off the line.
         val limit = s.appConfig.debtLimitSom
         // Warn before that happens: from 70% of the limit, once for each new debt amount.
@@ -1493,6 +1558,7 @@ class KgTaxiViewModel(
             acceptDriverOrder(order)
             return
         }
+        if (!canAfford(order)) return
         if (queuedRideId != null) {
             _uiState.update { it.copy(statusBanner = t("Следующий заказ уже взят", "Кийинки буйрутма алынган")) }
             return
@@ -1582,6 +1648,7 @@ class KgTaxiViewModel(
             driverPaidJob = viewModelScope.launch {
                 rides.observeMyPaidSom().collect { paid ->
                     driverPaidSom = paid
+                    driverPaidLoaded = true
                     recomputeDriverBalance()
                 }
             }
@@ -3992,9 +4059,18 @@ class KgTaxiViewModel(
                 _uiState.update { it.copy(statusBanner = t("Пройдите фотоконтроль во вкладке «Авто» — раз в 30 дней, это 2 минуты.", "«Унаа» бөлүмүндө фотоконтролдон өтүңүз — 30 күндө бир жолу, 2 эле мүнөт.")) }
                 return
             }
+            if (prepaidOn() && !(driverPaidLoaded && driverHistoryLoaded)) {
+                _uiState.update { it.copy(statusBanner = t("Проверяем ваш счёт. Нажмите GO ещё раз через несколько секунд.", "Эсебиңиз текшерилүүдө. Бир нече секунддан кийин GO кайра басыңыз.")) }
+                return
+            }
+            if (accountEmpty()) {
+                val account = _uiState.value.driverBalance.accountSom
+                _uiState.update { it.copy(statusBanner = t("На счету $account сом. Пополните счёт, чтобы выйти на линию.", "Эсепте $account сом. Линияга чыгуу үчүн эсепти толуктаңыз.")) }
+                return
+            }
             val limit = _uiState.value.appConfig.debtLimitSom
             val debt = _uiState.value.driverBalance.debtSom
-            if (FeatureFlags.REAL_RIDES && limit > 0 && debt > limit) {
+            if (FeatureFlags.REAL_RIDES && !prepaidOn() && limit > 0 && debt > limit) {
                 _uiState.update { it.copy(statusBanner = t("Долг сервису $debt сом. Оплатите его, чтобы выйти на линию.", "Кызматка карыз $debt сом. Линияга чыгуу үчүн төлөңүз.")) }
                 return
             }
@@ -4274,6 +4350,7 @@ class KgTaxiViewModel(
             return
         }
         if (driverRideId != null) return
+        if (!canAfford(order)) return
         viewModelScope.launch {
             val res = rides.acceptAsDriver(
                 rideId = order.id,

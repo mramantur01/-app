@@ -131,7 +131,7 @@ fun OwnerPanel(
                     val totalDebt = state.ownerDriverBalances.values.sumOf { it.debtSom.coerceAtLeast(0) }
                     if (totalDebt > 0) Text("Всего долг водителей: $totalDebt сом", fontWeight = FontWeight.Bold, color = Color(0xFFC62828))
                     (state.ownerDrivers + state.ownerBlockedDrivers).forEach { d ->
-                        DriverRow(d, onSetBlocked, state.ownerDriverBalances[d.uid], onAddPayment)
+                        DriverRow(d, onSetBlocked, state.ownerDriverBalances[d.uid], onAddPayment, state.appConfig.prepaid)
                     }
                 }
                 2 -> PricesEditor(state, onSaveConfig)
@@ -178,6 +178,7 @@ private fun PricesEditor(state: KgTaxiUiState, onSave: (com.example.data.firebas
     var goalTrips by remember(cfg) { mutableStateOf(cfg.goalTrips.toString()) }
     var goalBonus by remember(cfg) { mutableStateOf(cfg.goalBonusSom.toString()) }
     var debtLimit by remember(cfg) { mutableStateOf(cfg.debtLimitSom.toString()) }
+    var prepaid by remember(cfg) { mutableStateOf(cfg.prepaid) }
     var payPhone by remember(cfg) { mutableStateOf(cfg.payPhone) }
     var payName by remember(cfg) { mutableStateOf(cfg.payName) }
     var hidden by remember(cfg) { mutableStateOf(cfg.hiddenOptions.toSet()) }
@@ -242,7 +243,11 @@ private fun PricesEditor(state: KgTaxiUiState, onSave: (com.example.data.firebas
             NumField(goalTrips, { goalTrips = it }, "Поездок за день", Modifier.weight(1f))
             NumField(goalBonus, { goalBonus = it }, "Бонус, сом", Modifier.weight(1f))
         }
-        NumField(debtLimit, { debtLimit = it }, "Макс. долг для выхода на линию, сом (0 — без лимита)", Modifier.fillMaxWidth())
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Лицевой счёт: водитель пополняет вперёд, с пустым счётом заказов нет", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = KgInk)
+            Switch(checked = prepaid, onCheckedChange = { prepaid = it }, modifier = Modifier.testTag("owner_prepaid"))
+        }
+        if (!prepaid) NumField(debtLimit, { debtLimit = it }, "Макс. долг для выхода на линию, сом (0 — без лимита)", Modifier.fillMaxWidth())
         OutlinedTextField(
             value = payPhone,
             onValueChange = { payPhone = it.filter { c -> c.isDigit() || c == '+' }.take(20) },
@@ -316,6 +321,7 @@ private fun PricesEditor(state: KgTaxiUiState, onSave: (com.example.data.firebas
                         goalTrips = goalTrips.toIntOrNull() ?: 0,
                         goalBonusSom = goalBonus.toIntOrNull() ?: 0,
                         debtLimitSom = debtLimit.toIntOrNull() ?: 0,
+                        prepaid = prepaid,
                         payPhone = payPhone,
                         payName = payName,
                         nightPercent = nightPercent.toIntOrNull() ?: 0,
@@ -431,7 +437,8 @@ private fun DriverRow(
     d: OwnerDriver,
     onSetBlocked: (String, Boolean) -> Unit,
     balance: com.example.data.model.DriverBalance? = null,
-    onAddPayment: (String, Int) -> Unit = { _, _ -> }
+    onAddPayment: (String, Int) -> Unit = { _, _ -> },
+    prepaid: Boolean = false
 ) {
     var payOpen by remember { mutableStateOf(false) }
     var amount by remember { mutableStateOf("") }
@@ -442,10 +449,10 @@ private fun DriverRow(
     if (payOpen) {
         AlertDialog(
             onDismissRequest = { payOpen = false },
-            title = { Text("Оплата от водителя") },
+            title = { Text(if (prepaid) "Пополнить счёт" else "Оплата от водителя") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("${d.name} • долг ${balance?.debtSom ?: 0} сом")
+                    Text(if (prepaid) "${d.name} • на счету ${balance?.accountSom ?: 0} сом" else "${d.name} • долг ${balance?.debtSom ?: 0} сом")
                     NumField(amount, { amount = it }, "Получено, сом", Modifier.fillMaxWidth())
                 }
             },
@@ -463,12 +470,19 @@ private fun DriverRow(
         Column(modifier = Modifier.weight(1f)) {
             Text(d.name.ifBlank { d.uid.take(8) }, fontWeight = FontWeight.Bold, color = if (d.blocked) Color.Gray else KgInk)
             Text("${d.car} • ${d.plate}", style = MaterialTheme.typography.bodySmall, color = KgInk.copy(alpha = 0.7f))
-            if (balance != null) Text(
-                if (balance.debtSom > 0) "Долг: ${balance.debtSom} сом" else "Долга нет",
-                style = MaterialTheme.typography.bodySmall,
-                fontWeight = FontWeight.Bold,
-                color = if (balance.debtSom > 0) Color(0xFFC62828) else KgTurquoise
-            )
+            if (balance != null) {
+                val bad = if (prepaid) balance.accountSom <= 0 else balance.debtSom > 0
+                Text(
+                    when {
+                        prepaid -> "На счету: ${balance.accountSom} сом"
+                        balance.debtSom > 0 -> "Долг: ${balance.debtSom} сом"
+                        else -> "Долга нет"
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = FontWeight.Bold,
+                    color = if (bad) Color(0xFFC62828) else KgTurquoise
+                )
+            }
             DocLine("ОСАГО", d.insuranceUntil)
             DocLine("Техосмотр", d.inspectionUntil)
             DocLine("Лицензия такси", d.taxiLicenseUntil)
@@ -482,7 +496,7 @@ private fun DriverRow(
         }
     }
     Row {
-        if (balance != null && balance.debtSom > 0) TextButton(onClick = { payOpen = true }, modifier = Modifier.testTag("owner_driver_pay_${d.uid}")) { Text("Принять оплату") }
+        if (prepaid || (balance != null && balance.debtSom > 0)) TextButton(onClick = { payOpen = true }, modifier = Modifier.testTag("owner_driver_pay_${d.uid}")) { Text(if (prepaid) "Пополнить" else "Принять оплату") }
         TextButton(onClick = { docsOpen = true }, modifier = Modifier.testTag("owner_driver_docs_${d.uid}")) { Text("Сроки документов") }
         TextButton(onClick = { tariffsOpen = true }, modifier = Modifier.testTag("owner_driver_tariffs_${d.uid}")) { Text("Тарифы") }
     }

@@ -457,13 +457,14 @@ service cloud.firestore {
       allow write: if isAdmin() && docId == 'app' &&
                       incoming().keys().hasOnly(['commissionPercent', 'tariffs', 'cityTariffs', 'hiddenOptions', 'promoCode', 'promoPercent',
                                                  'promoActive', 'intercity', 'referralPercent',
-                                                 'goalTrips', 'goalBonusSom', 'debtLimitSom', 'payPhone', 'payName', 'updatedAt',
+                                                 'goalTrips', 'goalBonusSom', 'debtLimitSom', 'prepaid', 'payPhone', 'payName', 'updatedAt',
                                                  'nightPercent', 'nightFromHour', 'nightToHour', 'holidayPercent', 'lateCancelSom']) &&
                       (!('nightPercent' in incoming()) || (incoming().nightPercent is int && incoming().nightPercent >= 0 && incoming().nightPercent <= 200)) &&
                       (!('nightFromHour' in incoming()) || (incoming().nightFromHour is int && incoming().nightFromHour >= 0 && incoming().nightFromHour <= 23)) &&
                       (!('nightToHour' in incoming()) || (incoming().nightToHour is int && incoming().nightToHour >= 0 && incoming().nightToHour <= 23)) &&
                       (!('holidayPercent' in incoming()) || (incoming().holidayPercent is int && incoming().holidayPercent >= 0 && incoming().holidayPercent <= 200)) &&
                       (!('lateCancelSom' in incoming()) || (incoming().lateCancelSom is int && incoming().lateCancelSom >= 0 && incoming().lateCancelSom <= 5000)) &&
+                      (!('prepaid' in incoming()) || incoming().prepaid is bool) &&
                       (!('payPhone' in incoming()) || (incoming().payPhone is string && incoming().payPhone.size() <= 20)) &&
                       (!('payName' in incoming()) || (incoming().payName is string && incoming().payName.size() <= 60)) &&
                       incoming().commissionPercent is int && incoming().commissionPercent >= 0 && incoming().commissionPercent <= 50 &&
@@ -526,6 +527,16 @@ service cloud.firestore {
       allow write: if isAdmin() &&
                       incoming().keys().hasOnly(['paidSom', 'updatedAt']) &&
                       incoming().paidSom is int && incoming().paidSom >= 0 && incoming().paidSom <= 100000000;
+
+      // History of money received: lines are only added, never changed.
+      match /topups/{id} {
+        allow read: if isOwner(uid) || isAdmin();
+        allow create: if isAdmin() &&
+                         incoming().keys().hasOnly(['amountSom', 'createdAt']) &&
+                         incoming().amountSom is int && incoming().amountSom > 0 && incoming().amountSom <= 1000000 &&
+                         isValidTimestamp(incoming().createdAt);
+        allow update, delete: if false;
+      }
     }
 
     match /driver_avatars/{uid} {

@@ -347,7 +347,8 @@ private fun DriverEarningsTabContent(
     ) {
         DriverPageTitle(t("Деньги", "Акча"))
         DriverEarningsHero(state)
-        DriverBalanceCard(state = state, onSupport = onSupport)
+        if (state.appConfig.prepaid) DriverAccountCard(state = state, onSupport = onSupport)
+        else DriverBalanceCard(state = state, onSupport = onSupport)
         DriverGoalCard(state = state)
         DriverHistorySection(state = state)
 
@@ -1120,7 +1121,10 @@ private fun DriverBalanceCard(state: KgTaxiUiState, onSupport: (String) -> Unit)
             style = MaterialTheme.typography.bodySmall,
             color = if (debt * 10 >= limit * 7) com.example.ui.components.driverDanger() else MaterialTheme.colorScheme.onSurfaceVariant
         )
-        if (debt > 0 && state.appConfig.payPhone.isNotBlank()) PayCommission(state.appConfig.payPhone, state.appConfig.payName, debt, state.profile.displayName)
+        if (debt > 0 && state.appConfig.payPhone.isNotBlank()) PayCommission(
+            state.appConfig.payPhone, state.appConfig.payName, state.profile.displayName,
+            t("Комиссия KG Taxi: $debt сом. Водитель: ${state.profile.displayName}. Чек прикрепляю.", "KG Taxi комиссиясы: $debt сом. Айдоочу: ${state.profile.displayName}. Чекти тиркеп жатам.")
+        )
         else if (debt > 0) {
             Text(
                 t("Номер для оплаты ещё не указан. Напишите в поддержку — подскажем, куда перевести, и отметим оплату.", "Төлөм номери азырынча көрсөтүлгөн эмес. Колдоо кызматына жазыңыз — кайда которууну айтып, төлөмдү белгилейбиз."),
@@ -1157,9 +1161,61 @@ private fun DriverBalanceCard(state: KgTaxiUiState, onSupport: (String) -> Unit)
     }
 }
 
-/** The owner's number to send the commission to, and a ready message for the receipt. */
+/** Prepaid mode: what is left on the account and how to top it up. */
 @Composable
-private fun PayCommission(phone: String, name: String, debt: Int, driverName: String) {
+private fun DriverAccountCard(state: KgTaxiUiState, onSupport: (String) -> Unit) {
+    val b = state.driverBalance
+    val account = b.accountSom
+    var details by remember { mutableStateOf(false) }
+    var asked by remember { mutableStateOf(false) }
+    DriverCard(
+        modifier = Modifier.testTag("driver_account_card"),
+        border = if (account <= 0) androidx.compose.foundation.BorderStroke(1.dp, UberRed.copy(alpha = 0.6f)) else null
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(t("Лицевой счёт", "Жеке эсеп"), fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            Text(
+                "$account сом",
+                fontSize = 22.sp, fontWeight = FontWeight.Bold,
+                color = if (account <= 0) com.example.ui.components.driverDanger() else com.example.ui.components.driverAccent()
+            )
+        }
+        Text(
+            if (account <= 0) t("Заказы не приходят. Пополните счёт и нажмите GO.", "Буйрутмалар келбейт. Эсепти толуктап, GO басыңыз.")
+            else t("После каждой поездки комиссия списывается со счёта.", "Ар бир сапардан кийин комиссия эсептен алынат."),
+            style = MaterialTheme.typography.bodySmall,
+            color = if (account <= 0) com.example.ui.components.driverDanger() else MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        if (state.appConfig.payPhone.isNotBlank()) PayCommission(
+            state.appConfig.payPhone, state.appConfig.payName, state.profile.displayName,
+            t("Пополнение счёта KG Taxi. Водитель: ${state.profile.displayName}. Чек прикрепляю.", "KG Taxi эсебин толуктоо. Айдоочу: ${state.profile.displayName}. Чекти тиркеп жатам.")
+        ) else OutlinedButton(
+            onClick = {
+                onSupport(t("Хочу пополнить лицевой счёт. Подскажите номер, куда перевести.", "Жеке эсебимди толуктагым келет. Кайда которууну айтып бериңизчи."))
+                asked = true
+            },
+            enabled = !asked,
+            shape = RoundedCornerShape(14.dp),
+            modifier = Modifier.fillMaxWidth().testTag("driver_ask_pay_number")
+        ) { Text(if (asked) t("Отправлено — ответим в поддержке", "Жөнөтүлдү — колдоодо жооп беребиз") else t("Спросить, куда перевести", "Кайда которууну суроо")) }
+        TextButton(onClick = { details = !details }, contentPadding = PaddingValues(0.dp), modifier = Modifier.testTag("driver_balance_details")) {
+            Text(if (details) t("Скрыть подробности", "Майда-чүйдөсүн жашыруу") else t("Как посчитано", "Кантип эсептелди"), color = com.example.ui.components.driverAccent())
+        }
+        if (details) {
+            BalanceLine(t("Вы пополнили", "Сиз толуктадыңыз"), "${b.paidSom} сом")
+            if (b.cardPayoutSom > 0) BalanceLine(t("Вам за поездки по карте", "Карта менен төлөнгөн сапарлар үчүн сизге"), "+${b.cardPayoutSom} сом")
+            if (b.bonusSom > 0) BalanceLine(t("Бонусы за цели (${b.bonusDays} дн.)", "Максат бонустары (${b.bonusDays} күн)"), "+${b.bonusSom} сом")
+            BalanceLine(t("Комиссия с поездок", "Сапарлардын комиссиясы"), "−${b.commissionSom} сом")
+            if (b.intercityCommissionSom > 0) BalanceLine(t("Комиссия с мест в межгороде", "Шаар аралык орундардын комиссиясы"), "−${b.intercityCommissionSom} сом")
+            if (b.taxSom > 0) BalanceLine(t("Налог и Соцфонд государству", "Мамлекетке салык жана Соцфонд"), "−${b.taxSom} сом")
+            if (b.parkSom > 0) BalanceLine(t("Доля таксопарка", "Таксопарктын үлүшү"), "−${b.parkSom} сом")
+        }
+    }
+}
+
+/** The owner's number to send money to, and a ready message for the receipt. */
+@Composable
+private fun PayCommission(phone: String, name: String, driverName: String, message: String) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
     var copied by remember { mutableStateOf(false) }
@@ -1172,7 +1228,6 @@ private fun PayCommission(phone: String, name: String, debt: Int, driverName: St
         ) { Text(if (copied) t("Скопировано", "Көчүрүлдү") else t("Скопировать номер", "Номерди көчүрүү")) }
         Button(
             onClick = {
-                val message = t("Комиссия KG Taxi: $debt сом. Водитель: $driverName. Чек прикрепляю.", "KG Taxi комиссиясы: $debt сом. Айдоочу: $driverName. Чекти тиркеп жатам.")
                 val link = "https://wa.me/" + phone.filter { it.isDigit() } + "?text=" + android.net.Uri.encode(message)
                 runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(link))) }
             },
