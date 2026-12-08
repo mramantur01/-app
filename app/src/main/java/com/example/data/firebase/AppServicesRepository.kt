@@ -92,6 +92,50 @@ private fun db(context: Context): FirebaseFirestore =
 class PaymentRepository(context: Context) {
     private val switch = db(context).collection("config").document("payments")
 
+    /** True once passengers can pay by card. */
+    fun observeCardOn(): Flow<Boolean> =
+        switch.snapshots()
+            .map { it.getBoolean("card") == true }
+            .catch { e ->
+                if (e is CancellationException) throw e
+                emit(false)
+            }
+
+    /** Last digits of the passenger's linked card, or null when no card is linked. */
+    fun observeMyCard(uid: String): Flow<String?> =
+        switch.firestore.collection("passenger_cards").document(uid).snapshots()
+            .map { if (it.exists()) it.getString("mask").orEmpty() else null }
+            .catch { e ->
+                if (e is CancellationException) throw e
+                emit(null)
+            }
+
+    private suspend fun ask(name: String, data: Map<String, Any>): Map<*, *>? =
+        com.google.firebase.functions.FirebaseFunctions.getInstance("asia-southeast1")
+            .getHttpsCallable(name).call(data).await().getData() as? Map<*, *>
+
+    private suspend fun <T> attempt(block: suspend () -> T): Result<T> = try {
+        Result.success(block())
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Result.failure(e)
+    }
+
+    /** The bank's page: to link a card for good ([rideId] = null) or to pay one ride. */
+    suspend fun cardPage(rideId: String?): Result<String> = attempt {
+        val answer = if (rideId == null) ask("bindCard", emptyMap()) else ask("createRidePayment", mapOf("rideId" to rideId))
+        val link = answer?.get("link") as? String
+        check(link != null && link.startsWith("https://")) { "no link" }
+        link
+    }
+
+    suspend fun unbindCard(): Result<Unit> = attempt { ask("unbindCard", emptyMap()); Unit }
+
+    /** Takes the price of the ride from the linked card. */
+    suspend fun payWithLinkedCard(rideId: String): Result<String> =
+        attempt { ask("payRideWithCard", mapOf("rideId" to rideId))?.get("result") as? String ?: "checking" }
+
     /** How much always stays on the account when money is taken out. */
     fun observeKeepSom(): Flow<Int> =
         switch.snapshots()

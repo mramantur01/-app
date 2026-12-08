@@ -375,6 +375,11 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
+    // The last digits of the passenger's linked card. The bank's token is kept where only the server reads.
+    match /passenger_cards/{uid} {
+      allow get: if isOwner(uid);
+    }
+
     // The company's separate accounts (service, tax, parks). Only the server writes them.
     match /company_accounts/{id} {
       allow read: if isAdmin();

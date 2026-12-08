@@ -60,7 +60,10 @@ fun ActiveTripCard(
     /** Owner's fee for cancelling after the driver arrived (paid to the driver), 0 = none. */
     lateCancelSom: Int = 0,
     /** Switch the payment: true = to the driver's card, false = cash. */
-    onSetPayment: (Boolean) -> Unit = {}
+    onSetPayment: (Boolean) -> Unit = {},
+    /** Pay this ride by card; null while card payment is off. */
+    onPayCard: (() -> Unit)? = null,
+    hasLinkedCard: Boolean = false
 ) {
     val context = LocalContext.current
     var showEditDestDialog by remember { mutableStateOf(false) }
@@ -475,7 +478,9 @@ fun ActiveTripCard(
                     }
                 }
                 val canChange = ride.status == TripStatus.ASSIGNED || ride.status == TripStatus.ARRIVED || ride.status == TripStatus.IN_PROGRESS
-                if (onRequestRouteChange == null || canChange) TextButton(
+                // Paid once on the bank's page: a new price could not be taken, so the route stays.
+                val paidOnce = ride.paymentMethod == com.example.data.model.PaymentMethod.CARD && !hasLinkedCard
+                if (onRequestRouteChange == null || (canChange && !paidOnce)) TextButton(
                     onClick = { if (onRequestRouteChange != null) showRouteChange = true else showEditDestDialog = true },
                     enabled = routeRequestStatus != "pending",
                     modifier = Modifier.testTag("edit_destination_in_trip_button")
@@ -575,8 +580,10 @@ fun ActiveTripCard(
                     modifier = Modifier.fillMaxWidth().testTag("driver_payment_card")
                 ) {
                     Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        val paidByCard = ride.paymentMethod == com.example.data.model.PaymentMethod.CARD
                         Text(
-                            t("К оплате: ${ride.totalPriceSom} сом", "Төлөө керек: ${ride.totalPriceSom} сом"),
+                            if (paidByCard) t("Оплачено картой: ${ride.totalPriceSom} сом", "Карта менен төлөндү: ${ride.totalPriceSom} сом")
+                            else t("К оплате: ${ride.totalPriceSom} сом", "Төлөө керек: ${ride.totalPriceSom} сом"),
                             fontWeight = FontWeight.Bold
                         )
                         val transfer = ride.paymentMethod == com.example.data.model.PaymentMethod.MBANK
@@ -599,7 +606,14 @@ fun ActiveTripCard(
                                 )
                             }
                         }
-                        if (!transfer) {
+                        if (onPayCard != null && started && !paidByCard) {
+                            Button(onClick = onPayCard, modifier = Modifier.fillMaxWidth().testTag("trip_pay_online")) {
+                                Text(t("Оплатить картой", "Карта менен төлөө"), fontWeight = FontWeight.Bold)
+                            }
+                        }
+                        if (paidByCard) {
+                            Text(t("Водителю платить не нужно.", "Айдоочуга төлөөнүн кереги жок."), style = MaterialTheme.typography.bodySmall)
+                        } else if (!transfer) {
                             Text(
                                 if (ride.serviceType == ServiceType.FOOD) t("Оплата наличными курьеру при получении.", "Алганда курьерге накталай төлөнөт.")
                                 else t("Оплата наличными водителю после поездки.", "Сапардан кийин айдоочуга накталай төлөнөт."),
@@ -982,7 +996,8 @@ fun PostTripReceiptDialog(
                     val byCard = trip.paymentMethod.uppercase() in setOf("MBANK", "TRANSFER")
                     val delivery = trip.tariffName.startsWith("Доставка")
                     Text(
-                        if (delivery && byCard) t("Оплата на карту курьера: ${trip.totalPriceSom + tipSom} сом", "Курьердин картасына төлөө: ${trip.totalPriceSom + tipSom} сом")
+                        if (trip.paymentMethod.uppercase() == "CARD") t("Оплачено картой: ${trip.totalPriceSom} сом", "Карта менен төлөндү: ${trip.totalPriceSom} сом")
+                        else if (delivery && byCard) t("Оплата на карту курьера: ${trip.totalPriceSom + tipSom} сом", "Курьердин картасына төлөө: ${trip.totalPriceSom + tipSom} сом")
                         else if (delivery) t("Оплата наличными курьеру: ${trip.totalPriceSom + tipSom} сом", "Курьерге накталай төлөө: ${trip.totalPriceSom + tipSom} сом")
                         else if (byCard) t("Оплата на карту водителя: ${trip.totalPriceSom + tipSom} сом", "Айдоочунун картасына төлөө: ${trip.totalPriceSom + tipSom} сом")
                         else t("Оплата наличными водителю: ${trip.totalPriceSom + tipSom} сом", "Айдоочуга накталай төлөө: ${trip.totalPriceSom + tipSom} сом"),

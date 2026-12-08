@@ -248,6 +248,8 @@ private fun PassengerControlSheet(
                 onCompleteNow = viewModel::completeActiveRideNow,
                 onCancelRide = { reason -> viewModel.cancelActiveRide(reason) },
                 onSetPayment = viewModel::setActiveRidePayment,
+                onPayCard = if (state.cardPayOn) viewModel::payActiveRideByCard else null,
+                hasLinkedCard = state.cardMask != null,
                 onRequestRouteChange = if (com.example.FeatureFlags.REAL_RIDES) { drop, stop -> viewModel.requestRouteChange(drop, stop) } else null,
                 routeRequestStatus = state.passengerRouteRequestStatus,
                 closePhones = state.passengerPeople.filter { it.shareTrips }.map { it.phone },
@@ -885,7 +887,11 @@ private fun PassengerControlSheet(
                     Text(t("Пожелания", "Каалоолор") + if (chosen > 0) " ($chosen)" else "", maxLines = 1)
                 }
             }
-            PaymentMethodRow(selected = state.ridePayment, onSelect = viewModel::setRidePayment, modifier = Modifier.weight(1f).height(48.dp))
+            PaymentMethodRow(
+                selected = state.ridePayment, onSelect = viewModel::setRidePayment,
+                cardOn = state.cardPayOn, cardMask = state.cardMask, onLink = viewModel::linkCard, onUnlink = viewModel::unlinkCard,
+                modifier = Modifier.weight(1f).height(48.dp)
+            )
         }
         // Bottom CTA Row: Bidding ("Предложить цену") + Primary Uber Black Order CTA
         Row(
@@ -1357,7 +1363,15 @@ private fun DriverCommentRow(comment: String, onChange: (String) -> Unit) {
 }
 
 @Composable
-private fun PaymentMethodRow(selected: String, onSelect: (String) -> Unit, modifier: Modifier = Modifier) {
+private fun PaymentMethodRow(
+    selected: String,
+    onSelect: (String) -> Unit,
+    cardOn: Boolean,
+    cardMask: String?,
+    onLink: () -> Unit,
+    onUnlink: () -> Unit,
+    modifier: Modifier = Modifier
+) {
     var open by remember { mutableStateOf(false) }
     val isCard = selected == "CARD"
     OutlinedButton(onClick = { open = true }, shape = RoundedCornerShape(14.dp), modifier = modifier.testTag("payment_row")) {
@@ -1382,12 +1396,18 @@ private fun PaymentMethodRow(selected: String, onSelect: (String) -> Unit, modif
                     PaymentOption(
                         icon = Icons.Default.CreditCard,
                         title = com.example.i18n.t("Банковская карта", "Банк картасы"),
-                        subtitle = if (FeatureFlags.ONLINE_PAYMENTS) t("Спишем с привязанной карты после поездки", "Сапардан кийин байланган картадан алынат")
-                        else t("Привязка карты появится после подключения платёжной системы", "Картаны байлоо төлөм системасы туташкандан кийин пайда болот"),
+                        subtitle = when {
+                            !cardOn -> t("Привязка карты появится после подключения платёжной системы", "Картаны байлоо төлөм системасы туташкандан кийин пайда болот")
+                            cardMask == null -> t("Привяжите карту один раз на странице банка", "Картаны банктын барагында бир жолу байлаңыз")
+                            else -> t("Карта •••• $cardMask. Снимем сразу при заказе", "Карта •••• $cardMask. Буйрутма берерде дароо алынат")
+                        },
                         selected = isCard,
-                        enabled = FeatureFlags.ONLINE_PAYMENTS,
+                        enabled = cardOn,
                         tag = "payment_card"
-                    ) { onSelect("CARD"); open = false }
+                    ) { if (cardMask == null) onLink() else onSelect("CARD"); open = false }
+                    if (cardOn && cardMask != null) TextButton(onClick = { onUnlink(); open = false }, modifier = Modifier.testTag("unlink_card")) {
+                        Text(t("Отвязать карту", "Картаны ажыратуу"))
+                    }
                 }
             },
             confirmButton = {},

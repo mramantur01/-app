@@ -24,7 +24,13 @@ const providers = {
     parseNotification({ rawBody, headers }, secret) {
       if (!signedWith(secret, rawBody, headers["x-signature"])) throw new BadSignature("bad signature");
       const body = JSON.parse(rawBody.toString("utf8"));
-      if (body.status !== "paid") return null;
+      if (body.status === "card_saved") {
+      // The passenger linked a card on the bank's page; "account" is "card_<user id>".
+      const account = String(body.account || "");
+      if (!account.startsWith("card_") || !body.token) return null;
+      return { cardFor: account.slice(5), token: String(body.token), mask: String(body.mask || "").slice(-4) };
+    }
+    if (body.status !== "paid") return null;
       return { txId: body.txId, accountNo: String(body.account || ""), amountSom: body.amount };
     },
     // Only the bank can create a QR that takes money: written from its documentation.
@@ -34,6 +40,17 @@ const providers = {
     // Money from the company account to the driver's phone-linked card. When the bank is connected:
     // throw an error with notSent = true only if the bank clearly refused.
     async sendPayout() {
+      throw new NotConnected("bank not connected");
+    },
+    // Linked cards. The bank keeps the card and gives a token; charge and refund return { txId } and throw
+    // an error with notSent = true only if no money certainly moved.
+    async createCardBinding() {
+      throw new NotConnected("bank not connected");
+    },
+    async chargeCard() {
+      throw new NotConnected("bank not connected");
+    },
+    async refund() {
       throw new NotConnected("bank not connected");
     },
     // The page of the bank where the passenger types the card. Card numbers never pass through our app or server.

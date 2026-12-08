@@ -3,7 +3,7 @@
   "description": "KG Taxi server: push notifications and bank payments (Firebase Cloud Functions)",
   "private": true,
   "main": "index.js",
-  "scripts": { "test": "node --test test/payments.test.js test/money.test.js" },
+  "scripts": { "test": "node --test test/payments.test.js test/money.test.js test/cardpay.test.js" },
   "engines": {
     "node": "20"
   },

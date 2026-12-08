@@ -7,6 +7,8 @@
  * - paymentNotify: the bank reports a payment -> the driver's account grows by itself.
  * - createTopupQr: the driver app asks for a QR to pay into its own account.
  * - createRidePayment: the passenger app asks for the bank's card page for a ride.
+ * - bindCard / unbindCard / payRideWithCard: a passenger's linked card, charged when ordering.
+ * - settleRidePayment: returns or tops up that money when the order is cancelled or its price changes.
  * - requestPayout: a driver takes out card earnings.
  * - requestParkPayout: a taxi park's director takes out the park's share.
  * - postRide / postIntercity: every finished order is split into the service, tax and park accounts.
@@ -21,6 +23,7 @@ const { initializeApp } = require("firebase-admin/app");
 const { getFirestore, FieldValue } = require("firebase-admin/firestore");
 const { getMessaging } = require("firebase-admin/messaging");
 const { creditPayment } = require("./payments");
+const cardpay = require("./cardpay");
 const { providers, NotConnected } = require("./providers");
 const { onSchedule } = require("firebase-functions/v2/scheduler");
 const { parkPeriods, driverTotals, parkShare, collected, post } = require("./accounting");
@@ -95,7 +98,7 @@ exports.notifyDriversNewRide = onDocumentCreated(
 const STATUS_TEXT = {
   ASSIGNED: ["Водитель едет", (r) => [r.driverName, r.driverCar, r.driverPlate].filter(Boolean).join(" • ")],
   ARRIVED: ["Машина подъехала!", () => "Назовите водителю PIN из приложения"],
-  COMPLETED: ["Поездка завершена", (r) => `К оплате ${r.priceSom} сом`],
+  COMPLETED: ["Поездка завершена", (r) => (r.paidOnline ? `Оплачено картой: ${r.priceSom} сом` : `К оплате ${r.priceSom} сом`)],
   CANCELLED: ["Заказ отменён", () => "Водитель отменил заказ. Попробуйте заказать снова."],
 };
 
@@ -156,6 +159,12 @@ exports.paymentNotify = onRequest({ secrets: [PAYMENT_SECRET] }, async (req, res
     return res.status(401).send("rejected");
   }
   if (!payment) return res.json({ result: "ignored" });
+  if (payment.cardFor) {
+    if (!/^[A-Za-z0-9_-]{1,128}$/.test(payment.cardFor)) return res.status(400).json({ result: "bad_request" });
+    await db.doc(`card_tokens/${payment.cardFor}`).set({ token: payment.token, createdAt: FieldValue.serverTimestamp() });
+    await db.doc(`passenger_cards/${payment.cardFor}`).set({ mask: payment.mask, createdAt: FieldValue.serverTimestamp() });
+    return res.json({ result: "card_saved" });
+  }
   const result = await creditPayment(db, { provider: name, ...payment }, {
     now: () => FieldValue.serverTimestamp(),
     increment: (n) => FieldValue.increment(n),
@@ -194,7 +203,8 @@ exports.createRidePayment = onCall({ secrets: [PAYMENT_SECRET] }, async (request
   if (!/^[A-Za-z0-9_-]{1,100}$/.test(rideId)) throw new HttpsError("invalid-argument", "Нет поездки");
   const ride = (await db.collection("rides").doc(rideId).get()).data();
   if (!ride || ride.passengerId !== uid) throw new HttpsError("permission-denied", "Это не ваша поездка");
-  if (ride.status === "CANCELLED" || ride.paidOnline === true) throw new HttpsError("failed-precondition", "Оплата не нужна");
+  // Only while driving: later the driver may already have taken cash.
+  if (ride.status !== "IN_PROGRESS" || ride.paidOnline === true) throw new HttpsError("failed-precondition", "Оплата не нужна");
   const provider = providers[PAYMENT_PROVIDER.value()];
   if (!provider) throw new HttpsError("unavailable", "Банк ещё не подключён");
   try {
@@ -348,3 +358,60 @@ exports.requestParkPayout = onCall({ secrets: [PAYMENT_SECRET] }, async (request
   const source = parkSource(parkId, await parkOpenShare(parkId));
   return sendOut(provider, { id: `park_${parkId}_${requestId}`, amountSom, phone, source });
 });
+
+// ---------- the passenger's linked card ----------
+const bankFor = (provider) => ({
+  now: () => FieldValue.serverTimestamp(),
+  charge: (c) => provider.chargeCard({ ...c, secret: PAYMENT_SECRET.value() }),
+  refund: (r) => provider.refund({ ...r, secret: PAYMENT_SECRET.value() }),
+});
+
+// Opens the bank's page where the card is typed once. Card numbers never pass through us.
+exports.bindCard = onCall({ secrets: [PAYMENT_SECRET] }, async (request) => {
+  const uid = request.auth && request.auth.uid;
+  if (!uid) throw new HttpsError("unauthenticated", "Войдите в аккаунт");
+  const provider = connectedBank();
+  try {
+    const { link } = await provider.createCardBinding({ orderId: `card_${uid}`, secret: PAYMENT_SECRET.value() });
+    return { link };
+  } catch (e) {
+    if (e instanceof NotConnected) throw new HttpsError("unavailable", "Банк ещё не подключён");
+    console.error("createCardBinding failed:", e.message);
+    throw new HttpsError("internal", "Банк не ответил, попробуйте ещё раз");
+  }
+});
+
+exports.unbindCard = onCall(async (request) => {
+  const uid = request.auth && request.auth.uid;
+  if (!uid) throw new HttpsError("unauthenticated", "Войдите в аккаунт");
+  await Promise.all([db.doc(`card_tokens/${uid}`).delete(), db.doc(`passenger_cards/${uid}`).delete()]);
+  return { result: "removed" };
+});
+
+// Takes the price of the passenger's own order from the linked card.
+exports.payRideWithCard = onCall({ secrets: [PAYMENT_SECRET] }, async (request) => {
+  const uid = request.auth && request.auth.uid;
+  if (!uid) throw new HttpsError("unauthenticated", "Войдите в аккаунт");
+  const rideId = String((request.data && request.data.rideId) || "");
+  if (!/^[A-Za-z0-9_-]{1,100}$/.test(rideId)) throw new HttpsError("invalid-argument", "Нет поездки");
+  const ride = (await db.doc(`rides/${rideId}`).get()).data();
+  if (!ride || ride.passengerId !== uid) throw new HttpsError("permission-denied", "Это не ваша поездка");
+  if (["COMPLETED", "CANCELLED"].includes(ride.status)) throw new HttpsError("failed-precondition", "Оплата не нужна");
+  const provider = connectedBank();
+  await cardpay.open(db, rideId, uid, writes);
+  const result = await cardpay.settle(db, rideId, bankFor(provider));
+  if (result === "refused") throw new HttpsError("failed-precondition", "С карты снять не удалось. Оплатите водителю наличными");
+  return { result };
+});
+
+// The order was cancelled, finished or its price changed: make the money match.
+exports.settleRidePayment = onDocumentUpdated(
+  { document: "rides/{rideId}", database: DATABASE, secrets: [PAYMENT_SECRET] },
+  async (event) => {
+    const before = event.data.before.data();
+    const after = event.data.after.data();
+    if (!after || (before.status === after.status && before.priceSom === after.priceSom)) return;
+    const provider = providers[PAYMENT_PROVIDER.value()];
+    if (provider) await cardpay.settle(db, event.params.rideId, bankFor(provider));
+  }
+);

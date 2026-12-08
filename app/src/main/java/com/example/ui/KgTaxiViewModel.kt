@@ -224,6 +224,9 @@ data class KgTaxiUiState(
     val payoutOn: Boolean = false,
     val payoutBusy: Boolean = false,
     val payoutKeepSom: Int = 200,
+    /** Passenger: card payment is switched on, and the last digits of the linked card (null = none). */
+    val cardPayOn: Boolean = false,
+    val cardMask: String? = null,
     /** Where passengers are waiting for a car right now (demand map). */
     val driverDemandPoints: List<GeoPoint> = emptyList(),
     val driverShowDemand: Boolean = false,
@@ -1995,6 +1998,63 @@ class KgTaxiViewModel(
         }
     }
 
+    private var cardJob: Job? = null
+
+    private fun watchPassengerCard() {
+        cardJob?.cancel()
+        cardJob = viewModelScope.launch {
+            launch { payments.observeCardOn().collect { on -> _uiState.update { it.copy(cardPayOn = on) } } }
+            val uid = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid ?: return@launch
+            payments.observeMyCard(uid).collect { mask ->
+                _uiState.update { it.copy(cardMask = mask, ridePayment = if (mask == null && it.ridePayment == "CARD") "CASH" else it.ridePayment) }
+            }
+        }
+    }
+
+    private fun openBankPage(rideId: String?) {
+        viewModelScope.launch {
+            payments.cardPage(rideId)
+                .onSuccess { link ->
+                    runCatching {
+                        appContext.startActivity(
+                            android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(link))
+                                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                        )
+                    }
+                }
+                .onFailure { e -> _uiState.update { it.copy(statusBanner = e.message ?: t("Не получилось. Проверьте интернет.", "Болбой калды. Интернетти текшериңиз.")) } }
+        }
+    }
+
+    fun linkCard() = openBankPage(null)
+
+    fun payActiveRideByCard() {
+        val id = passengerRideId ?: return
+        if (_uiState.value.cardMask != null) chargeLinkedCard(id) else openBankPage(id)
+    }
+
+    fun unlinkCard() {
+        viewModelScope.launch {
+            val res = payments.unbindCard()
+            _uiState.update {
+                it.copy(statusBanner = if (res.isSuccess) t("Карта отвязана", "Карта ажыратылды") else t("Не получилось. Проверьте интернет.", "Болбой калды. Интернетти текшериңиз."))
+            }
+        }
+    }
+
+    /** Money is taken as soon as the order is made; the server returns it if the order is cancelled. */
+    private fun chargeLinkedCard(rideId: String) {
+        viewModelScope.launch {
+            val res = payments.payWithLinkedCard(rideId)
+            val text = when (res.getOrNull()) {
+                "moved", "settled" -> t("Оплачено с карты", "Картадан төлөндү")
+                null -> res.exceptionOrNull()?.message ?: t("С карты снять не удалось. Оплатите наличными.", "Картадан алынган жок. Накталай төлөңүз.")
+                else -> t("Оплата проверяется. Водителю пока не платите, напишите в поддержку.", "Төлөм текшерилүүдө. Айдоочуга азырынча төлөбөй, колдоо кызматына жазыңыз.")
+            }
+            _uiState.update { it.copy(statusBanner = text) }
+        }
+    }
+
     fun closeTopupQr() = _uiState.update { it.copy(qrTopupLink = null) }
 
     fun requestCardPayout(amountSom: Int, phone: String) {
@@ -2352,6 +2412,7 @@ class KgTaxiViewModel(
                 payments.observeQrOn().collect { on -> _uiState.update { it.copy(qrTopupOn = on) } }
             }
         }
+        if (!AppKind.isDriver) watchPassengerCard()
         configJob?.cancel()
         configJob = viewModelScope.launch {
             configRepo.observe().collect { cfg ->
@@ -2431,7 +2492,7 @@ class KgTaxiViewModel(
     fun backToPassengerHome() = _uiState.update { it.copy(passengerHome = true) }
 
     fun setRidePayment(method: String) {
-        if (method == "CARD" && !FeatureFlags.ONLINE_PAYMENTS) {
+        if (method == "CARD" && (!_uiState.value.cardPayOn || _uiState.value.cardMask == null)) {
             _uiState.update { it.copy(statusBanner = t("Оплата картой появится после подключения платёжной системы", "Карта менен төлөө төлөм системасы туташкандан кийин чыгат")) }
             return
         }
@@ -3595,10 +3656,11 @@ class KgTaxiViewModel(
                     seats = if (isIntercity) s.selectedIntercitySeats.size.coerceIn(1, 6) else null,
                     tariffId = if (isIntercity) null else s.selectedTariff.id,
                     tariffName = if (isIntercity) "Межгород" else s.selectedTariff.nameRu,
-                    paymentMethod = s.ridePayment,
+                    paymentMethod = if (s.ridePayment == "CARD") "CASH" else s.ridePayment,
                     passengerRatingAvg = s.passengerRides.mapNotNull { it.passengerRating }.takeIf { it.isNotEmpty() }?.average(),
                     passengerTrips = s.passengerRides.count { it.status == RideStatus.COMPLETED }
                 )
+                if (s.ridePayment == "CARD") created.onSuccess { chargeLinkedCard(it) }
                 _uiState.update {
                     created.fold(
                         { _ -> it.copy(intercityDepartureMillis = null, taxiScheduledMillis = null, statusBanner = t("Заказ на ${formatDeparture(departure)} создан. Сообщим, когда водитель его возьмёт.", "${formatDeparture(departure)} убактысына буйрутма түзүлдү. Айдоочу алганда кабарлайбыз.")) },
@@ -3651,13 +3713,14 @@ class KgTaxiViewModel(
                 seats = if (isIntercity) s.selectedIntercitySeats.size.coerceIn(1, 6) else null,
                 tariffId = if (isIntercity) null else s.selectedTariff.id,
                 tariffName = if (isIntercity) "Межгород" else s.selectedTariff.nameRu,
-                paymentMethod = s.ridePayment,
+                paymentMethod = if (s.ridePayment == "CARD") "CASH" else s.ridePayment,
                 passengerRatingAvg = s.passengerRides.mapNotNull { it.passengerRating }.takeIf { it.isNotEmpty() }?.average(),
                 passengerTrips = s.passengerRides.count { it.status == RideStatus.COMPLETED }
             )
             created.onSuccess { id ->
                 passengerRideId = id
                 startPassengerChat(id)
+                if (s.ridePayment == "CARD") chargeLinkedCard(id)
                 _uiState.update { st ->
                     st.copy(
                         activeRide = st.activeRide?.copy(tripId = id),

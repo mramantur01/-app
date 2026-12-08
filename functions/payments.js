@@ -79,6 +79,10 @@ async function payRide(db, { provider, id, key, rideId, amountSom }, { now }) {
     }
 
     tx.set(payment, { ...record, status: "paid" });
+    // The money record of the ride, so a cancellation returns it.
+    tx.set(db.doc(`ride_payments/${rideId}`), {
+      uid: data.passengerId || "", paidSom: amountSom, count: 0, charges: [{ txId: id, amountSom }], createdAt: now(),
+    });
     tx.set(ride, { paidOnline: true, paymentMethod: "CARD", updatedAt: now() }, { merge: true });
     return "ride_paid";
   });
