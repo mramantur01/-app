@@ -2015,11 +2015,11 @@ class KgTaxiViewModel(
         viewModelScope.launch {
             payments.cardPage(rideId)
                 .onSuccess { link ->
+                    // The bank's page opens in a window over the app; the back button returns to KG Taxi.
                     runCatching {
-                        appContext.startActivity(
-                            android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(link))
-                                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
-                        )
+                        val page = androidx.browser.customtabs.CustomTabsIntent.Builder().setShowTitle(true).build()
+                        page.intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                        page.launchUrl(appContext, android.net.Uri.parse(link))
                     }
                 }
                 .onFailure { e -> _uiState.update { it.copy(statusBanner = e.message ?: t("Не получилось. Проверьте интернет.", "Болбой калды. Интернетти текшериңиз.")) } }

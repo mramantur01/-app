@@ -136,6 +136,7 @@ dependencies {
   implementation(libs.firebase.crashlytics)
   implementation(libs.firebase.functions)
   implementation(libs.zxing.core)
+  implementation(libs.androidx.browser)
   implementation(libs.androidx.credentials)
   implementation(libs.androidx.credentials.play.services)
   implementation(libs.googleid)

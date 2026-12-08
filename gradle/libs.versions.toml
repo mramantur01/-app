@@ -96,6 +96,7 @@ firebase-auth = { group = "com.google.firebase", name = "firebase-auth" }
 firebase-messaging = { group = "com.google.firebase", name = "firebase-messaging" }
 firebase-crashlytics = { group = "com.google.firebase", name = "firebase-crashlytics" }
 firebase-functions = { group = "com.google.firebase", name = "firebase-functions" }
+androidx-browser = { group = "androidx.browser", name = "browser", version = "1.8.0" }
 zxing-core = { group = "com.google.zxing", name = "core", version = "3.5.3" }
 androidx-credentials = { group = "androidx.credentials", name = "credentials", version.ref = "credentials" }
 androidx-credentials-play-services = { group = "androidx.credentials", name = "credentials-play-services-auth", version.ref = "credentials" }

@@ -266,6 +266,10 @@ fun ProfileWalletOverlay(
                 )
                 }
 
+                if (section == "payment" && state.cardPayOn && state.isSignedIn) {
+                    MyCardSection(mask = state.cardMask, onLink = viewModel::linkCard, onUnlink = viewModel::unlinkCard)
+                }
+
                 if (section == "payment") {
                 // Kyrgyzstan Payment Methods (Наличные, MBank, O!Деньги, Элкарт, Visa/Mastercard)
                 Text(strings.paymentMethods, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
@@ -697,7 +701,7 @@ private fun PassengerProfileMenu(state: KgTaxiUiState, onOpen: (String) -> Unit,
         Spacer(Modifier.height(18.dp))
         ProfileMenuGroup {
             ProfileMenuItem(Icons.Default.CardGiftcard, t("Скидки и промокод", "Арзандатуу жана промокод"), t("Ввести промокод, пригласить друга", "Промокод киргизүү, дос чакыруу")) { onOpen("promo") }
-            ProfileMenuItem(Icons.Default.Payments, t("Способы оплаты", "Төлөө жолдору"), t("Наличные или QR", "Накталай же QR")) { onOpen("payment") }
+            ProfileMenuItem(Icons.Default.Payments, t("Способы оплаты", "Төлөө жолдору"), if (state.cardPayOn && state.cardMask != null) t("Карта •••• ${state.cardMask}", "Карта •••• ${state.cardMask}") else t("Наличные или QR", "Накталай же QR")) { onOpen("payment") }
         }
         Spacer(Modifier.height(12.dp))
         ProfileMenuGroup {
@@ -744,6 +748,36 @@ private fun ProfileMenuItem(icon: androidx.compose.ui.graphics.vector.ImageVecto
             Icon(Icons.Default.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
+}
+
+/** The linked card. The card number is typed on the bank's page and never reaches us. */
+@Composable
+private fun MyCardSection(mask: String?, onLink: () -> Unit, onUnlink: () -> Unit) {
+    var asking by remember { mutableStateOf(false) }
+    Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(t("Моя карта", "Менин картам"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            if (mask == null) {
+                Text(t("Карта ещё не привязана", "Карта али байлана элек"), style = MaterialTheme.typography.bodyMedium)
+                Button(onClick = onLink, modifier = Modifier.fillMaxWidth().testTag("my_card_link")) {
+                    Text(t("Привязать карту", "Карта байлоо"), fontWeight = FontWeight.Bold)
+                }
+                Text(t("Номер карты вводится на странице банка.", "Картанын номери банктын барагына жазылат."), style = MaterialTheme.typography.bodySmall)
+            } else {
+                Text("•••• $mask", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                Text(t("Чтобы платить ей, выберите «Карта» при заказе. Деньги снимутся сразу.", "Аны менен төлөө үчүн буйрутма берерде «Карта» тандаңыз. Акча дароо алынат."), style = MaterialTheme.typography.bodySmall)
+                TextButton(onClick = { asking = true }, modifier = Modifier.testTag("my_card_unlink")) {
+                    Text(t("Отвязать карту", "Картаны ажыратуу"), color = MaterialTheme.colorScheme.error)
+                }
+            }
+        }
+    }
+    if (asking) AlertDialog(
+        onDismissRequest = { asking = false },
+        title = { Text(t("Отвязать карту?", "Картаны ажыратасызбы?")) },
+        confirmButton = { TextButton(onClick = { asking = false; onUnlink() }) { Text(t("Отвязать", "Ажыратуу")) } },
+        dismissButton = { TextButton(onClick = { asking = false }) { Text(t("Отмена", "Жокко чыгаруу")) } }
+    )
 }
 
 /** Promo code and "invite a friend" code. */
