@@ -29,6 +29,24 @@ object DriverWorkPrefs {
     fun takesDelivery(c: Context): Boolean = p(c).getBoolean("takes_delivery_v2", false)
     fun setTakesDelivery(c: Context, on: Boolean) = p(c).edit().putBoolean("takes_delivery_v2", on).apply()
 
+    /** Takes passengers who travel with a pet. */
+    fun takesPets(c: Context): Boolean = p(c).getBoolean("takes_pets", true)
+    fun setTakesPets(c: Context, on: Boolean) = p(c).edit().putBoolean("takes_pets", on).apply()
+
+    /** Tariffs the driver switched off, and whether hourly work was switched on (off until then). */
+    fun tariffsOff(c: Context): Set<String> = p(c).getStringSet("tariffs_off", emptySet()).orEmpty().toSet()
+    fun hourlyOn(c: Context): Boolean = p(c).getBoolean("hourly_on", false)
+    fun saveTariffChoice(c: Context, id: String, on: Boolean) {
+        if (id == "hourly") p(c).edit().putBoolean("hourly_on", on).apply()
+        else p(c).edit().putStringSet("tariffs_off", if (on) tariffsOff(c) - id else tariffsOff(c) + id).apply()
+    }
+
+    /** The tariffs that are on: what is open for the driver, minus the driver's own choices. */
+    fun enabledTariffs(c: Context, open: Set<String>): Set<String> {
+        val on = open - tariffsOff(c) - "hourly"
+        return if (hourlyOn(c)) on + "hourly" else on
+    }
+
     /** Minimal trip length in km (0 = any). */
     fun minTripKm(c: Context): Int = p(c).getInt("min_trip_km", 0)
     fun setMinTripKm(c: Context, km: Int) = p(c).edit().putInt("min_trip_km", km).apply()

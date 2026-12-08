@@ -130,6 +130,7 @@ fun DriverCabinScreen(
                     onSetMinTripKm = viewModel::setDriverMinTripKm,
                     onSetDeaf = viewModel::setDriverDeafMode,
                     onSetTakesDelivery = viewModel::setDriverTakesDelivery,
+                    onSetTakesPets = viewModel::setDriverTakesPets,
                     onOpenIntercityTrips = { showIntercityTrips = true },
                     onTakeOrder = viewModel::acceptNextDriverOrder,
                     onQuickMessage = viewModel::sendDriverSideChatMessage
@@ -1014,6 +1015,7 @@ private fun DriverProStatusTabContent(
             onSetMinTripKm = viewModel::setDriverMinTripKm,
             onSetDeaf = viewModel::setDriverDeafMode,
             onSetTakesDelivery = viewModel::setDriverTakesDelivery,
+            onSetTakesPets = viewModel::setDriverTakesPets,
             onToggleHomeMode = viewModel::toggleDriverHomeMode,
             onToggleLastOrder = viewModel::toggleDriverLastOrder,
             onDismiss = { settingsOpen = false }

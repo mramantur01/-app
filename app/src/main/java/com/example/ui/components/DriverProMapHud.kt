@@ -1,5 +1,6 @@
 package com.example.ui.components
 
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.gestures.rememberDraggableState
@@ -96,6 +97,7 @@ fun DriverLineMapCockpit(
     onSetMinTripKm: (Int) -> Unit = {},
     onSetDeaf: (Boolean) -> Unit = {},
     onSetTakesDelivery: (Boolean) -> Unit = {},
+    onSetTakesPets: (Boolean) -> Unit = {},
     onOpenIntercityTrips: () -> Unit = {},
     /** Take an order from the list (or as the next one while on a trip). */
     onTakeOrder: (DriverIncomingOrder) -> Unit = onAcceptOrder,
@@ -664,6 +666,7 @@ fun DriverLineMapCockpit(
             onSetMinTripKm = onSetMinTripKm,
             onSetDeaf = onSetDeaf,
             onSetTakesDelivery = onSetTakesDelivery,
+            onSetTakesPets = onSetTakesPets,
             onToggleHomeMode = onToggleHomeMode,
             onToggleLastOrder = onToggleLastOrder,
             // While waiting on the line these filters are in the panel under the map.
@@ -1769,6 +1772,10 @@ private fun StatTile(label: String, value: String, modifier: Modifier = Modifier
     }
 }
 
+private fun driverTariffName(id: String): String =
+    KgGeoCatalog.taxiTariffs.firstOrNull { it.id == id }?.let { t(it.nameRu, it.nameKg) }
+        ?: com.example.data.model.CarCatalog.tariffLabel(id)
+
 /** Order settings, grouped: my tariffs, which orders, delivery, home, voice and screen. */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -1784,6 +1791,7 @@ internal fun DriverLineSettingsSheet(
     onSetMinTripKm: (Int) -> Unit = {},
     onSetDeaf: (Boolean) -> Unit = {},
     onSetTakesDelivery: (Boolean) -> Unit = {},
+    onSetTakesPets: (Boolean) -> Unit = {},
     onToggleHomeMode: () -> Unit = {},
     onToggleLastOrder: () -> Unit = {},
     showFilters: Boolean = true,
@@ -1809,6 +1817,20 @@ internal fun DriverLineSettingsSheet(
             (if (allowed.isEmpty()) it.id in mainTariffs || it.id in state.driverEnabledTariffs else it.id in allowed)
     }
     val showCourier = com.example.FeatureFlags.isServiceEnabled(ServiceType.COURIER) && "courier" in allowed
+    // Passenger-car extras make no sense for a truck or a courier on foot.
+    val carDriver = allowed.isEmpty() || (allowed != setOf("courier") && !allowed.all { it.startsWith("cargo") || it == "tow" })
+    val openIds = myTariffs.map { it.id } +
+        listOfNotNull("hourly".takeIf { carDriver && myTariffs.none { it.id == "hourly" } }, "courier".takeIf { showCourier })
+    val closed = if (!carDriver) emptyList() else listOf(
+        "sober_driver" to t("стаж от 5 лет и одобрение владельца", "5 жылдан ашык стаж жана ээсинин уруксаты"),
+        "lady" to t("если водитель — женщина", "айдоочу аял болсо"),
+        "child" to t("нужно детское кресло", "балдар отургучу керек"),
+        "inva" to t("машина с подъёмником или пандусом", "көтөргүчү же пандусу бар унаа"),
+        "econom_plus" to t("после проверки машины", "унаа текшерилгенден кийин"),
+        "airport" to t("после проверки машины", "унаа текшерилгенден кийин"),
+        "green_ev" to t("только для электромобиля", "электромобилге гана"),
+        "courier" to t("отметить при регистрации", "катталууда белгилеңиз")
+    ).filter { it.first !in openIds && it.first in com.example.FeatureFlags.ENABLED_TARIFF_IDS }
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(
             modifier = Modifier
@@ -1822,28 +1844,44 @@ internal fun DriverLineSettingsSheet(
 
             DriverCard(
                 title = t("Мои тарифы", "Менин тарифтерим"),
-                subtitle = if (allowed.isEmpty()) t("Основные классы. Другие откроет владелец после проверки машины", "Негизги класстар. Башкаларын ээси унааны текшергенден кийин ачат")
-                else t("Только те, что одобрил владелец", "Ээси жактырган тарифтер гана")
+                subtitle = t("Открытые можно включать и выключать", "Ачыктарын күйгүзүп-өчүрө аласыз"),
+                gap = 0.dp
             ) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    myTariffs.forEach { tariff ->
+                    openIds.forEach { id ->
                         DriverChoiceChip(
-                            label = tariff.nameRu,
-                            selected = tariff.id in state.driverEnabledTariffs,
-                            onClick = { onToggleTariff(tariff.id) },
-                            modifier = Modifier.testTag("line_tariff_${tariff.id}")
+                            label = driverTariffName(id),
+                            selected = id in state.driverEnabledTariffs,
+                            onClick = { onToggleTariff(id) },
+                            modifier = Modifier.testTag("line_tariff_$id")
                         )
                     }
-                    if (showCourier) DriverChoiceChip(
-                        label = t("Курьер", "Курьер"),
-                        selected = "courier" in state.driverEnabledTariffs,
-                        onClick = { onToggleTariff("courier") }
-                    )
                 }
-                if (myTariffs.none { it.id in state.driverEnabledTariffs }) Text(
+                if (openIds.none { it in state.driverEnabledTariffs }) Text(
                     t("Ни один тариф не включён — заказы не придут.", "Бир да тариф күйгүзүлгөн эмес — буйрутма келбейт."),
                     style = MaterialTheme.typography.bodySmall,
                     color = UberRed
+                )
+                if (closed.isNotEmpty()) {
+                    Text(t("Пока закрыты", "Азырынча жабык"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 12.dp, bottom = 4.dp))
+                    closed.forEach { (id, why) ->
+                        HorizontalDivider()
+                        Row(Modifier.fillMaxWidth().padding(vertical = 8.dp).testTag("line_closed_$id"), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f).alpha(0.6f)) {
+                                Text(driverTariffName(id), style = MaterialTheme.typography.bodyLarge)
+                                Text(why, style = MaterialTheme.typography.bodySmall)
+                            }
+                            Icon(Icons.Default.Lock, contentDescription = null, modifier = Modifier.padding(end = 14.dp).size(20.dp).alpha(0.6f))
+                        }
+                    }
+                }
+            }
+
+            if (carDriver) DriverCard(gap = 0.dp) {
+                DriverMenuRow(
+                    Icons.Default.Pets, t("Беру с животными", "Жаныбар менен алам"),
+                    note = t("Собаки и кошки в салоне", "Салондо ит жана мышык"),
+                    trailing = { Switch(checked = state.driverTakesPets, onCheckedChange = onSetTakesPets, modifier = Modifier.testTag("line_takes_pets")) }
                 )
             }
 

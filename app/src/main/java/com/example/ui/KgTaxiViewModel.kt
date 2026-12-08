@@ -216,6 +216,7 @@ data class KgTaxiUiState(
     val driverMinTripKm: Int = 0,
     /** The driver also takes food and grocery deliveries. */
     val driverTakesDelivery: Boolean = false,
+    val driverTakesPets: Boolean = true,
     /** Turn-by-turn guidance for the accepted order: to the passenger, then to point B. */
     val driverNav: com.example.util.NavGuidance? = null,
     val driverNavLine: List<GeoPoint> = emptyList(),
@@ -884,7 +885,7 @@ class KgTaxiViewModel(
                     driverAllowedTariffs = info.tariffs.toSet(),
                     driverDocWarning = if (info.role == "driver") com.example.util.DocExpiry.warning(info.insuranceUntil, info.inspectionUntil) else null,
                     isCourier = "courier" in info.tariffs,
-                    driverEnabledTariffs = if (info.tariffs.isNotEmpty()) info.tariffs.toSet() else it.driverEnabledTariffs
+                    driverEnabledTariffs = DriverWorkPrefs.enabledTariffs(appContext, if (info.tariffs.isNotEmpty()) info.tariffs.toSet() else it.driverEnabledTariffs)
                 )
             }
             if (info.role == "admin") startOwnerFeeds() else stopOwnerFeeds()
@@ -1390,6 +1391,11 @@ class KgTaxiViewModel(
         return System.currentTimeMillis() - createdAtMillis >= delayMs
     }
 
+    fun setDriverTakesPets(on: Boolean) {
+        DriverWorkPrefs.setTakesPets(appContext, on)
+        _uiState.update { it.copy(driverTakesPets = on) }
+    }
+
     fun setDriverTakesDelivery(on: Boolean) {
         DriverWorkPrefs.setTakesDelivery(appContext, on)
         _uiState.update { it.copy(driverTakesDelivery = on) }
@@ -1497,6 +1503,8 @@ class KgTaxiViewModel(
                 driverMinPassengerRating = DriverWorkPrefs.minRating(c),
                 driverMinTripKm = DriverWorkPrefs.minTripKm(c),
                 driverTakesDelivery = DriverWorkPrefs.takesDelivery(c),
+                driverTakesPets = DriverWorkPrefs.takesPets(c),
+                driverEnabledTariffs = DriverWorkPrefs.enabledTariffs(c, it.driverEnabledTariffs),
                 driverDeafMode = DriverWorkPrefs.deaf(c),
                 driverAcceptancePercent = DriverWorkPrefs.acceptanceRate(c),
                 driverVoiceAnnounce = DriverWorkPrefs.voice(c),
@@ -3954,6 +3962,7 @@ class KgTaxiViewModel(
                     .filter { o -> st.driverMinPassengerRating <= 0.0 || o.passengerTrips <= 0 || o.passengerRating <= 0.0 || o.passengerRating >= st.driverMinPassengerRating }
                     .filter { o -> st.driverMinTripKm <= 0 || o.serviceType == ServiceType.INTERCITY || o.serviceType == ServiceType.FOOD || o.distanceKm >= st.driverMinTripKm }
                     .filter { o -> o.serviceType != ServiceType.FOOD || st.isCourier || st.driverTakesDelivery }
+                    .filter { o -> st.driverTakesPets || o.passengerWishes?.contains("с животным") != true }
                     // A courier without a car (only the "Курьер" tariff) sees only deliveries.
                     .filter { o -> st.driverAllowedTariffs != setOf("courier") || o.serviceType == ServiceType.FOOD }
                     .filter { o -> queueAllows(o, open.firstOrNull { it.id == o.id }?.createdAtMillis ?: 0L) }
@@ -4587,11 +4596,13 @@ class KgTaxiViewModel(
     fun toggleDriverTariff(tariffId: String) {
         _uiState.update { state ->
             // Only tariffs the owner approved for this car can be switched on.
-            if (state.driverAllowedTariffs.isNotEmpty() && tariffId !in state.driverAllowedTariffs) {
+            // Hourly work is the driver's own choice.
+            if (tariffId != "hourly" && state.driverAllowedTariffs.isNotEmpty() && tariffId !in state.driverAllowedTariffs) {
                 return@update state.copy(statusBanner = t("Ваше авто не подходит для этого тарифа", "Унааңыз бул тарифке туура келбейт"))
             }
             val current = state.driverEnabledTariffs
             val next = if (tariffId in current && current.size > 1) current - tariffId else current + tariffId
+            DriverWorkPrefs.saveTariffChoice(appContext, tariffId, tariffId in next)
             state.copy(driverEnabledTariffs = next)
         }
     }

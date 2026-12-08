@@ -284,8 +284,8 @@ fun RegistrationScreen(
                             OptionCheck(t("Я женщина-водитель — тариф «Леди-такси»", "Мен аял айдоочумун — «Леди-такси» тарифи"), ladyDriver) { ladyDriver = it }
                             OptionCheck(t("Беру курьерские заказы — тариф «Курьер»", "Курьердик буйрутма алам — «Курьер» тарифи"), courier) { courier = it }
                             OptionCheck(t("Есть рампа или подъёмник для коляски — «Инва-такси»", "Коляска үчүн пандус же көтөргүч бар — «Инва-такси»"), wheelchair) { wheelchair = it }
-                            if (vehicleType == com.example.data.model.VehicleType.CAR) {
-                                OptionCheck(t("Стаж от 3 лет, готов быть трезвым водителем", "Стажым 3 жылдан ашык, соо айдоочу болууга даярмын"), soberDriver) { soberDriver = it }
+                            if (vehicleType == com.example.data.model.VehicleType.CAR && (experience.toIntOrNull() ?: 0) >= 5) {
+                                OptionCheck(t("Стаж от 5 лет, готов быть трезвым водителем", "Стажым 5 жылдан ашык, соо айдоочу болууга даярмын"), soberDriver) { soberDriver = it }
                             }
                         }
                         if (vehicleType == com.example.data.model.VehicleType.TRUCK) {
@@ -294,7 +294,7 @@ fun RegistrationScreen(
                         }
                         val y = year
                         if (make.isNotBlank() && model.isNotBlank() && y != null) {
-                            val tariffs = CarCatalog.tariffsFor(make, model, y, vehicleType, com.example.data.model.DriverOptions(childSeat, ladyDriver, soberDriver, courier, wheelchair, loaders))
+                            val tariffs = CarCatalog.tariffsFor(make, model, y, vehicleType, com.example.data.model.DriverOptions(childSeat, ladyDriver, soberDriver && (experience.toIntOrNull() ?: 0) >= 5, courier, wheelchair, loaders))
                             TariffResultCard(tariffs)
                         }
                     }
@@ -329,7 +329,7 @@ fun RegistrationScreen(
                     (parseRuDate(insuranceUntil) ?: 0L) > System.currentTimeMillis() &&
                     RegPhoto.DRIVER_DOCS.all { photos[it] != null }
                 RegStep.DRIVER_CAR -> make.isNotBlank() && model.isNotBlank() && year != null && color.isNotBlank() &&
-                    plate.length >= 5 && CarCatalog.tariffsFor(make, model, year ?: 0, vehicleType, com.example.data.model.DriverOptions(childSeat, ladyDriver, soberDriver, courier, wheelchair, loaders)).isNotEmpty()
+                    plate.length >= 5 && CarCatalog.tariffsFor(make, model, year ?: 0, vehicleType, com.example.data.model.DriverOptions(childSeat, ladyDriver, soberDriver && (experience.toIntOrNull() ?: 0) >= 5, courier, wheelchair, loaders)).isNotEmpty()
                 RegStep.DRIVER_PHOTOS -> RegPhoto.CAR.all { photos[it] != null }
             }
             if (step != RegStep.CHOICE && step != RegStep.DRIVER_STATUS) {
@@ -391,7 +391,7 @@ fun RegistrationScreen(
                                             carYear = year ?: 0,
                                             carColor = color,
                                             plate = plate,
-                                            tariffs = CarCatalog.tariffsFor(make, model, year ?: 0, vehicleType, com.example.data.model.DriverOptions(childSeat, ladyDriver, soberDriver, courier, wheelchair, loaders)),
+                                            tariffs = CarCatalog.tariffsFor(make, model, year ?: 0, vehicleType, com.example.data.model.DriverOptions(childSeat, ladyDriver, soberDriver && (experience.toIntOrNull() ?: 0) >= 5, courier, wheelchair, loaders)),
                                             birthDate = birthDate,
                                             workType = workType,
                                             insuranceUntil = insuranceUntil
