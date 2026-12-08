@@ -1851,7 +1851,10 @@ class KgTaxiViewModel(
         }
     }
 
-    /** Passenger asks the driver to change the destination (and maybe add a stop). */
+    /**
+     * Passenger changes the destination (and maybe adds a stop). Before the driver presses "Поехали"
+     * it changes at once; during the trip the driver must agree.
+     */
     fun requestRouteChange(newDropoff: GeoPoint, stop: GeoPoint?) {
         val ride = _uiState.value.activeRide ?: return
         val id = passengerRideId ?: return
@@ -1873,6 +1876,18 @@ class KgTaxiViewModel(
                 dropoffAddress = dropAddr, dropoffLat = newDropoff.lat, dropoffLng = newDropoff.lng,
                 stopAddress = stopAddr, stopLat = stop?.lat, stopLng = stop?.lng, priceSom = price
             )
+            if (ride.status != TripStatus.IN_PROGRESS) {
+                val changed = rides.changeRouteAsPassenger(id, req)
+                _uiState.update {
+                    val current = it.activeRide
+                    if (changed.isSuccess && current != null) it.copy(
+                        activeRide = current.copy(dropoffAddress = dropAddr, dropoffPoint = newDropoff, totalPriceSom = price),
+                        statusBanner = t("Адрес изменён. Новая цена $price сом", "Дарек өзгөрдү. Жаңы баа $price сом")
+                    )
+                    else it.copy(statusBanner = t("Не удалось изменить адрес. Проверьте интернет.", "Дарек өзгөргөн жок. Интернетти текшериңиз."))
+                }
+                return@launch
+            }
             val res = rides.requestRouteChange(id, req)
             _uiState.update {
                 it.copy(
@@ -4460,6 +4475,30 @@ class KgTaxiViewModel(
                     if (_uiState.value.driverVoiceAnnounce) VoiceAnnouncer.speak(appContext, "Пассажир хочет изменить маршрут")
                 }
                 _uiState.update { it.copy(driverRouteRequest = req) }
+                // Before the trip starts the passenger may change the address without asking.
+                val mine = _uiState.value.driverAcceptedOrder
+                if (shared != null && mine != null && mine.id == rideId &&
+                    (shared.status == RideStatus.ASSIGNED || shared.status == RideStatus.ARRIVED) &&
+                    GeoPoint(shared.dropoffLat, shared.dropoffLng) != mine.dropoffPoint
+                ) {
+                    val address = shared.stopAddress?.takeIf { it.isNotBlank() }?.let { "$it → ${shared.dropoffAddress}" } ?: shared.dropoffAddress
+                    val split = OwnerPayoutGatewayClient.calculateOrderSplit(shared.priceSom, _uiState.value.ownerBankConfig.commissionPercent)
+                    val text = t("Пассажир изменил адрес. Новая цена ${shared.priceSom} сом", "Жүргүнчү даректи өзгөрттү. Жаңы баа ${shared.priceSom} сом")
+                    SoundAndNotificationManager.vibrateNewOrder(appContext)
+                    SoundAndNotificationManager.postNotification(appContext, text, address)
+                    if (_uiState.value.driverVoiceAnnounce) VoiceAnnouncer.speak(appContext, "Пассажир изменил адрес")
+                    _uiState.update {
+                        it.copy(
+                            driverAcceptedOrder = mine.copy(
+                                dropoffAddress = address,
+                                dropoffPoint = GeoPoint(shared.dropoffLat, shared.dropoffLng),
+                                grossFareSom = shared.priceSom,
+                                upfrontNetEarningsSom = split.driverNetSom
+                            ),
+                            statusBanner = text
+                        )
+                    }
+                }
                 // The passenger switched between cash and transfer: show it on the order.
                 val order = _uiState.value.driverAcceptedOrder
                 if (shared != null && order != null && order.id == rideId && shared.paidOnline && !order.paidToService) {

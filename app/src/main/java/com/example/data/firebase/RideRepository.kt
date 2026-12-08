@@ -548,6 +548,21 @@ class RideRepository(
     }
 
     /** Passenger asks to change where to go (and maybe a stop on the way). The driver must accept it. */
+    /** Before the trip starts the passenger changes the address without asking the driver. */
+    suspend fun changeRouteAsPassenger(rideId: String, req: com.example.data.model.RouteRequest): Result<Unit> =
+        runWrite(OperationType.UPDATE, "rides/$rideId") {
+            rides.document(rideId).update(
+                mapOf(
+                    "dropoffAddress" to req.dropoffAddress.take(200),
+                    "dropoffLat" to req.dropoffLat,
+                    "dropoffLng" to req.dropoffLng,
+                    "priceSom" to req.priceSom,
+                    "stopAddress" to (req.stopAddress?.take(200)?.takeIf { it.isNotBlank() } ?: FieldValue.delete()),
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+            ).await()
+        }
+
     suspend fun requestRouteChange(rideId: String, req: com.example.data.model.RouteRequest): Result<Unit> =
         runWrite(OperationType.UPDATE, "rides/$rideId") {
             rides.document(rideId).update(

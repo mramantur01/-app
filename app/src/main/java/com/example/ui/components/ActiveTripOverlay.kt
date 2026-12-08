@@ -477,7 +477,7 @@ fun ActiveTripCard(
                         )
                     }
                 }
-                val canChange = ride.status == TripStatus.ASSIGNED || ride.status == TripStatus.ARRIVED || ride.status == TripStatus.IN_PROGRESS
+                val canChange = ride.status == TripStatus.SEARCHING || ride.status == TripStatus.ASSIGNED || ride.status == TripStatus.ARRIVED || ride.status == TripStatus.IN_PROGRESS
                 // Paid once on the bank's page: a new price could not be taken, so the route stays.
                 val paidOnce = ride.paymentMethod == com.example.data.model.PaymentMethod.CARD && !hasLinkedCard
                 if (onRequestRouteChange == null || (canChange && !paidOnce)) TextButton(
@@ -806,6 +806,7 @@ fun ActiveTripCard(
 
     if (showRouteChange && onRequestRouteChange != null) {
         RouteChangeDialog(
+            needsConsent = ride.status == TripStatus.IN_PROGRESS,
             ride = ride,
             onSend = { drop, stop ->
                 showRouteChange = false
@@ -1106,6 +1107,7 @@ private fun paymentLabelRu(code: String): String = when (code.uppercase()) {
 /** Passenger picks a new address (and optionally a stop) on the map; the driver must agree. */
 @Composable
 private fun RouteChangeDialog(
+    needsConsent: Boolean,
     ride: ActiveRideState,
     onSend: (com.example.data.model.GeoPoint, com.example.data.model.GeoPoint?) -> Unit,
     onDismiss: () -> Unit
@@ -1136,7 +1138,8 @@ private fun RouteChangeDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
-                    t("Водитель увидит новый адрес и новую цену. Маршрут изменится, только если он согласится.", "Айдоочу жаңы дарек менен жаңы бааны көрөт. Ал макул болсо гана маршрут өзгөрөт."),
+                    if (needsConsent) t("Водитель увидит новый адрес и новую цену. Маршрут изменится, только если он согласится.", "Айдоочу жаңы дарек менен жаңы бааны көрөт. Ал макул болсо гана маршрут өзгөрөт.")
+                    else t("Поездка ещё не началась: адрес и цена изменятся сразу.", "Сапар баштала элек: дарек менен баа дароо өзгөрөт."),
                     style = MaterialTheme.typography.bodySmall
                 )
                 OutlinedButton(onClick = { picking = "drop" }, modifier = Modifier.fillMaxWidth().testTag("route_change_pick_drop")) {
@@ -1153,7 +1156,7 @@ private fun RouteChangeDialog(
         },
         confirmButton = {
             Button(onClick = { drop?.let { onSend(it, stop) } }, enabled = drop != null, modifier = Modifier.testTag("route_change_send")) {
-                Text(t("Отправить водителю", "Айдоочуга жөнөтүү"))
+                Text(if (needsConsent) t("Отправить водителю", "Айдоочуга жөнөтүү") else t("Изменить адрес", "Даректи өзгөртүү"))
             }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(t("Отмена", "Жокко чыгаруу")) } }

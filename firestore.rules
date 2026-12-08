@@ -928,6 +928,16 @@ service cloud.firestore {
          incoming().waitingFeeSom is int && incoming().waitingFeeSom > 0 && incoming().waitingFeeSom <= 400 &&
          incoming().priceSom == existing().priceSom + incoming().waitingFeeSom &&
          incoming().waitingFeeSom <= ((request.time.toMillis() - existing().arrivedAt.toMillis()) / 60000 - 3) * 8) ||
+        // Before the trip starts the passenger changes the address without asking. The driver sees the new
+        // price and may still cancel; it can never drop below half of the old one.
+        (existing().passengerId == request.auth.uid &&
+         existing().status in ['SEARCHING', 'ASSIGNED', 'ARRIVED'] &&
+         incoming().status == existing().status &&
+         onlyChanged(['dropoffAddress', 'dropoffLat', 'dropoffLng', 'priceSom', 'stopAddress', 'updatedAt']) &&
+         incoming().dropoffAddress is string && incoming().dropoffAddress.size() <= 200 &&
+         incoming().dropoffLat is number && incoming().dropoffLng is number &&
+         (!('stopAddress' in incoming()) || (incoming().stopAddress is string && incoming().stopAddress.size() <= 200)) &&
+         incoming().priceSom is int && incoming().priceSom * 2 >= existing().priceSom && incoming().priceSom <= 100000) ||
         // During the trip the passenger asks to change the route; nothing changes until the driver agrees.
         (existing().passengerId == request.auth.uid &&
          existing().status in ['ASSIGNED', 'ARRIVED', 'IN_PROGRESS'] &&
