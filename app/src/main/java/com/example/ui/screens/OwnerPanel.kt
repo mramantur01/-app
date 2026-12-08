@@ -437,6 +437,8 @@ private fun DriverRow(
     var amount by remember { mutableStateOf("") }
     var docsOpen by remember { mutableStateOf(false) }
     if (docsOpen) DriverDocsDialog(d) { docsOpen = false }
+    var tariffsOpen by remember { mutableStateOf(false) }
+    if (tariffsOpen) DriverTariffsDialog(d) { tariffsOpen = false }
     if (payOpen) {
         AlertDialog(
             onDismissRequest = { payOpen = false },
@@ -481,6 +483,7 @@ private fun DriverRow(
     Row {
         if (balance != null && balance.debtSom > 0) TextButton(onClick = { payOpen = true }, modifier = Modifier.testTag("owner_driver_pay_${d.uid}")) { Text("Принять оплату") }
         TextButton(onClick = { docsOpen = true }, modifier = Modifier.testTag("owner_driver_docs_${d.uid}")) { Text("Сроки документов") }
+        TextButton(onClick = { tariffsOpen = true }, modifier = Modifier.testTag("owner_driver_tariffs_${d.uid}")) { Text("Тарифы") }
     }
     }
 }
@@ -502,6 +505,71 @@ private fun DocLine(name: String, date: String) {
     val soon = left != null && left <= com.example.util.DocExpiry.WARN_DAYS
     Text(text, style = MaterialTheme.typography.bodySmall, fontWeight = if (soon) FontWeight.Bold else FontWeight.Normal,
         color = if (soon) Color(0xFFC62828) else KgInk.copy(alpha = 0.7f))
+}
+
+/** Tariffs that depend on the car itself. */
+private val CAR_CLASS_TARIFFS = listOf("econom", "comfort", "comfort_plus", "business", "premium", "minivan")
+
+/** Tariffs the owner opens after checking an extra: a seat, a ramp, the licence. */
+private val EXTRA_TARIFFS = listOf("econom_plus", "airport", "child", "lady", "inva", "green_ev", "courier", "sober_driver")
+
+/** Owner opens or closes the tariffs of an approved driver. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun DriverTariffsDialog(d: OwnerDriver, onClose: () -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var on by remember { mutableStateOf(d.tariffs.toSet()) }
+    var saving by remember { mutableStateOf(false) }
+    // Anything else the driver has (truck, wedding, hourly) stays visible, so it is not lost.
+    val byCar = remember { CAR_CLASS_TARIFFS + d.tariffs.filter { it !in CAR_CLASS_TARIFFS && it !in EXTRA_TARIFFS } }
+    fun flip(id: String) { on = if (id in on) on - id else on + id }
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text("Тарифы водителя") },
+        text = {
+            Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState())) {
+                Text("${d.name.ifBlank { d.uid.take(8) }} • ${d.car}", style = MaterialTheme.typography.bodySmall, color = KgInk.copy(alpha = 0.7f))
+                Text("По машине", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 10.dp))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    byCar.forEach { id ->
+                        FilterChip(
+                            selected = id in on,
+                            onClick = { flip(id) },
+                            label = { Text(CarCatalog.tariffLabel(id)) },
+                            leadingIcon = if (id in on) { { Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp)) } } else null,
+                            modifier = Modifier.testTag("owner_tariff_$id")
+                        )
+                    }
+                }
+                Text("Включите после проверки", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp))
+                EXTRA_TARIFFS.forEach { id ->
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text(CarCatalog.tariffLabel(id), modifier = Modifier.weight(1f))
+                        Switch(checked = id in on, onCheckedChange = { flip(id) }, modifier = Modifier.testTag("owner_tariff_$id"))
+                    }
+                }
+                if (on.isEmpty()) Text("Оставьте хотя бы один тариф.", style = MaterialTheme.typography.bodySmall, color = Color(0xFFC62828))
+            }
+        },
+        confirmButton = {
+            Button(
+                // An empty list would count as "everything open" in the driver app.
+                enabled = !saving && on.isNotEmpty(),
+                onClick = {
+                    saving = true
+                    scope.launch {
+                        val r = com.example.data.firebase.OwnerRepository(context).setDriverTariffs(d.uid, on.toList())
+                        saving = false
+                        android.widget.Toast.makeText(context, if (r.isSuccess) "Сохранено" else "Не удалось сохранить", android.widget.Toast.LENGTH_SHORT).show()
+                        if (r.isSuccess) onClose()
+                    }
+                },
+                modifier = Modifier.testTag("owner_tariffs_save")
+            ) { Text("Сохранить") }
+        },
+        dismissButton = { TextButton(onClick = onClose) { Text("Отмена") } }
+    )
 }
 
 /** Owner enters the ОСАГО and техосмотр end dates of one driver. */

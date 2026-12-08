@@ -532,6 +532,7 @@ class KgTaxiViewModel(
     private var passengerChatJob: Job? = null
     private var driverChatJob: Job? = null
     private var driverHistoryJob: Job? = null
+    private var roleTariffsJob: Job? = null
     private var passengerPreordersJob: Job? = null
     private val registrationRepo by lazy { com.example.data.firebase.RegistrationRepository(appContext) }
     private val ownerRepo by lazy { com.example.data.firebase.OwnerRepository(appContext) }
@@ -841,6 +842,7 @@ class KgTaxiViewModel(
         stopOwnerFeeds()
         configJob?.cancel(); configJob = null
         applicationWatchJob?.cancel(); applicationWatchJob = null
+        roleTariffsJob?.cancel(); roleTariffsJob = null
         _uiState.update { it.copy(passengerRides = emptyList(), supportTickets = emptyList(), accountDeleting = false) }
         _uiState.update { it.copy(registration = null, registrationOpen = false, isAdmin = false, driverAllowedTariffs = emptySet()) }
         passengerPreordersJob?.cancel()
@@ -878,6 +880,23 @@ class KgTaxiViewModel(
         loadDriverDocs()
     }
 
+    /** Tariffs the owner opens later reach the driver without restarting the app. */
+    private fun watchRoleTariffs() {
+        roleTariffsJob?.cancel()
+        roleTariffsJob = viewModelScope.launch {
+            firestoreSync.observeRoleTariffs().collect { tariffs ->
+                if (tariffs.isEmpty()) return@collect
+                _uiState.update {
+                    it.copy(
+                        driverAllowedTariffs = tariffs.toSet(),
+                        isCourier = "courier" in tariffs,
+                        driverEnabledTariffs = DriverWorkPrefs.enabledTariffs(appContext, tariffs.toSet())
+                    )
+                }
+            }
+        }
+    }
+
     private fun refreshAllowedRoles() {
         viewModelScope.launch {
             val info = firestoreSync.fetchRoleInfo()
@@ -897,6 +916,7 @@ class KgTaxiViewModel(
             }
             if (info.role == "admin") startOwnerFeeds() else stopOwnerFeeds()
             if (info.role == "driver") applyOwnerDocDates(info.insuranceUntil, info.inspectionUntil)
+            if (AppKind.isDriver && info.role == "driver") watchRoleTariffs()
             if (AppKind.isDriver && (info.role == "driver" || info.role == "admin")) {
                 startDriverHistory()
                 startDriverPreorders(_uiState.value.selectedCity.name)

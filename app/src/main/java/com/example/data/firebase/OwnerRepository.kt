@@ -169,6 +169,11 @@ class OwnerRepository(context: Context) {
         ).await()
     }
 
+    /** Owner opens or closes tariffs of an approved driver (a new child seat, another car). */
+    suspend fun setDriverTariffs(uid: String, tariffs: List<String>): Result<Unit> = write("roles/$uid") {
+        db.collection("roles").document(uid).update("tariffs", tariffs.take(25)).await()
+    }
+
     suspend fun reject(uid: String, reason: String): Result<Unit> = write("driver_applications/$uid") {
         db.collection("driver_applications").document(uid).update(
             mapOf(

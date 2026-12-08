@@ -295,6 +295,19 @@ class FirestoreSyncRepository(
         }
     }
 
+    /** The tariffs the owner has opened for the signed-in driver, as they change. */
+    fun observeRoleTariffs(): Flow<List<String>> = flow {
+        val uid = auth.currentUser?.uid ?: return@flow
+        emitAll(
+            db.collection("roles").document(uid).snapshots()
+                .map { snap -> (snap.get("tariffs") as? List<*>)?.filterIsInstance<String>().orEmpty() }
+                .catch { e ->
+                    if (e is CancellationException) throw e
+                    handleFirestoreError(e, OperationType.GET, "roles/$uid")
+                }
+        )
+    }
+
     /** What a person fills in to become a KG Taxi driver. Stored in driver_applications/{uid}. */
     data class DriverApplication(
         val fullName: String,
