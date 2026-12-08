@@ -661,6 +661,12 @@ service cloud.firestore {
     }
 
     match /rides/{rideId} {
+      // The time of a step may only be written together with that step, as the server's own time.
+      function stampOk(key, status) {
+        return !incoming().diff(existing()).affectedKeys().hasAny([key]) ||
+               (incoming().status == status && incoming()[key] == request.time);
+      }
+
       allow create: if isSignedIn() &&
                        isValidId(rideId) &&
                        incoming().keys().hasAll(['passengerId', 'status', 'driverId', 'serviceType', 'city',
@@ -691,7 +697,7 @@ service cloud.firestore {
         (existing().passengerId == request.auth.uid &&
          existing().status in ['SEARCHING', 'BOOKED', 'ASSIGNED', 'ARRIVED'] &&
          incoming().status == 'CANCELLED' &&
-         onlyChanged(['status', 'updatedAt', 'cancelReason']) &&
+         onlyChanged(['status', 'updatedAt', 'cancelReason', 'cancelledAt']) && stampOk('cancelledAt', 'CANCELLED') &&
          (!('cancelReason' in incoming()) || (incoming().cancelReason is string && incoming().cancelReason.size() <= 100))) ||
         // Nobody took the order yet: the passenger raises the price (up to double).
         (existing().passengerId == request.auth.uid &&
@@ -728,14 +734,16 @@ service cloud.firestore {
          incoming().driverCar is string && incoming().driverCar.size() <= 80 &&
          incoming().driverPlate is string && incoming().driverPlate.size() <= 20 &&
          incoming().driverPayPhone is string && incoming().driverPayPhone.size() <= 20 &&
-         onlyChanged(['status', 'driverId', 'driverName', 'driverCar', 'driverPlate', 'driverPayPhone', 'assignedBy', 'updatedAt'])) ||
+         onlyChanged(['status', 'driverId', 'driverName', 'driverCar', 'driverPlate', 'driverPayPhone', 'assignedBy', 'updatedAt', 'acceptedAt']) &&
+         stampOk('acceptedAt', 'ASSIGNED')) ||
         // A driver takes an open order.
         (isDriver() &&
          existing().status == 'SEARCHING' &&
          existing().driverId == null &&
          incoming().status == 'ASSIGNED' &&
          incoming().driverId == request.auth.uid &&
-         onlyChanged(['status', 'driverId', 'driverName', 'driverCar', 'driverPlate', 'driverPayPhone', 'driverRatingAvg', 'driverTrips', 'driverDeaf', 'updatedAt']) &&
+         onlyChanged(['status', 'driverId', 'driverName', 'driverCar', 'driverPlate', 'driverPayPhone', 'driverRatingAvg', 'driverTrips', 'driverDeaf', 'updatedAt', 'acceptedAt']) &&
+         stampOk('acceptedAt', 'ASSIGNED') &&
          (!('driverDeaf' in incoming()) || incoming().driverDeaf is bool) &&
          (!('driverRatingAvg' in incoming()) || (incoming().driverRatingAvg is number && incoming().driverRatingAvg >= 0 && incoming().driverRatingAvg <= 5))) ||
         // A driver books an intercity pre-order for later.
@@ -766,7 +774,8 @@ service cloud.firestore {
          ((existing().status == 'ASSIGNED' && incoming().status in ['ARRIVED', 'CANCELLED']) ||
           (existing().status == 'ARRIVED' && incoming().status in ['IN_PROGRESS', 'CANCELLED']) ||
           (existing().status == 'IN_PROGRESS' && incoming().status == 'COMPLETED')) &&
-         onlyChanged(['status', 'updatedAt', 'driverLat', 'driverLng', 'cancelReason']) &&
+         onlyChanged(['status', 'updatedAt', 'driverLat', 'driverLng', 'cancelReason', 'startedAt', 'completedAt', 'cancelledAt']) &&
+         stampOk('startedAt', 'IN_PROGRESS') && stampOk('completedAt', 'COMPLETED') && stampOk('cancelledAt', 'CANCELLED') &&
          (!('cancelReason' in incoming()) || incoming().status == 'CANCELLED' ||
           ('cancelReason' in existing() && incoming().cancelReason == existing().cancelReason)) &&
          (!('cancelReason' in incoming()) || (incoming().cancelReason is string && incoming().cancelReason.size() <= 100))) ||
@@ -792,7 +801,7 @@ service cloud.firestore {
          incoming().status == 'IN_PROGRESS' &&
          'arrivedAt' in existing() &&
          !('waitingFeeSom' in existing()) &&
-         onlyChanged(['status', 'updatedAt', 'priceSom', 'waitingFeeSom']) &&
+         onlyChanged(['status', 'updatedAt', 'priceSom', 'waitingFeeSom', 'startedAt']) && stampOk('startedAt', 'IN_PROGRESS') &&
          incoming().waitingFeeSom is int && incoming().waitingFeeSom > 0 && incoming().waitingFeeSom <= 400 &&
          incoming().priceSom == existing().priceSom + incoming().waitingFeeSom &&
          incoming().waitingFeeSom <= ((request.time.toMillis() - existing().arrivedAt.toMillis()) / 60000 - 3) * 8) ||

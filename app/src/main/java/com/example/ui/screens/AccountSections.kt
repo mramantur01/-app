@@ -29,6 +29,7 @@ fun AccountExtrasSection(state: KgTaxiUiState, viewModel: KgTaxiViewModel, onClo
     var showSupport by remember { mutableStateOf(false) }
     var showDelete by remember { mutableStateOf(false) }
     var showAll by remember { mutableStateOf(false) }
+    var openRide by remember { mutableStateOf<SharedRide?>(null) }
 
     Surface(
         shape = RoundedCornerShape(16.dp),
@@ -42,11 +43,11 @@ fun AccountExtrasSection(state: KgTaxiUiState, viewModel: KgTaxiViewModel, onClo
                 Text(t("Здесь появятся ваши заказы.", "Буйрутмаларыңыз ушул жерде чыгат."), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             (if (showAll) rides else rides.take(5)).forEach { r ->
-                RideRow(
-                    ride = r,
-                    onRepeat = { viewModel.repeatRide(r); onClose() },
-                    onComplain = { supportRide = r; showSupport = true }
-                )
+                val real = !com.example.data.model.DemoExamples.isDemo(r.id)
+                val repeat = { viewModel.repeatRide(r); onClose() }
+                val complain = { supportRide = r; showSupport = true }
+                RideRow(ride = r, onRepeat = repeat, onComplain = complain, onOpen = { openRide = r })
+                if (openRide?.id == r.id) PassengerRideDetails(r, repeat.takeIf { real }, complain.takeIf { real }) { openRide = null }
             }
             if (rides.size > 5 && !showAll) {
                 TextButton(onClick = { showAll = true }) { Text(t("Показать все (${rides.size})", "Баарын көрсөтүү (${rides.size})")) }
@@ -117,11 +118,11 @@ private fun statusText(s: String) = when (s) {
 }
 
 @Composable
-private fun RideRow(ride: SharedRide, onRepeat: () -> Unit, onComplain: () -> Unit) {
+private fun RideRow(ride: SharedRide, onRepeat: () -> Unit, onComplain: () -> Unit, onOpen: () -> Unit) {
     val date = remember(ride.createdAtMillis) {
         if (ride.createdAtMillis > 0) SimpleDateFormat("dd.MM HH:mm", Locale.US).format(Date(ride.createdAtMillis)) else ""
     }
-    Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
+    Surface(onClick = onOpen, shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(date, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))

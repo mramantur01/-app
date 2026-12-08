@@ -455,6 +455,7 @@ private fun MyRidesSheet(
     onDismiss: () -> Unit
 ) {
     var complainRide by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<com.example.data.firebase.SharedRide?>(null) }
+    var openRide by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<com.example.data.firebase.SharedRide?>(null) }
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = Color.White) {
         Column(
             modifier = Modifier
@@ -494,11 +495,10 @@ private fun MyRidesSheet(
                 Text(com.example.i18n.t("Здесь появятся ваши заказы.", "Бул жерде заказдарыңыз пайда болот."), color = KgInk.copy(alpha = 0.6f))
             }
             com.example.data.model.DemoExamples.rides(state.passengerRides).take(30).forEach { r ->
-                RideHistoryRow(
-                    ride = r,
-                    onRepeat = { onDismiss(); viewModel.repeatRide(r) },
-                    onComplain = { complainRide = r }
-                )
+                val real = !com.example.data.model.DemoExamples.isDemo(r.id)
+                val repeat = { onDismiss(); viewModel.repeatRide(r) }
+                RideHistoryRow(ride = r, onRepeat = repeat, onComplain = { complainRide = r }, onOpen = { openRide = r })
+                if (openRide?.id == r.id) PassengerRideDetails(r, repeat.takeIf { real }, { complainRide = r }.takeIf { real }) { openRide = null }
             }
         }
     }
@@ -529,7 +529,7 @@ private fun MyRidesSheet(
 }
 
 @Composable
-private fun RideHistoryRow(ride: com.example.data.firebase.SharedRide, onRepeat: () -> Unit, onComplain: () -> Unit) {
+private fun RideHistoryRow(ride: com.example.data.firebase.SharedRide, onRepeat: () -> Unit, onComplain: () -> Unit, onOpen: () -> Unit) {
     val date = androidx.compose.runtime.remember(ride.createdAtMillis) {
         if (ride.createdAtMillis > 0) java.text.SimpleDateFormat("dd.MM HH:mm", java.util.Locale.US).format(java.util.Date(ride.createdAtMillis)) else ""
     }
@@ -540,7 +540,7 @@ private fun RideHistoryRow(ride: com.example.data.firebase.SharedRide, onRepeat:
         RideStatus.SEARCHING -> t("Ищем водителя", "Айдоочу изделүүдө")
         else -> t("В пути", "Жолдо")
     }
-    Surface(shape = RoundedCornerShape(14.dp), color = com.example.ui.theme.KgTurquoiseBg, border = androidx.compose.foundation.BorderStroke(1.dp, KgTurquoiseLight), modifier = Modifier.fillMaxWidth()) {
+    Surface(onClick = onOpen, shape = RoundedCornerShape(14.dp), color = com.example.ui.theme.KgTurquoiseBg, border = androidx.compose.foundation.BorderStroke(1.dp, KgTurquoiseLight), modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row {
                 Text(date, style = MaterialTheme.typography.labelMedium, color = KgInk.copy(alpha = 0.6f), modifier = Modifier.weight(1f))

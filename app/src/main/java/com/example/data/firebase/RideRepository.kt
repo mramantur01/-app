@@ -85,7 +85,14 @@ data class SharedRide(
     /** Driver is deaf or hard of hearing: write in chat instead of calling. */
     val driverDeaf: Boolean = false,
     /** Paid waiting at the pickup, already included in priceSom. */
-    val waitingFeeSom: Int = 0
+    val waitingFeeSom: Int = 0,
+    /** When each step happened; null for orders made before 3.21. */
+    val acceptedAtMillis: Long? = null,
+    val arrivedAtMillis: Long? = null,
+    val startedAtMillis: Long? = null,
+    val completedAtMillis: Long? = null,
+    val cancelledAtMillis: Long? = null,
+    val tipSom: Int = 0
 ) {
     val isActive: Boolean get() = status in RideStatus.ACTIVE
 
@@ -137,7 +144,13 @@ data class SharedRide(
                 stopAddress = snap.getString("stopAddress"),
                 driverTags = (snap.get("driverTags") as? List<*>).orEmpty().filterIsInstance<String>(),
                 driverDeaf = snap.getBoolean("driverDeaf") == true,
-                waitingFeeSom = snap.getLong("waitingFeeSom")?.toInt() ?: 0
+                waitingFeeSom = snap.getLong("waitingFeeSom")?.toInt() ?: 0,
+                acceptedAtMillis = snap.getTimestamp("acceptedAt")?.toDate()?.time,
+                arrivedAtMillis = snap.getTimestamp("arrivedAt")?.toDate()?.time,
+                startedAtMillis = snap.getTimestamp("startedAt")?.toDate()?.time,
+                completedAtMillis = snap.getTimestamp("completedAt")?.toDate()?.time,
+                cancelledAtMillis = snap.getTimestamp("cancelledAt")?.toDate()?.time,
+                tipSom = snap.getLong("tipSom")?.toInt() ?: 0
             )
         }
     }
@@ -295,10 +308,10 @@ class RideRepository(
     }
 
     suspend fun cancelAsPassenger(rideId: String, reason: String? = null): Result<Unit> =
-        runWrite(OperationType.UPDATE, "rides/$rideId") {
+        run {
             val data = mutableMapOf<String, Any>("status" to RideStatus.CANCELLED, "updatedAt" to FieldValue.serverTimestamp())
             if (!reason.isNullOrBlank()) data["cancelReason"] = reason.take(100)
-            rides.document(rideId).update(data).await()
+            updateStamped(rideId, data, "cancelledAt")
         }
 
     /** No driver yet: the passenger offers more (rules allow a higher price, at most double). */
@@ -343,7 +356,7 @@ class RideRepository(
     ): Result<Unit> {
         val uid = currentUid ?: return Result.failure(IllegalStateException("Войдите в аккаунт"))
         val ref = rides.document(rideId)
-        return runWrite(OperationType.UPDATE, "rides/$rideId") {
+        suspend fun take(withTime: Boolean) = runWrite(OperationType.UPDATE, "rides/$rideId") {
             db.runTransaction { tx ->
                 val snap = tx.get(ref)
                 if (snap.getString("status") != RideStatus.SEARCHING || snap.getString("driverId") != null) {
@@ -351,7 +364,8 @@ class RideRepository(
                 }
                 tx.update(
                     ref,
-                    mapOf(
+                    listOfNotNull(
+                        ("acceptedAt" to FieldValue.serverTimestamp()).takeIf { withTime },
                         "status" to RideStatus.ASSIGNED,
                         "driverId" to uid,
                         "driverName" to driverName.ifBlank { "Водитель" }.take(80),
@@ -362,11 +376,13 @@ class RideRepository(
                         "driverTrips" to driverTrips.coerceIn(0, 100000),
                         "driverDeaf" to driverDeaf,
                         "updatedAt" to FieldValue.serverTimestamp()
-                    )
+                    ).toMap<String, Any>()
                 )
             }.await()
             Unit
         }
+        val first = take(true)
+        return if (first.isSuccess || first.exceptionOrNull() is IllegalStateException) first else take(false)
     }
 
     /** A driver books an intercity pre-order for later. Same race protection as [acceptAsDriver]. */
@@ -435,10 +451,16 @@ class RideRepository(
 
     /** The assigned driver moves the trip: ARRIVED, IN_PROGRESS, COMPLETED or CANCELLED. */
     suspend fun setStatusAsDriver(rideId: String, newStatus: String, cancelReason: String? = null): Result<Unit> =
-        runWrite(OperationType.UPDATE, "rides/$rideId") {
+        run {
             val data = mutableMapOf<String, Any>("status" to newStatus, "updatedAt" to FieldValue.serverTimestamp())
             if (newStatus == RideStatus.CANCELLED && !cancelReason.isNullOrBlank()) data["cancelReason"] = "Водитель: " + cancelReason.take(80)
-            rides.document(rideId).update(data).await()
+            val stamp = when (newStatus) {
+                RideStatus.IN_PROGRESS -> "startedAt"
+                RideStatus.COMPLETED -> "completedAt"
+                RideStatus.CANCELLED -> "cancelledAt"
+                else -> null
+            }
+            updateStamped(rideId, data, stamp)
         }
 
     /** Arrived at the pickup: remembers the time, so paid waiting can be checked. Falls back to the plain status. */
@@ -455,17 +477,16 @@ class RideRepository(
     /** Starts the trip and adds paid waiting to the price. Returns how much was really added. */
     suspend fun startTripWithWaiting(rideId: String, feeSom: Int): Result<Int> {
         if (feeSom > 0) {
-            val full = runWrite(OperationType.UPDATE, "rides/$rideId") {
-                rides.document(rideId).update(
-                    mapOf(
-                        "status" to RideStatus.IN_PROGRESS,
-                        "waitingFeeSom" to feeSom,
-                        "priceSom" to FieldValue.increment(feeSom.toLong()),
-                        "updatedAt" to FieldValue.serverTimestamp()
-                    )
-                ).await()
-                feeSom
-            }
+            val full = updateStamped(
+                rideId,
+                mapOf(
+                    "status" to RideStatus.IN_PROGRESS,
+                    "waitingFeeSom" to feeSom,
+                    "priceSom" to FieldValue.increment(feeSom.toLong()),
+                    "updatedAt" to FieldValue.serverTimestamp()
+                ),
+                "startedAt"
+            ).map { feeSom }
             if (full.isSuccess) return full
         }
         return setStatusAsDriver(rideId, RideStatus.IN_PROGRESS).map { 0 }
@@ -561,6 +582,17 @@ class RideRepository(
             ).await()
             Unit
         }
+    }
+
+    /** Writes the change with the time of the step; without it if the database refuses the new field. */
+    private suspend fun updateStamped(rideId: String, data: Map<String, Any>, stamp: String?): Result<Unit> {
+        suspend fun send(fields: Map<String, Any>) = runWrite(OperationType.UPDATE, "rides/$rideId") {
+            rides.document(rideId).update(fields).await()
+            Unit
+        }
+        if (stamp == null) return send(data)
+        val full = send(data + (stamp to FieldValue.serverTimestamp()))
+        return if (full.isSuccess) full else send(data)
     }
 
     private suspend fun <T> runWrite(op: OperationType, path: String, block: suspend () -> T): Result<T> =

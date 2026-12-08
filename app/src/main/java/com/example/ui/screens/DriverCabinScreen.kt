@@ -494,7 +494,6 @@ private fun RideDetailsDialog(ride: com.example.data.firebase.SharedRide, commis
     val split = com.example.util.OwnerPayoutGatewayClient.calculateOrderSplit(ride.priceSom, commission)
     val done = ride.status == com.example.data.firebase.RideStatus.COMPLETED
     val cancelled = ride.status == com.example.data.firebase.RideStatus.CANCELLED
-    val fmt = remember { java.text.SimpleDateFormat("d MMMM, HH:mm", Locale("ru")) }
     @Composable
     fun line(label: String, value: String, color: Color = MaterialTheme.colorScheme.onSurface, bold: Boolean = false) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
@@ -508,7 +507,7 @@ private fun RideDetailsDialog(ride: com.example.data.firebase.SharedRide, commis
         title = { Text(t("Детали поездки", "Сапардын чоо-жайы")) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.verticalScroll(rememberScrollState()).testTag("driver_ride_details")) {
-                if (ride.createdAtMillis > 0) line(t("Когда", "Качан"), fmt.format(java.util.Date(ride.createdAtMillis)))
+                rideTimes(ride).forEach { (name, value) -> line(name, value) }
                 line(t("Откуда", "Кайдан"), ride.pickupAddress.ifBlank { "—" })
                 ride.stopAddress?.takeIf { it.isNotBlank() }?.let { line(t("Остановка", "Аялдама"), it) }
                 line(t("Куда", "Кайда"), ride.dropoffAddress.ifBlank { "—" })

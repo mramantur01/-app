@@ -1,5 +1,11 @@
 package com.example.ui.screens
 
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -33,8 +39,32 @@ import com.example.ui.components.OsmPin
 import kotlin.math.roundToInt
 
 /** Top of the order screen: the route on the map, trip time at the destination, back and city. */
+/** The bar on top of the order panel: drag or tap it to open and close the panel. */
 @Composable
-fun OrderRouteMap(state: KgTaxiUiState, onBack: () -> Unit, modifier: Modifier = Modifier) {
+fun PanelHandle(up: Boolean, onChange: (Boolean) -> Unit) {
+    var dragged by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(24.dp)
+            .testTag("order_panel_handle")
+            .clickable(onClickLabel = if (up) t("Свернуть", "Жыйноо") else t("Показать больше", "Көбүрөөк көрсөтүү")) { onChange(!up) }
+            .pointerInput(Unit) {
+                detectVerticalDragGestures(
+                    onDragStart = { dragged = 0f },
+                    onDragEnd = { if (dragged < -30f) onChange(true) else if (dragged > 30f) onChange(false) }
+                ) { change, amount -> change.consume(); dragged += amount }
+            }
+    ) {
+        Box(Modifier.width(44.dp).height(5.dp).background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f), CircleShape))
+    }
+}
+
+@Composable
+fun OrderRouteMap(state: KgTaxiUiState, onBack: () -> Unit, onLocate: () -> Unit, modifier: Modifier = Modifier) {
+    // A tap on "my location" brings the map back to A even when the point has not moved.
+    var recenter by remember { androidx.compose.runtime.mutableIntStateOf(0) }
     val hasDestination = state.dropoffAddress.isNotBlank()
     val pickup = state.pickupPoint
     val dropoff = state.dropoffPoint
@@ -58,7 +88,7 @@ fun OrderRouteMap(state: KgTaxiUiState, onBack: () -> Unit, modifier: Modifier =
     Box(modifier) {
         OsmMapLayer(
             center = pickup,
-            centerKey = "${pickup.lat},${pickup.lng},$hasDestination",
+            centerKey = "${pickup.lat},${pickup.lng},$hasDestination,$recenter",
             pins = pins,
             route = if (!hasDestination) emptyList() else state.routePolyline.ifEmpty { listOf(pickup, dropoff) },
             routeColor = 0xFF00838F.toInt(),
@@ -82,6 +112,17 @@ fun OrderRouteMap(state: KgTaxiUiState, onBack: () -> Unit, modifier: Modifier =
         }
         Box(Modifier.align(Alignment.TopEnd).padding(10.dp)) {
             com.example.ui.components.DetectedCityChip(state.selectedCity.name, Modifier.testTag("order_city_picker"), onMap = true)
+        }
+        Surface(
+            onClick = { recenter++; onLocate() },
+            shape = CircleShape,
+            color = MaterialTheme.colorScheme.surface,
+            shadowElevation = 4.dp,
+            modifier = Modifier.align(Alignment.BottomEnd).padding(12.dp).size(48.dp).testTag("order_my_location")
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(androidx.compose.material.icons.Icons.Default.MyLocation, contentDescription = t("Моё местоположение", "Менин жайгашкан жерим"), tint = com.example.ui.theme.KgTurquoise)
+            }
         }
     }
 }

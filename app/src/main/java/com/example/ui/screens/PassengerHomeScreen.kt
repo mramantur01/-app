@@ -218,10 +218,14 @@ private fun PassengerControlSheet(
     val showMap = state.activeRide == null && state.serviceType == ServiceType.TAXI && !searching
     androidx.activity.compose.BackHandler(enabled = state.activeRide == null && destinationFocused) { focusManager.clearFocus() }
     LaunchedEffect(state.dropoffAddress) { focusManager.clearFocus() }
-    val panelMaxHeight = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * 0.5f).dp
+    // Pulled up, the panel shows the rest of the order options; the map gives up its space.
+    var panelUp by remember { mutableStateOf(false) }
+    val screenHeight = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp
+    val panelMaxHeight = (screenHeight * if (panelUp) 0.72f else 0.5f).dp
 
     Column(modifier = modifier.navigationBarsPadding()) {
-    if (showMap) OrderRouteMap(state, onBack = viewModel::backToPassengerHome, modifier = Modifier.weight(1f).fillMaxWidth())
+    if (showMap) OrderRouteMap(state, onBack = viewModel::backToPassengerHome, onLocate = { viewModel.locateMyGps() }, modifier = Modifier.weight(1f).fillMaxWidth())
+    if (showMap) PanelHandle(up = panelUp, onChange = { panelUp = it })
     Column(
         modifier = (if (showMap) Modifier.heightIn(max = panelMaxHeight) else Modifier.weight(1f))
             .fillMaxWidth()
