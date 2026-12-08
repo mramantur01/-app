@@ -601,7 +601,7 @@ fun ActiveTripCard(
                                 FilterChip(
                                     selected = transfer,
                                     onClick = { if (!transfer) onSetPayment(true) },
-                                    label = { Text(t("Картой", "Карта менен")) },
+                                    label = { Text(if (onPayCard != null) t("Переводом водителю", "Айдоочуга которуу") else t("Картой", "Карта менен")) },
                                     modifier = Modifier.testTag("trip_pay_transfer")
                                 )
                             }

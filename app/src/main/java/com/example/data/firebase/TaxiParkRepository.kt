@@ -98,10 +98,12 @@ class TaxiParkRepository(context: Context) {
             val createdAt = d.getTimestamp("createdAt") ?: continue
             val price = d.getLong("priceSom") ?: continue
             val payment = d.getString("paymentMethod") ?: "CASH"
-            val mark = "$status|$price|$payment"
+            val paidOnline = d.getBoolean("paidOnline") == true
+            val mark = "$status|$price|$payment" + if (paidOnline) "|paid" else ""
             if (sent.getString(d.id, null) == mark) continue
             db.collection("park_rides").document(d.id).set(
-                mapOf(
+                listOfNotNull(
+                    ("paidOnline" to true).takeIf { paidOnline },
                     "driverId" to d.getString("driverId"),
                     "status" to status,
                     "priceSom" to price,
@@ -109,7 +111,7 @@ class TaxiParkRepository(context: Context) {
                     "pickupAddress" to d.getString("pickupAddress"),
                     "dropoffAddress" to d.getString("dropoffAddress"),
                     "createdAt" to createdAt
-                )
+                ).toMap()
             ).addOnSuccessListener { sent.edit().putString(d.id, mark).apply() }
         }
         // An unfinished order that is no longer this driver's: remove its copy.

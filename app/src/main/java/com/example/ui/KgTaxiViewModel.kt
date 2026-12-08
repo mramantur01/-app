@@ -2616,6 +2616,12 @@ class KgTaxiViewModel(
         if (_uiState.value.accountDeleting) return
         _uiState.update { it.copy(accountDeleting = true) }
         viewModelScope.launch {
+            if (_uiState.value.cardMask != null && payments.unbindCard().isFailure) {
+                _uiState.update {
+                    it.copy(accountDeleting = false, statusBanner = t("Не получилось отвязать карту. Проверьте интернет и повторите.", "Картаны ажыратуу болбой калды. Интернетти текшерип, кайталаңыз."))
+                }
+                return@launch
+            }
             val res = deletionRepo.deleteEverything()
             if (res.isSuccess) {
                 dao.upsertProfile(LocalProfileEntity())

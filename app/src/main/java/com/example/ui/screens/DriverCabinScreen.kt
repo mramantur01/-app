@@ -1207,7 +1207,7 @@ private fun DriverAccountCard(
                     Text(if (copied) t("Скопировано", "Көчүрүлдү") else t("Скопировать", "Көчүрүү"), color = com.example.ui.components.driverAccent())
                 }
             }
-            Text(
+            if (!state.qrTopupOn) Text(
                 t("Пишите этот номер в комментарии к переводу.", "Которууда комментарийге ушул номерди жазыңыз."),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -1259,7 +1259,7 @@ private fun DriverAccountCard(
                 "Пополнение счёта KG Taxi ${if (number.isEmpty()) "" else "№ $number. "}Водитель: ${state.profile.displayName}. Чек прикрепляю.",
                 "KG Taxi эсебин толуктоо ${if (number.isEmpty()) "" else "№ $number. "}Айдоочу: ${state.profile.displayName}. Чекти тиркеп жатам."
             )
-        ) else OutlinedButton(
+        ) else if (!state.qrTopupOn) OutlinedButton(
             onClick = {
                 onSupport(t("Хочу пополнить лицевой счёт. Подскажите номер, куда перевести.", "Жеке эсебимди толуктагым келет. Кайда которууну айтып бериңизчи."))
                 asked = true

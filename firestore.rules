@@ -768,7 +768,8 @@ service cloud.firestore {
       allow create, update: if isSignedIn() &&
                                (isDispatcher() || ride().driverId == request.auth.uid) &&
                                incoming().keys().hasOnly(['driverId', 'status', 'priceSom', 'paymentMethod',
-                                                          'pickupAddress', 'dropoffAddress', 'createdAt']) &&
+                                                          'pickupAddress', 'dropoffAddress', 'createdAt', 'paidOnline']) &&
+                               incoming().get('paidOnline', false) == ride().get('paidOnline', false) &&
                                incoming().driverId == ride().driverId &&
                                incoming().status == ride().status &&
                                incoming().priceSom == ride().priceSom &&
