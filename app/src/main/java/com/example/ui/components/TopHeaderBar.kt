@@ -10,6 +10,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.VolumeOff
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
@@ -33,18 +35,22 @@ fun TopHeaderBar(
     strings: KgStrings,
     role: AppRole,
     language: AppLanguage,
+    darkTheme: Boolean,
+    soundEnabled: Boolean,
     offlineMode: Boolean,
     isSignedIn: Boolean,
     userName: String,
     isSigningIn: Boolean,
     onSelectRole: (AppRole) -> Unit,
     onCycleLanguage: () -> Unit,
+    onToggleSound: () -> Unit,
+    onToggleTheme: () -> Unit,
     onOpenProfile: () -> Unit,
     onClickSignIn: () -> Unit,
     /** The dispatcher panel is only for the owner and dispatchers. */
     showDispatcher: Boolean = false,
-    /** Driver app: language, sound and theme live in Профиль, the header keeps only logo and profile. */
-    compact: Boolean = false,
+    /** Driver app: the header also has sound, theme and the driver's name, as the owner asked. */
+    driver: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     Surface(
@@ -57,10 +63,10 @@ fun TopHeaderBar(
             modifier = Modifier
                 .fillMaxWidth()
                 .statusBarsPadding()
-                .padding(horizontal = 12.dp, vertical = if (compact) 5.dp else 8.dp),
+                .padding(horizontal = 12.dp, vertical = if (driver) 5.dp else 8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            // Top row: brand, language, profile, and sign-in while signed out. Sound and theme live in Профиль.
+            // Top row: brand, language, profile, and sign-in while signed out.
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -114,10 +120,10 @@ fun TopHeaderBar(
                 // Right controls
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(if (driver) 4.dp else 8.dp)
                 ) {
                     // Language Pill
-                    if (!compact) Surface(
+                    Surface(
                         onClick = onCycleLanguage,
                         shape = RoundedCornerShape(10.dp),
                         color = Color.Transparent,
@@ -138,8 +144,26 @@ fun TopHeaderBar(
                         }
                     }
 
+                    if (driver) {
+                        IconButton(onClick = onToggleSound, modifier = Modifier.size(38.dp).testTag("sound_toggle")) {
+                            Icon(
+                                imageVector = if (soundEnabled) Icons.AutoMirrored.Filled.VolumeUp else Icons.AutoMirrored.Filled.VolumeOff,
+                                contentDescription = "Sound notifications",
+                                tint = if (soundEnabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                        IconButton(onClick = onToggleTheme, modifier = Modifier.size(38.dp).testTag("theme_toggle")) {
+                            Icon(
+                                imageVector = if (darkTheme) Icons.Default.LightMode else Icons.Default.DarkMode,
+                                contentDescription = "Toggle theme",
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
+
                     // Profile: the first letter of the name once signed in.
-                    val initial = if (isSignedIn && !compact) userName.trim().take(1).uppercase() else ""
+                    val initial = if (isSignedIn && !driver) userName.trim().take(1).uppercase() else ""
                     Surface(
                         onClick = onOpenProfile,
                         shape = CircleShape,
@@ -191,6 +215,22 @@ fun TopHeaderBar(
                                     text = strings.signIn,
                                     style = MaterialTheme.typography.labelMedium,
                                     fontWeight = FontWeight.Bold,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                    } else if (driver) {
+                        Surface(
+                            onClick = onOpenProfile,
+                            shape = RoundedCornerShape(10.dp),
+                            color = UberGreen.copy(alpha = 0.14f),
+                            modifier = Modifier.height(36.dp)
+                        ) {
+                            Box(Modifier.padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
+                                Text(
+                                    text = userName.substringBefore(" ").take(8),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = UberGreen,
                                     maxLines = 1
                                 )
                             }

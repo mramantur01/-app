@@ -1003,10 +1003,11 @@ private fun DriverActiveOrderExecutionSheet(
             ) {
                 if (!open) {
                     // Closed: only where the driver is going now.
-                    if (toPickup) DriverPointRow("А", order.pickupAddress, pickupNote)
+                    if (toPickup) DriverPickupBlock(order.pickupAddress, pickupNote, sentPhrases, onQuickMessage)
                     else DriverPointRow("Б", order.dropoffAddress, dropoffNote)
                 } else {
-                    DriverPointRow("А", order.pickupAddress, pickupNote)
+                    if (toPickup) DriverPickupBlock(order.pickupAddress, pickupNote, sentPhrases, onQuickMessage)
+                    else DriverPointRow("А", order.pickupAddress, pickupNote)
                     DriverPointRow("Б", order.dropoffAddress, dropoffNote)
                     DriverInfoRow(
                         Icons.Default.Payments,
@@ -1153,6 +1154,49 @@ private fun DriverActiveOrderExecutionSheet(
                 onConfirmed = onAdvanceStage,
                 modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 12.dp).testTag("driver_complete_order_button")
             )
+        }
+    }
+}
+
+/**
+ * The pickup point on the way to the passenger, laid out as the owner drew it: a red hint over the
+ * address, a red pin, and "Уточнить" under the pin. Both ask the passenger where exactly to wait.
+ */
+@Composable
+internal fun DriverPickupBlock(address: String, note: String, sentPhrases: Set<String>, onSend: (String) -> Unit) {
+    val question = t("Где вас ждать? Напишите, пожалуйста, ориентир.", "Сизди кайда күтөйүн? Белги болчу жерди жазып коюңузчу.")
+    val sent = question in sentPhrases
+    val ask = { if (!sent) onSend(question) }
+    val red = Color(0xFFC62828)
+    Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.fillMaxWidth()) {
+        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Icon(Icons.Default.TripOrigin, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    if (sent) t("✓ Спросили пассажира", "✓ Жүргүнчүдөн суралды") else t("Уточните, где ждёт пассажир", "Жүргүнчү кайда күтүп жатканын тактаңыз"),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = if (sent) UberGreen else red
+                )
+                Text(address, style = MaterialTheme.typography.bodyLarge, maxLines = 2)
+                if (note.isNotEmpty()) Text(note, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold)
+            }
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                IconButton(onClick = ask, modifier = Modifier.size(36.dp)) {
+                    Icon(Icons.Default.PushPin, contentDescription = t("Спросить, где ждать", "Кайда күтөрүн суроо"), tint = red, modifier = Modifier.size(24.dp))
+                }
+                Surface(
+                    onClick = ask,
+                    shape = RoundedCornerShape(10.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    modifier = Modifier.testTag("driver_ask_where_button")
+                ) {
+                    Row(Modifier.padding(horizontal = 10.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Icon(if (sent) Icons.Default.Check else Icons.Default.Place, contentDescription = null, modifier = Modifier.size(15.dp))
+                        Text(if (sent) t("Спросили", "Суралды") else t("Уточнить", "Тактоо"), style = MaterialTheme.typography.labelLarge, maxLines = 1)
+                    }
+                }
+            }
         }
     }
 }

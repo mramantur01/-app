@@ -261,16 +261,20 @@ fun KgTaxiAppRoot() {
                     strings = strings,
                     role = state.role,
                     language = state.language,
+                    darkTheme = effectiveDarkTheme,
+                    soundEnabled = state.soundEnabled,
                     offlineMode = state.offlineMode,
                     isSignedIn = state.isSignedIn,
                     userName = state.profile.displayName,
                     isSigningIn = isSigningIn,
                     onSelectRole = viewModel::setRole,
                     onCycleLanguage = viewModel::cycleLanguage,
+                    onToggleSound = viewModel::toggleSound,
+                    onToggleTheme = viewModel::toggleDarkTheme,
                     onOpenProfile = { showProfile = true },
                     onClickSignIn = triggerGoogleSignIn,
                     showDispatcher = !com.example.util.AppKind.isDriver && com.example.data.model.AppRole.DISPATCHER in state.allowedRoles,
-                    compact = com.example.util.AppKind.isDriver
+                    driver = com.example.util.AppKind.isDriver
                 )
                 }
 
