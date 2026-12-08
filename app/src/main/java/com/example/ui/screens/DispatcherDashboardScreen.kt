@@ -53,6 +53,7 @@ fun DispatcherDashboardScreen(
     onExportCsv: () -> Unit = {},
     onLoadBalances: () -> Unit = {},
     onAddPayment: (String, Int) -> Unit = { _, _ -> },
+    phoneOrders: PhoneOrderActions? = null,
     modifier: Modifier = Modifier
 ) {
     var activeTab by remember { mutableIntStateOf(0) } // 0 = Владелец & Банк, 1 = Мониторинг
@@ -69,6 +70,7 @@ fun DispatcherDashboardScreen(
             .navigationBarsPadding(),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
+        phoneOrders?.let { PhoneOrderPanel(state, it) }
         if (state.isAdmin) {
             OwnerPanel(
                 state = state,

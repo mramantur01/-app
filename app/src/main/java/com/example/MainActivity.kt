@@ -332,7 +332,12 @@ fun KgTaxiAppRoot() {
                             onSetStatsDays = viewModel::setOwnerStatsDays,
                             onExportCsv = viewModel::exportOwnerCsv,
                             onLoadBalances = viewModel::loadOwnerDriverBalances,
-                            onAddPayment = viewModel::addOwnerDriverPayment
+                            onAddPayment = viewModel::addOwnerDriverPayment,
+                            phoneOrders = com.example.ui.screens.PhoneOrderActions(
+                                search = viewModel::searchPlacesForPhoneOrder,
+                                create = viewModel::createPhoneOrder,
+                                cancel = viewModel::cancelPhoneOrder
+                            )
                         )
                     }
                 }

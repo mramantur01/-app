@@ -93,6 +93,8 @@ fun DriverLineMapCockpit(
     onOpenIntercityTrips: () -> Unit = {},
     /** Take an order from the list (or as the next one while on a trip). */
     onTakeOrder: (DriverIncomingOrder) -> Unit = onAcceptOrder,
+    /** One-tap message to the passenger of the current order. */
+    onQuickMessage: (String) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -101,6 +103,16 @@ fun DriverLineMapCockpit(
     var showEarnings by remember { mutableStateOf(false) }
     var showCancelReasons by remember { mutableStateOf(false) }
     var showRadar by remember { mutableStateOf(false) }
+    var declinedNext by remember { mutableStateOf(emptySet<String>()) }
+    var sentPhrases by remember(state.driverAcceptedOrder?.id, state.driverOrderStage) { mutableStateOf(emptySet<String>()) }
+    // During a trip: an order that starts near the drop-off is offered right away.
+    val onTheWay = state.driverAcceptedOrder?.takeIf {
+        com.example.FeatureFlags.REAL_RIDES && state.driverOrderStage == DriverOrderStage.IN_TRIP &&
+            state.driverQueuedNextOrder == null && !state.driverLastOrder
+    }?.let { active -> nextOrdersNear(state, active).firstOrNull { it.id !in declinedNext } }
+    LaunchedEffect(onTheWay?.id) {
+        if (onTheWay != null) com.example.util.SoundAndNotificationManager.playCue(com.example.util.SoundCue.DRIVER_ASSIGNED, state.soundEnabled)
+    }
 
     // Sort incoming offers so home-bound orders appear first when Destination Filter is active
     val targetKey = state.driverHomeTargetDistrict.substringBefore(" /").trim()
@@ -437,6 +449,17 @@ fun DriverLineMapCockpit(
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             val activeOrder = state.driverAcceptedOrder
+            val queueSpot = com.example.data.firebase.QueueSpots.all.firstOrNull { it.id == state.driverQueueSpotId }
+            if (activeOrder == null && state.driverOnline && queueSpot != null) {
+                Surface(shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surface, shadowElevation = 6.dp, modifier = Modifier.testTag("driver_queue_chip")) {
+                    Text(
+                        t("Очередь: ${queueSpot.nameRu} — вы ${state.driverQueuePosition}-й из ${state.driverQueueSize}", "Кезек: ${queueSpot.nameKg} — сиз ${state.driverQueueSize} ичинен ${state.driverQueuePosition}-сиз"),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+                    )
+                }
+            }
             when {
                 // STATE C: ACTIVE ORDER STEP-BY-STEP EXECUTION (Yandex Pro / Uber Driver)
                 activeOrder != null -> {
@@ -446,6 +469,12 @@ fun DriverLineMapCockpit(
                             nextOffer = backToBack,
                             onAcceptChain = onAcceptBackToBack,
                             onDeclineChain = onDeclineBackToBack
+                        )
+                    } else if (onTheWay != null) {
+                        DriverBackToBackBanner(
+                            nextOffer = onTheWay,
+                            onAcceptChain = { onTakeOrder(onTheWay) },
+                            onDeclineChain = { declinedNext = declinedNext + onTheWay.id }
                         )
                     } else if (state.driverQueuedNextOrder != null) {
                         Surface(
@@ -470,6 +499,26 @@ fun DriverLineMapCockpit(
                         }
                     }
                     activeOrder.passengerWishes?.let { w -> DriverWishesNote(w) }
+                    if (state.driverOrderStage != DriverOrderStage.IN_TRIP) {
+                        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            driverQuickPhrases(waiting = state.driverOrderStage != DriverOrderStage.EN_ROUTE_TO_PICKUP).forEach { phrase ->
+                                val sent = phrase in sentPhrases
+                                Surface(
+                                    onClick = { if (!sent) { sentPhrases = sentPhrases + phrase; onQuickMessage(phrase) } },
+                                    shape = RoundedCornerShape(18.dp),
+                                    color = MaterialTheme.colorScheme.surface,
+                                    shadowElevation = 4.dp
+                                ) {
+                                    Text(
+                                        if (sent) "✓ $phrase" else phrase,
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = if (sent) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
                     DriverActiveOrderExecutionSheet(
                         order = activeOrder,
                         stage = state.driverOrderStage,
@@ -919,7 +968,7 @@ private fun DriverActiveOrderExecutionSheet(
 
             // Waiting Timer + Passenger 4-Digit PIN Verification during Stage 2
             if (stage == DriverOrderStage.WAITING_AT_PICKUP) {
-                val freeLimit = if (!order.meetAndGreetSign.isNullOrBlank()) 45 * 60 else 180
+                val freeLimit = if (!order.meetAndGreetSign.isNullOrBlank()) 45 * 60 else FREE_WAIT_SECONDS
                 val left = (freeLimit - waitingSeconds).coerceAtLeast(0)
                 val paidMin = ((waitingSeconds - freeLimit).coerceAtLeast(0) + 59) / 60
                 Row(
@@ -1075,7 +1124,9 @@ private fun DriverActiveOrderExecutionSheet(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                if (stage != DriverOrderStage.IN_TRIP) {
+                // While the passenger still has free waiting time, the order cannot be cancelled.
+                val freeOver = waitingSeconds >= (if (!order.meetAndGreetSign.isNullOrBlank()) 45 * 60 else FREE_WAIT_SECONDS)
+                if (stage == DriverOrderStage.EN_ROUTE_TO_PICKUP || (stage == DriverOrderStage.WAITING_AT_PICKUP && freeOver)) {
                     OutlinedButton(
                         onClick = onCancelOrder,
                         shape = RoundedCornerShape(14.dp),

@@ -140,6 +140,8 @@ data class KgTaxiUiState(
     val appConfig: com.example.data.firebase.AppConfig = com.example.data.firebase.AppConfig(),
     /** Passenger's real orders, newest first. */
     val passengerRides: List<SharedRide> = emptyList(),
+    /** Orders a dispatcher made for people who called by phone. */
+    val phoneOrders: List<SharedRide> = emptyList(),
     val supportSending: Boolean = false,
     val supportTickets: List<com.example.data.firebase.SupportTicket> = emptyList(),
     val accountDeleting: Boolean = false,
@@ -317,6 +319,10 @@ data class KgTaxiUiState(
     val carpoolModeEnabled: Boolean = false,
     val driverBackToBackOffer: DriverIncomingOrder? = null,
     val driverQueuedNextOrder: DriverIncomingOrder? = null,
+    /** Line at the airport or station: place (1 = next) and how many cars wait there. */
+    val driverQueueSpotId: String? = null,
+    val driverQueuePosition: Int = 0,
+    val driverQueueSize: Int = 0,
     val driverShiftPass: DriverShiftPass = DriverShiftPass.NONE,
     val driverCoffeeBreakActive: Boolean = false,
     val driverDrivingMinutesToday: Int = 0,
@@ -487,6 +493,7 @@ const val FOOD_DELIVERY_FEE_SOM = 150
 
 /** Order marks in the ride comment (the driver sees them). */
 const val PRIORITY_MARK = "Приоритет: подача быстрее"
+const val PHONE_MARK = "По звонку"
 const val WAIT_SAVE_MARK = "Подождать: дешевле, подача позже"
 
 /** Drivers repeat the photo check of the car and themselves this often. */
@@ -1008,8 +1015,10 @@ class KgTaxiViewModel(
         passengerPreordersJob?.cancel()
         passengerPreordersJob = viewModelScope.launch {
             var known = emptyMap<String, String>()
-            rides.observeMyRides(asDriver = false, limit = 30).collect { list ->
-                _uiState.update { it.copy(passengerRides = list) }
+            rides.observeMyRides(asDriver = false, limit = 100).collect { everything ->
+                // Orders made for callers are not the dispatcher's own trips.
+                val (byPhone, list) = everything.partition { it.comment?.startsWith(PHONE_MARK) == true }
+                _uiState.update { it.copy(passengerRides = list, phoneOrders = byPhone) }
                 val pre = list.filter { it.scheduledAtMillis != null }
                 pre.forEach { r ->
                     if (known[r.id] == RideStatus.SEARCHING && r.status == RideStatus.BOOKED) {
@@ -1077,6 +1086,50 @@ class KgTaxiViewModel(
         observePassengerRide(shared.id)
     }
 
+    suspend fun searchPlacesForPhoneOrder(query: String, cityName: String): List<com.example.data.model.KgPlace> =
+        com.example.util.KyrgyzstanRoutingClient.searchKyrgyzstanAddresses(query, cityName, false, KgGeoCatalog.cityByName(cityName).center)
+
+    /** A dispatcher takes an order by phone: drivers see it like any other, with the caller's number. */
+    fun createPhoneOrder(
+        clientName: String, clientPhone: String, cityName: String,
+        from: com.example.data.model.KgPlace, to: com.example.data.model.KgPlace,
+        priceSom: Int, note: String, onDone: (Boolean) -> Unit
+    ) {
+        val pin = (1000..9999).random()
+        val comment = listOfNotNull(
+            PHONE_MARK,
+            note.trim().take(200).takeIf { it.isNotBlank() }?.let { "Комментарий: $it" },
+            "PIN $pin"
+        ).joinToString(" • ")
+        viewModelScope.launch {
+            val created = rides.createRide(
+                passengerName = clientName.trim().ifBlank { "Клиент по звонку" }.take(80),
+                serviceType = ServiceType.TAXI.name,
+                city = cityName,
+                pickupAddress = from.name,
+                dropoffAddress = to.name,
+                pickupLat = from.point.lat,
+                pickupLng = from.point.lng,
+                dropoffLat = to.point.lat,
+                dropoffLng = to.point.lng,
+                priceSom = priceSom,
+                comment = comment,
+                passengerPhone = clientPhone.trim()
+            )
+            if (created.isSuccess) _uiState.update { it.copy(statusBanner = t("Заказ отправлен водителям. PIN для клиента: $pin", "Буйрутма айдоочуларга жөнөтүлдү. Кардарга PIN: $pin")) }
+            else _uiState.update { it.copy(statusBanner = t("Заказ не отправлен: нет связи.", "Буйрутма жөнөтүлгөн жок: байланыш жок.")) }
+            onDone(created.isSuccess)
+        }
+    }
+
+    fun cancelPhoneOrder(rideId: String) {
+        viewModelScope.launch {
+            if (rides.cancelAsPassenger(rideId, "Отменил диспетчер").isFailure) {
+                _uiState.update { it.copy(statusBanner = t("Не получилось отменить: поездка уже идёт или нет связи.", "Жокко чыгаруу болбой калды: сапар башталган же байланыш жок.")) }
+            }
+        }
+    }
+
     fun setIntercityDeparture(millis: Long?) =
         _uiState.update { it.copy(intercityDepartureMillis = millis) }
 
@@ -1139,6 +1192,13 @@ class KgTaxiViewModel(
         _uiState.update { it.copy(driverBalance = b, driverCancelRatePercent = rate) }
         // Debt went over the owner's limit while on the line: finish the current order, then off the line.
         val limit = s.appConfig.debtLimitSom
+        // Warn before that happens: from 70% of the limit, once for each new debt amount.
+        if (FeatureFlags.REAL_RIDES && AppKind.isDriver && limit > 0 && b.debtSom <= limit && b.debtSom * 10 >= limit * 7 && b.debtSom != warnedDebtSom) {
+            warnedDebtSom = b.debtSom
+            val text = t("Долг ${b.debtSom} сом из $limit. Ещё ${limit - b.debtSom} сом — и выйти на линию будет нельзя.", "Карыз ${b.debtSom} сом, лимит $limit. Дагы ${limit - b.debtSom} сом кошулса, линияга чыгууга болбойт.")
+            SoundAndNotificationManager.postNotification(appContext, t("Скоро лимит долга", "Карыз лимитине аз калды"), text)
+            _uiState.update { it.copy(statusBanner = text) }
+        }
         val now = _uiState.value
         if (FeatureFlags.REAL_RIDES && AppKind.isDriver && limit > 0 && b.debtSom > limit &&
             now.driverOnline && now.driverAcceptedOrder == null
@@ -1242,6 +1302,7 @@ class KgTaxiViewModel(
                 delay(15_000)
                 val s = _uiState.value
                 val active = s.isSignedIn && (s.driverOnline || s.driverAcceptedOrder != null)
+                if (!active || s.driverAcceptedOrder != null) updateDriverQueue(null)
                 if (!active) {
                     if (published && repo.remove().isSuccess) published = false
                     lastPoint = null
@@ -1253,6 +1314,7 @@ class KgTaxiViewModel(
                 } ?: continue
                 if (!gps.fromRealGps) continue
                 driverFix = gps.point
+                if (s.driverOnline && s.driverAcceptedOrder == null) updateDriverQueue(com.example.data.firebase.QueueSpots.at(gps.point))
                 // Two readings in a row, so a car on the border of two places does not flip back and forth.
                 if (s.driverOnline && s.driverAcceptedOrder == null && gps.matchedCityName != s.selectedCity.name) {
                     if (gps.matchedCityName == otherCity) {
@@ -1280,6 +1342,52 @@ class KgTaxiViewModel(
                 }
             }
         }
+    }
+
+    private val queueRepo by lazy { com.example.data.firebase.DriverQueueRepository(appContext) }
+    private var queueJob: Job? = null
+    private var queueSpotId: String? = null
+    private var queueBeatAt = 0L
+
+    /** Joins, keeps or leaves the line, depending on where the free car stands. */
+    private suspend fun updateDriverQueue(spot: com.example.data.firebase.QueueSpot?) {
+        if (!FeatureFlags.REAL_RIDES) return
+        val now = System.currentTimeMillis()
+        if (spot?.id == queueSpotId) {
+            if (spot != null && now - queueBeatAt >= 60_000) {
+                if (queueRepo.beat().isSuccess) queueBeatAt = now
+            }
+            return
+        }
+        queueJob?.cancel()
+        _uiState.update { it.copy(driverQueueSpotId = null, driverQueuePosition = 0, driverQueueSize = 0) }
+        if (spot == null) {
+            queueSpotId = null
+            queueRepo.leave()
+            return
+        }
+        if (queueRepo.join(spot.id).isFailure) return
+        queueSpotId = spot.id
+        queueBeatAt = now
+        queueJob = viewModelScope.launch {
+            queueRepo.observe(spot.id).collect { list ->
+                val me = _uiState.value.signedInUid
+                val line = list.filter { it.uid == me || System.currentTimeMillis() - it.updatedAtMillis < 3 * 60_000L }
+                    .sortedBy { it.joinedAtMillis }
+                val place = line.indexOfFirst { it.uid == me } + 1
+                _uiState.update { it.copy(driverQueueSpotId = if (place > 0) spot.id else null, driverQueuePosition = place, driverQueueSize = line.size) }
+            }
+        }
+    }
+
+    /** Orders from the place where I stand in line reach me 15 seconds later for each car ahead. */
+    private fun queueAllows(order: DriverIncomingOrder, createdAtMillis: Long): Boolean {
+        val st = _uiState.value
+        val spot = com.example.data.firebase.QueueSpots.all.firstOrNull { it.id == st.driverQueueSpotId } ?: return true
+        if (st.driverQueuePosition <= 1 || createdAtMillis <= 0L) return true
+        if (KgGeoCatalog.haversineKm(order.pickupPoint, spot.point) > spot.radiusKm) return true
+        val delayMs = ((st.driverQueuePosition - 1) * 15_000L).coerceAtMost(90_000L)
+        return System.currentTimeMillis() - createdAtMillis >= delayMs
     }
 
     fun setDriverTakesDelivery(on: Boolean) {
@@ -1319,6 +1427,7 @@ class KgTaxiViewModel(
         _uiState.update { it.copy(driverMinPassengerRating = v) }
     }
 
+    private var warnedDebtSom = -1
     private var queuedRideId: String? = null
     private var queuedWatchJob: Job? = null
 
@@ -3384,6 +3493,22 @@ class KgTaxiViewModel(
         }
     }
 
+    private var passengerWaitJob: Job? = null
+
+    /** Counts the passenger's waiting time while the driver stands at the pickup. */
+    private fun startPassengerWaitingClock() {
+        if (passengerWaitJob?.isActive == true) return
+        passengerWaitJob = viewModelScope.launch {
+            while (_uiState.value.activeRide?.status == TripStatus.ARRIVED) {
+                delay(1000)
+                _uiState.update { st ->
+                    val r = st.activeRide?.takeIf { it.status == TripStatus.ARRIVED } ?: return@update st
+                    st.copy(activeRide = r.copy(waitingSeconds = r.waitingSeconds + 1))
+                }
+            }
+        }
+    }
+
     private fun applySharedRideToPassenger(shared: SharedRide) {
         shared.driverId?.let { loadDriverPhoto(it) }
         val status = when (shared.status) {
@@ -3413,7 +3538,7 @@ class KgTaxiViewModel(
                 activeRide = r.copy(
                     dropoffAddress = if (rq?.status == "accepted") shared.dropoffAddress else r.dropoffAddress,
                     dropoffPoint = if (rq?.status == "accepted") GeoPoint(shared.dropoffLat, shared.dropoffLng) else r.dropoffPoint,
-                    totalPriceSom = if (rq?.status == "accepted") shared.priceSom else r.totalPriceSom,
+                    totalPriceSom = if (rq?.status == "accepted" || shared.waitingFeeSom > 0) shared.priceSom else r.totalPriceSom,
                     status = status,
                     progress = progress,
                     driverName = shared.driverName ?: r.driverName,
@@ -3428,6 +3553,7 @@ class KgTaxiViewModel(
                 )
             )
         }
+            if (status == TripStatus.ARRIVED) startPassengerWaitingClock()
     }
 
     /**
@@ -3783,7 +3909,11 @@ class KgTaxiViewModel(
         var knownIds = emptySet<String>()
         driverOpenRidesJob = viewModelScope.launch {
             startDriverPreorders(city.name)
-            rides.observeOpenRides(city.name).collect { all ->
+            // Re-checks every 10 seconds, so orders held back for a while appear on time.
+            kotlinx.coroutines.flow.combine(
+                rides.observeOpenRides(city.name),
+                kotlinx.coroutines.flow.flow { while (true) { emit(Unit); delay(10_000) } }
+            ) { list, _ -> list }.collect { all ->
                 val myTariffs = _uiState.value.driverEnabledTariffs
                 val open = all.filterNot { it.isFuturePreorder }
                     .filter { r -> r.serviceType == "INTERCITY" || r.tariffId == null || r.tariffId in myTariffs }
@@ -3797,6 +3927,7 @@ class KgTaxiViewModel(
                     .filter { o -> o.serviceType != ServiceType.FOOD || st.isCourier || st.driverTakesDelivery }
                     // A courier without a car (only the "Курьер" tariff) sees only deliveries.
                     .filter { o -> st.driverAllowedTariffs != setOf("courier") || o.serviceType == ServiceType.FOOD }
+                    .filter { o -> queueAllows(o, open.firstOrNull { it.id == o.id }?.createdAtMillis ?: 0L) }
                     .filter { o ->
                         // "Подождать": cheaper order, shown to drivers 3 minutes later.
                         val r = open.firstOrNull { it.id == o.id }
@@ -4022,9 +4153,43 @@ class KgTaxiViewModel(
             applyDriverStageAdvance()
             return
         }
-        val next = if (stage == DriverOrderStage.EN_ROUTE_TO_PICKUP) RideStatus.ARRIVED else RideStatus.IN_PROGRESS
+        val id = driverRideId ?: return
         viewModelScope.launch {
-            if (pushDriverStatus(next)) applyDriverStageAdvance()
+            var added = 0
+            val ok = if (stage == DriverOrderStage.EN_ROUTE_TO_PICKUP) {
+                rides.setArrived(id).isSuccess
+            } else {
+                rides.startTripWithWaiting(id, paidWaitingFeeSom()).onSuccess { added = it }.isSuccess
+            }
+            if (!ok) {
+                _uiState.update { it.copy(statusBanner = t("Нет связи с сервером. Попробуйте ещё раз.", "Сервер менен байланыш жок. Кайра аракет кылыңыз.")) }
+                return@launch
+            }
+            applyDriverStageAdvance()
+            if (added > 0) addWaitingFee(added)
+        }
+    }
+
+    /** 3 minutes free (45 for an airport meet-and-greet), then 8 som a minute, at most 400. */
+    private fun paidWaitingFeeSom(): Int {
+        val st = _uiState.value
+        val order = st.driverAcceptedOrder ?: return 0
+        val free = if (!order.meetAndGreetSign.isNullOrBlank()) 45 * 60 else com.example.data.model.FREE_WAIT_SECONDS
+        val minutes = ((st.driverOrderWaitingSeconds - free).coerceAtLeast(0) + 59) / 60
+        return (minutes * 8).coerceAtMost(400)
+    }
+
+    private fun addWaitingFee(feeSom: Int) {
+        _uiState.update { st ->
+            val order = st.driverAcceptedOrder ?: return@update st
+            val gross = order.grossFareSom + feeSom
+            st.copy(
+                driverAcceptedOrder = order.copy(
+                    grossFareSom = gross,
+                    upfrontNetEarningsSom = OwnerPayoutGatewayClient.calculateOrderSplit(gross, st.ownerBankConfig.commissionPercent).driverNetSom
+                ),
+                statusBanner = t("Платное ожидание +$feeSom сом добавлено. Цена поездки: $gross сом", "Акы төлөнүүчү күтүү +$feeSom сом кошулду. Сапардын баасы: $gross сом")
+            )
         }
     }
 
@@ -4037,7 +4202,7 @@ class KgTaxiViewModel(
                     it.copy(
                         driverOrderStage = DriverOrderStage.WAITING_AT_PICKUP,
                         driverOrderWaitingSeconds = 0,
-                        statusBanner = t("Вы на месте! Бесплатное ожидание 3:00 запущено", "Сиз жеттиңиз! 3:00 акысыз күтүү башталды")
+                        statusBanner = t("Вы на месте! Бесплатное ожидание 4:00 запущено", "Сиз жеттиңиз! 4:00 акысыз күтүү башталды")
                     )
                 }
                 startDriverWaitingTimer()
@@ -4151,8 +4316,9 @@ class KgTaxiViewModel(
         val queuedNext = _uiState.value.driverQueuedNextOrder
         driverWaitingTimerJob?.cancel()
         SoundAndNotificationManager.playCue(SoundCue.TRIP_COMPLETED, _uiState.value.soundEnabled)
-        val extraWaitMin = ((_uiState.value.driverOrderWaitingSeconds - 180).coerceAtLeast(0) + 59) / 60
-        val waitBonus = extraWaitMin * 8
+        val extraWaitMin = ((_uiState.value.driverOrderWaitingSeconds - com.example.data.model.FREE_WAIT_SECONDS).coerceAtLeast(0) + 59) / 60
+        // In real rides the waiting fee is already inside the fare.
+        val waitBonus = if (FeatureFlags.REAL_RIDES) 0 else extraWaitMin * 8
         val newDone = _uiState.value.driverQuestTripsDone + 1
         val questBonus = if (newDone == _uiState.value.driverQuestTarget) 800 else 0
         val shiftFree = _uiState.value.driverShiftPass != DriverShiftPass.NONE

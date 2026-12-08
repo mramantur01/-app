@@ -215,7 +215,7 @@ fun ActiveTripCard(
 
             // Free / Paid Waiting Countdown Timer when driver has arrived
             if (ride.status == TripStatus.ARRIVED) {
-                val freeLimit = if (!ride.meetAndGreetSignText.isNullOrBlank()) 45 * 60 else 180
+                val freeLimit = if (!ride.meetAndGreetSignText.isNullOrBlank()) 45 * 60 else com.example.data.model.FREE_WAIT_SECONDS
                 val remaining = (freeLimit - ride.waitingSeconds).coerceAtLeast(0)
                 val paidMin = ((ride.waitingSeconds - freeLimit).coerceAtLeast(0) + 59) / 60
                 val mm = remaining / 60

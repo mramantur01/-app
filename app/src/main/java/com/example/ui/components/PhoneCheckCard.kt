@@ -97,25 +97,30 @@ fun PhoneCheckCard() {
     val problems = checks.count { !it.ok }
     val warn = Color(0xFFC62828)
     val good = Color(0xFF05944F)
+    // Dark green like the other cards of the profile.
+    val dark = LocalDarkCards.current
+    val cardWarn = if (dark) Color(0xFFFFB4AB) else warn
+    val cardGood = if (dark) Color(0xFF9FE1CB) else good
 
     Surface(
         onClick = { checks = phoneChecks(context); open = true },
         shape = RoundedCornerShape(18.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant,
+        color = if (dark) DriverGreenDark else MaterialTheme.colorScheme.surfaceVariant,
+        contentColor = if (dark) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.fillMaxWidth().testTag("phone_check_card")
     ) {
         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Default.PhoneAndroid, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+            Icon(Icons.Default.PhoneAndroid, contentDescription = null, tint = if (dark) Color.White else MaterialTheme.colorScheme.primary)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(t("Проверка телефона", "Телефонду текшерүү"), fontWeight = FontWeight.Bold)
                 Text(
                     if (problems == 0) t("Всё включено", "Баары күйүк") else t("Нужно исправить: $problems", "Оңдоо керек: $problems"),
                     style = MaterialTheme.typography.bodySmall,
-                    color = if (problems == 0) good else warn
+                    color = if (problems == 0) cardGood else cardWarn
                 )
             }
-            Icon(if (problems == 0) Icons.Default.CheckCircle else Icons.Default.Warning, contentDescription = null, tint = if (problems == 0) good else warn)
+            Icon(if (problems == 0) Icons.Default.CheckCircle else Icons.Default.Warning, contentDescription = null, tint = if (problems == 0) cardGood else cardWarn)
         }
     }
 

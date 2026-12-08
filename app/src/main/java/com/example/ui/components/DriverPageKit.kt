@@ -32,6 +32,43 @@ fun DriverPageTitle(title: String, modifier: Modifier = Modifier, trailing: @Com
     }
 }
 
+/** True on the pages where cards are dark green ("Деньги", "Авто", "Профиль"). */
+val LocalDarkCards = androidx.compose.runtime.staticCompositionLocalOf { false }
+/** True inside a dark green card: text and icons there are white. */
+val LocalOnGreenCard = androidx.compose.runtime.staticCompositionLocalOf { false }
+
+/** Green for icons and links; white when they sit on a dark green card. */
+@Composable
+fun driverAccent(): Color = if (LocalOnGreenCard.current) Color.White else DriverGreenDark
+
+/** Red for debts and cancellations, lighter on a dark green card. */
+@Composable
+fun driverDanger(): Color = if (LocalOnGreenCard.current) Color(0xFFFFB4AB) else Color(0xFFE11900)
+
+/** White text, icons, lines and buttons for everything on a dark green card. */
+@Composable
+fun OnGreen(content: @Composable () -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    MaterialTheme(
+        colorScheme = cs.copy(
+            primary = Color.White,
+            onPrimary = DriverGreenDark,
+            onSurface = Color.White,
+            onSurfaceVariant = Color.White.copy(alpha = 0.85f),
+            outline = Color.White.copy(alpha = 0.6f),
+            outlineVariant = Color.White.copy(alpha = 0.22f)
+        ),
+        typography = MaterialTheme.typography,
+        shapes = MaterialTheme.shapes
+    ) {
+        androidx.compose.runtime.CompositionLocalProvider(
+            LocalOnGreenCard provides true,
+            androidx.compose.material3.LocalContentColor provides Color.White,
+            content = content
+        )
+    }
+}
+
 /** The one card used on every driver page. */
 @Composable
 fun DriverCard(
@@ -45,19 +82,23 @@ fun DriverCard(
     gap: androidx.compose.ui.unit.Dp = 8.dp,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    Surface(shape = RoundedCornerShape(18.dp), color = color, border = border, modifier = modifier.fillMaxWidth()) {
-        Column(Modifier.padding(horizontal = 14.dp, vertical = if (gap == 0.dp && title == null) 4.dp else 14.dp), verticalArrangement = Arrangement.spacedBy(gap)) {
-            if (title != null || action != null) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        if (title != null) Text(title, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall)
-                        if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    val dark = LocalDarkCards.current && color == MaterialTheme.colorScheme.surfaceVariant
+    Surface(shape = RoundedCornerShape(18.dp), color = if (dark) DriverGreenDark else color, border = border, modifier = modifier.fillMaxWidth()) {
+        val body: @Composable () -> Unit = {
+            Column(Modifier.padding(horizontal = 14.dp, vertical = if (gap == 0.dp && title == null) 4.dp else 14.dp), verticalArrangement = Arrangement.spacedBy(gap)) {
+                if (title != null || action != null) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            if (title != null) Text(title, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall)
+                            if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        action?.invoke()
                     }
-                    action?.invoke()
                 }
+                content()
             }
-            content()
         }
+        if (dark) OnGreen(body) else body()
     }
 }
 
@@ -99,7 +140,7 @@ fun DriverMenuRow(
     modifier: Modifier = Modifier,
     note: String? = null,
     trailing: @Composable (() -> Unit)? = null,
-    tint: Color = DriverGreenDark,
+    tint: Color = driverAccent(),
     onClick: (() -> Unit)? = null
 ) {
     val body: @Composable () -> Unit = {
@@ -129,7 +170,7 @@ fun DriverBadge(text: String, kind: BadgeKind) {
         BadgeKind.OK -> Color(0xFFE1F5EE) to Color(0xFF085041)
         BadgeKind.WARN -> Color(0xFFFAEEDA) to Color(0xFF633806)
         BadgeKind.BAD -> Color(0xFFFCEBEB) to Color(0xFF791F1F)
-        BadgeKind.NONE -> MaterialTheme.colorScheme.surface to MaterialTheme.colorScheme.onSurfaceVariant
+        BadgeKind.NONE -> if (LocalOnGreenCard.current) Color.White to DriverGreenDark else MaterialTheme.colorScheme.surface to MaterialTheme.colorScheme.onSurfaceVariant
     }
     Surface(shape = RoundedCornerShape(50), color = bg) {
         Text(text, color = fg, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Medium, modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp))
@@ -141,12 +182,12 @@ fun DriverBadge(text: String, kind: BadgeKind) {
 fun DriverEmptyState(icon: ImageVector, title: String, text: String, modifier: Modifier = Modifier, button: String? = null, onButton: () -> Unit = {}) {
     DriverCard(modifier = modifier) {
         Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Icon(icon, contentDescription = null, tint = DriverGreen, modifier = Modifier.size(36.dp))
+            Icon(icon, contentDescription = null, tint = driverAccent(), modifier = Modifier.size(36.dp))
             Text(title, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall)
             Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
             if (button != null) Button(
                 onClick = onButton,
-                colors = ButtonDefaults.buttonColors(containerColor = DriverGreen),
+                colors = ButtonDefaults.buttonColors(containerColor = if (LocalOnGreenCard.current) Color.White else DriverGreen, contentColor = if (LocalOnGreenCard.current) DriverGreenDark else Color.White),
                 shape = RoundedCornerShape(14.dp),
                 modifier = Modifier.padding(top = 4.dp)
             ) { Text(button, fontWeight = FontWeight.Bold) }
@@ -163,7 +204,7 @@ val DriverGreenBg = Color(0xFFF5FAF7)
 
 /** Gives switches, chips and buttons on a driver page the green colours. */
 @Composable
-fun DriverPageTheme(content: @Composable () -> Unit) {
+fun DriverPageTheme(darkCards: Boolean = false, content: @Composable () -> Unit) {
     val cs = MaterialTheme.colorScheme
     if (cs.background.luminance() < 0.5f) { content(); return }
     MaterialTheme(
@@ -173,13 +214,13 @@ fun DriverPageTheme(content: @Composable () -> Unit) {
             primaryContainer = DriverGreenLight,
             secondaryContainer = DriverGreenLight,
             onSecondaryContainer = DriverGreenDark,
-            surfaceVariant = Color(0xFFF1F4F2),
-            onSurfaceVariant = Color(0xFF55665E),
-            outline = Color(0xFFD5DFDA),
-            outlineVariant = Color(0xFFE6ECE8)
+            surfaceVariant = Color(0xFFDDEFE5),
+            onSurfaceVariant = Color(0xFF2C5443),
+            outline = Color(0xFFB5D6C5),
+            outlineVariant = Color(0xFFC4E0D2)
         ),
         typography = MaterialTheme.typography,
         shapes = MaterialTheme.shapes,
-        content = content
+        content = { androidx.compose.runtime.CompositionLocalProvider(LocalDarkCards provides darkCards, content = content) }
     )
 }

@@ -126,7 +126,8 @@ fun DriverCabinScreen(
                     onSetDeaf = viewModel::setDriverDeafMode,
                     onSetTakesDelivery = viewModel::setDriverTakesDelivery,
                     onOpenIntercityTrips = { showIntercityTrips = true },
-                    onTakeOrder = viewModel::acceptNextDriverOrder
+                    onTakeOrder = viewModel::acceptNextDriverOrder,
+                    onQuickMessage = viewModel::sendDriverSideChatMessage
                 )
 
                 DriverCabinTab.EARNINGS -> DriverEarningsTabContent(
@@ -329,7 +330,7 @@ private fun DriverEarningsTabContent(
     onWithdrawEarnings: (bankName: String, targetAccount: String, amountSom: Int) -> Unit,
     onSupport: (String) -> Unit
 ) {
-    com.example.ui.components.DriverPageTheme {
+    com.example.ui.components.DriverPageTheme(darkCards = true) {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -519,6 +520,7 @@ private fun RideDetailsDialog(ride: com.example.data.firebase.SharedRide, commis
                 ride.comment?.takeIf { it.isNotBlank() }?.let { line(t("Комментарий", "Комментарий"), it) }
                 ride.driverRating?.let { line(t("Вам поставили", "Сизге коюлду"), "★".repeat(it) + "☆".repeat((5 - it).coerceAtLeast(0))) }
                 HorizontalDivider()
+                if (ride.waitingFeeSom > 0) line(t("В том числе ожидание", "Анын ичинде күтүү"), "${ride.waitingFeeSom} сом")
                 line(t("Цена", "Баасы"), "${ride.priceSom} сом")
                 if (done) {
                     line(t("Комиссия", "Комиссия"), "−${ride.priceSom - split.driverNetSom} сом ($commission%)")
@@ -605,7 +607,7 @@ private fun DriverHistorySection(state: KgTaxiUiState) {
                                 }
                             ).joinToString(" · "),
                             style = MaterialTheme.typography.bodySmall,
-                            color = if (cancelled) UberRed else MaterialTheme.colorScheme.onSurfaceVariant
+                            color = if (cancelled) com.example.ui.components.driverDanger() else MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                     Text(
@@ -632,7 +634,7 @@ private fun DriverVehicleAndDocsTabContent(
     viewModel: KgTaxiViewModel,
     onOpenAddMaintenance: () -> Unit
 ) {
-    com.example.ui.components.DriverPageTheme {
+    com.example.ui.components.DriverPageTheme(darkCards = true) {
     var photoCheckOpen by remember { mutableStateOf(false) }
     val overdue = state.registration?.type == "driver" && viewModel.photoCheckOverdue()
     Column(
@@ -644,13 +646,21 @@ private fun DriverVehicleAndDocsTabContent(
     ) {
         DriverPageTitle(t("Авто", "Унаа"))
         if (state.driverCar.isNotBlank() || state.driverPlate.isNotBlank()) {
-            DriverCard {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.DirectionsCar, contentDescription = null, tint = DriverGreenDark, modifier = Modifier.size(28.dp))
-                    Spacer(Modifier.width(12.dp))
-                    Text(state.driverCar.ifBlank { t("Машина", "Унаа") }, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                    if (state.driverPlate.isNotBlank()) PlateBadge(state.driverPlate)
+            // Green card on top, the same look as on "Деньги" and "Профиль".
+            DriverCard(color = DriverGreenDark, gap = 14.dp) {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 6.dp)) {
+                    Surface(shape = androidx.compose.foundation.shape.CircleShape, color = Color.White.copy(alpha = 0.18f), modifier = Modifier.size(56.dp)) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(Icons.Default.DirectionsCar, contentDescription = null, tint = Color.White, modifier = Modifier.size(30.dp))
+                        }
+                    }
+                    Spacer(Modifier.width(14.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(state.driverCar.ifBlank { t("Машина", "Унаа") }, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                        Text(t("Ваша машина", "Сиздин унааңыз"), color = Color.White.copy(alpha = 0.8f), style = MaterialTheme.typography.bodySmall)
+                    }
                 }
+                if (state.driverPlate.isNotBlank()) Box(Modifier.padding(bottom = 4.dp)) { PlateBadge(state.driverPlate) }
             }
         }
         if (overdue) {
@@ -672,8 +682,8 @@ private fun DriverVehicleAndDocsTabContent(
             title = strings.maintenance,
             action = {
                 TextButton(onClick = onOpenAddMaintenance, modifier = Modifier.testTag("add_maintenance_button")) {
-                    Icon(Icons.Default.Add, contentDescription = null, tint = DriverGreenDark, modifier = Modifier.size(18.dp))
-                    Text(t("ТО", "ТТ"), color = DriverGreenDark)
+                    Icon(Icons.Default.Add, contentDescription = null, tint = com.example.ui.components.driverAccent(), modifier = Modifier.size(18.dp))
+                    Text(t("ТО", "ТТ"), color = com.example.ui.components.driverAccent())
                 }
             }
         ) {
@@ -811,7 +821,7 @@ private fun DriverFuelCalculatorCard(strings: KgStrings, state: KgTaxiUiState, v
     DriverCard {
         Surface(onClick = { open = !open }, color = Color.Transparent, modifier = Modifier.fillMaxWidth().testTag("fuel_calc_toggle")) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 2.dp)) {
-                Icon(Icons.Default.LocalGasStation, contentDescription = null, tint = DriverGreenDark)
+                Icon(Icons.Default.LocalGasStation, contentDescription = null, tint = com.example.ui.components.driverAccent())
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text(t("Топливо и прибыль", "Күйүүчү май жана пайда"), fontWeight = FontWeight.Bold)
@@ -833,7 +843,7 @@ private fun DriverFuelCalculatorCard(strings: KgStrings, state: KgTaxiUiState, v
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(t("Чистыми", "Таза"), fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                 Column(horizontalAlignment = Alignment.End) {
-                    Text("$netShiftProfit сом", fontWeight = FontWeight.Bold, color = DriverGreenDark)
+                    Text("$netShiftProfit сом", fontWeight = FontWeight.Bold, color = com.example.ui.components.driverAccent())
                     if (netPerHour > 0) Text(t("~$netPerHour сом/час", "~$netPerHour сом/саат"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
@@ -849,7 +859,7 @@ private fun DriverProStatusTabContent(
     onOpenMeetGreetPlacard: () -> Unit,
     onOpenVehicleTab: () -> Unit
 ) {
-    com.example.ui.components.DriverPageTheme {
+    com.example.ui.components.DriverPageTheme(darkCards = true) {
     var settingsOpen by remember { mutableStateOf(false) }
     var helpOpen by remember { mutableStateOf(false) }
     var appOpen by remember { mutableStateOf(false) }
@@ -1083,16 +1093,17 @@ private fun DriverBalanceCard(state: KgTaxiUiState, onSupport: (String) -> Unit)
             if (debt != 0) Text(
                 "${kotlin.math.abs(debt)} сом",
                 fontSize = 22.sp, fontWeight = FontWeight.Bold,
-                color = if (debt > 0) UberRed else DriverGreenDark
+                color = if (debt > 0) com.example.ui.components.driverDanger() else com.example.ui.components.driverAccent()
             )
             else DriverBadge(t("Оплачено", "Төлөндү"), BadgeKind.OK)
         }
         val limit = state.appConfig.debtLimitSom
         if (debt > 0 && limit > 0) Text(
-            if (debt > limit) t("Долг больше $limit сом — выйти на линию нельзя, пока не оплатите.", "Карыз $limit сомдон ашты — төлөмөйүнчө линияга чыгууга болбойт.")
+            if (debt <= limit && debt * 10 >= limit * 7) t("Скоро лимит: ещё ${limit - debt} сом долга — и выйти на линию будет нельзя. Оплатите сейчас.", "Лимитке аз калды: дагы ${limit - debt} сом кошулса, линияга чыгууга болбойт. Азыр төлөңүз.")
+            else if (debt > limit) t("Долг больше $limit сом — выйти на линию нельзя, пока не оплатите.", "Карыз $limit сомдон ашты — төлөмөйүнчө линияга чыгууга болбойт.")
             else t("Если долг станет больше $limit сом, выйти на линию будет нельзя.", "Карыз $limit сомдон ашса, линияга чыгууга болбойт."),
             style = MaterialTheme.typography.bodySmall,
-            color = if (debt > limit) UberRed else MaterialTheme.colorScheme.onSurfaceVariant
+            color = if (debt * 10 >= limit * 7) com.example.ui.components.driverDanger() else MaterialTheme.colorScheme.onSurfaceVariant
         )
         if (debt > 0 && state.appConfig.payPhone.isNotBlank()) PayCommission(state.appConfig.payPhone, state.appConfig.payName, debt, state.profile.displayName)
         else if (debt > 0) {
@@ -1116,8 +1127,8 @@ private fun DriverBalanceCard(state: KgTaxiUiState, onSupport: (String) -> Unit)
             }
         }
         TextButton(onClick = { details = !details }, contentPadding = PaddingValues(0.dp), modifier = Modifier.testTag("driver_balance_details")) {
-            Text(if (details) t("Скрыть подробности", "Майда-чүйдөсүн жашыруу") else t("Как посчитано", "Кантип эсептелди"), color = DriverGreenDark)
-            Icon(if (details) Icons.Default.ExpandLess else Icons.Default.ExpandMore, contentDescription = null, tint = DriverGreenDark)
+            Text(if (details) t("Скрыть подробности", "Майда-чүйдөсүн жашыруу") else t("Как посчитано", "Кантип эсептелди"), color = com.example.ui.components.driverAccent())
+            Icon(if (details) Icons.Default.ExpandLess else Icons.Default.ExpandMore, contentDescription = null, tint = com.example.ui.components.driverAccent())
         }
         if (details) {
             BalanceLine(t("Комиссия с поездок за наличные", "Накталай сапарлардын комиссиясы"), "${b.commissionSom} сом")
@@ -1148,7 +1159,7 @@ private fun PayCommission(phone: String, name: String, debt: Int, driverName: St
                 val link = "https://wa.me/" + phone.filter { it.isDigit() } + "?text=" + android.net.Uri.encode(message)
                 runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(link))) }
             },
-            colors = ButtonDefaults.buttonColors(containerColor = DriverGreen),
+            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary),
             modifier = Modifier.weight(1f).testTag("send_pay_receipt")
         ) { Text(t("Отправить чек", "Чек жөнөтүү")) }
     }
@@ -1283,9 +1294,11 @@ private fun DriverQualityCard(state: KgTaxiUiState) {
 
 @Composable
 private fun QualityTile(label: String, value: String, modifier: Modifier, color: Color? = null) {
-    Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceVariant, modifier = modifier) {
-        Column(Modifier.padding(vertical = 12.dp).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(value, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = color ?: MaterialTheme.colorScheme.onSurface)
+    // A dark green card like the others on the profile.
+    com.example.ui.components.DriverCard(modifier = modifier, gap = 2.dp) {
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+            val shown = if (color != null) com.example.ui.components.driverDanger() else MaterialTheme.colorScheme.onSurface
+            Text(value, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = shown)
             Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }

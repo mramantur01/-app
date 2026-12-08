@@ -640,6 +640,24 @@ service cloud.firestore {
          (!('cancelReason' in incoming()) || incoming().status == 'CANCELLED' ||
           ('cancelReason' in existing() && incoming().cancelReason == existing().cancelReason)) &&
          (!('cancelReason' in incoming()) || (incoming().cancelReason is string && incoming().cancelReason.size() <= 100))) ||
+        // The driver arrived: the time is remembered for paid waiting.
+        (isDriver() &&
+         existing().driverId == request.auth.uid &&
+         existing().status == 'ASSIGNED' &&
+         incoming().status == 'ARRIVED' &&
+         incoming().arrivedAt == request.time &&
+         onlyChanged(['status', 'updatedAt', 'arrivedAt'])) ||
+        // The trip starts and paid waiting is added once: after 4 free minutes, 8 som a minute, at most 400.
+        (isDriver() &&
+         existing().driverId == request.auth.uid &&
+         existing().status == 'ARRIVED' &&
+         incoming().status == 'IN_PROGRESS' &&
+         'arrivedAt' in existing() &&
+         !('waitingFeeSom' in existing()) &&
+         onlyChanged(['status', 'updatedAt', 'priceSom', 'waitingFeeSom']) &&
+         incoming().waitingFeeSom is int && incoming().waitingFeeSom > 0 && incoming().waitingFeeSom <= 400 &&
+         incoming().priceSom == existing().priceSom + incoming().waitingFeeSom &&
+         incoming().waitingFeeSom <= ((request.time.toMillis() - existing().arrivedAt.toMillis()) / 60000 - 3) * 8) ||
         // During the trip the passenger asks to change the route; nothing changes until the driver agrees.
         (existing().passengerId == request.auth.uid &&
          existing().status in ['ASSIGNED', 'ARRIVED', 'IN_PROGRESS'] &&
@@ -756,6 +774,20 @@ service cloud.firestore {
                                incoming().city is string && incoming().city.size() <= 50 &&
                                incoming().busy is bool &&
                                isValidTimestamp(incoming().updatedAt);
+      allow delete: if isSignedIn() && request.auth.uid == uid;
+    }
+
+    // Line of free cars at the airport or station: place is by joinedAt.
+    match /driver_queue/{uid} {
+      allow read: if isDriver() || isDispatcher();
+      allow create: if isDriver() && request.auth.uid == uid &&
+                       incoming().keys().hasOnly(['spot', 'joinedAt', 'updatedAt']) &&
+                       incoming().spot in ['manas', 'osh_airport', 'bishkek2'] &&
+                       incoming().joinedAt == request.time &&
+                       incoming().updatedAt == request.time;
+      allow update: if isDriver() && request.auth.uid == uid &&
+                       onlyChanged(['updatedAt']) &&
+                       incoming().updatedAt == request.time;
       allow delete: if isSignedIn() && request.auth.uid == uid;
     }
 

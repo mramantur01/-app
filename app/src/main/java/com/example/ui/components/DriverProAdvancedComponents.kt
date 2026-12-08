@@ -485,6 +485,17 @@ fun DriverFatigueAndCoffeeBreakCard(
     }
 }
 
+/** Ready messages to the passenger: on the way to them, or already waiting at the door. */
+fun driverQuickPhrases(waiting: Boolean): List<String> = if (waiting) listOf(
+    t("Я на месте, выходите", "Мен келдим, чыгыңыз"),
+    t("Жду у подъезда", "Подъезддин жанында күтүп турам"),
+    t("Не могу вас найти, где вы?", "Сизди таба албай жатам, кайдасыз?")
+) else listOf(
+    t("Выезжаю к вам", "Сизге жөнөдүм"),
+    t("Буду через 5 минут", "5 мүнөттө барам"),
+    t("Задержусь из-за пробки", "Тыгындан улам кечигем")
+)
+
 /**
  * Driver-side Chat with Passenger inside Active Order (quick Russian/Kyrgyz/English templates + AI translate).
  */
@@ -501,12 +512,7 @@ fun DriverSidePassengerChatOverlay(
 ) {
     BackHandler { onDismiss() }
     var input by remember { mutableStateOf("") }
-    val driverTemplates = listOf(
-        t("Подъезжаю, буду через 2 мин", "Жакындап калдым, 2 мүнөттөн кийин келем"),
-        t("Стою у шлагбаума, включил аварийку", "Шлагбаумдун жанында турам, авариялык жарыкты күйгүздүм"),
-        t("Я на месте, жду вас у входа", "Жеттим, кире бериште күтүп турам"),
-        "Жетип калдым, күтүп турам"
-    )
+    val driverTemplates = driverQuickPhrases(waiting = false) + driverQuickPhrases(waiting = true)
 
     Surface(
         modifier = Modifier.fillMaxSize(),

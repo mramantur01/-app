@@ -81,7 +81,9 @@ data class SharedRide(
     /** Compliments (or complaints) the passenger chose with the rating. */
     val driverTags: List<String> = emptyList(),
     /** Driver is deaf or hard of hearing: write in chat instead of calling. */
-    val driverDeaf: Boolean = false
+    val driverDeaf: Boolean = false,
+    /** Paid waiting at the pickup, already included in priceSom. */
+    val waitingFeeSom: Int = 0
 ) {
     val isActive: Boolean get() = status in RideStatus.ACTIVE
 
@@ -131,7 +133,8 @@ data class SharedRide(
                 routeRequest = com.example.data.model.RouteRequest.from(snap.get("routeRequest") as? Map<*, *>),
                 stopAddress = snap.getString("stopAddress"),
                 driverTags = (snap.get("driverTags") as? List<*>).orEmpty().filterIsInstance<String>(),
-                driverDeaf = snap.getBoolean("driverDeaf") == true
+                driverDeaf = snap.getBoolean("driverDeaf") == true,
+                waitingFeeSom = snap.getLong("waitingFeeSom")?.toInt() ?: 0
             )
         }
     }
@@ -434,6 +437,36 @@ class RideRepository(
             if (newStatus == RideStatus.CANCELLED && !cancelReason.isNullOrBlank()) data["cancelReason"] = "Водитель: " + cancelReason.take(80)
             rides.document(rideId).update(data).await()
         }
+
+    /** Arrived at the pickup: remembers the time, so paid waiting can be checked. Falls back to the plain status. */
+    suspend fun setArrived(rideId: String): Result<Unit> {
+        val full = runWrite(OperationType.UPDATE, "rides/$rideId") {
+            rides.document(rideId).update(
+                mapOf("status" to RideStatus.ARRIVED, "arrivedAt" to FieldValue.serverTimestamp(), "updatedAt" to FieldValue.serverTimestamp())
+            ).await()
+            Unit
+        }
+        return if (full.isSuccess) full else setStatusAsDriver(rideId, RideStatus.ARRIVED)
+    }
+
+    /** Starts the trip and adds paid waiting to the price. Returns how much was really added. */
+    suspend fun startTripWithWaiting(rideId: String, feeSom: Int): Result<Int> {
+        if (feeSom > 0) {
+            val full = runWrite(OperationType.UPDATE, "rides/$rideId") {
+                rides.document(rideId).update(
+                    mapOf(
+                        "status" to RideStatus.IN_PROGRESS,
+                        "waitingFeeSom" to feeSom,
+                        "priceSom" to FieldValue.increment(feeSom.toLong()),
+                        "updatedAt" to FieldValue.serverTimestamp()
+                    )
+                ).await()
+                feeSom
+            }
+            if (full.isSuccess) return full
+        }
+        return setStatusAsDriver(rideId, RideStatus.IN_PROGRESS).map { 0 }
+    }
 
     /** How much the driver has already paid to the service (written by the owner). */
     fun observeMyPaidSom(): Flow<Int> {

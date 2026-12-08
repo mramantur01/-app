@@ -500,3 +500,6 @@ fun ratingLabel(avg: Double?, trips: Int): String {
     }
     return "★ " + String.format(java.util.Locale.US, "%.1f", avg) + " • $trips $word"
 }
+
+/** Free waiting at the pickup; after it waiting is paid and the driver may cancel. */
+const val FREE_WAIT_SECONDS = 4 * 60
