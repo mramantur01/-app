@@ -220,14 +220,14 @@ private fun PassengerControlSheet(
     LaunchedEffect(state.dropoffAddress) { focusManager.clearFocus() }
     // Pulled up, the panel shows the rest of the order options; the map gives up its space.
     var panelUp by remember { mutableStateOf(false) }
-    val screenHeight = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp
-    val panelMaxHeight = (screenHeight * if (panelUp) 0.72f else 0.5f).dp
+    val panelMaxHeight = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * 0.5f).dp
 
     Column(modifier = modifier.navigationBarsPadding()) {
-    if (showMap) OrderRouteMap(state, onBack = viewModel::backToPassengerHome, onLocate = { viewModel.locateMyGps() }, modifier = Modifier.weight(1f).fillMaxWidth())
+    if (showMap) OrderRouteMap(state, onBack = viewModel::backToPassengerHome, onLocate = { viewModel.locateMyGps() }, modifier = (if (panelUp) Modifier.height(130.dp) else Modifier.weight(1f)).fillMaxWidth())
     if (showMap) PanelHandle(up = panelUp, onChange = { panelUp = it })
     Column(
-        modifier = (if (showMap) Modifier.heightIn(max = panelMaxHeight) else Modifier.weight(1f))
+        // Pulled up it takes what is left, so the order button below keeps its size.
+        modifier = (if (showMap && !panelUp) Modifier.heightIn(max = panelMaxHeight) else Modifier.weight(1f))
             .fillMaxWidth()
             .verticalScroll(scrollState)
             .padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 8.dp),
@@ -698,7 +698,7 @@ private fun PassengerControlSheet(
                     }
                 }
 
-                TariffStrip(state, viewModel::selectTariff)
+                TariffStrip(state, viewModel::selectTariff, asList = showMap && panelUp)
 
                 // Carpool / Share Mode ("Попутчик • Вместе -30%")
                 if (FeatureFlags.DEMO_EXTRAS) {

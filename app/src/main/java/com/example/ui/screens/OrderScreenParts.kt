@@ -146,23 +146,64 @@ private fun tariffIcon(id: String): ImageVector = when (id) {
     else -> Icons.Default.DirectionsCar
 }
 
-/** Tariffs in one row, four on the screen: car, name, price. */
+private fun tariffPrice(state: KgTaxiUiState, tariff: com.example.data.model.TaxiTariff): Int {
+    val priced = state.priced(tariff)
+    return ((priced.baseSom + state.routeDistanceKm * priced.perKmSom) * state.selectedCity.effectiveSurge * (1 + state.appConfig.timeSurchargePercent() / 100.0)).roundToInt()
+}
+
+private fun tariffName(state: KgTaxiUiState, tariff: com.example.data.model.TaxiTariff) = when (state.language) {
+    AppLanguage.RU -> tariff.nameRu
+    AppLanguage.KG -> tariff.nameKg
+    AppLanguage.EN -> tariff.nameEn
+}
+
+/** Tariffs in one row, four on the screen: car, name, price. [asList]: one per line with a description. */
 @Composable
-fun TariffStrip(state: KgTaxiUiState, onSelect: (String) -> Unit) {
+fun TariffStrip(state: KgTaxiUiState, onSelect: (String) -> Unit, asList: Boolean = false) {
     val tariffs = KgGeoCatalog.taxiTariffs.filter { it.id in FeatureFlags.ENABLED_TARIFF_IDS }
+    if (asList) {
+        Column(Modifier.fillMaxWidth().testTag("tariff_list"), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            tariffs.forEach { tariff ->
+                val selected = state.selectedTariffId == tariff.id
+                Surface(
+                    onClick = { onSelect(tariff.id) },
+                    shape = RoundedCornerShape(14.dp),
+                    color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
+                    border = if (selected) androidx.compose.foundation.BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null,
+                    modifier = Modifier.fillMaxWidth().testTag("tariff_${tariff.id}")
+                ) {
+                    Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            tariffIcon(tariff.id),
+                            contentDescription = null,
+                            tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(30.dp)
+                        )
+                        Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                            Text(tariffName(state, tariff), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                            Text(
+                                tariff.shownSubtitle + " · " + t("мест: ${tariff.seats}", "орун: ${tariff.seats}"),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        Text(state.displayCurrency.formatShort(tariffPrice(state, tariff)), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold, maxLines = 1)
+                    }
+                }
+            }
+        }
+        return
+    }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val gap = 6.dp
         val cardWidth = ((maxWidth - gap * 3) / 4).coerceIn(80.dp, 112.dp)
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(gap)) {
             tariffs.forEach { tariff ->
                 val selected = state.selectedTariffId == tariff.id
-                val priced = state.priced(tariff)
-                val price = ((priced.baseSom + state.routeDistanceKm * priced.perKmSom) * state.selectedCity.effectiveSurge * (1 + state.appConfig.timeSurchargePercent() / 100.0)).roundToInt()
-                val name = when (state.language) {
-                    AppLanguage.RU -> tariff.nameRu
-                    AppLanguage.KG -> tariff.nameKg
-                    AppLanguage.EN -> tariff.nameEn
-                }
+                val price = tariffPrice(state, tariff)
+                val name = tariffName(state, tariff)
                 Surface(
                     onClick = { onSelect(tariff.id) },
                     shape = RoundedCornerShape(14.dp),
