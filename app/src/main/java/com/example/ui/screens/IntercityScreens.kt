@@ -36,6 +36,8 @@ import com.example.ui.KgTaxiUiState
 import com.example.ui.KgTaxiViewModel
 import com.example.ui.theme.KgTurquoise
 import com.example.ui.theme.KgTurquoiseDark
+import com.example.ui.components.DriverGreen
+import com.example.ui.components.DriverGreenDark
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -69,7 +71,7 @@ private fun FullPage(title: String, tag: String, onDismiss: () -> Unit, bottom: 
                 }
                 Column(Modifier.weight(1f).fillMaxWidth(), content = content)
                 if (bottom != null) Surface(shadowElevation = 8.dp) {
-                    Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 52.dp), content = bottom)
+                    Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 80.dp), content = bottom)
                 }
             }
         }
@@ -305,6 +307,7 @@ private fun Stepper(label: String, value: Int, min: Int, max: Int, onChange: (In
 /** Driver: own intercity trips with passengers, publish a new one, cancel. */
 @Composable
 fun DriverIntercityScreen(state: KgTaxiUiState, viewModel: KgTaxiViewModel, onDismiss: () -> Unit) {
+    com.example.ui.components.DriverPageTheme {
     val context = LocalContext.current
     val repo = remember { IntercityRepository(context) }
     val scope = rememberCoroutineScope()
@@ -316,7 +319,7 @@ fun DriverIntercityScreen(state: KgTaxiUiState, viewModel: KgTaxiViewModel, onDi
 
     if (creating) {
         NewTripScreen(state, viewModel, repo, onDone = { creating = false; message = it }, onDismiss = { creating = false })
-        return
+        return@DriverPageTheme
     }
     FullPage(
         title = t("Мои межгород поездки", "Менин шаар аралык сапарларым"),
@@ -325,14 +328,14 @@ fun DriverIntercityScreen(state: KgTaxiUiState, viewModel: KgTaxiViewModel, onDi
         bottom = {
             Button(
                 onClick = { creating = true },
-                colors = ButtonDefaults.buttonColors(containerColor = KgTurquoise, contentColor = Color.White),
+                colors = ButtonDefaults.buttonColors(containerColor = DriverGreen, contentColor = Color.White),
                 shape = RoundedCornerShape(14.dp),
                 modifier = Modifier.fillMaxWidth().height(52.dp).testTag("driver_new_trip")
             ) { Text(t("Новая поездка", "Жаңы сапар"), fontWeight = FontWeight.Bold) }
         }
     ) {
         LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            message?.let { m -> item { Text(m, color = KgTurquoiseDark) } }
+            message?.let { m -> item { Text(m, color = DriverGreenDark) } }
             if (mine.isEmpty()) {
                 item {
                     com.example.ui.components.DriverEmptyState(
@@ -397,6 +400,7 @@ fun DriverIntercityScreen(state: KgTaxiUiState, viewModel: KgTaxiViewModel, onDi
             dismissButton = { TextButton(onClick = { cancelling = null }) { Text(t("Назад", "Артка")) } }
         )
     }
+    }
 }
 
 @Composable
@@ -458,7 +462,7 @@ private fun NewTripScreen(
                             .onFailure { error = t("Не удалось опубликовать: ${it.message}", "Жарыялоо ишке ашкан жок: ${it.message}"); busy = false }
                     }
                 },
-                colors = ButtonDefaults.buttonColors(containerColor = KgTurquoise, contentColor = Color.White),
+                colors = ButtonDefaults.buttonColors(containerColor = DriverGreen, contentColor = Color.White),
                 shape = RoundedCornerShape(14.dp),
                 modifier = Modifier.fillMaxWidth().height(52.dp).testTag("trip_publish")
             ) { Text(t("Опубликовать", "Жарыялоо"), fontWeight = FontWeight.Bold) }

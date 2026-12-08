@@ -1392,6 +1392,7 @@ private fun DriverPreordersSidePanel(
     onToggleAlertDay: (Int) -> Unit,
     onDismiss: () -> Unit
 ) {
+    com.example.ui.components.DriverPageTheme {
     val context = LocalContext.current
     // 0 = free orders, 1 = mine. Open "mine" first when the driver already has some.
     var tab by remember { mutableIntStateOf(0) }
@@ -1443,7 +1444,7 @@ private fun DriverPreordersSidePanel(
                             Surface(
                                 onClick = { tab = i },
                                 shape = RoundedCornerShape(50),
-                                color = if (on) KgTurquoise else MaterialTheme.colorScheme.surfaceVariant,
+                                color = if (on) DriverGreen else MaterialTheme.colorScheme.surfaceVariant,
                                 modifier = Modifier.weight(1f).height(42.dp).testTag("preorders_tab_$i")
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
@@ -1465,7 +1466,7 @@ private fun DriverPreordersSidePanel(
                             PreorderRow(r) {
                                 Button(
                                     onClick = { onBook(r.id) },
-                                    colors = ButtonDefaults.buttonColors(containerColor = KgTurquoise),
+                                    colors = ButtonDefaults.buttonColors(containerColor = DriverGreen),
                                     shape = RoundedCornerShape(12.dp),
                                     modifier = Modifier.weight(1f).testTag("preorder_book_${r.id}")
                                 ) { Text(t("Взять", "Алуу"), fontWeight = FontWeight.Bold) }
@@ -1485,7 +1486,7 @@ private fun DriverPreordersSidePanel(
                             PreorderRow(r) {
                                 Button(
                                     onClick = { onStart(r) },
-                                    colors = ButtonDefaults.buttonColors(containerColor = KgTurquoise),
+                                    colors = ButtonDefaults.buttonColors(containerColor = DriverGreen),
                                     shape = RoundedCornerShape(12.dp),
                                     modifier = Modifier.weight(1f).testTag("preorder_start_${r.id}")
                                 ) { Text(t("Начать", "Баштоо"), fontWeight = FontWeight.Bold) }
@@ -1510,8 +1511,8 @@ private fun DriverPreordersSidePanel(
                                 Surface(
                                     onClick = { onToggleAlertDay(day) },
                                     shape = CircleShape,
-                                    color = if (on) KgTurquoise else MaterialTheme.colorScheme.surface,
-                                    border = androidx.compose.foundation.BorderStroke(1.dp, if (on) KgTurquoise else MaterialTheme.colorScheme.outlineVariant),
+                                    color = if (on) DriverGreen else MaterialTheme.colorScheme.surface,
+                                    border = androidx.compose.foundation.BorderStroke(1.dp, if (on) DriverGreen else MaterialTheme.colorScheme.outlineVariant),
                                     modifier = Modifier.weight(1f).aspectRatio(1f).testTag("preorder_alert_day_$day")
                                 ) {
                                     Box(contentAlignment = Alignment.Center) {
@@ -1525,6 +1526,7 @@ private fun DriverPreordersSidePanel(
             }
         }
     }
+    }
 }
 
 @Composable
@@ -1537,7 +1539,7 @@ private fun PreorderRow(r: com.example.data.firebase.SharedRide, actions: @Compo
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.weight(1f)
             )
-            Text("${r.priceSom} сом", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = KgTurquoiseDark)
+            Text("${r.priceSom} сом", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = DriverGreenDark)
         }
         Text("${r.pickupAddress} → ${r.dropoffAddress}", style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
         Text(
@@ -1645,12 +1647,13 @@ internal fun DriverLineSettingsSheet(
     onSetTakesDelivery: (Boolean) -> Unit = {},
     onDismiss: () -> Unit
 ) {
+    com.example.ui.components.DriverPageTheme {
     var pickHome by remember { mutableStateOf(false) }
     if (pickHome) {
         MapPointPickerDialog(
             title = t("Где ваш дом?", "Үйүңүз кайда?"),
             start = state.driverHomePoint ?: state.selectedCity.center,
-            pinColor = KgTurquoise,
+            pinColor = DriverGreen,
             onPicked = { p -> pickHome = false; onSetHome(p) },
             onDismiss = { pickHome = false }
         )
@@ -1767,10 +1770,11 @@ internal fun DriverLineSettingsSheet(
             Button(
                 onClick = onDismiss,
                 shape = RoundedCornerShape(16.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = KgTurquoise),
+                colors = ButtonDefaults.buttonColors(containerColor = DriverGreen),
                 modifier = Modifier.fillMaxWidth().height(52.dp)
             ) { Text(t("Готово", "Даяр"), fontWeight = FontWeight.Bold) }
         }
+    }
     }
 }
 

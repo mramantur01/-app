@@ -1,5 +1,7 @@
 package com.example.ui.components
 
+import androidx.compose.ui.graphics.luminance
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -15,8 +17,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.ui.theme.KgTurquoise
-import com.example.ui.theme.KgTurquoiseDark
 
 /*
  * Shared look for the driver pages (Деньги, Авто, Профиль, Настройки, Предзаказы, Межгород):
@@ -83,7 +83,7 @@ fun DriverChoiceChip(label: String, selected: Boolean, onClick: () -> Unit, modi
         leadingIcon = if (selected) ({ Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }) else null,
         shape = RoundedCornerShape(50),
         colors = FilterChipDefaults.filterChipColors(
-            selectedContainerColor = KgTurquoise,
+            selectedContainerColor = DriverGreen,
             selectedLabelColor = Color.White,
             selectedLeadingIconColor = Color.White
         ),
@@ -99,7 +99,7 @@ fun DriverMenuRow(
     modifier: Modifier = Modifier,
     note: String? = null,
     trailing: @Composable (() -> Unit)? = null,
-    tint: Color = KgTurquoiseDark,
+    tint: Color = DriverGreenDark,
     onClick: (() -> Unit)? = null
 ) {
     val body: @Composable () -> Unit = {
@@ -141,15 +141,45 @@ fun DriverBadge(text: String, kind: BadgeKind) {
 fun DriverEmptyState(icon: ImageVector, title: String, text: String, modifier: Modifier = Modifier, button: String? = null, onButton: () -> Unit = {}) {
     DriverCard(modifier = modifier) {
         Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Icon(icon, contentDescription = null, tint = KgTurquoise, modifier = Modifier.size(36.dp))
+            Icon(icon, contentDescription = null, tint = DriverGreen, modifier = Modifier.size(36.dp))
             Text(title, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall)
             Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
             if (button != null) Button(
                 onClick = onButton,
-                colors = ButtonDefaults.buttonColors(containerColor = KgTurquoise),
+                colors = ButtonDefaults.buttonColors(containerColor = DriverGreen),
                 shape = RoundedCornerShape(14.dp),
                 modifier = Modifier.padding(top = 4.dp)
             ) { Text(button, fontWeight = FontWeight.Bold) }
         }
     }
+}
+
+// Green for the driver pages (Деньги, Авто, Профиль, settings, pre-orders, intercity).
+// The main map, header and GO button keep the KG Taxi turquoise.
+val DriverGreen = Color(0xFF2F7A5A)
+val DriverGreenDark = Color(0xFF3A6B56)
+val DriverGreenLight = Color(0xFFE2F1E9)
+val DriverGreenBg = Color(0xFFF5FAF7)
+
+/** Gives switches, chips and buttons on a driver page the green colours. */
+@Composable
+fun DriverPageTheme(content: @Composable () -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    if (cs.background.luminance() < 0.5f) { content(); return }
+    MaterialTheme(
+        colorScheme = cs.copy(
+            primary = DriverGreen,
+            secondary = DriverGreenDark,
+            primaryContainer = DriverGreenLight,
+            secondaryContainer = DriverGreenLight,
+            onSecondaryContainer = DriverGreenDark,
+            surfaceVariant = Color(0xFFF1F4F2),
+            onSurfaceVariant = Color(0xFF55665E),
+            outline = Color(0xFFD5DFDA),
+            outlineVariant = Color(0xFFE6ECE8)
+        ),
+        typography = MaterialTheme.typography,
+        shapes = MaterialTheme.shapes,
+        content = content
+    )
 }
