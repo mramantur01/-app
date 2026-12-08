@@ -1,5 +1,6 @@
 package com.example.ui.components
 
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.gestures.draggable
@@ -108,6 +109,7 @@ fun DriverLineMapCockpit(
     var showEarnings by remember { mutableStateOf(false) }
     var showCancelReasons by remember { mutableStateOf(false) }
     var showRadar by remember { mutableStateOf(false) }
+    var orderCardHeight by remember { mutableStateOf(0.dp) }
     var declinedNext by remember { mutableStateOf(emptySet<String>()) }
     var sentPhrases by remember(state.driverAcceptedOrder?.id, state.driverOrderStage) { mutableStateOf(emptySet<String>()) }
     // During a trip: an order that starts near the drop-off is offered right away.
@@ -171,7 +173,7 @@ fun DriverLineMapCockpit(
             heat = if (state.driverShowDemand && state.driverAcceptedOrder == null) state.driverDemandPoints else emptyList(),
             navLine = state.driverNavLine,
             driverPos = if (state.driverAcceptedOrder != null) state.driverPosition else null,
-            creditBottom = if (waiting) FILTER_PEEK else 0.dp,
+            creditBottom = if (waiting) FILTER_PEEK else if (state.driverAcceptedOrder != null) orderCardHeight else 0.dp,
             modifier = Modifier.fillMaxSize()
         )
 
@@ -453,7 +455,10 @@ fun DriverLineMapCockpit(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
-                .padding(horizontal = if (waiting) 0.dp else 12.dp, vertical = if (waiting) 0.dp else 10.dp),
+                .padding(
+                    horizontal = if (waiting || state.driverAcceptedOrder != null) 0.dp else 12.dp,
+                    vertical = if (waiting || state.driverAcceptedOrder != null) 0.dp else 10.dp
+                ),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
@@ -472,59 +477,47 @@ fun DriverLineMapCockpit(
             when {
                 // STATE C: ACTIVE ORDER STEP-BY-STEP EXECUTION (Yandex Pro / Uber Driver)
                 activeOrder != null -> {
-                    val backToBack = state.driverBackToBackOffer
-                    if (state.driverOrderStage == DriverOrderStage.IN_TRIP && backToBack != null) {
-                        DriverBackToBackBanner(
-                            nextOffer = backToBack,
-                            onAcceptChain = onAcceptBackToBack,
-                            onDeclineChain = onDeclineBackToBack
-                        )
-                    } else if (onTheWay != null) {
-                        DriverBackToBackBanner(
-                            nextOffer = onTheWay,
-                            onAcceptChain = { onTakeOrder(onTheWay) },
-                            onDeclineChain = { declinedNext = declinedNext + onTheWay.id }
-                        )
-                    } else if (state.driverQueuedNextOrder != null) {
-                        Surface(
-                            shape = RoundedCornerShape(14.dp),
-                            color = UberGreen,
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text(
-                                text = t("Следующий заказ в цепочке: ${state.driverQueuedNextOrder.pickupAddress} (+${state.driverQueuedNextOrder.upfrontNetEarningsSom} с)", "Чынжырдагы кийинки буйрутма: ${state.driverQueuedNextOrder.pickupAddress} (+${state.driverQueuedNextOrder.upfrontNetEarningsSom} с)"),
-                                color = Color.White,
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        val backToBack = state.driverBackToBackOffer
+                        if (state.driverOrderStage == DriverOrderStage.IN_TRIP && backToBack != null) {
+                            DriverBackToBackBanner(
+                                nextOffer = backToBack,
+                                onAcceptChain = onAcceptBackToBack,
+                                onDeclineChain = onDeclineBackToBack
                             )
+                        } else if (onTheWay != null) {
+                            DriverBackToBackBanner(
+                                nextOffer = onTheWay,
+                                onAcceptChain = { onTakeOrder(onTheWay) },
+                                onDeclineChain = { declinedNext = declinedNext + onTheWay.id }
+                            )
+                        } else if (state.driverQueuedNextOrder != null) {
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                color = UberGreen,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(
+                                    text = t("Следующий заказ в цепочке: ${state.driverQueuedNextOrder.pickupAddress} (+${state.driverQueuedNextOrder.upfrontNetEarningsSom} с)", "Чынжырдагы кийинки буйрутма: ${state.driverQueuedNextOrder.pickupAddress} (+${state.driverQueuedNextOrder.upfrontNetEarningsSom} с)"),
+                                    color = Color.White,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                                )
+                            }
                         }
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        DriverLastOrderChip(on = state.driverLastOrder, onClick = onToggleLastOrder)
+                        if (state.driverLastOrder) DriverLastOrderChip(on = true, onClick = onToggleLastOrder)
                         if (com.example.FeatureFlags.REAL_RIDES && state.driverQueuedNextOrder == null) {
                             val near = nextOrdersNear(state, activeOrder)
                             if (near.isNotEmpty()) DriverRadarChip(t("Следующий рядом (${near.size})", "Жакынкы кийинки буйрутма (${near.size})")) { showRadar = true }
                         }
-                    }
-                    activeOrder.passengerWishes?.let { w -> DriverWishesNote(w) }
-                    if (state.driverOrderStage != DriverOrderStage.IN_TRIP) {
-                        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            driverQuickPhrases(waiting = state.driverOrderStage != DriverOrderStage.EN_ROUTE_TO_PICKUP).forEach { phrase ->
-                                val sent = phrase in sentPhrases
-                                Surface(
-                                    onClick = { if (!sent) { sentPhrases = sentPhrases + phrase; onQuickMessage(phrase) } },
-                                    shape = RoundedCornerShape(18.dp),
-                                    color = MaterialTheme.colorScheme.surface,
-                                    shadowElevation = 4.dp
-                                ) {
-                                    Text(
-                                        if (sent) "✓ $phrase" else phrase,
-                                        style = MaterialTheme.typography.labelLarge,
-                                        color = if (sent) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
-                                    )
-                                }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                            DriverRoundHudButton(onClick = onTriggerSos, modifier = Modifier.testTag("driver_sos_102_button")) {
+                                Icon(Icons.Default.Shield, contentDescription = "SOS 112", tint = UberRed)
                             }
                         }
                     }
@@ -533,12 +526,14 @@ fun DriverLineMapCockpit(
                         stage = state.driverOrderStage,
                         waitingSeconds = state.driverOrderWaitingSeconds,
                         unreadMessages = state.driverActiveOrderMessages.drop(state.driverChatSeen).count { it.fromPassenger },
+                        sentPhrases = sentPhrases,
+                        onQuickMessage = { phrase -> sentPhrases = sentPhrases + phrase; onQuickMessage(phrase) },
                         onAdvanceStage = onAdvanceStage,
                         onCancelOrder = { showCancelReasons = true },
                         onOpenChat = onOpenDriverPassengerChat,
                         onOpenElqr = onOpenElqrDialog,
                         onOpenMeetGreet = onOpenMeetGreetPlacard,
-                        onTriggerSos = onTriggerSos
+                        onHeight = { orderCardHeight = it }
                     )
                 }
 
@@ -925,60 +920,101 @@ private fun DriverIncomingOfferSheet(
     }
 }
 
+/** The card of the accepted order: pull the handle down to see more of the map. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun DriverActiveOrderExecutionSheet(
     order: DriverIncomingOrder,
     stage: DriverOrderStage,
     waitingSeconds: Int,
     unreadMessages: Int,
+    sentPhrases: Set<String>,
+    onQuickMessage: (String) -> Unit,
     onAdvanceStage: () -> Unit,
     onCancelOrder: () -> Unit,
     onOpenChat: () -> Unit,
     onOpenElqr: () -> Unit,
     onOpenMeetGreet: () -> Unit,
-    onTriggerSos: () -> Unit
+    onHeight: (androidx.compose.ui.unit.Dp) -> Unit
 ) {
     val context = LocalContext.current
-    val stageTitle = when (stage) {
-        DriverOrderStage.EN_ROUTE_TO_PICKUP -> t("1/3 • Еду к пассажиру (${order.pickupEtaMin} мин)", "1/3 • Жүргүнчүгө баратам (${order.pickupEtaMin} мүн)")
-        DriverOrderStage.WAITING_AT_PICKUP -> t("2/3 • На месте — ожидание пассажира", "2/3 • Жеттим — жүргүнчүнү күтүү")
-        DriverOrderStage.IN_TRIP -> t("3/3 • В пути к точке Б (${order.durationMin} мин)", "3/3 • Б чекитине жолдо (${order.durationMin} мүн)")
-    }
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    var open by rememberSaveable(order.id, stage) { mutableStateOf(true) }
+    var dragged by remember { mutableStateOf(0f) }
+    var showNavigators by remember(order.id, stage) { mutableStateOf(false) }
+    var showPhrases by remember(order.id, stage) { mutableStateOf(false) }
+    val toPickup = stage != DriverOrderStage.IN_TRIP
     val navDestination = if (stage == DriverOrderStage.EN_ROUTE_TO_PICKUP) order.pickupPoint else order.dropoffPoint
     val navAddress = if (stage == DriverOrderStage.EN_ROUTE_TO_PICKUP) order.pickupAddress else order.dropoffAddress
+    val freeLimit = if (!order.meetAndGreetSign.isNullOrBlank()) 45 * 60 else FREE_WAIT_SECONDS
+    val pickupNote = when (stage) {
+        DriverOrderStage.EN_ROUTE_TO_PICKUP -> t("${order.pickupEtaMin} мин", "${order.pickupEtaMin} мүн")
+        DriverOrderStage.WAITING_AT_PICKUP -> String.format(Locale.US, "%02d:%02d", waitingSeconds / 60, waitingSeconds % 60)
+        DriverOrderStage.IN_TRIP -> ""
+    }
+    val dropoffNote = if (toPickup) "" else t("${order.durationMin} мин", "${order.durationMin} мүн")
 
     Surface(
-        shape = RoundedCornerShape(24.dp),
-        color = MaterialTheme.colorScheme.surface,
+        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+        color = BottomSheetDefaults.ContainerColor,
         shadowElevation = 14.dp,
-        modifier = Modifier.fillMaxWidth().testTag("driver_active_execution_card")
+        modifier = Modifier
+            .fillMaxWidth()
+            .onSizeChanged { onHeight(with(density) { it.height.toDp() }) }
+            .testTag("driver_active_execution_card")
     ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            // Stage Header + SOS Shield
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(stageTitle, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Black, color = UberBlue)
-                    Text(
-                        text = "${order.passengerName} ${com.example.data.model.ratingLabel(order.passengerRating, order.passengerTrips)} • ${order.tariffName} • ${order.paymentMethodLabel}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+        Column(Modifier.animateContentSize().padding(bottom = 20.dp)) {
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(28.dp)
+                    .draggable(
+                        orientation = Orientation.Vertical,
+                        state = rememberDraggableState { dragged += it },
+                        onDragStarted = { dragged = 0f },
+                        onDragStopped = { if (dragged < -20f) open = true else if (dragged > 20f) open = false }
                     )
-                }
-                FilledTonalIconButton(
-                    onClick = onTriggerSos,
-                    colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = UberRed.copy(alpha = 0.14f)),
-                    modifier = Modifier.testTag("driver_sos_102_button")
-                ) {
-                    Icon(Icons.Default.Shield, contentDescription = "SOS 112", tint = UberRed)
-                }
+                    .clickable { open = !open }
+                    .testTag("driver_order_handle")
+            ) {
+                Box(Modifier.size(width = 32.dp, height = 4.dp).clip(CircleShape).background(MaterialTheme.colorScheme.onSurfaceVariant))
             }
+
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = (LocalConfiguration.current.screenHeightDp * 0.46f).dp)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                if (!open) {
+                    // Closed: only where the driver is going now.
+                    if (toPickup) DriverPointRow("А", order.pickupAddress, pickupNote)
+                    else DriverPointRow("Б", order.dropoffAddress, dropoffNote)
+                } else {
+                    DriverPointRow("А", order.pickupAddress, pickupNote)
+                    DriverPointRow("Б", order.dropoffAddress, dropoffNote)
+                    DriverInfoRow(
+                        Icons.Default.Payments,
+                        when (order.paymentMethodLabel) {
+                            "Наличные или QR" -> t("Наличные или QR", "Накталай же QR")
+                            "Оплата по карте" -> t("Оплата по карте", "Карта менен төлөө")
+                            else -> order.paymentMethodLabel
+                        }
+                    )
+                    HorizontalDivider(Modifier.padding(start = 42.dp))
+                    DriverInfoRow(Icons.Default.Person, order.passengerName, com.example.data.model.ratingLabel(order.passengerRating, order.passengerTrips))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Surface(shape = RoundedCornerShape(10.dp), color = KgTurquoiseDark.copy(alpha = 0.12f)) {
+                            Text(order.tariffName, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = KgTurquoiseDark, modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
+                        }
+                        Spacer(Modifier.weight(1f))
+                        Text(t("+${order.upfrontNetEarningsSom} сом", "+${order.upfrontNetEarningsSom} сом"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold, color = UberGreen)
+                    }
+                }
+                order.passengerWishes?.let { w -> DriverWishesNote(w) }
 
             // Waiting Timer + Passenger 4-Digit PIN Verification during Stage 2
             if (stage == DriverOrderStage.WAITING_AT_PICKUP) {
@@ -1035,133 +1071,119 @@ private fun DriverActiveOrderExecutionSheet(
                 )
             }
 
-            // Current Target Address Card
-            Surface(
-                shape = RoundedCornerShape(14.dp),
-                color = MaterialTheme.colorScheme.surfaceVariant,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Row(
-                    modifier = Modifier.padding(12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Icon(
-                        imageVector = if (stage == DriverOrderStage.EN_ROUTE_TO_PICKUP) Icons.Default.TripOrigin else Icons.Default.Flag,
-                        contentDescription = null,
-                        tint = if (stage == DriverOrderStage.EN_ROUTE_TO_PICKUP) UberBlue else UberGreen
-                    )
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = if (stage == DriverOrderStage.EN_ROUTE_TO_PICKUP) t("Точка подачи (А)", "Отургузуу чекити (А)") else t("Точка назначения (Б)", "Барчу жер (Б)"),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Text(navAddress, fontWeight = FontWeight.Bold, maxLines = 2)
-                    }
-                    Text(
-                        text = "+${order.upfrontNetEarningsSom}с",
-                        fontFamily = JetBrainsMono,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = UberGreen
-                    )
-                }
-            }
-
-            // External Turn-by-Turn Navigator Strip (2GIS / Yandex / Google Maps) + ELQR + Meet & Greet
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                listOf("2GIS" to "2GIS", "YANDEX" to "Яндекс", "GOOGLE" to "Google").forEach { (prov, title) ->
-                    AssistChip(
-                        onClick = {
-                            ExternalMapNavigator.openTurnByTurnNavigation(
-                                context = context,
-                                destination = navDestination,
-                                label = navAddress,
-                                preferredProvider = prov
-                            )
-                        },
-                        label = { Text(title, style = MaterialTheme.typography.labelSmall) },
-                        leadingIcon = { Icon(Icons.Default.Navigation, contentDescription = null, tint = UberBlue, modifier = Modifier.size(14.dp)) },
-                        modifier = Modifier.testTag("driver_nav_${prov.lowercase()}")
-                    )
-                }
-                AssistChip(
-                    onClick = onOpenChat,
-                    label = { Text(t("Чат", "Чат"), style = MaterialTheme.typography.labelSmall) },
-                    leadingIcon = { Icon(Icons.Default.Chat, contentDescription = null, tint = UberBlue, modifier = Modifier.size(14.dp)) },
-                    trailingIcon = if (unreadMessages > 0) ({
-                        Badge(containerColor = UberRed, contentColor = Color.White, modifier = Modifier.testTag("driver_chat_badge")) { Text("$unreadMessages") }
-                    }) else null,
-                    modifier = Modifier.testTag("driver_open_passenger_chat_button")
-                )
-                if (order.passengerPhone.isNotBlank()) {
-                    val ctx = LocalContext.current
-                    AssistChip(
-                        onClick = {
-                            runCatching {
-                                ctx.startActivity(
-                                    android.content.Intent(android.content.Intent.ACTION_DIAL, android.net.Uri.parse("tel:${order.passengerPhone}"))
-                                        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
-                                )
+                if (open) {
+                    Surface(shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
+                        Column {
+                            // With no unread messages the ready phrases open first: one tap and it is sent.
+                            DriverActionRow(Icons.Default.Chat, t("Сообщение", "Билдирүү"), tag = "driver_open_passenger_chat_button", badge = unreadMessages) {
+                                if (unreadMessages > 0 || !toPickup) onOpenChat() else showPhrases = !showPhrases
                             }
-                        },
-                        label = { Text(t("Позвонить", "Чалуу"), style = MaterialTheme.typography.labelSmall) },
-                        leadingIcon = { Icon(Icons.Default.Call, contentDescription = null, tint = UberGreen, modifier = Modifier.size(14.dp)) },
-                        modifier = Modifier.testTag("driver_call_passenger_button")
-                    )
-                }
-                // ELQR payment needs online payments; passengers pay cash or by transfer now.
-                if (com.example.FeatureFlags.ONLINE_PAYMENTS) AssistChip(
-                    onClick = onOpenElqr,
-                    label = { Text("ELQR", style = MaterialTheme.typography.labelSmall) },
-                    leadingIcon = { Icon(Icons.Default.QrCode2, contentDescription = null, modifier = Modifier.size(14.dp)) },
-                    modifier = Modifier.testTag("driver_show_elqr_button")
-                )
-                if (!order.meetAndGreetSign.isNullOrBlank()) {
-                    AssistChip(
-                        onClick = onOpenMeetGreet,
-                        label = { Text(t("Табличка", "Тактайча"), style = MaterialTheme.typography.labelSmall) },
-                        leadingIcon = { Icon(Icons.Default.Badge, contentDescription = null, tint = UberBlue, modifier = Modifier.size(14.dp)) },
-                        modifier = Modifier.testTag("driver_meet_greet_button")
-                    )
+                            if (showPhrases && toPickup) Row(
+                                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                AssistChip(onClick = onOpenChat, label = { Text(t("Открыть чат", "Чатты ачуу")) }, modifier = Modifier.testTag("driver_open_chat_chip"))
+                                driverQuickPhrases(waiting = stage != DriverOrderStage.EN_ROUTE_TO_PICKUP).forEach { phrase ->
+                                    val sent = phrase in sentPhrases
+                                    AssistChip(onClick = { if (!sent) onQuickMessage(phrase) }, label = { Text(if (sent) "✓ $phrase" else phrase) })
+                                }
+                            }
+                            if (order.passengerPhone.isNotBlank()) {
+                                DriverActionRow(Icons.Default.Call, t("Звонок", "Чалуу"), tag = "driver_call_passenger_button") {
+                                    runCatching {
+                                        context.startActivity(
+                                            android.content.Intent(android.content.Intent.ACTION_DIAL, android.net.Uri.parse("tel:${order.passengerPhone}"))
+                                                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                                        )
+                                    }
+                                }
+                            }
+                            DriverActionRow(Icons.Default.Navigation, t("Навигатор", "Навигатор"), tag = "driver_nav_row") { showNavigators = !showNavigators }
+                            if (showNavigators) Row(
+                                Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                listOf("2GIS" to "2GIS", "YANDEX" to "Яндекс", "GOOGLE" to "Google").forEach { (prov, title) ->
+                                    AssistChip(
+                                        onClick = {
+                                            ExternalMapNavigator.openTurnByTurnNavigation(
+                                                context = context,
+                                                destination = navDestination,
+                                                label = navAddress,
+                                                preferredProvider = prov
+                                            )
+                                        },
+                                        label = { Text(title) },
+                                        modifier = Modifier.testTag("driver_nav_${prov.lowercase()}")
+                                    )
+                                }
+                            }
+                            // ELQR payment needs online payments; passengers pay cash or by transfer now.
+                            if (com.example.FeatureFlags.ONLINE_PAYMENTS) DriverActionRow(Icons.Default.QrCode2, "ELQR", tag = "driver_show_elqr_button", onClick = onOpenElqr)
+                            if (!order.meetAndGreetSign.isNullOrBlank()) DriverActionRow(Icons.Default.Badge, t("Табличка", "Тактайча"), tag = "driver_meet_greet_button", onClick = onOpenMeetGreet)
+                            // While the passenger still has free waiting time, the order cannot be cancelled.
+                            if (stage == DriverOrderStage.EN_ROUTE_TO_PICKUP || (stage == DriverOrderStage.WAITING_AT_PICKUP && waitingSeconds >= freeLimit)) {
+                                DriverActionRow(Icons.Default.Close, t("Отмена", "Жокко чыгаруу"), tag = "driver_cancel_order_button", color = UberRed, onClick = onCancelOrder)
+                            }
+                        }
+                    }
                 }
             }
 
-            // Uber Driver / Yandex Pro Swipe-to-Confirm Primary Action Slider + Cancel
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                // While the passenger still has free waiting time, the order cannot be cancelled.
-                val freeOver = waitingSeconds >= (if (!order.meetAndGreetSign.isNullOrBlank()) 45 * 60 else FREE_WAIT_SECONDS)
-                if (stage == DriverOrderStage.EN_ROUTE_TO_PICKUP || (stage == DriverOrderStage.WAITING_AT_PICKUP && freeOver)) {
-                    OutlinedButton(
-                        onClick = onCancelOrder,
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier.height(56.dp).testTag("driver_cancel_order_button")
-                    ) {
-                        Icon(Icons.Default.Close, contentDescription = "Cancel", tint = UberRed)
-                    }
-                }
-                val (ctaText, ctaColor) = when (stage) {
-                    DriverOrderStage.EN_ROUTE_TO_PICKUP -> t("Свайп: НА МЕСТЕ", "Сүрүңүз: ЖЕТТИМ") to UberBlue
-                    DriverOrderStage.WAITING_AT_PICKUP -> t("Свайп: ПОЕХАЛИ!", "Сүрүңүз: КЕТТИК!") to UberGreen
-                    DriverOrderStage.IN_TRIP -> t("Свайп: ЗАВЕРШИТЬ (+${order.upfrontNetEarningsSom}с)", "Сүрүңүз: АЯКТОО (+${order.upfrontNetEarningsSom}с)") to com.example.ui.theme.KgTurquoiseDark
-                }
-                SwipeToConfirmSlider(
-                    text = ctaText,
-                    containerColor = ctaColor,
-                    onConfirmed = onAdvanceStage,
-                    modifier = Modifier.weight(1f).testTag("driver_complete_order_button")
-                )
+            val (ctaText, ctaColor) = when (stage) {
+                DriverOrderStage.EN_ROUTE_TO_PICKUP -> t("На месте", "Жеттим") to UberBlue
+                DriverOrderStage.WAITING_AT_PICKUP -> t("Поехали", "Кеттик") to UberGreen
+                DriverOrderStage.IN_TRIP -> t("Завершить (+${order.upfrontNetEarningsSom} с)", "Аяктоо (+${order.upfrontNetEarningsSom} с)") to com.example.ui.theme.KgTurquoiseDark
             }
+            SwipeToConfirmSlider(
+                text = ctaText,
+                containerColor = ctaColor,
+                onConfirmed = onAdvanceStage,
+                modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 12.dp).testTag("driver_complete_order_button")
+            )
         }
+    }
+}
+
+/** An address with its letter, and the time on the right. */
+@Composable
+private fun DriverPointRow(letter: String, address: String, note: String) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Box(
+            Modifier.size(28.dp).border(2.dp, MaterialTheme.colorScheme.onSurface, RoundedCornerShape(10.dp)),
+            contentAlignment = Alignment.Center
+        ) { Text(letter, fontWeight = FontWeight.Bold) }
+        Text(address, style = MaterialTheme.typography.bodyLarge, maxLines = 2, modifier = Modifier.weight(1f))
+        if (note.isNotEmpty()) Text(note, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold)
+    }
+}
+
+@Composable
+private fun DriverInfoRow(icon: androidx.compose.ui.graphics.vector.ImageVector, text: String, note: String = "") {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Icon(icon, contentDescription = null, modifier = Modifier.padding(horizontal = 2.dp).size(24.dp))
+        Text(text, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+        if (note.isNotEmpty()) Text(note, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
+    }
+}
+
+@Composable
+private fun DriverActionRow(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    title: String,
+    tag: String,
+    badge: Int = 0,
+    color: Color = MaterialTheme.colorScheme.onSurface,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).testTag(tag).padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(22.dp))
+        Text(title, style = MaterialTheme.typography.bodyLarge, color = color, modifier = Modifier.weight(1f))
+        if (badge > 0) Badge(containerColor = UberRed, contentColor = Color.White, modifier = Modifier.testTag("driver_chat_badge")) { Text("$badge") }
     }
 }
 
