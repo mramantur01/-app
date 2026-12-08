@@ -69,13 +69,25 @@ fun DriverCabinScreen(
     state: KgTaxiUiState,
     viewModel: KgTaxiViewModel,
     onRequestVoiceCommand: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    openProfile: Boolean = false,
+    onProfileOpened: () -> Unit = {},
+    onSignOut: () -> Unit = {}
 ) {
     var showIntercityTrips by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
     if (showIntercityTrips) {
         DriverIntercityScreen(state = state, viewModel = viewModel, onDismiss = { showIntercityTrips = false })
     }
     var activeTab by remember { mutableStateOf(DriverCabinTab.LINE) }
+    // The phone's Back button returns to the orders map instead of closing the app.
+    androidx.activity.compose.BackHandler(enabled = activeTab != DriverCabinTab.LINE) { activeTab = DriverCabinTab.LINE }
+    // The name and the profile circle in the header open the driver's own profile.
+    androidx.compose.runtime.LaunchedEffect(openProfile) {
+        if (openProfile) {
+            activeTab = DriverCabinTab.PRO
+            onProfileOpened()
+        }
+    }
     var showAddMaintDialog by remember { mutableStateOf(false) }
     var showDriverQrDialog by remember { mutableStateOf(false) }
     var showMeetGreetPlacard by remember { mutableStateOf(false) }
@@ -161,7 +173,8 @@ fun DriverCabinScreen(
                     state = state,
                     viewModel = viewModel,
                     onOpenMeetGreetPlacard = { showMeetGreetPlacard = true },
-                    onOpenVehicleTab = { activeTab = DriverCabinTab.VEHICLE }
+                    onOpenVehicleTab = { activeTab = DriverCabinTab.VEHICLE },
+                    onSignOut = onSignOut
                 )
             }
         }
@@ -305,14 +318,37 @@ fun DriverCabinScreen(
     }
 
     if (showMeetGreetPlacard) {
-        val guestSign = state.driverAcceptedOrder?.meetAndGreetSign
-            ?: state.meetAndGreetSignText.ifBlank { "DR. MICHAEL WEBER" }
-        val flightStr = state.selectedFlight?.let { "${it.code} • ${it.origin}" } ?: "TK 344 • Стамбул → Манас FRU"
-        MeetAndGreetPlacardDialog(
-            guestName = guestSign,
-            flightLabel = flightStr,
-            onDismiss = { showMeetGreetPlacard = false }
-        )
+        // The name comes from the order; without one the driver types it. Never a made-up guest.
+        val orderSign = state.driverAcceptedOrder?.meetAndGreetSign?.takeIf { it.isNotBlank() }
+        var typed by remember { mutableStateOf("") }
+        var confirmed by remember { mutableStateOf(false) }
+        if (orderSign != null || confirmed) {
+            MeetAndGreetPlacardDialog(
+                guestName = orderSign ?: typed.trim(),
+                flightLabel = null,
+                onDismiss = { showMeetGreetPlacard = false }
+            )
+        } else {
+            AlertDialog(
+                onDismissRequest = { showMeetGreetPlacard = false },
+                title = { Text(t("Кого встречаете?", "Кимди тососуз?")) },
+                text = {
+                    OutlinedTextField(
+                        value = typed,
+                        onValueChange = { typed = it.take(40) },
+                        label = { Text(t("Имя пассажира", "Жүргүнчүнүн аты")) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth().testTag("placard_name_field")
+                    )
+                },
+                confirmButton = {
+                    TextButton(onClick = { confirmed = true }, enabled = typed.isNotBlank()) { Text(t("Показать табличку", "Тактайчаны көрсөтүү")) }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showMeetGreetPlacard = false }) { Text(t("Отмена", "Жокко чыгаруу")) }
+                }
+            )
+        }
     }
 
     val activeOrderForChat = state.driverAcceptedOrder
@@ -877,7 +913,8 @@ private fun DriverProStatusTabContent(
     state: KgTaxiUiState,
     viewModel: KgTaxiViewModel,
     onOpenMeetGreetPlacard: () -> Unit,
-    onOpenVehicleTab: () -> Unit
+    onOpenVehicleTab: () -> Unit,
+    onSignOut: () -> Unit
 ) {
     com.example.ui.components.DriverPageTheme(darkCards = true) {
     var settingsOpen by remember { mutableStateOf(false) }
@@ -974,6 +1011,8 @@ private fun DriverProStatusTabContent(
         }
 
         com.example.ui.components.PhoneCheckCard()
+
+        if (state.isSignedIn) DriverAccountExit(state, viewModel, onSignOut)
     }
 
     if (appOpen) {
@@ -1062,6 +1101,19 @@ private enum class EarningsPeriod(private val ru: String, private val kg: String
 }
 
 
+
+/** Sign out and delete the account, at the bottom of the driver's profile. */
+@Composable
+private fun DriverAccountExit(state: KgTaxiUiState, viewModel: KgTaxiViewModel, onSignOut: () -> Unit) {
+    var deleting by remember { mutableStateOf(false) }
+    OutlinedButton(onClick = onSignOut, modifier = Modifier.fillMaxWidth().testTag("driver_sign_out_button")) {
+        Text(t("Выйти из аккаунта", "Аккаунттан чыгуу"))
+    }
+    TextButton(onClick = { deleting = true }, modifier = Modifier.fillMaxWidth().testTag("driver_delete_account_button")) {
+        Text(t("Удалить аккаунт", "Аккаунтту өчүрүү"), color = Color(0xFFC62828))
+    }
+    if (deleting) DeleteAccountDialog(state, viewModel) { deleting = false }
+}
 
 /** Daily goal from the owner: N trips today gives a bonus (counted against the commission). */
 @Composable
@@ -1492,7 +1544,7 @@ private fun DriverQualityCard(state: KgTaxiUiState) {
             .groupingBy { it }.eachCount().toList().sortedByDescending { it.second }
         if (tags.isNotEmpty()) {
             DriverCard(title = t("Пассажиры хвалят", "Жүргүнчүлөр мактайт")) {
-                Text(tags.take(5).joinToString("  ·  ") { "${it.first} ×${it.second}" }, style = MaterialTheme.typography.bodySmall)
+                Text(tags.take(5).joinToString("  ·  ") { "${com.example.ui.components.rateTagLabel(it.first)} ×${it.second}" }, style = MaterialTheme.typography.bodySmall)
             }
         }
         if (rate > 10) Text(

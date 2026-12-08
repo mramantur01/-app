@@ -93,7 +93,7 @@ fun TopHeaderBar(
                     }
                     Column {
                         Text(
-                            text = if (com.example.util.AppKind.isDriver) "Водитель" else strings.appTitle,
+                            text = if (com.example.util.AppKind.isDriver) com.example.i18n.t("Водитель", "Айдоочу") else strings.appTitle,
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.ExtraBold,
                             maxLines = 1
@@ -162,6 +162,25 @@ fun TopHeaderBar(
                         }
                     }
 
+                    // Driver: the name stands before the profile circle.
+                    if (driver && isSignedIn) {
+                        Surface(
+                            onClick = onOpenProfile,
+                            shape = RoundedCornerShape(10.dp),
+                            color = UberGreen.copy(alpha = 0.14f),
+                            modifier = Modifier.height(36.dp)
+                        ) {
+                            Box(Modifier.padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
+                                Text(
+                                    text = userName.substringBefore(" ").take(8),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = UberGreen,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                    }
+
                     // Profile: the first letter of the name once signed in.
                     val initial = if (isSignedIn && !driver) userName.trim().take(1).uppercase() else ""
                     Surface(
@@ -215,22 +234,6 @@ fun TopHeaderBar(
                                     text = strings.signIn,
                                     style = MaterialTheme.typography.labelMedium,
                                     fontWeight = FontWeight.Bold,
-                                    maxLines = 1
-                                )
-                            }
-                        }
-                    } else if (driver) {
-                        Surface(
-                            onClick = onOpenProfile,
-                            shape = RoundedCornerShape(10.dp),
-                            color = UberGreen.copy(alpha = 0.14f),
-                            modifier = Modifier.height(36.dp)
-                        ) {
-                            Box(Modifier.padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
-                                Text(
-                                    text = userName.substringBefore(" ").take(8),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = UberGreen,
                                     maxLines = 1
                                 )
                             }

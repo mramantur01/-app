@@ -945,7 +945,7 @@ fun PostTripReceiptDialog(
                         FilterChip(
                             selected = t in tags,
                             onClick = { tags = if (t in tags) tags - t else (tags.filter { it in tagOptions }.toSet() + t) },
-                            label = { Text(t) },
+                            label = { Text(rateTagLabel(t)) },
                             modifier = Modifier.testTag("rate_tag_$t")
                         )
                     }
@@ -1153,3 +1153,23 @@ private fun RouteChangeDialog(
 
 val DRIVER_COMPLIMENTS = listOf("Вежливый", "Аккуратное вождение", "Чистый салон", "Знает город", "Помог с багажом", "Приятная музыка")
 val DRIVER_COMPLAINTS = listOf("Опоздал", "Грубил", "Опасно ехал", "Грязно в машине", "Не тот маршрут", "Говорил по телефону")
+
+/** Tags are stored in Russian; this is only what the screen shows. */
+fun rateTagLabel(tag: String): String = t(
+    tag,
+    when (tag) {
+        "Вежливый" -> "Сылык"
+        "Аккуратное вождение" -> "Этият айдайт"
+        "Чистый салон" -> "Салону таза"
+        "Знает город" -> "Шаарды билет"
+        "Помог с багажом" -> "Жүккө жардам берди"
+        "Приятная музыка" -> "Жагымдуу музыка"
+        "Опоздал" -> "Кечикти"
+        "Грубил" -> "Орой сүйлөдү"
+        "Опасно ехал" -> "Кооптуу айдады"
+        "Грязно в машине" -> "Унаа кир"
+        "Не тот маршрут" -> "Башка жол менен жүрдү"
+        "Говорил по телефону" -> "Телефондо сүйлөштү"
+        else -> tag
+    }
+)

@@ -85,30 +85,34 @@ fun AccountExtrasSection(state: KgTaxiUiState, viewModel: KgTaxiViewModel, onClo
             onDismiss = { showSupport = false }
         )
     }
-    if (showDelete) {
-        AlertDialog(
-            onDismissRequest = { if (!state.accountDeleting) showDelete = false },
-            icon = { Icon(Icons.Default.Warning, contentDescription = null, tint = Color(0xFFC62828)) },
-            title = { Text(t("Удалить аккаунт навсегда?", "Аккаунтту биротоло өчүрөсүзбү?")) },
-            text = {
-                Text(
-                    t("Удалим профиль, телефон, адреса, регистрацию, фото документов и заявку водителя. ", "Профилди, телефонду, даректерди, каттоону, документтердин сүрөттөрүн жана айдоочунун арызын өчүрөбүз.") +
-                        t("Это нельзя отменить. Записи о выполненных поездках остаются у второй стороны поездки.", "Муну кайтаруу мүмкүн эмес. Аткарылган сапарлар тууралуу жазуулар сапардын экинчи тарабында калат.")
-                )
-            },
-            confirmButton = {
-                Button(
-                    onClick = { viewModel.deleteAccount() },
-                    enabled = !state.accountDeleting,
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFC62828)),
-                    modifier = Modifier.testTag("confirm_delete_account")
-                ) { Text(if (state.accountDeleting) t("Удаляем…", "Өчүрүлүүдө…") else t("Удалить", "Өчүрүү")) }
-            },
-            dismissButton = {
-                TextButton(onClick = { showDelete = false }, enabled = !state.accountDeleting) { Text(t("Отмена", "Жокко чыгаруу")) }
-            }
-        )
-    }
+    if (showDelete) DeleteAccountDialog(state, viewModel) { showDelete = false }
+}
+
+/** "Удалить аккаунт навсегда?" — used by both apps. */
+@Composable
+internal fun DeleteAccountDialog(state: KgTaxiUiState, viewModel: KgTaxiViewModel, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = { if (!state.accountDeleting) onDismiss() },
+        icon = { Icon(Icons.Default.Warning, contentDescription = null, tint = Color(0xFFC62828)) },
+        title = { Text(t("Удалить аккаунт навсегда?", "Аккаунтту биротоло өчүрөсүзбү?")) },
+        text = {
+            Text(
+                t("Удалим профиль, телефон, адреса, регистрацию, фото документов и заявку водителя. ", "Профилди, телефонду, даректерди, каттоону, документтердин сүрөттөрүн жана айдоочунун арызын өчүрөбүз.") +
+                    t("Это нельзя отменить. Записи о выполненных поездках остаются у второй стороны поездки.", "Муну кайтаруу мүмкүн эмес. Аткарылган сапарлар тууралуу жазуулар сапардын экинчи тарабында калат.")
+            )
+        },
+        confirmButton = {
+            Button(
+                onClick = { viewModel.deleteAccount() },
+                enabled = !state.accountDeleting,
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFC62828)),
+                modifier = Modifier.testTag("confirm_delete_account")
+            ) { Text(if (state.accountDeleting) t("Удаляем…", "Өчүрүлүүдө…") else t("Удалить", "Өчүрүү")) }
+        },
+        dismissButton = {
+            TextButton(onClick = { onDismiss() }, enabled = !state.accountDeleting) { Text(t("Отмена", "Жокко чыгаруу")) }
+        }
+    )
 }
 
 private fun statusText(s: String) = when (s) {

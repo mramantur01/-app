@@ -114,12 +114,22 @@ fun KgTaxiAppRoot() {
         .collectAsStateWithLifecycle(initialValue = Firebase.auth.currentUser)
 
     var showProfile by remember { mutableStateOf(false) }
+    var openDriverProfile by remember { mutableStateOf(false) }
     var showAiChat by remember { mutableStateOf(false) }
     var showSignInDialog by remember { mutableStateOf(false) }
     var showDriverChat by remember { mutableStateOf(false) }
     var isSigningIn by remember { mutableStateOf(false) }
     var authError by remember { mutableStateOf<String?>(null) }
     var pendingPdfSingleTrip by remember { mutableStateOf<LocalTripEntity?>(null) }
+
+    val signOut = {
+        signOutGoogle(
+            credentialManager = credentialManager,
+            scope = scope,
+            onBeforeSignOut = { viewModel.stopCloudObservers() },
+            onSignOutComplete = { viewModel.onUserSignedOut() }
+        )
+    }
 
     // Silent auto-sign-in attempt on startup (single GetGoogleIdOption per request)
     LaunchedEffect(Unit) {
@@ -271,7 +281,7 @@ fun KgTaxiAppRoot() {
                     onCycleLanguage = viewModel::cycleLanguage,
                     onToggleSound = viewModel::toggleSound,
                     onToggleTheme = viewModel::toggleDarkTheme,
-                    onOpenProfile = { showProfile = true },
+                    onOpenProfile = { if (state.role == AppRole.DRIVER) openDriverProfile = true else showProfile = true },
                     onClickSignIn = triggerGoogleSignIn,
                     showDispatcher = !com.example.util.AppKind.isDriver && com.example.data.model.AppRole.DISPATCHER in state.allowedRoles,
                     driver = com.example.util.AppKind.isDriver
@@ -305,7 +315,10 @@ fun KgTaxiAppRoot() {
                             strings = strings,
                             state = state,
                             viewModel = viewModel,
-                            onRequestVoiceCommand = launchVoice
+                            onRequestVoiceCommand = launchVoice,
+                            openProfile = openDriverProfile,
+                            onProfileOpened = { openDriverProfile = false },
+                            onSignOut = signOut
                         )
                         AppRole.DISPATCHER -> DispatcherDashboardScreen(
                             strings = strings,
@@ -377,14 +390,7 @@ fun KgTaxiAppRoot() {
                     authError = authError,
                     viewModel = viewModel,
                     onSignInWithGoogle = triggerGoogleSignIn,
-                    onSignOut = {
-                        signOutGoogle(
-                            credentialManager = credentialManager,
-                            scope = scope,
-                            onBeforeSignOut = { viewModel.stopCloudObservers() },
-                            onSignOutComplete = { viewModel.onUserSignedOut() }
-                        )
-                    },
+                    onSignOut = signOut,
                     onExportAllPdf = {
                         pendingPdfSingleTrip = null
                         pdfCreateLauncher.launch("KG_Taxi_Trips_Report.pdf")

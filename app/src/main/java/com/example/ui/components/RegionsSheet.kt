@@ -27,7 +27,7 @@ fun DetectedCityChip(cityName: String, modifier: Modifier = Modifier, onMap: Boo
         onClick = { open = true },
         label = { Text(cityName, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
         leadingIcon = { Icon(Icons.Default.MyLocation, contentDescription = null, modifier = Modifier.size(16.dp), tint = KgTurquoiseDark) },
-        colors = if (onMap) AssistChipDefaults.assistChipColors(containerColor = androidx.compose.ui.graphics.Color.White) else AssistChipDefaults.assistChipColors(),
+        colors = if (onMap) AssistChipDefaults.assistChipColors(containerColor = androidx.compose.ui.graphics.Color.White, labelColor = androidx.compose.ui.graphics.Color(0xFF1F2D30)) else AssistChipDefaults.assistChipColors(),
         elevation = if (onMap) AssistChipDefaults.assistChipElevation(elevation = 4.dp) else null,
         modifier = modifier.testTag("detected_city_chip")
     )

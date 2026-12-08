@@ -170,8 +170,8 @@ fun IntercityTripsScreen(state: KgTaxiUiState, onDismiss: () -> Unit, onOrderCar
                     .sortedWith(compareByDescending<com.example.data.model.IntercityRoute> { it.fromCity == here || it.toCity == here }.thenBy { it.seatPriceSom })
                 Surface(
                     shape = RoundedCornerShape(16.dp),
-                    color = com.example.ui.theme.KgTurquoiseBg,
-                    border = androidx.compose.foundation.BorderStroke(1.dp, com.example.ui.theme.KgTurquoiseLight),
+                    color = MaterialTheme.colorScheme.surfaceVariant,
+                    border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                     modifier = Modifier.fillMaxWidth().testTag("intercity_price_list")
                 ) {
                     Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {

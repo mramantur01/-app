@@ -1108,7 +1108,7 @@ class KgTaxiViewModel(
         if (fromDispatcher) {
             SoundAndNotificationManager.vibrateNewOrder(appContext)
             SoundAndNotificationManager.postNotification(appContext, t("Диспетчер назначил вам заказ", "Диспетчер сизге буйрутма берди"), "${active.pickupAddress} → ${active.dropoffAddress}")
-            if (_uiState.value.driverVoiceAnnounce) VoiceAnnouncer.speak(appContext, "Диспетчер назначил вам заказ")
+            if (voiceOn()) VoiceAnnouncer.speak(appContext, "Диспетчер назначил вам заказ")
         }
         val banner = if (fromDispatcher) t("Диспетчер назначил вам заказ", "Диспетчер сизге буйрутма берди")
         else t("Текущий заказ восстановлен", "Учурдагы буйрутма калыбына келтирилди")
@@ -1411,7 +1411,7 @@ class KgTaxiViewModel(
                         farSpoken = -1
                         nearSpoken = -1
                         arrivedSpoken = false
-                        if (s.driverVoiceAnnounce) {
+                        if (s.driverVoiceAnnounce && s.soundEnabled) {
                             VoiceAnnouncer.speak(
                                 appContext,
                                 if (!newOrder) "Маршрут перестроен"
@@ -1425,7 +1425,7 @@ class KgTaxiViewModel(
                 stepIdx = com.example.util.TurnByTurnNavigator.nextStepIndex(r, pos, stepIdx)
                 val g = com.example.util.TurnByTurnNavigator.guidance(r, pos, stepIdx)
                 _uiState.update { it.copy(driverNav = g, driverNavLine = r.line, driverPosition = pos) }
-                if (!_uiState.value.driverVoiceAnnounce) continue
+                if (!voiceOn()) continue
                 when {
                     g.arrived -> if (!arrivedSpoken) {
                         arrivedSpoken = true
@@ -2820,10 +2820,14 @@ class KgTaxiViewModel(
         _uiState.update { it.copy(statusBanner = message) }
     }
 
+    /** Spoken hints are silent while the speaker icon in the header is off. */
+    private fun voiceOn(): Boolean = _uiState.value.let { it.driverVoiceAnnounce && it.soundEnabled }
+
     fun cycleLanguage() {
         val next = when (_uiState.value.language) {
             AppLanguage.RU -> AppLanguage.KG
-            AppLanguage.KG -> AppLanguage.EN
+            // The driver screens have no English text.
+            AppLanguage.KG -> if (AppKind.isDriver) AppLanguage.RU else AppLanguage.EN
             AppLanguage.EN -> AppLanguage.RU
         }
         updateProfile { it.copy(language = next.code) }
@@ -4412,7 +4416,7 @@ class KgTaxiViewModel(
                     SoundAndNotificationManager.playCue(SoundCue.DRIVER_ASSIGNED, _uiState.value.soundEnabled)
                     SoundAndNotificationManager.vibrateNewOrder(appContext)
                     val first = orders.firstOrNull { it.id in fresh }
-                    if (_uiState.value.driverVoiceAnnounce && first != null) {
+                    if (voiceOn() && first != null) {
                         VoiceAnnouncer.speak(appContext, "Новый заказ. Подача ${first.pickupEtaMin} минут. ${first.grossFareSom} сом.")
                     }
                     SoundAndNotificationManager.postNewOrder(
@@ -4501,7 +4505,7 @@ class KgTaxiViewModel(
                 if (req != null && _uiState.value.driverRouteRequest != req) {
                     SoundAndNotificationManager.vibrateNewOrder(appContext)
                     SoundAndNotificationManager.postNotification(appContext, t("Пассажир хочет изменить маршрут", "Жүргүнчү маршрутту өзгөрткүсү келет"), t("${req.dropoffAddress} • ${req.priceSom} сом", "${req.dropoffAddress} • ${req.priceSom} сом"))
-                    if (_uiState.value.driverVoiceAnnounce) VoiceAnnouncer.speak(appContext, "Пассажир хочет изменить маршрут")
+                    if (voiceOn()) VoiceAnnouncer.speak(appContext, "Пассажир хочет изменить маршрут")
                 }
                 _uiState.update { it.copy(driverRouteRequest = req) }
                 // Before the trip starts the passenger may change the address without asking.
@@ -4515,7 +4519,7 @@ class KgTaxiViewModel(
                     val text = t("Пассажир изменил адрес. Новая цена ${shared.priceSom} сом", "Жүргүнчү даректи өзгөрттү. Жаңы баа ${shared.priceSom} сом")
                     SoundAndNotificationManager.vibrateNewOrder(appContext)
                     SoundAndNotificationManager.postNotification(appContext, text, address)
-                    if (_uiState.value.driverVoiceAnnounce) VoiceAnnouncer.speak(appContext, "Пассажир изменил адрес")
+                    if (voiceOn()) VoiceAnnouncer.speak(appContext, "Пассажир изменил адрес")
                     _uiState.update {
                         it.copy(
                             driverAcceptedOrder = mine.copy(
