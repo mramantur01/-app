@@ -37,6 +37,8 @@ data class SharedRide(
     val passengerId: String,
     val passengerName: String,
     val passengerPhone: String = "",
+    /** The dispatcher gave this order to the driver. */
+    val assignedByDispatcher: Boolean = false,
     val status: String,
     val driverId: String?,
     val driverName: String?,
@@ -99,6 +101,7 @@ data class SharedRide(
                 passengerId = snap.getString("passengerId") ?: return null,
                 passengerName = snap.getString("passengerName") ?: "Пассажир",
                 passengerPhone = snap.getString("passengerPhone").orEmpty(),
+                assignedByDispatcher = !snap.getString("assignedBy").isNullOrEmpty(),
                 status = snap.getString("status") ?: return null,
                 driverId = snap.getString("driverId"),
                 driverName = snap.getString("driverName"),

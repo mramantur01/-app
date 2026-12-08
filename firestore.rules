@@ -603,6 +603,20 @@ service cloud.firestore {
          !('passengerRating' in existing()) &&
          onlyChanged(['passengerRating', 'updatedAt']) &&
          incoming().passengerRating is int && incoming().passengerRating >= 1 && incoming().passengerRating <= 5) ||
+        // A dispatcher gives an open order to a driver. Pre-orders are left to the drivers.
+        (isDispatcher() &&
+         existing().status == 'SEARCHING' &&
+         existing().driverId == null &&
+         !('scheduledAt' in existing()) &&
+         incoming().status == 'ASSIGNED' &&
+         incoming().driverId is string &&
+         get(/databases/$(database)/documents/roles/$(incoming().driverId)).data.role in ['driver', 'admin'] &&
+         incoming().assignedBy == request.auth.uid &&
+         incoming().driverName is string && incoming().driverName.size() >= 1 && incoming().driverName.size() <= 80 &&
+         incoming().driverCar is string && incoming().driverCar.size() <= 80 &&
+         incoming().driverPlate is string && incoming().driverPlate.size() <= 20 &&
+         incoming().driverPayPhone is string && incoming().driverPayPhone.size() <= 20 &&
+         onlyChanged(['status', 'driverId', 'driverName', 'driverCar', 'driverPlate', 'driverPayPhone', 'assignedBy', 'updatedAt'])) ||
         // A driver takes an open order.
         (isDriver() &&
          existing().status == 'SEARCHING' &&

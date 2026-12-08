@@ -1031,7 +1031,15 @@ class KgTaxiViewModel(
             RideStatus.IN_PROGRESS -> DriverOrderStage.IN_TRIP
             else -> DriverOrderStage.EN_ROUTE_TO_PICKUP
         }
-        _uiState.update { it.copy(driverOrderStage = stage, statusBanner = t("Текущий заказ восстановлен", "Учурдагы буйрутма калыбына келтирилди")) }
+        val fromDispatcher = active.assignedByDispatcher && active.status == RideStatus.ASSIGNED
+        if (fromDispatcher) {
+            SoundAndNotificationManager.vibrateNewOrder(appContext)
+            SoundAndNotificationManager.postNotification(appContext, t("Диспетчер назначил вам заказ", "Диспетчер сизге буйрутма берди"), "${active.pickupAddress} → ${active.dropoffAddress}")
+            if (_uiState.value.driverVoiceAnnounce) VoiceAnnouncer.speak(appContext, "Диспетчер назначил вам заказ")
+        }
+        val banner = if (fromDispatcher) t("Диспетчер назначил вам заказ", "Диспетчер сизге буйрутма берди")
+        else t("Текущий заказ восстановлен", "Учурдагы буйрутма калыбына келтирилди")
+        _uiState.update { it.copy(driverOrderStage = stage, statusBanner = banner) }
         startDriverLocationSharing(active.id)
         watchDriverRide(active.id)
         startDriverChat(active.id)
