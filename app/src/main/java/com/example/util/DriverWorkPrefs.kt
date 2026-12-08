@@ -72,6 +72,22 @@ object DriverWorkPrefs {
     fun nightMap(c: Context): Boolean = p(c).getBoolean("night_map", true)
     fun setNightMap(c: Context, on: Boolean) = p(c).edit().putBoolean("night_map", on).apply()
 
+    /** "Мой район": a circle the driver works in. */
+    data class Area(val center: GeoPoint, val km: Int, val address: String)
+
+    fun area(c: Context): Area? {
+        val pr = p(c)
+        val km = pr.getInt("area_km", 0)
+        if (km <= 0) return null
+        return Area(GeoPoint(pr.getFloat("area_lat", 0f).toDouble(), pr.getFloat("area_lng", 0f).toDouble()), km, pr.getString("area_addr", "").orEmpty())
+    }
+
+    fun setArea(c: Context, area: Area?) {
+        if (area == null) p(c).edit().remove("area_km").apply()
+        else p(c).edit().putFloat("area_lat", area.center.lat.toFloat()).putFloat("area_lng", area.center.lng.toFloat())
+            .putInt("area_km", area.km).putString("area_addr", area.address).apply()
+    }
+
     fun home(c: Context): Pair<GeoPoint, String>? {
         val pr = p(c)
         if (!pr.contains("home_lat")) return null

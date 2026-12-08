@@ -61,7 +61,9 @@ fun OsmMapLayer(
     /** True when a card covers the lower part of the map, so the route is kept in the upper half. */
     bottomCovered: Boolean = true,
     /** Space under the map credit line, so a panel at the bottom does not hide it. */
-    creditBottom: androidx.compose.ui.unit.Dp = 0.dp
+    creditBottom: androidx.compose.ui.unit.Dp = 0.dp,
+    /** A circle of this radius that stays in the middle of the screen (0 = none). The map zooms to show it. */
+    centerRingKm: Int = 0
 ) {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -128,6 +130,9 @@ fun OsmMapLayer(
         // With a route to show, the fit below decides the view; do not jump to the city center.
         if (fitTo.size < 2) mapView.controller.animateTo(org.osmdroid.util.GeoPoint(center.lat, center.lng), zoom, 600L)
     }
+    LaunchedEffect(centerRingKm) {
+        if (centerRingKm > 0) mapView.controller.zoomTo(ringZoom(centerRingKm), 400L)
+    }
     LaunchedEffect(follow) {
         val f = follow ?: return@LaunchedEffect
         mapView.controller.animateTo(org.osmdroid.util.GeoPoint(f.lat, f.lng), 16.5, 700L)
@@ -153,7 +158,7 @@ fun OsmMapLayer(
     }
 
     // Rebuild the overlays only when their inputs change; recomposition alone must not redo them (it caused jank and ANR).
-    val overlayInputs = listOf<Any?>(route, pins, heat, darkTheme, routeColor, creditBottom)
+    val overlayInputs = listOf<Any?>(route, pins, heat, darkTheme, routeColor, creditBottom, centerRingKm)
     val overlayHolder = remember { OverlayHolder() }
     AndroidView(
         factory = { mapView },
@@ -198,6 +203,7 @@ fun OsmMapLayer(
                 }
                 mv.overlays.add(m)
             }
+            if (centerRingKm > 0) mv.overlays.add(CenterRing(centerRingKm * 1000f))
             mv.overlays.add(CopyrightOverlay(mv.context).apply {
                 setOffset(10, 10 + (creditBottom.value * mv.resources.displayMetrics.density).toInt())
             })
@@ -260,6 +266,21 @@ private fun withBubble(context: Context, pin: BitmapDrawable, text: String): Bit
     c.drawText(text, width / 2, height / 2 - (paint.descent() + paint.ascent()) / 2, paint)
     c.drawBitmap(pin.bitmap, (width - pin.bitmap.width) / 2, height + gap, null)
     return BitmapDrawable(context.resources, bmp)
+}
+
+/** Map zoom at which a circle of this radius fills most of a phone screen. */
+internal fun ringZoom(km: Int): Double = kotlin.math.log2(18_800.0 / km)
+
+private class CenterRing(private val meters: Float) : org.osmdroid.views.overlay.Overlay() {
+    private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x2E2F7A5B }
+    private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF2F7A5B.toInt(); style = Paint.Style.STROKE; strokeWidth = 6f }
+    override fun draw(canvas: Canvas, projection: org.osmdroid.views.Projection) {
+        val r = projection.metersToPixels(meters)
+        val x = projection.intrinsicScreenRect.exactCenterX()
+        val y = projection.intrinsicScreenRect.exactCenterY()
+        canvas.drawCircle(x, y, r, fill)
+        canvas.drawCircle(x, y, r, line)
+    }
 }
 
 /** Remembers the last inputs the map overlays were built from. */

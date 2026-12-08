@@ -188,6 +188,11 @@ data class KgTaxiUiState(
     val driverVoiceAnnounce: Boolean = true,
     /** Dark map from 20:00 to 6:00. */
     val driverNightMapAuto: Boolean = true,
+    /** "Мой район": orders only inside this circle, and only while the driver is inside it. */
+    val driverArea: DriverWorkPrefs.Area? = null,
+    val driverOutsideArea: Boolean = false,
+    /** Last real GPS position of the driver on the line. */
+    val driverGpsPoint: GeoPoint? = null,
     val driverHomePoint: GeoPoint? = null,
     val driverHomeAddress: String = "",
     /** "Домой": only orders that bring the driver closer to home. */
@@ -1315,6 +1320,7 @@ class KgTaxiViewModel(
                 } ?: continue
                 if (!gps.fromRealGps) continue
                 driverFix = gps.point
+                _uiState.update { it.copy(driverGpsPoint = gps.point) }
                 if (s.driverOnline && s.driverAcceptedOrder == null) updateDriverQueue(com.example.data.firebase.QueueSpots.at(gps.point))
                 // Two readings in a row, so a car on the border of two places does not flip back and forth.
                 if (s.driverOnline && s.driverAcceptedOrder == null && gps.matchedCityName != s.selectedCity.name) {
@@ -1509,6 +1515,7 @@ class KgTaxiViewModel(
                 driverAcceptancePercent = DriverWorkPrefs.acceptanceRate(c),
                 driverVoiceAnnounce = DriverWorkPrefs.voice(c),
                 driverNightMapAuto = DriverWorkPrefs.nightMap(c),
+                driverArea = DriverWorkPrefs.area(c),
                 driverHomePoint = home?.first,
                 driverHomeAddress = home?.second.orEmpty(),
                 driverHomeUsesLeft = DriverWorkPrefs.homeUsesLeft(c),
@@ -1598,6 +1605,22 @@ class KgTaxiViewModel(
 
     fun toggleDriverDemandMap() {
         _uiState.update { it.copy(driverShowDemand = !it.driverShowDemand) }
+    }
+
+    /** Saves "Мой район"; null switches it off (the whole city again). */
+    fun setDriverArea(center: GeoPoint?, km: Int) {
+        viewModelScope.launch {
+            val area = center?.let { DriverWorkPrefs.Area(it, km, LocationAndVoiceHelper.reverseGeocode(appContext, _uiState.value.selectedCity, it)) }
+            DriverWorkPrefs.setArea(appContext, area)
+            val me = driverFix ?: _uiState.value.pickupPoint
+            _uiState.update {
+                it.copy(
+                    driverArea = area,
+                    driverOutsideArea = area != null && KgGeoCatalog.haversineKm(me, area.center) > area.km,
+                    statusBanner = if (area == null) t("Работаете по всему городу", "Бүт шаар боюнча иштейсиз") else t("Мой район сохранён", "Менин районум сакталды")
+                )
+            }
+        }
     }
 
     fun setDriverHome(point: GeoPoint) {
@@ -3957,12 +3980,17 @@ class KgTaxiViewModel(
                 val myPoint = driverFix ?: _uiState.value.pickupPoint
                 val st = _uiState.value
                 val home = st.driverHomePoint
+                val area = st.driverArea
+                val outsideArea = area != null && KgGeoCatalog.haversineKm(myPoint, area.center) > area.km
+                if (outsideArea != st.driverOutsideArea) _uiState.update { it.copy(driverOutsideArea = outsideArea) }
                 val orders = open.map { it.toDriverOrder(myPoint) }
                     .filter { o -> st.driverPickupRadiusKm <= 0 || o.serviceType == ServiceType.INTERCITY || o.pickupDistanceKm <= st.driverPickupRadiusKm }
                     .filter { o -> st.driverMinPassengerRating <= 0.0 || o.passengerTrips <= 0 || o.passengerRating <= 0.0 || o.passengerRating >= st.driverMinPassengerRating }
                     .filter { o -> st.driverMinTripKm <= 0 || o.serviceType == ServiceType.INTERCITY || o.serviceType == ServiceType.FOOD || o.distanceKm >= st.driverMinTripKm }
                     .filter { o -> o.serviceType != ServiceType.FOOD || st.isCourier || st.driverTakesDelivery }
                     .filter { o -> st.driverTakesPets || o.passengerWishes?.contains("с животным") != true }
+                    // "Мой район": the driver and the passenger are both inside the circle.
+                    .filter { o -> area == null || o.serviceType == ServiceType.INTERCITY || (!outsideArea && KgGeoCatalog.haversineKm(o.pickupPoint, area.center) <= area.km) }
                     // A courier without a car (only the "Курьер" tariff) sees only deliveries.
                     .filter { o -> st.driverAllowedTariffs != setOf("courier") || o.serviceType == ServiceType.FOOD }
                     .filter { o -> queueAllows(o, open.firstOrNull { it.id == o.id }?.createdAtMillis ?: 0L) }

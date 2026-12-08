@@ -98,6 +98,7 @@ fun DriverLineMapCockpit(
     onSetDeaf: (Boolean) -> Unit = {},
     onSetTakesDelivery: (Boolean) -> Unit = {},
     onSetTakesPets: (Boolean) -> Unit = {},
+    onSetArea: (GeoPoint?, Int) -> Unit = { _, _ -> },
     onOpenIntercityTrips: () -> Unit = {},
     /** Take an order from the list (or as the next one while on a trip). */
     onTakeOrder: (DriverIncomingOrder) -> Unit = onAcceptOrder,
@@ -598,7 +599,7 @@ fun DriverLineMapCockpit(
                     ) {
                         if (state.driverRadarOrders.isNotEmpty()) DriverRadarChip(t("Все заказы (${state.driverRadarOrders.size})", "Бардык буйрутмалар (${state.driverRadarOrders.size})")) { showRadar = true }
                         if (state.driverLastOrder) DriverLastOrderChip(on = true, onClick = onToggleLastOrder)
-                        DriverSearchingPill(homeMode = state.driverHomeModeOn, onlineMinutes = state.driverOnlineMinutes24h)
+                        DriverSearchingPill(homeMode = state.driverHomeModeOn, onlineMinutes = state.driverOnlineMinutes24h, areaOn = state.driverArea != null, outsideArea = state.driverArea != null && state.driverOutsideArea)
                         DriverFilterPanel(state, onSetRadius, onSetMinTripKm, onSetMinRating)
                     }
                 }
@@ -667,6 +668,7 @@ fun DriverLineMapCockpit(
             onSetDeaf = onSetDeaf,
             onSetTakesDelivery = onSetTakesDelivery,
             onSetTakesPets = onSetTakesPets,
+            onSetArea = onSetArea,
             onToggleHomeMode = onToggleHomeMode,
             onToggleLastOrder = onToggleLastOrder,
             // While waiting on the line these filters are in the panel under the map.
@@ -1738,7 +1740,7 @@ private fun DriverFilterPanel(
 
 /** On the line with no order: one small line with a blinking green dot. */
 @Composable
-private fun DriverSearchingPill(homeMode: Boolean, onlineMinutes: Int) {
+private fun DriverSearchingPill(homeMode: Boolean, onlineMinutes: Int, areaOn: Boolean = false, outsideArea: Boolean = false) {
     val blink = rememberInfiniteTransition(label = "searching")
     val dotAlpha by blink.animateFloat(
         initialValue = 1f,
@@ -1752,8 +1754,13 @@ private fun DriverSearchingPill(homeMode: Boolean, onlineMinutes: Int) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Box(Modifier.size(10.dp).clip(CircleShape).background(UberGreen.copy(alpha = dotAlpha)))
-            val base = if (homeMode) t("Ищем заказы по пути домой", "Үйгө кетчү жолдогу буйрутмаларды издөөдөбүз") else t("Ищем заказы", "Буйрутма издеп жатабыз")
+            Box(Modifier.size(10.dp).clip(CircleShape).background((if (outsideArea) Color(0xFFE65100) else UberGreen).copy(alpha = dotAlpha)))
+            val base = when {
+                outsideArea -> t("Вы не в своём районе", "Сиз өз районуңузда эмессиз")
+                homeMode -> t("Ищем заказы по пути домой", "Үйгө кетчү жолдогу буйрутмаларды издөөдөбүз")
+                areaOn -> t("Ищем заказы в моём районе", "Өз районумдан буйрутма издөөдө")
+                else -> t("Ищем заказы", "Буйрутма издеп жатабыз")
+            }
             // The 12-hour limit is shown only when it is close.
             val rest = if (onlineMinutes >= 11 * 60) t(" • на линии ${onlineMinutes / 60} ч из 12", " • линияда ${onlineMinutes / 60} с / 12") else ""
             Text(base + rest, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = Color(0xFF263238))
@@ -1792,12 +1799,24 @@ internal fun DriverLineSettingsSheet(
     onSetDeaf: (Boolean) -> Unit = {},
     onSetTakesDelivery: (Boolean) -> Unit = {},
     onSetTakesPets: (Boolean) -> Unit = {},
+    onSetArea: (GeoPoint?, Int) -> Unit = { _, _ -> },
     onToggleHomeMode: () -> Unit = {},
     onToggleLastOrder: () -> Unit = {},
     showFilters: Boolean = true,
     onDismiss: () -> Unit
 ) {
     com.example.ui.components.DriverPageTheme {
+    var pickArea by remember { mutableStateOf(false) }
+    if (pickArea) {
+        val me = state.driverGpsPoint ?: state.pickupPoint
+        DriverAreaDialog(
+            area = state.driverArea,
+            me = me,
+            onSave = { p, km -> pickArea = false; onSetArea(p, km) },
+            onOff = { pickArea = false; onSetArea(null, 0) },
+            onDismiss = { pickArea = false }
+        )
+    }
     var pickHome by remember { mutableStateOf(false) }
     if (pickHome) {
         MapPointPickerDialog(
@@ -1842,6 +1861,75 @@ internal fun DriverLineSettingsSheet(
         ) {
             DriverPageTitle(t("Настройки заказов", "Буйрутма жөндөөлөрү"))
 
+            if (carDriver) DriverCard(gap = 0.dp) {
+                DriverMenuRow(
+                    Icons.Default.Pets, t("Беру с животными", "Жаныбар менен алам"),
+                    note = t("Собаки и кошки в салоне", "Салондо ит жана мышык"),
+                    trailing = { Switch(checked = state.driverTakesPets, onCheckedChange = onSetTakesPets, modifier = Modifier.testTag("line_takes_pets")) }
+                )
+            }
+
+            if (showFilters) DriverOrderFilterCard(state, onSetRadius, onSetMinTripKm, onSetMinRating)
+
+            DriverCard {
+                if (state.isCourier) {
+                    DriverMenuRow(Icons.Default.DeliveryDining, t("Доставка", "Жеткирүү"), note = t("Вы курьер — заказы еды и продуктов приходят всегда", "Сиз курьерсиз — тамак жана азык-түлүк буйрутмалары дайыма келет"))
+                } else {
+                    DriverMenuRow(
+                        Icons.Default.DeliveryDining, t("Беру доставку", "Жеткирүү алам"),
+                        note = t("Еда и продукты: купить по списку и привезти", "Тамак жана азык-түлүк: тизме боюнча сатып алып жеткирүү"),
+                        trailing = { Switch(checked = state.driverTakesDelivery, onCheckedChange = onSetTakesDelivery, modifier = Modifier.testTag("line_takes_delivery")) }
+                    )
+                }
+                HorizontalDivider()
+                DriverMenuRow(
+                    Icons.Default.Home,
+                    t("Дом", "Үй"),
+                    note = state.driverHomeAddress.ifBlank { t("Укажите — и берите заказы по пути домой", "Көрсөтүңүз — үйгө кетчү жолдогу буйрутмаларды алыңыз") },
+                    modifier = Modifier.testTag("line_set_home"),
+                    onClick = { pickHome = true }
+                )
+                HorizontalDivider()
+                DriverMenuRow(
+                    Icons.Default.MyLocation,
+                    t("Мой район", "Менин районум"),
+                    note = state.driverArea?.let { t("${it.km} км вокруг: ${it.address}", "${it.km} км айланасы: ${it.address}") } ?: t("Весь город", "Бүт шаар"),
+                    modifier = Modifier.testTag("line_set_area"),
+                    onClick = { pickArea = true }
+                )
+                HorizontalDivider()
+                DriverMenuRow(
+                    Icons.Default.NearMe, t("Еду домой", "Үйгө баратам"),
+                    note = t("Только заказы по пути домой. Осталось раз: ${state.driverHomeUsesLeft}", "Үйгө кетчү жолдогу буйрутмалар гана. Калганы: ${state.driverHomeUsesLeft}"),
+                    trailing = { Switch(checked = state.driverHomeModeOn, onCheckedChange = { onToggleHomeMode() }, modifier = Modifier.testTag("driver_home_mode")) }
+                )
+                DriverMenuRow(
+                    Icons.Default.FlagCircle, t("Последний заказ", "Акыркы буйрутма"),
+                    note = t("После него уйдёте с линии", "Андан кийин линиядан чыгасыз"),
+                    trailing = { Switch(checked = state.driverLastOrder, onCheckedChange = { onToggleLastOrder() }, modifier = Modifier.testTag("driver_last_order_switch")) }
+                )
+                HorizontalDivider()
+                DriverMenuRow(Icons.Default.LocationCity, t("Город", "Шаар"), note = t("По геолокации: ${state.selectedCity.name}", "Геолокация боюнча: ${state.selectedCity.name}"))
+            }
+
+            DriverCard(title = t("Звук и экран", "Үн жана экран")) {
+                DriverMenuRow(
+                    Icons.Default.RecordVoiceOver, t("Голосовые подсказки", "Үн менен эскертүү"),
+                    note = t("«Новый заказ, подача 5 минут, 250 сом»", "«Жаңы буйрутма, жетүү 5 мүнөт, 250 сом»"),
+                    trailing = { Switch(checked = state.driverVoiceAnnounce, onCheckedChange = onSetVoice, modifier = Modifier.testTag("line_voice")) }
+                )
+                DriverMenuRow(
+                    Icons.Default.Hearing, t("Я плохо слышу", "Мен начар угам"),
+                    note = t("Заказ мигает экраном, пассажиры пишут в чат", "Буйрутмада экран бүлбүлдөйт, жүргүнчүлөр чатка жазышат"),
+                    trailing = { Switch(checked = state.driverDeafMode, onCheckedChange = onSetDeaf, modifier = Modifier.testTag("line_deaf")) }
+                )
+                DriverMenuRow(
+                    Icons.Default.DarkMode, t("Ночная карта", "Түнкү карта"),
+                    note = t("Тёмная карта с 20:00 до 6:00", "20:00дөн 6:00гө чейин караңгы карта"),
+                    trailing = { Switch(checked = state.driverNightMapAuto, onCheckedChange = onSetNightMap, modifier = Modifier.testTag("line_night_map")) }
+                )
+            }
+
             DriverCard(
                 title = t("Мои тарифы", "Менин тарифтерим"),
                 subtitle = t("Открытые можно включать и выключать", "Ачыктарын күйгүзүп-өчүрө аласыз"),
@@ -1875,67 +1963,6 @@ internal fun DriverLineSettingsSheet(
                         }
                     }
                 }
-            }
-
-            if (carDriver) DriverCard(gap = 0.dp) {
-                DriverMenuRow(
-                    Icons.Default.Pets, t("Беру с животными", "Жаныбар менен алам"),
-                    note = t("Собаки и кошки в салоне", "Салондо ит жана мышык"),
-                    trailing = { Switch(checked = state.driverTakesPets, onCheckedChange = onSetTakesPets, modifier = Modifier.testTag("line_takes_pets")) }
-                )
-            }
-
-            if (showFilters) DriverOrderFilterCard(state, onSetRadius, onSetMinTripKm, onSetMinRating)
-
-            DriverCard {
-                if (state.isCourier) {
-                    DriverMenuRow(Icons.Default.DeliveryDining, t("Доставка", "Жеткирүү"), note = t("Вы курьер — заказы еды и продуктов приходят всегда", "Сиз курьерсиз — тамак жана азык-түлүк буйрутмалары дайыма келет"))
-                } else {
-                    DriverMenuRow(
-                        Icons.Default.DeliveryDining, t("Беру доставку", "Жеткирүү алам"),
-                        note = t("Еда и продукты: купить по списку и привезти", "Тамак жана азык-түлүк: тизме боюнча сатып алып жеткирүү"),
-                        trailing = { Switch(checked = state.driverTakesDelivery, onCheckedChange = onSetTakesDelivery, modifier = Modifier.testTag("line_takes_delivery")) }
-                    )
-                }
-                HorizontalDivider()
-                DriverMenuRow(
-                    Icons.Default.Home,
-                    t("Дом", "Үй"),
-                    note = state.driverHomeAddress.ifBlank { t("Укажите — и берите заказы по пути домой", "Көрсөтүңүз — үйгө кетчү жолдогу буйрутмаларды алыңыз") },
-                    modifier = Modifier.testTag("line_set_home"),
-                    onClick = { pickHome = true }
-                )
-                HorizontalDivider()
-                DriverMenuRow(
-                    Icons.Default.NearMe, t("Еду домой", "Үйгө баратам"),
-                    note = t("Только заказы по пути домой. Осталось раз: ${state.driverHomeUsesLeft}", "Үйгө кетчү жолдогу буйрутмалар гана. Калганы: ${state.driverHomeUsesLeft}"),
-                    trailing = { Switch(checked = state.driverHomeModeOn, onCheckedChange = { onToggleHomeMode() }, modifier = Modifier.testTag("driver_home_mode")) }
-                )
-                DriverMenuRow(
-                    Icons.Default.FlagCircle, t("Последний заказ", "Акыркы буйрутма"),
-                    note = t("После него уйдёте с линии", "Андан кийин линиядан чыгасыз"),
-                    trailing = { Switch(checked = state.driverLastOrder, onCheckedChange = { onToggleLastOrder() }, modifier = Modifier.testTag("driver_last_order_switch")) }
-                )
-                HorizontalDivider()
-                DriverMenuRow(Icons.Default.LocationCity, t("Город", "Шаар"), note = t("По геолокации: ${state.selectedCity.name}", "Геолокация боюнча: ${state.selectedCity.name}"))
-            }
-
-            DriverCard(title = t("Звук и экран", "Үн жана экран")) {
-                DriverMenuRow(
-                    Icons.Default.RecordVoiceOver, t("Голосовые подсказки", "Үн менен эскертүү"),
-                    note = t("«Новый заказ, подача 5 минут, 250 сом»", "«Жаңы буйрутма, жетүү 5 мүнөт, 250 сом»"),
-                    trailing = { Switch(checked = state.driverVoiceAnnounce, onCheckedChange = onSetVoice, modifier = Modifier.testTag("line_voice")) }
-                )
-                DriverMenuRow(
-                    Icons.Default.Hearing, t("Я плохо слышу", "Мен начар угам"),
-                    note = t("Заказ мигает экраном, пассажиры пишут в чат", "Буйрутмада экран бүлбүлдөйт, жүргүнчүлөр чатка жазышат"),
-                    trailing = { Switch(checked = state.driverDeafMode, onCheckedChange = onSetDeaf, modifier = Modifier.testTag("line_deaf")) }
-                )
-                DriverMenuRow(
-                    Icons.Default.DarkMode, t("Ночная карта", "Түнкү карта"),
-                    note = t("Тёмная карта с 20:00 до 6:00", "20:00дөн 6:00гө чейин караңгы карта"),
-                    trailing = { Switch(checked = state.driverNightMapAuto, onCheckedChange = onSetNightMap, modifier = Modifier.testTag("line_night_map")) }
-                )
             }
 
             Button(

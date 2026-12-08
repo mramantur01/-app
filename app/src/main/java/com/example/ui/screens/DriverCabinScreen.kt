@@ -131,6 +131,7 @@ fun DriverCabinScreen(
                     onSetDeaf = viewModel::setDriverDeafMode,
                     onSetTakesDelivery = viewModel::setDriverTakesDelivery,
                     onSetTakesPets = viewModel::setDriverTakesPets,
+                    onSetArea = viewModel::setDriverArea,
                     onOpenIntercityTrips = { showIntercityTrips = true },
                     onTakeOrder = viewModel::acceptNextDriverOrder,
                     onQuickMessage = viewModel::sendDriverSideChatMessage
@@ -1016,6 +1017,7 @@ private fun DriverProStatusTabContent(
             onSetDeaf = viewModel::setDriverDeafMode,
             onSetTakesDelivery = viewModel::setDriverTakesDelivery,
             onSetTakesPets = viewModel::setDriverTakesPets,
+            onSetArea = viewModel::setDriverArea,
             onToggleHomeMode = viewModel::toggleDriverHomeMode,
             onToggleLastOrder = viewModel::toggleDriverLastOrder,
             onDismiss = { settingsOpen = false }
