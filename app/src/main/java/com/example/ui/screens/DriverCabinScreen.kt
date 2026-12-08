@@ -257,28 +257,28 @@ fun DriverCabinScreen(
     }
 
     if (showAddMaintDialog) {
-        var vehicle by remember { mutableStateOf("Toyota Camry 70") }
-        var service by remember { mutableStateOf("Замена тормозных колодок") }
-        var dueKm by remember { mutableStateOf("98000") }
-        var currKm by remember { mutableStateOf("97100") }
+        var vehicle by remember { mutableStateOf(state.driverCar) }
+        var service by remember { mutableStateOf("") }
+        var dueKm by remember { mutableStateOf("") }
+        var currKm by remember { mutableStateOf("") }
         AlertDialog(
             onDismissRequest = { showAddMaintDialog = false },
             title = { Text(t("Новое напоминание ТО", "Жаңы техтейлөө эскертмеси")) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(value = vehicle, onValueChange = { vehicle = it }, label = { Text(t("Автомобиль", "Унаа")) })
-                    OutlinedTextField(value = service, onValueChange = { service = it }, label = { Text(t("Работы / ТО", "Иштер / техтейлөө")) })
+                    OutlinedTextField(value = service, onValueChange = { service = it }, label = { Text(t("Что сделать", "Эмне кылуу керек")) }, placeholder = { Text(t("Например: замена масла", "Мисалы: май алмаштыруу")) })
                     OutlinedTextField(value = currKm, onValueChange = { currKm = it.filter(Char::isDigit) }, label = { Text(t("Текущий пробег (км)", "Учурдагы жүрүш (км)")) })
-                    OutlinedTextField(value = dueKm, onValueChange = { dueKm = it.filter(Char::isDigit) }, label = { Text(t("Плановый пробег (км)", "Пландалган жүрүш (км)")) })
+                    OutlinedTextField(value = dueKm, onValueChange = { dueKm = it.filter(Char::isDigit) }, label = { Text(t("Сделать при пробеге (км)", "Кайсы жүрүштө жасоо (км)")) })
                 }
             },
             confirmButton = {
-                Button(onClick = {
+                Button(enabled = service.isNotBlank() && dueKm.toIntOrNull() != null && currKm.toIntOrNull() != null, onClick = {
                     viewModel.addMaintenanceLog(
                         vehicle = vehicle,
                         service = service,
-                        dueKm = dueKm.toIntOrNull() ?: 100000,
-                        currentKm = currKm.toIntOrNull() ?: 95000,
+                        dueKm = dueKm.toIntOrNull() ?: 0,
+                        currentKm = currKm.toIntOrNull() ?: 0,
                         liters = state.fuelConsumptionPer100.toDoubleOrNull() ?: 8.5
                     )
                     showAddMaintDialog = false

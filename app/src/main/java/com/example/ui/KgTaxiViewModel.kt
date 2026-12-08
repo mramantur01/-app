@@ -4603,7 +4603,9 @@ class KgTaxiViewModel(
                 _uiState.update {
                     it.copy(
                         driverIncomingOrders = it.driverIncomingOrders.filterNot { o -> o.id == order.id },
-                        statusBanner = e.message ?: t("Не удалось принять заказ", "Буйрутма кабыл алынбай калды")
+                        // Our own messages are in Russian; a database error text would mean nothing to the driver.
+                        statusBanner = e.message?.takeIf { m -> m.any { c -> c in 'А'..'я' } }
+                            ?: t("Не удалось принять заказ", "Буйрутма кабыл алынбай калды")
                     )
                 }
             }
@@ -4632,7 +4634,7 @@ class KgTaxiViewModel(
                 driverActiveOrderMessages = if (FeatureFlags.REAL_RIDES) emptyList() else listOf(initPassengerMsg),
                 driverActivityScore = (it.driverActivityScore + 2).coerceAtMost(100),
                 driverIncomingOrders = it.driverIncomingOrders.filterNot { o -> o.id == order.id },
-                statusBanner = t("Заказ принят! +2 Активность • Подача ${order.pickupEtaMin} мин", "Буйрутма кабыл алынды! +2 активдүүлүк • Берүү ${order.pickupEtaMin} мүн")
+                statusBanner = t("Заказ принят! До пассажира ${order.pickupEtaMin} мин", "Буйрутма кабыл алынды! Жүргүнчүгө чейин ${order.pickupEtaMin} мүн")
             )
         }
     }
@@ -4677,7 +4679,7 @@ class KgTaxiViewModel(
         }
     }
 
-    /** 3 minutes free (45 for an airport meet-and-greet), then 8 som a minute, at most 400. */
+    /** 4 minutes free (45 for an airport meet-and-greet), then 8 som a minute, at most 400. */
     private fun paidWaitingFeeSom(): Int {
         val st = _uiState.value
         val order = st.driverAcceptedOrder ?: return 0
@@ -4827,7 +4829,10 @@ class KgTaxiViewModel(
         // In real rides the waiting fee is already inside the fare.
         val waitBonus = if (FeatureFlags.REAL_RIDES) 0 else extraWaitMin * 8
         val newDone = _uiState.value.driverQuestTripsDone + 1
-        val questBonus = if (newDone == _uiState.value.driverQuestTarget) 800 else 0
+        // The made-up quest is for the demo; the real daily goal is set by the owner and counted in the balance.
+        val questBonus = if (!FeatureFlags.REAL_RIDES && newDone == _uiState.value.driverQuestTarget) 800 else 0
+        val config = _uiState.value.appConfig
+        val goalBonus = if (FeatureFlags.REAL_RIDES && newDone == config.goalTrips) config.goalBonusSom else 0
         val shiftFree = _uiState.value.driverShiftPass != DriverShiftPass.NONE
         val split = OwnerPayoutGatewayClient.calculateOrderSplit(
             grossSom = order.grossFareSom,
@@ -4854,7 +4859,8 @@ class KgTaxiViewModel(
                 statusBanner = when {
                     queuedNext != null -> t("Поездка завершена (+$earned с)! Переход к заказу по цепочке", "Сапар аяктады (+$earned с)! Кезектеги буйрутмага өтүү")
                     questBonus > 0 -> t("Квест выполнен! +$earned сом!", "Тапшырма аткарылды! +$earned сом!")
-                    else -> t("Поездка завершена! +$earned сом на баланс", "Сапар аяктады! Балансыңызга +$earned сом")
+                    goalBonus > 0 -> t("Цель дня выполнена! Бонус $goalBonus сом.", "Күндүк максат аткарылды! Бонус $goalBonus сом.")
+                    else -> t("Поездка завершена! Ваш заработок $earned сом", "Сапар аяктады! Кирешеңиз $earned сом")
                 }
             )
         }
@@ -5901,7 +5907,9 @@ class KgTaxiViewModel(
         forceFullOwnerShare: Boolean = false,
         commissionFreeShift: Boolean = false
     ) {
-        if (grossSom <= 0) return
+        // Demo bookkeeping only. With real rides the database counts commission, and neither
+        // the passenger nor the driver should see the owner's numbers.
+        if (FeatureFlags.REAL_RIDES || grossSom <= 0) return
         val state = _uiState.value
         val cfg = state.ownerBankConfig
 
