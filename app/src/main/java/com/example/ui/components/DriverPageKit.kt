@@ -41,10 +41,12 @@ fun DriverCard(
     color: Color = MaterialTheme.colorScheme.surfaceVariant,
     border: BorderStroke? = null,
     action: @Composable (() -> Unit)? = null,
+    /** Space between children; 0 for menu lists with dividers. */
+    gap: androidx.compose.ui.unit.Dp = 8.dp,
     content: @Composable ColumnScope.() -> Unit
 ) {
     Surface(shape = RoundedCornerShape(18.dp), color = color, border = border, modifier = modifier.fillMaxWidth()) {
-        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.padding(horizontal = 14.dp, vertical = if (gap == 0.dp && title == null) 4.dp else 14.dp), verticalArrangement = Arrangement.spacedBy(gap)) {
             if (title != null || action != null) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
@@ -101,7 +103,7 @@ fun DriverMenuRow(
     onClick: (() -> Unit)? = null
 ) {
     val body: @Composable () -> Unit = {
-        Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(22.dp))
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {

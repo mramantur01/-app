@@ -274,7 +274,8 @@ fun KgTaxiAppRoot() {
                     onToggleOffline = viewModel::toggleOfflineMode,
                     onOpenProfile = { showProfile = true },
                     onClickSignIn = triggerGoogleSignIn,
-                    showDispatcher = !com.example.util.AppKind.isDriver && com.example.data.model.AppRole.DISPATCHER in state.allowedRoles
+                    showDispatcher = !com.example.util.AppKind.isDriver && com.example.data.model.AppRole.DISPATCHER in state.allowedRoles,
+                    compact = com.example.util.AppKind.isDriver
                 )
                 }
 

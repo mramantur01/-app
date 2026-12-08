@@ -2307,6 +2307,8 @@ class KgTaxiViewModel(
         updateProfile { it.copy(language = next.code) }
     }
 
+    fun setLanguage(lang: AppLanguage) = updateProfile { it.copy(language = lang.code) }
+
     fun toggleDarkTheme() {
         val nextDark = _uiState.value.themeMode != AppThemeMode.DARK
         _uiState.update {

@@ -50,6 +50,8 @@ fun TopHeaderBar(
     onClickSignIn: () -> Unit,
     /** The dispatcher panel is only for the owner and dispatchers. */
     showDispatcher: Boolean = false,
+    /** Driver app: language, sound and theme live in Профиль, the header keeps only logo and profile. */
+    compact: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     Surface(
@@ -62,7 +64,7 @@ fun TopHeaderBar(
             modifier = Modifier
                 .fillMaxWidth()
                 .statusBarsPadding()
-                .padding(horizontal = 12.dp, vertical = 8.dp),
+                .padding(horizontal = 12.dp, vertical = if (compact) 5.dp else 8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             // Top Row: Brand + Quick Toggles + Profile (always visible!) + Sign-In button
@@ -126,7 +128,7 @@ fun TopHeaderBar(
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     // Language Pill
-                    Surface(
+                    if (!compact) Surface(
                         onClick = onCycleLanguage,
                         shape = RoundedCornerShape(10.dp),
                         color = MaterialTheme.colorScheme.surfaceVariant,
@@ -147,7 +149,7 @@ fun TopHeaderBar(
                     }
 
                     // Sound Toggle
-                    IconButton(
+                    if (!compact) IconButton(
                         onClick = onToggleSound,
                         modifier = Modifier
                             .size(38.dp)
@@ -162,7 +164,7 @@ fun TopHeaderBar(
                     }
 
                     // Dark/Light Theme Toggle
-                    IconButton(
+                    if (!compact) IconButton(
                         onClick = onToggleTheme,
                         modifier = Modifier
                             .size(38.dp)
@@ -228,7 +230,7 @@ fun TopHeaderBar(
                                 )
                             }
                         }
-                    } else {
+                    } else if (!compact) {
                         Surface(
                             onClick = onOpenProfile,
                             shape = RoundedCornerShape(10.dp),

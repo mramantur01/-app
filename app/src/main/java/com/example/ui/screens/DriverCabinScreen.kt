@@ -682,6 +682,8 @@ private fun DriverDocsCard(state: KgTaxiUiState, viewModel: KgTaxiViewModel, onO
     DriverCard(
         title = t("Документы", "Документтер"),
         subtitle = t("Напомним за ${com.example.util.DocExpiry.WARN_DAYS} дней до окончания", "Бүтөрүнө ${com.example.util.DocExpiry.WARN_DAYS} күн калганда эскертебиз")
+    ,
+        gap = 0.dp
     ) {
         val (osagoText, osagoKind) = docBadge(state.osagoUntilMillis)
         DriverMenuRow(
@@ -792,6 +794,7 @@ private fun DriverProStatusTabContent(
 ) {
     var settingsOpen by remember { mutableStateOf(false) }
     var helpOpen by remember { mutableStateOf(false) }
+    var appOpen by remember { mutableStateOf(false) }
     val ctx = androidx.compose.ui.platform.LocalContext.current
     Column(
         modifier = Modifier
@@ -856,13 +859,11 @@ private fun DriverProStatusTabContent(
 
         DriverQualityCard(state = state)
 
-        DriverCard {
+        DriverCard(gap = 0.dp) {
             DriverMenuRow(Icons.Default.Tune, t("Настройки заказов", "Буйрутма жөндөөлөрү"),
-                note = t("Тарифы, радиус, доставка, звук", "Тарифтер, радиус, жеткирүү, үн"),
                 modifier = Modifier.testTag("profile_open_settings"), onClick = { settingsOpen = true })
             HorizontalDivider()
             DriverMenuRow(Icons.Default.Description, t("Документы и авто", "Документтер жана унаа"),
-                note = t("ОСАГО, техосмотр, фотоконтроль", "ОСАГО, техкароо, фотоконтроль"),
                 onClick = onOpenVehicleTab)
             HorizontalDivider()
             DriverMenuRow(Icons.Default.FlightLand, t("Табличка в аэропорту", "Аэропорттогу тактайча"),
@@ -877,13 +878,52 @@ private fun DriverProStatusTabContent(
             })
             HorizontalDivider()
             DriverMenuRow(Icons.Default.HelpOutline, t("Помощь и поддержка", "Жардам жана колдоо"),
-                note = t("Частые вопросы и написать нам", "Көп берилүүчү суроолор жана бизге жазуу"),
                 modifier = Modifier.testTag("profile_open_help"), onClick = { helpOpen = true })
+            HorizontalDivider()
+            // Language, sound and theme moved here from the top bar.
+            DriverMenuRow(Icons.Default.Translate, t("Язык, звук, тема", "Тил, үн, тема"),
+                modifier = Modifier.testTag("profile_app_settings"), onClick = { appOpen = true })
         }
 
         com.example.ui.components.PhoneCheckCard()
     }
 
+    if (appOpen) {
+        AlertDialog(
+            onDismissRequest = { appOpen = false },
+            confirmButton = { TextButton(onClick = { appOpen = false }) { Text(t("Готово", "Даяр"), color = KgTurquoiseDark) } },
+            title = { Text(t("Язык, звук, тема", "Тил, үн, тема")) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    DriverCaption(t("Язык", "Тил"))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        DriverChoiceChip("Русский", state.language == com.example.i18n.AppLanguage.RU,
+                            onClick = { viewModel.setLanguage(com.example.i18n.AppLanguage.RU) })
+                        DriverChoiceChip("Кыргызча", state.language == com.example.i18n.AppLanguage.KG,
+                            onClick = { viewModel.setLanguage(com.example.i18n.AppLanguage.KG) })
+                    }
+                    DriverCaption(t("Тема", "Тема"))
+                    @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+                    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        val mode = state.themeMode
+                        DriverChoiceChip(t("Светлая", "Жарык"), mode == com.example.data.model.AppThemeMode.LIGHT,
+                            onClick = { viewModel.setThemeMode(com.example.data.model.AppThemeMode.LIGHT) })
+                        DriverChoiceChip(t("Тёмная", "Караңгы"), mode == com.example.data.model.AppThemeMode.DARK,
+                            onClick = { viewModel.setThemeMode(com.example.data.model.AppThemeMode.DARK) })
+                        DriverChoiceChip(t("Как в телефоне", "Телефондогудай"), mode == com.example.data.model.AppThemeMode.SYSTEM,
+                            onClick = { viewModel.setThemeMode(com.example.data.model.AppThemeMode.SYSTEM) })
+                    }
+                    HorizontalDivider()
+                    DriverMenuRow(
+                        if (state.soundEnabled) Icons.Default.NotificationsActive else Icons.Default.NotificationsOff,
+                        t("Звук уведомлений", "Билдирүү үнү"),
+                        trailing = { Switch(checked = state.soundEnabled, onCheckedChange = { viewModel.toggleSound() }) },
+                        onClick = { viewModel.toggleSound() }
+                    )
+                }
+            }
+        )
+    }
     if (settingsOpen) {
         com.example.ui.components.DriverLineSettingsSheet(
             state = state,
