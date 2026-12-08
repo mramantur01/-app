@@ -12,6 +12,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.platform.LocalContext
@@ -58,7 +59,9 @@ fun OsmMapLayer(
     /** Navigation: keep the map on this point (the driver) at street zoom. */
     follow: GeoPoint? = null,
     /** True when a card covers the lower part of the map, so the route is kept in the upper half. */
-    bottomCovered: Boolean = true
+    bottomCovered: Boolean = true,
+    /** Space under the map credit line, so a panel at the bottom does not hide it. */
+    creditBottom: androidx.compose.ui.unit.Dp = 0.dp
 ) {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -150,7 +153,7 @@ fun OsmMapLayer(
     }
 
     // Rebuild the overlays only when their inputs change; recomposition alone must not redo them (it caused jank and ANR).
-    val overlayInputs = listOf<Any?>(route, pins, heat, darkTheme, routeColor)
+    val overlayInputs = listOf<Any?>(route, pins, heat, darkTheme, routeColor, creditBottom)
     val overlayHolder = remember { OverlayHolder() }
     AndroidView(
         factory = { mapView },
@@ -195,7 +198,9 @@ fun OsmMapLayer(
                 }
                 mv.overlays.add(m)
             }
-            mv.overlays.add(CopyrightOverlay(mv.context))
+            mv.overlays.add(CopyrightOverlay(mv.context).apply {
+                setOffset(10, 10 + (creditBottom.value * mv.resources.displayMetrics.density).toInt())
+            })
             mv.invalidate()
         }
     )

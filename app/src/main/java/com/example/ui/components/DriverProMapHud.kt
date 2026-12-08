@@ -1,5 +1,10 @@
 package com.example.ui.components
 
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.runtime.saveable.rememberSaveable
 import com.example.i18n.t
 import android.content.Intent
 import android.net.Uri
@@ -150,6 +155,9 @@ fun DriverLineMapCockpit(
         }
     }
 
+    // On the line with nothing to do: the pull-up panel sits at the very bottom.
+    val waiting = state.driverOnline && !state.driverCoffeeBreakActive && state.driverAcceptedOrder == null && currentOffer == null
+
     Box(modifier = modifier.fillMaxSize()) {
         // 1. FULL-BLEED DRIVER LIVE NAVIGATION MAP (Google Maps or Uber/Yandex Pro Vector Map)
         DriverNavigationMapSurface(
@@ -163,6 +171,7 @@ fun DriverLineMapCockpit(
             heat = if (state.driverShowDemand && state.driverAcceptedOrder == null) state.driverDemandPoints else emptyList(),
             navLine = state.driverNavLine,
             driverPos = if (state.driverAcceptedOrder != null) state.driverPosition else null,
+            creditBottom = if (waiting) FILTER_PEEK else 0.dp,
             modifier = Modifier.fillMaxSize()
         )
 
@@ -444,7 +453,7 @@ fun DriverLineMapCockpit(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 10.dp),
+                .padding(horizontal = if (waiting) 0.dp else 12.dp, vertical = if (waiting) 0.dp else 10.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
@@ -593,6 +602,7 @@ fun DriverLineMapCockpit(
                         if (state.driverRadarOrders.isNotEmpty()) DriverRadarChip(t("Все заказы (${state.driverRadarOrders.size})", "Бардык буйрутмалар (${state.driverRadarOrders.size})")) { showRadar = true }
                         if (state.driverLastOrder) DriverLastOrderChip(on = true, onClick = onToggleLastOrder)
                         DriverSearchingPill(homeMode = state.driverHomeModeOn, onlineMinutes = state.driverOnlineMinutes24h)
+                        DriverFilterPanel(state, onSetRadius, onSetMinTripKm, onSetMinRating)
                     }
                 }
 
@@ -661,6 +671,8 @@ fun DriverLineMapCockpit(
             onSetTakesDelivery = onSetTakesDelivery,
             onToggleHomeMode = onToggleHomeMode,
             onToggleLastOrder = onToggleLastOrder,
+            // While waiting on the line these filters are in the panel under the map.
+            showFilters = !waiting,
             onDismiss = { showLineSettings = false }
         )
     }
@@ -1165,6 +1177,7 @@ private fun DriverNavigationMapSurface(
     heat: List<GeoPoint> = emptyList(),
     navLine: List<GeoPoint> = emptyList(),
     driverPos: GeoPoint? = null,
+    creditBottom: androidx.compose.ui.unit.Dp = 0.dp,
     modifier: Modifier = Modifier
 ) {
     val hasValidMapsKey = remember {
@@ -1229,7 +1242,8 @@ private fun DriverNavigationMapSurface(
             onTap = null,
             modifier = modifier,
             heat = heat,
-            follow = driverPos
+            follow = driverPos,
+            creditBottom = creditBottom
         )
     } else {
         // High-Craft Uber Driver / Yandex Pro Vector Navigation Map Canvas
@@ -1612,6 +1626,91 @@ private fun PreorderRow(r: com.example.data.firebase.SharedRide, actions: @Compo
     }
 }
 
+/** "Which orders to take": pickup radius, trip length, passenger rating. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun DriverOrderFilterCard(
+    state: KgTaxiUiState,
+    onSetRadius: (Int) -> Unit,
+    onSetMinTripKm: (Int) -> Unit,
+    onSetMinRating: (Double) -> Unit
+) {
+    DriverCard(title = t("Какие заказы брать", "Кайсы буйрутмаларды алуу")) {
+        Text(t("Радиус подачи", "Отургузуу радиусу"), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(1 to "1 км", 3 to "3 км", 5 to "5 км", 10 to "10 км", 0 to t("Любой", "Баары")).forEach { (km, label) ->
+                DriverChoiceChip(label, state.driverPickupRadiusKm == km, { onSetRadius(km) }, Modifier.testTag("line_radius_$km"))
+            }
+        }
+        Text(t("Длина поездки", "Сапардын узундугу"), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(0 to t("Любая", "Каалагандай"), 3 to t("от 3 км", "3 кмден"), 5 to t("от 5 км", "5 кмден"), 10 to t("от 10 км", "10 кмден")).forEach { (km, label) ->
+                DriverChoiceChip(label, state.driverMinTripKm == km, { onSetMinTripKm(km) }, Modifier.testTag("line_min_trip_$km"))
+            }
+        }
+        Text(t("Рейтинг пассажира", "Жүргүнчүнүн рейтинги"), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(0.0 to t("Любой", "Баары"), 4.0 to "4.0+", 4.5 to "4.5+", 4.8 to "4.8+").forEach { (v, label) ->
+                DriverChoiceChip(label, state.driverMinPassengerRating == v, { onSetMinRating(v) })
+            }
+        }
+        Text(t("Новые пассажиры без рейтинга видны всегда.", "Рейтинги жок жаңы жүргүнчүлөр дайыма көрүнөт."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/** Height of the closed panel: just the handle. */
+private val FILTER_PEEK = 40.dp
+
+/** Panel under "Ищем заказы": pull the handle up (or tap it) to choose which orders to take. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun DriverFilterPanel(
+    state: KgTaxiUiState,
+    onSetRadius: (Int) -> Unit,
+    onSetMinTripKm: (Int) -> Unit,
+    onSetMinRating: (Double) -> Unit
+) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    var dragged by remember { mutableStateOf(0f) }
+    androidx.activity.compose.BackHandler(enabled = open) { open = false }
+    DriverPageTheme {
+        Surface(
+            shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+            color = BottomSheetDefaults.ContainerColor,
+            shadowElevation = 12.dp,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(Modifier.animateContentSize()) {
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(FILTER_PEEK)
+                        .draggable(
+                            orientation = Orientation.Vertical,
+                            state = rememberDraggableState { dragged += it },
+                            onDragStarted = { dragged = 0f },
+                            onDragStopped = { if (dragged < -20f) open = true else if (dragged > 20f) open = false }
+                        )
+                        .clickable(onClickLabel = t("Какие заказы брать", "Кайсы буйрутмаларды алуу")) { open = !open }
+                        .testTag("driver_filter_handle")
+                ) {
+                    Box(Modifier.size(width = 32.dp, height = 4.dp).clip(CircleShape).background(MaterialTheme.colorScheme.onSurfaceVariant))
+                }
+                if (open) Column(
+                    Modifier
+                        .heightIn(max = (LocalConfiguration.current.screenHeightDp * 0.55f).dp)
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 16.dp)
+                        .padding(bottom = 12.dp)
+                ) {
+                    DriverOrderFilterCard(state, onSetRadius, onSetMinTripKm, onSetMinRating)
+                }
+            }
+        }
+    }
+}
+
 /** On the line with no order: one small line with a blinking green dot. */
 @Composable
 private fun DriverSearchingPill(homeMode: Boolean, onlineMinutes: Int) {
@@ -1665,6 +1764,7 @@ internal fun DriverLineSettingsSheet(
     onSetTakesDelivery: (Boolean) -> Unit = {},
     onToggleHomeMode: () -> Unit = {},
     onToggleLastOrder: () -> Unit = {},
+    showFilters: Boolean = true,
     onDismiss: () -> Unit
 ) {
     com.example.ui.components.DriverPageTheme {
@@ -1725,27 +1825,7 @@ internal fun DriverLineSettingsSheet(
                 )
             }
 
-            DriverCard(title = t("Какие заказы брать", "Кайсы буйрутмаларды алуу")) {
-                Text(t("Радиус подачи", "Отургузуу радиусу"), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf(1 to "1 км", 3 to "3 км", 5 to "5 км", 10 to "10 км", 0 to t("Любой", "Баары")).forEach { (km, label) ->
-                        DriverChoiceChip(label, state.driverPickupRadiusKm == km, { onSetRadius(km) }, Modifier.testTag("line_radius_$km"))
-                    }
-                }
-                Text(t("Длина поездки", "Сапардын узундугу"), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf(0 to t("Любая", "Каалагандай"), 3 to t("от 3 км", "3 кмден"), 5 to t("от 5 км", "5 кмден"), 10 to t("от 10 км", "10 кмден")).forEach { (km, label) ->
-                        DriverChoiceChip(label, state.driverMinTripKm == km, { onSetMinTripKm(km) }, Modifier.testTag("line_min_trip_$km"))
-                    }
-                }
-                Text(t("Рейтинг пассажира", "Жүргүнчүнүн рейтинги"), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf(0.0 to t("Любой", "Баары"), 4.0 to "4.0+", 4.5 to "4.5+", 4.8 to "4.8+").forEach { (v, label) ->
-                        DriverChoiceChip(label, state.driverMinPassengerRating == v, { onSetMinRating(v) })
-                    }
-                }
-                Text(t("Новые пассажиры без рейтинга видны всегда.", "Рейтинги жок жаңы жүргүнчүлөр дайыма көрүнөт."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
+            if (showFilters) DriverOrderFilterCard(state, onSetRadius, onSetMinTripKm, onSetMinRating)
 
             DriverCard {
                 if (state.isCourier) {
