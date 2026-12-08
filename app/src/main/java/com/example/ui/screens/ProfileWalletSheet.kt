@@ -765,7 +765,7 @@ private fun MyCardSection(mask: String?, onLink: () -> Unit, onUnlink: () -> Uni
                 Text(t("Номер карты вводится на странице банка.", "Картанын номери банктын барагына жазылат."), style = MaterialTheme.typography.bodySmall)
             } else {
                 Text("•••• $mask", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                Text(t("Чтобы платить ей, выберите «Карта» при заказе. Деньги снимутся сразу.", "Аны менен төлөө үчүн буйрутма берерде «Карта» тандаңыз. Акча дароо алынат."), style = MaterialTheme.typography.bodySmall)
+                Text(t("Платите картой, это удобно. Деньги списываются при заказе, при отмене возвращаются.", "Карта менен төлөңүз, бул ыңгайлуу. Акча буйрутма берерде алынат, жокко чыгарсаңыз кайтарылат."), style = MaterialTheme.typography.bodySmall)
                 TextButton(onClick = { asking = true }, modifier = Modifier.testTag("my_card_unlink")) {
                     Text(t("Отвязать карту", "Картаны ажыратуу"), color = MaterialTheme.colorScheme.error)
                 }
