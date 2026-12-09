@@ -75,7 +75,7 @@ fun OsmMapLayer(
             userAgentValue = context.packageName
         }
         MapView(context).apply {
-            setTileSource(TileSourceFactory.MAPNIK)
+            setTileSource(mapTiles(darkTheme))
             setMultiTouchControls(true)
             zoomController.setVisibility(CustomZoomButtonsController.Visibility.NEVER)
             isTilesScaledToDpi = true
@@ -169,7 +169,13 @@ fun OsmMapLayer(
             overlayHolder.last = overlayInputs
             mv.overlays.clear()
             mv.overlays.add(eventsOverlay)
-            mv.overlayManager.tilesOverlay.setColorFilter(if (darkTheme) TilesOverlay.INVERT_COLORS else null)
+            // Mapbox has its own dark style; the plain OpenStreetMap tiles are darkened by inverting colours.
+            if (hasMapbox) {
+                if (mv.tileProvider.tileSource.name() != mapTiles(darkTheme).name()) mv.setTileSource(mapTiles(darkTheme))
+                mv.overlayManager.tilesOverlay.setColorFilter(null)
+            } else {
+                mv.overlayManager.tilesOverlay.setColorFilter(if (darkTheme) TilesOverlay.INVERT_COLORS else null)
+            }
             heat.forEach { h ->
                 val circle = org.osmdroid.views.overlay.Polygon(mv).apply {
                     points = org.osmdroid.views.overlay.Polygon.pointsAsCircle(org.osmdroid.util.GeoPoint(h.lat, h.lng), 450.0)
@@ -210,6 +216,22 @@ fun OsmMapLayer(
             mv.invalidate()
         }
     )
+}
+
+private val hasMapbox = com.example.BuildConfig.MAPBOX_TOKEN.startsWith("pk.")
+
+/** Mapbox street map (light or dark) when a token is set, otherwise the free OpenStreetMap tiles. */
+private fun mapTiles(dark: Boolean): org.osmdroid.tileprovider.tilesource.ITileSource {
+    if (!hasMapbox) return TileSourceFactory.MAPNIK
+    val style = if (dark) "dark-v11" else "streets-v12"
+    return object : org.osmdroid.tileprovider.tilesource.OnlineTileSourceBase(
+        "Mapbox-$style", 0, 19, 256, ".png", arrayOf("https://api.mapbox.com/styles/v1/mapbox/$style/tiles/256/"),
+        "© Mapbox © OpenStreetMap"
+    ) {
+        override fun getTileURLString(pMapTileIndex: Long): String =
+            baseUrl + org.osmdroid.util.MapTileIndex.getZoom(pMapTileIndex) + "/" + org.osmdroid.util.MapTileIndex.getX(pMapTileIndex) +
+                "/" + org.osmdroid.util.MapTileIndex.getY(pMapTileIndex) + "@2x?access_token=" + com.example.BuildConfig.MAPBOX_TOKEN
+    }
 }
 
 /** Round pin with a letter (A, B, 1, 2…) or a small dot for cars. */

@@ -22,6 +22,11 @@ android {
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     manifestPlaceholders["MAPS_API_KEY"] = "YOUR_GOOGLE_MAPS_API_KEY"
+    // Mapbox public token (pk.…): from the MAPBOX_TOKEN variable or keys/mapbox-token.txt. Empty = plain OpenStreetMap map.
+    val mapboxToken = (System.getenv("MAPBOX_TOKEN")
+      ?: file("${rootDir}/../keys/mapbox-token.txt").takeIf { it.exists() }?.readText()
+      ?: "").trim()
+    buildConfigField("String", "MAPBOX_TOKEN", "\"$mapboxToken\"")
   }
 
   // Two apps from one code base: the passenger app keeps the old id, so installed copies just update.
