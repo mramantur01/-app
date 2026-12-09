@@ -104,7 +104,7 @@ fun InteractiveKgMap(
                 waypoints.forEachIndexed { i, wp -> add(OsmPin(wp.point, "${i + 1}", 0xFFFF9500.toInt(), wp.name)) }
                 add(OsmPin(pickupPoint, "A", 0xFF0097A7.toInt(), t("Подача", "Отургузуу")))
                 add(OsmPin(dropoffPoint, "B", 0xFF1F2D30.toInt(), t("Куда", "Кайда")))
-                activeRide?.driverPoint?.let { add(OsmPin(it, "", 0xFF05944F.toInt(), activeRide.driverName, small = true)) }
+                activeRide?.driverPoint?.let { add(OsmPin(it, "", 0xFF05944F.toInt(), activeRide.driverName)) }
             }
             OsmMapLayer(
                 center = city.center,
@@ -113,7 +113,14 @@ fun InteractiveKgMap(
                 route = route,
                 routeColor = 0xFF0097A7.toInt(),
                 darkTheme = mapLayerStyle == MapLayerStyle.NIGHT,
-                fitTo = remember(pickupPoint, dropoffPoint) { listOf(pickupPoint, dropoffPoint) },
+                fitTo = remember(pickupPoint, dropoffPoint, activeRide?.driverPoint, activeRide?.status) {
+                    // With a live car: show the car and the next stop (the passenger before pickup, the destination in the trip).
+                    val car = activeRide?.driverPoint
+                    if (car != null && activeRide?.status != null) {
+                        val inTrip = activeRide.status == com.example.data.model.TripStatus.IN_PROGRESS
+                        listOf(car, if (inTrip) dropoffPoint else pickupPoint)
+                    } else listOf(pickupPoint, dropoffPoint)
+                },
                 onTap = onTapMapPoint,
                 modifier = Modifier.fillMaxSize()
             )
