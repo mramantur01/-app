@@ -112,7 +112,7 @@ fun InteractiveKgMap(
                 pins = pins,
                 route = route,
                 routeColor = 0xFF0097A7.toInt(),
-                darkTheme = darkTheme || mapLayerStyle == MapLayerStyle.NIGHT,
+                darkTheme = mapLayerStyle == MapLayerStyle.NIGHT,
                 fitTo = remember(pickupPoint, dropoffPoint) { listOf(pickupPoint, dropoffPoint) },
                 onTap = onTapMapPoint,
                 modifier = Modifier.fillMaxSize()
@@ -128,7 +128,7 @@ fun InteractiveKgMap(
                 activeRide = activeRide,
                 showSurgeHeatmap = showSurgeHeatmap,
                 showTrafficOverlay = showTrafficOverlay,
-                darkTheme = darkTheme || mapLayerStyle == MapLayerStyle.NIGHT,
+                darkTheme = mapLayerStyle == MapLayerStyle.NIGHT,
                 satelliteMode = mapLayerStyle == MapLayerStyle.SATELLITE,
                 onTapMapPoint = onTapMapPoint
             )

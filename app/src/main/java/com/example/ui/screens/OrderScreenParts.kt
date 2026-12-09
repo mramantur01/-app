@@ -92,7 +92,7 @@ fun OrderRouteMap(state: KgTaxiUiState, onBack: () -> Unit, onLocate: () -> Unit
             pins = pins,
             route = if (!hasDestination) emptyList() else state.routePolyline.ifEmpty { listOf(pickup, dropoff) },
             routeColor = 0xFF00838F.toInt(),
-            darkTheme = state.darkTheme,
+            darkTheme = false,
             fitTo = remember(pickup, dropoff, hasDestination) { if (hasDestination) listOf(pickup, dropoff) else emptyList() },
             onTap = null,
             zoom = 15.5,

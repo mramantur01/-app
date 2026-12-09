@@ -172,7 +172,7 @@ fun DriverLineMapCockpit(
             orderStage = state.driverOrderStage,
             currentOffer = if (state.driverOnline && state.driverAcceptedOrder == null) currentOffer else null,
             showSurgeHeatmap = com.example.FeatureFlags.SURGE_PRICING && (state.showSurgeHeatmap || state.driverOnline),
-            darkTheme = state.darkTheme || (state.driverNightMapAuto && com.example.util.DriverWorkPrefs.isNight()),
+            darkTheme = (state.driverNightMapAuto && com.example.util.DriverWorkPrefs.isNight()),
             offlineMode = state.offlineMode,
             heat = if (state.driverShowDemand && state.driverAcceptedOrder == null) state.driverDemandPoints else emptyList(),
             navLine = state.driverNavLine,
