@@ -160,6 +160,12 @@ class RegistrationRepository(
         }
     }
 
+    /** Adds or replaces one document photo of the signed-in driver (profile and car pages). */
+    suspend fun saveDocPhoto(kind: RegPhoto, data: String): Result<Unit> {
+        val id = uid ?: return Result.failure(IllegalStateException("Войдите в аккаунт"))
+        return runCatchingFs("registrations/$id/photos/${kind.id}") { savePhotos(id, mapOf(kind to data)) }
+    }
+
     suspend fun registerPassenger(
         fullName: String,
         phone: String,

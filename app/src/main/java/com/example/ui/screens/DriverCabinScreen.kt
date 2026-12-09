@@ -802,6 +802,7 @@ private fun DriverDocsCard(state: KgTaxiUiState, viewModel: KgTaxiViewModel, onO
             cal.get(java.util.Calendar.YEAR), cal.get(java.util.Calendar.MONTH), cal.get(java.util.Calendar.DAY_OF_MONTH)
         ).show()
     }
+    LaunchedEffect(Unit) { viewModel.loadDriverDocPhotos() }
     DriverCard(
         title = t("Документы", "Документтер"),
         subtitle = t("Напомним за ${com.example.util.DocExpiry.WARN_DAYS} дней до окончания", "Бүтөрүнө ${com.example.util.DocExpiry.WARN_DAYS} күн калганда эскертебиз")
@@ -843,6 +844,14 @@ private fun DriverDocsCard(state: KgTaxiUiState, viewModel: KgTaxiViewModel, onO
                 onClick = onOpenPhotoCheck
             )
         }
+        listOf(
+            com.example.data.firebase.RegPhoto.TECH_PASSPORT to t("Техпаспорт авто", "Унаанын техпаспорту"),
+            com.example.data.firebase.RegPhoto.INSURANCE to t("Полис ОСАГО (фото)", "ОСАГО полиси (сүрөт)"),
+            com.example.data.firebase.RegPhoto.TAXI_LICENSE to t("Лицензия такси (если есть)", "Такси лицензиясы (бар болсо)")
+        ).forEach { (kind, title) ->
+            HorizontalDivider()
+            DriverDocPhotoRow(kind, title, state, viewModel)
+        }
         state.driverDocuments.forEach { doc ->
             HorizontalDivider()
             DriverMenuRow(
@@ -858,6 +867,32 @@ private fun DriverDocsCard(state: KgTaxiUiState, viewModel: KgTaxiViewModel, onO
             )
         }
     }
+}
+
+/** One document: the driver takes a photo with the camera; the taxi park checks it. */
+@Composable
+private fun DriverDocPhotoRow(kind: com.example.data.firebase.RegPhoto, title: String, state: KgTaxiUiState, viewModel: KgTaxiViewModel) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var pending by remember { mutableStateOf<android.net.Uri?>(null) }
+    val camera = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.TakePicture()) { ok ->
+        val u = pending
+        if (ok && u != null) viewModel.uploadDriverDocPhoto(kind, u)
+    }
+    val sent = kind.id in state.driverDocPhotos
+    val busy = state.driverDocSending == kind.id
+    DriverMenuRow(
+        Icons.Default.Description, title,
+        note = if (sent) t("Отправлено. Нажмите, чтобы переснять", "Жөнөтүлдү. Кайра тартуу үчүн басыңыз") else t("Нажмите, чтобы снять камерой", "Камера менен тартуу үчүн басыңыз"),
+        trailing = { DriverBadge(if (busy) t("отправка…", "жөнөтүлүүдө…") else if (sent) t("добавлен", "кошулду") else t("добавить", "кошуу"), if (sent) BadgeKind.OK else BadgeKind.WARN) },
+        modifier = Modifier.testTag("doc_photo_${kind.id}"),
+        onClick = {
+            val dir = java.io.File(context.cacheDir, "reg_photos").apply { mkdirs() }
+            val file = java.io.File(dir, "${kind.id}_${System.currentTimeMillis()}.jpg")
+            val u = androidx.core.content.FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+            pending = u
+            runCatching { camera.launch(u) }
+        }
+    )
 }
 
 /** Fuel cost and the net profit of the shift; folded by default because it is used rarely. */
@@ -983,6 +1018,24 @@ private fun DriverProStatusTabContent(
         }
 
         DriverQualityCard(state = state)
+
+        LaunchedEffect(Unit) { viewModel.loadDriverDocPhotos() }
+        DriverCard(
+            title = t("Мои документы", "Менин документтерим"),
+            subtitle = t("Таксопарк проверит их", "Таксопарк текшерет"),
+            gap = 0.dp
+        ) {
+            listOf(
+                com.example.data.firebase.RegPhoto.PASSPORT to t("Паспорт (ID-карта), лицо", "Паспорт (ID-карта), алдыңкы"),
+                com.example.data.firebase.RegPhoto.PASSPORT_BACK to t("Паспорт (ID-карта), оборот", "Паспорт (ID-карта), арткы"),
+                com.example.data.firebase.RegPhoto.LICENSE to t("Права (ВУ), лицо", "Күбөлүк, алдыңкы"),
+                com.example.data.firebase.RegPhoto.LICENSE_BACK to t("Права (ВУ), оборот", "Күбөлүк, арткы"),
+                com.example.data.firebase.RegPhoto.NO_CRIMINAL to t("Справка о несудимости", "Соттолбогондугу тууралуу справка")
+            ).forEachIndexed { i, (kind, title) ->
+                if (i > 0) HorizontalDivider()
+                DriverDocPhotoRow(kind, title, state, viewModel)
+            }
+        }
 
         DriverCard(gap = 0.dp) {
             DriverMenuRow(Icons.Default.Tune, t("Настройки заказов", "Буйрутма жөндөөлөрү"),

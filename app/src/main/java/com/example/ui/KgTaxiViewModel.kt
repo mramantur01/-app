@@ -235,6 +235,10 @@ data class KgTaxiUiState(
     /** Passenger side: "pending", "accepted", "rejected" or null. */
     val passengerRouteRequestStatus: String? = null,
     val driverPhotoCheckSending: Boolean = false,
+    /** Ids of document photos this driver has already sent from the profile and car pages. */
+    val driverDocPhotos: Set<String> = emptySet(),
+    /** Id of the document photo being sent right now, or null. */
+    val driverDocSending: String? = null,
     /** In-app update: -1 = not downloading, 0..100 = progress. */
     val updateProgress: Int = -1,
     val updateError: String? = null,
@@ -1713,6 +1717,39 @@ class KgTaxiViewModel(
         if (reg.type != "driver") return false
         val at = reg.photoCheckAt ?: return false
         return now - at > PHOTO_CHECK_DAYS * 24 * 3600_000L
+    }
+
+    private fun docPhotoPrefs() = appContext.getSharedPreferences("driver_doc_photos", android.content.Context.MODE_PRIVATE)
+
+    fun loadDriverDocPhotos() {
+        val uid = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid ?: return
+        val got = docPhotoPrefs().getStringSet("sent_$uid", emptySet()).orEmpty()
+        _uiState.update { it.copy(driverDocPhotos = got) }
+    }
+
+    /** One document photo from the profile or car page: shrink, send, remember. */
+    fun uploadDriverDocPhoto(kind: com.example.data.firebase.RegPhoto, uri: android.net.Uri) {
+        _uiState.update { it.copy(driverDocSending = kind.id) }
+        viewModelScope.launch {
+            val data = registrationRepo.encodePhoto(uri)
+            if (data == null) {
+                _uiState.update { it.copy(driverDocSending = null, statusBanner = t("Не удалось прочитать фото. Снимите ещё раз.", "Сүрөт окулбай калды. Кайра тартыңыз.")) }
+                return@launch
+            }
+            val res = registrationRepo.saveDocPhoto(kind, data)
+            val uid = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid
+            if (res.isSuccess && uid != null) {
+                val now = docPhotoPrefs().getStringSet("sent_$uid", emptySet()).orEmpty() + kind.id
+                docPhotoPrefs().edit().putStringSet("sent_$uid", now).apply()
+            }
+            _uiState.update {
+                it.copy(
+                    driverDocSending = null,
+                    driverDocPhotos = if (res.isSuccess) it.driverDocPhotos + kind.id else it.driverDocPhotos,
+                    statusBanner = if (res.isSuccess) t("Фото «${kind.title}» отправлено.", "«${kind.title}» сүрөтү жөнөтүлдү.") else t("Не удалось отправить фото. Проверьте интернет.", "Сүрөт жөнөтүлбөй калды. Интернетти текшериңиз.")
+                )
+            }
+        }
     }
 
     fun submitDriverPhotoCheck(photos: Map<com.example.data.firebase.RegPhoto, android.net.Uri>) {
