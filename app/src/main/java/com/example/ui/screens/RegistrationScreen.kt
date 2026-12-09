@@ -152,7 +152,7 @@ fun RegistrationScreen(
                         RegStep.CHOICE -> t("Регистрация", "Катталуу")
                         RegStep.PASSENGER -> t("Регистрация пассажира", "Жүргүнчүнү каттоо")
                         RegStep.COURIER_DOCS -> t("Регистрация курьера", "Курьерди каттоо")
-                        RegStep.DRIVER_DOCS -> t("Водитель • 1 из 3: документы", "Айдоочу • 1/3: документтер")
+                        RegStep.DRIVER_DOCS -> t("Водитель • 1 из 3: о вас", "Айдоочу • 1/3: сиз жөнүндө")
                         RegStep.DRIVER_CAR -> t("Водитель • 2 из 3: автомобиль", "Айдоочу • 2/3: унаа")
                         RegStep.DRIVER_PHOTOS -> t("Водитель • 3 из 3: фотоконтроль", "Айдоочу • 3/3: фотоконтроль")
                         RegStep.DRIVER_STATUS -> t("Заявка водителя", "Айдоочунун арызы")
@@ -224,7 +224,7 @@ fun RegistrationScreen(
 
                     RegStep.DRIVER_DOCS -> {
                         Text(
-                            t("Нужны паспорт и водительское удостоверение (ВУ). Документы видит только администрация.", "Паспорт жана айдоочулук күбөлүк керек. Документтерди администрация гана көрөт."),
+                            t("Расскажите о себе. Документы пока не нужны.", "Өзүңүз жөнүндө жазыңыз. Документтер азырынча керек эмес."),
                             color = KgInk.copy(alpha = 0.75f)
                         )
                         RegField(fullName, { fullName = it }, t("ФИО (как в паспорте)", "Аты-жөнү (паспорттогудай)"), "reg_full_name")
@@ -240,26 +240,6 @@ fun RegistrationScreen(
                         ChipRow(KgGeoCatalog.cities.map { it.name }, city) { city = it }
                         CameraOnlyNote()
                         PhotoSlot(RegPhoto.DRIVER_FACE, photos[RegPhoto.DRIVER_FACE]) { photos[RegPhoto.DRIVER_FACE] = it }
-                        RegField(passport, { passport = it.uppercase().take(20) }, t("Номер паспорта (ID-карты)", "Паспорттун (ID-картанын) номери"), "reg_passport")
-                        PhotoSlot(RegPhoto.PASSPORT, photos[RegPhoto.PASSPORT]) { photos[RegPhoto.PASSPORT] = it }
-                        PhotoSlot(RegPhoto.PASSPORT_BACK, photos[RegPhoto.PASSPORT_BACK]) { photos[RegPhoto.PASSPORT_BACK] = it }
-                        PhotoSlot(RegPhoto.SELFIE_DOC, photos[RegPhoto.SELFIE_DOC]) { photos[RegPhoto.SELFIE_DOC] = it }
-                        RegField(license, { license = it.uppercase().take(30) }, t("Номер водительского удостоверения (ВУ)", "Айдоочулук күбөлүктүн номери"), "reg_license")
-                        PhotoSlot(RegPhoto.LICENSE, photos[RegPhoto.LICENSE]) { photos[RegPhoto.LICENSE] = it }
-                        PhotoSlot(RegPhoto.LICENSE_BACK, photos[RegPhoto.LICENSE_BACK]) { photos[RegPhoto.LICENSE_BACK] = it }
-                        PhotoSlot(RegPhoto.TECH_PASSPORT, photos[RegPhoto.TECH_PASSPORT]) { photos[RegPhoto.TECH_PASSPORT] = it }
-                        PhotoSlot(RegPhoto.INSURANCE, photos[RegPhoto.INSURANCE]) { photos[RegPhoto.INSURANCE] = it }
-                        RegField(insuranceUntil, { insuranceUntil = formatRuDateInput(it) }, t("ОСАГО действует до (ДД.ММ.ГГГГ)", "ОСАГО мөөнөтү (КК.АА.ЖЖЖЖ)"), "reg_insurance_until", KeyboardType.Number)
-                        if (insuranceUntil.length == 10 && (parseRuDate(insuranceUntil) ?: 0L) < System.currentTimeMillis()) {
-                            Text(t("Срок ОСАГО закончился — продлите полис", "ОСАГО мөөнөтү бүткөн — полисти узартыңыз"), color = Color(0xFFC62828), style = MaterialTheme.typography.bodySmall)
-                        }
-                        PhotoSlot(RegPhoto.NO_CRIMINAL, photos[RegPhoto.NO_CRIMINAL]) { photos[RegPhoto.NO_CRIMINAL] = it }
-                        PhotoSlot(RegPhoto.TAXI_LICENSE, photos[RegPhoto.TAXI_LICENSE]) { photos[RegPhoto.TAXI_LICENSE] = it }
-                        RegField(taxiLicenseUntil, { taxiLicenseUntil = formatRuDateInput(it) }, t("Лицензия такси до (ДД.ММ.ГГГГ), если есть", "Такси лицензиясы (КК.АА.ЖЖЖЖ), бар болсо"), "reg_taxi_license_until", KeyboardType.Number)
-                        RegField(experience, { experience = it.filter { c -> c.isDigit() }.take(2) }, t("Стаж вождения, лет", "Айдоо стажы, жыл"), "reg_experience", KeyboardType.Number)
-                        if (experience.isNotBlank() && (experience.toIntOrNull() ?: 0) < MIN_DRIVER_EXPERIENCE) {
-                            Text(t("Нужен стаж от $MIN_DRIVER_EXPERIENCE лет", "Кеминде $MIN_DRIVER_EXPERIENCE жыл стаж керек"), color = Color(0xFFC62828), style = MaterialTheme.typography.bodySmall)
-                        }
                         RegField(payPhone, { payPhone = it.filter { c -> c.isDigit() || c == '+' } }, t("Номер для переводов (MBank / O!Деньги), необязательно", "Которуу номери (MBank / O!Деньги), милдеттүү эмес"), "reg_pay_phone", KeyboardType.Phone)
                     }
 
@@ -327,10 +307,8 @@ fun RegistrationScreen(
                     passport.length >= 6 && (ageFromRuDate(birthDate) ?: 0) >= MIN_COURIER_AGE &&
                     RegPhoto.PASSENGER.all { photos[it] != null }
                 RegStep.DRIVER_DOCS -> fullName.trim().length >= 3 && phone.count { it.isDigit() } >= 9 &&
-                    passport.length >= 6 && license.length >= 6 && (experience.toIntOrNull() ?: 0) >= MIN_DRIVER_EXPERIENCE &&
                     (ageFromRuDate(birthDate) ?: 0) >= MIN_DRIVER_AGE &&
-                    (parseRuDate(insuranceUntil) ?: 0L) > System.currentTimeMillis() &&
-                    RegPhoto.DRIVER_DOCS.all { photos[it] != null }
+                    photos[RegPhoto.DRIVER_FACE] != null
                 RegStep.DRIVER_CAR -> make.isNotBlank() && model.isNotBlank() && year != null && color.isNotBlank() &&
                     plate.length >= 5 && CarCatalog.tariffsFor(make, model, year ?: 0, vehicleType, com.example.data.model.DriverOptions(childSeat, ladyDriver, soberDriver && (experience.toIntOrNull() ?: 0) >= 5, courier, wheelchair, loaders)).isNotEmpty()
                 RegStep.DRIVER_PHOTOS -> RegPhoto.CAR.all { photos[it] != null }
@@ -344,7 +322,7 @@ fun RegistrationScreen(
                                     RegStep.DRIVER_PHOTOS -> t("Нужны все 5 фото", "5 сүрөттүн баары керек")
                                     RegStep.PASSENGER -> t("Заполните поля и снимите паспорт с двух сторон и селфи с паспортом", "Талааларды толтуруп, паспортту эки тарабынан жана паспорт кармаган селфини тартыңыз")
                                     RegStep.COURIER_DOCS -> t("Нужно: возраст от $MIN_COURIER_AGE лет, паспорт с двух сторон и селфи с паспортом", "Керек: $MIN_COURIER_AGE жаштан өйдө, паспорттун эки тарабы жана паспорт менен селфи")
-                                    RegStep.DRIVER_DOCS -> t("Нужно: возраст от $MIN_DRIVER_AGE лет, стаж от $MIN_DRIVER_EXPERIENCE лет, действующее ОСАГО и фото всех документов", "Керек: $MIN_DRIVER_AGE жаштан өйдө, $MIN_DRIVER_EXPERIENCE жылдан ашык стаж, жарактуу ОСАГО жана бардык документтердин сүрөтү")
+                                    RegStep.DRIVER_DOCS -> t("Нужно: имя, телефон, возраст от $MIN_DRIVER_AGE лет и ваше фото", "Керек: аты-жөнү, телефон, $MIN_DRIVER_AGE жаштан өйдө жана сиздин сүрөтүңүз")
                                     RegStep.DRIVER_CAR -> t("Выберите марку, модель, год, цвет и введите номер", "Марканы, моделди, жылды, түстү тандап, номерди жазыңыз")
                                     else -> t("Заполните все поля и добавьте фото документов", "Бардык талааларды толтуруп, документтердин сүрөтүн кошуңуз")
                                 },
@@ -385,8 +363,8 @@ fun RegistrationScreen(
                                             fullName = fullName,
                                             phone = phone,
                                             city = city,
-                                            passportNumber = passport,
-                                            licenseNumber = license,
+                                            passportNumber = t("НЕ ТРЕБУЕТСЯ", "ТАЛАП КЫЛЫНБАЙТ"),
+                                            licenseNumber = t("НЕ ТРЕБУЕТСЯ", "ТАЛАП КЫЛЫНБАЙТ"),
                                             experienceYears = experience.toIntOrNull() ?: 0,
                                             payPhone = payPhone,
                                             carMake = make,
@@ -397,8 +375,8 @@ fun RegistrationScreen(
                                             tariffs = CarCatalog.tariffsFor(make, model, year ?: 0, vehicleType, com.example.data.model.DriverOptions(childSeat, ladyDriver, soberDriver && (experience.toIntOrNull() ?: 0) >= 5, courier, wheelchair, loaders)),
                                             birthDate = birthDate,
                                             workType = workType,
-                                            insuranceUntil = insuranceUntil,
-                                            taxiLicenseUntil = taxiLicenseUntil
+                                            insuranceUntil = "",
+                                            taxiLicenseUntil = ""
                                         ),
                                         photos.toMap()
                                     )
