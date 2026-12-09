@@ -192,7 +192,7 @@ data class KgTaxiUiState(
     val driverPickupRadiusKm: Int = 0,
     val driverVoiceAnnounce: Boolean = true,
     /** Dark map from 20:00 to 6:00. */
-    val driverNightMapAuto: Boolean = true,
+    val driverNightMapAuto: Boolean = false,
     /** "Мой район": orders only inside this circle, and only while the driver is inside it. */
     val driverArea: DriverWorkPrefs.Area? = null,
     val driverOutsideArea: Boolean = false,

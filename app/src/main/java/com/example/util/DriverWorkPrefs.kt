@@ -69,7 +69,7 @@ object DriverWorkPrefs {
     fun voice(c: Context): Boolean = p(c).getBoolean("voice", true)
     fun setVoice(c: Context, on: Boolean) = p(c).edit().putBoolean("voice", on).apply()
 
-    fun nightMap(c: Context): Boolean = p(c).getBoolean("night_map", true)
+    fun nightMap(c: Context): Boolean = p(c).getBoolean("night_map", false)
     fun setNightMap(c: Context, on: Boolean) = p(c).edit().putBoolean("night_map", on).apply()
 
     /** "Мой район": a circle the driver works in. */
