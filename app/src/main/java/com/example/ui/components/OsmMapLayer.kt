@@ -211,6 +211,8 @@ fun OsmMapLayer(
             }
             if (centerRingKm > 0) mv.overlays.add(CenterRing(centerRingKm * 1000f))
             mv.overlays.add(CopyrightOverlay(mv.context).apply {
+                // The credit must stay readable on the dark map too.
+                if (darkTheme) setTextColor(0xFFE0E0E0.toInt())
                 setOffset(10, 10 + (creditBottom.value * mv.resources.displayMetrics.density).toInt())
             })
             mv.invalidate()
