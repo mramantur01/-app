@@ -54,7 +54,7 @@ fun DriverAreaDialog(
                             pins = emptyList(),
                             route = emptyList(),
                             routeColor = 0xFF2F7A5B.toInt(),
-                            darkTheme = false,
+                            darkTheme = androidx.compose.material3.MaterialTheme.colorScheme.background.let { it.red * 0.3f + it.green * 0.6f + it.blue * 0.1f < 0.5f },
                             fitTo = emptyList(),
                             onTap = null,
                             zoom = ringZoom(km),

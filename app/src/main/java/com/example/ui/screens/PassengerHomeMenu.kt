@@ -296,7 +296,7 @@ fun PassengerHomeMenu(
                     },
                     route = emptyList(),
                     routeColor = 0xFF0097A7.toInt(),
-                    darkTheme = false,
+                    darkTheme = state.darkTheme,
                     fitTo = emptyList(),
                     onTap = { viewModel.openPassengerOrder(ServiceType.TAXI) },
                     zoom = 15.5,
