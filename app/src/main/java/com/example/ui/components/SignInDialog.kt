@@ -6,6 +6,15 @@ import android.content.Context
 import android.content.ContextWrapper
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.material3.Surface
+import androidx.compose.material.icons.filled.Email
+import androidx.compose.material.icons.filled.AccountCircle
+import androidx.compose.material3.Icon
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardOptions
@@ -231,17 +240,36 @@ fun SignInDialog(
                 if (verificationId == null && mode == "choice") {
                     Text(
                         if (orderWaiting) t("Ваш заказ сохранён: после входа мы сразу ищем машину. Так вы и водитель знаете друг друга, а чек и история поездок сохранятся.", "Буйрутмаңыз сакталды: киргенден кийин дароо унаа издейбиз. Чек жана сапарлар тарыхы сакталат.")
-                        else t("Заказывать можно после регистрации: так водитель знает, кто едет, и может позвонить. Номер телефона нужно указать при регистрации.", "Буйрутма катталгандан кийин берилет: айдоочу ким баратканын билет жана чалат. Катталганда телефон номерин көрсөтүңүз."),
+                        else t("Смотреть приложение можно без входа. Для заказа нужен аккаунт: водитель знает, кто едет, и может позвонить.", "Тиркемени кирбей эле көрсө болот. Буйрутма үчүн аккаунт керек: айдоочу ким баратканын билет жана чалат."),
                         style = MaterialTheme.typography.bodyMedium
                     )
+                    Surface(
+                        shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(t("Как это работает", "Бул кантип иштейт"), style = MaterialTheme.typography.labelLarge)
+                            Text(t("1. Войдите или создайте аккаунт\n2. Укажите номер телефона\n3. Отметьте точку подачи и заказывайте", "1. Кириңиз же аккаунт түзүңүз\n2. Телефон номерин көрсөтүңүз\n3. Отургузуу чекитин белгилеп буйрутма бериңиз"), style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
                     Button(
                         onClick = { onDismiss(); onSignInWithGoogle() },
-                        modifier = Modifier.fillMaxWidth().testTag("sign_in_google")
-                    ) { Text(t("Войти через Google", "Google аркылуу кирүү")) }
+                        modifier = Modifier.fillMaxWidth().height(52.dp).testTag("sign_in_google")
+                    ) {
+                        Icon(androidx.compose.material.icons.Icons.Default.AccountCircle, contentDescription = null, modifier = Modifier.size(20.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(t("Продолжить с Google", "Google менен улантуу"))
+                    }
                     OutlinedButton(
                         onClick = { mode = "email"; error = null },
-                        modifier = Modifier.fillMaxWidth().testTag("sign_in_email")
-                    ) { Text(t("По почте и паролю", "Почта жана сыр сөз менен")) }
+                        modifier = Modifier.fillMaxWidth().height(52.dp).testTag("sign_in_email")
+                    ) {
+                        Icon(androidx.compose.material.icons.Icons.Default.Email, contentDescription = null, modifier = Modifier.size(20.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(t("Войти или создать по почте", "Почта менен кирүү же түзүү"))
+                    }
                     if (SMS_SIGN_IN) {
                         OutlinedButton(
                             onClick = { mode = "phone"; error = null },

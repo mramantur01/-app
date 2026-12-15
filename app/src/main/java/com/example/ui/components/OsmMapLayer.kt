@@ -210,6 +210,7 @@ fun OsmMapLayer(
                 mv.overlays.add(m)
             }
             if (centerRingKm > 0) mv.overlays.add(CenterRing(centerRingKm * 1000f))
+            if (hasMapbox) mv.overlays.add(RussianCityLabels(darkTheme, mv.resources.displayMetrics.density))
             mv.overlays.add(CopyrightOverlay(mv.context).apply {
                 // The credit must stay readable on the dark map too.
                 if (darkTheme) setTextColor(0xFFE0E0E0.toInt())
@@ -309,6 +310,32 @@ private class CenterRing(private val meters: Float) : org.osmdroid.views.overlay
         val y = projection.intrinsicScreenRect.exactCenterY()
         canvas.drawCircle(x, y, r, fill)
         canvas.drawCircle(x, y, r, line)
+    }
+}
+
+/**
+ * Mapbox tiles print English city names on the far zoom (Bishkek). On that zoom we cover them with
+ * Russian names (Бишкек); close up the street names are already local, so nothing is drawn.
+ */
+private class RussianCityLabels(private val dark: Boolean, private val density: Float) : org.osmdroid.views.overlay.Overlay() {
+    private val text = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        typeface = Typeface.DEFAULT_BOLD
+        textSize = 13 * density
+        textAlign = Paint.Align.CENTER
+        color = if (dark) 0xFFE6F2F3.toInt() else 0xFF1F2D30.toInt()
+    }
+    private val bg = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = if (dark) 0xFF111B1C.toInt() else 0xFFF3F0E9.toInt() }
+    override fun draw(canvas: Canvas, projection: org.osmdroid.views.Projection) {
+        val zoom = projection.zoomLevel
+        if (zoom > 12.5 || zoom < 6) return
+        val pt = android.graphics.Point()
+        for (c in com.example.data.model.KgGeoCatalog.cities) {
+            projection.toPixels(org.osmdroid.util.GeoPoint(c.center.lat, c.center.lng), pt)
+            val w = text.measureText(c.name) + 12 * density
+            val h = 20 * density
+            canvas.drawRoundRect(pt.x - w / 2, pt.y - h / 2, pt.x + w / 2, pt.y + h / 2, h / 2, h / 2, bg)
+            canvas.drawText(c.name, pt.x.toFloat(), pt.y - (text.descent() + text.ascent()) / 2, text)
+        }
     }
 }
 
