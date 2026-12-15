@@ -519,20 +519,38 @@ service cloud.firestore {
     // Messages to support and complaints about rides. The owner reads and resolves them.
     match /support_tickets/{ticketId} {
       allow get: if isAdmin() || (isSignedIn() && existing().userId == request.auth.uid);
-      allow list: if isAdmin();
+      allow list: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
       allow create: if isSignedIn() &&
-                       incoming().keys().hasOnly(['userId', 'name', 'phone', 'text', 'rideId', 'status', 'createdAt']) &&
+                       incoming().keys().hasOnly(['userId', 'name', 'phone', 'text', 'rideId', 'topic', 'status', 'createdAt']) &&
                        incoming().userId == request.auth.uid &&
                        incoming().name is string && incoming().name.size() <= 80 &&
                        incoming().phone is string && incoming().phone.size() <= 20 &&
                        incoming().text is string && incoming().text.size() >= 1 && incoming().text.size() <= 1000 &&
                        (!('rideId' in incoming()) || (incoming().rideId is string && incoming().rideId.size() <= 60)) &&
+                       (!('topic' in incoming()) || (incoming().topic is string && incoming().topic.size() <= 20)) &&
                        incoming().status == 'open' &&
                        isValidTimestamp(incoming().createdAt);
-      allow update: if isAdmin() &&
-                       incoming().status == 'resolved' &&
-                       onlyChanged(['status', 'resolvedAt']);
+      // The owner answers or resolves. The author marks the answer as seen or writes again.
+      allow update: if (isAdmin() &&
+                        incoming().status in ['resolved', 'answered'] &&
+                        onlyChanged(['status', 'resolvedAt', 'lastReplyAt'])) ||
+                       (isSignedIn() && existing().userId == request.auth.uid && (
+                         (onlyChanged(['userSeenAt']) && isValidTimestamp(incoming().userSeenAt)) ||
+                         (onlyChanged(['status', 'lastUserAt']) && incoming().status == 'open' && isValidTimestamp(incoming().lastUserAt))
+                       ));
       allow delete: if false;
+
+      // The conversation after the first message. Lines are only added.
+      match /messages/{messageId} {
+        allow read: if isAdmin() || (isSignedIn() && get(/databases/$(database)/documents/support_tickets/$(ticketId)).data.userId == request.auth.uid);
+        allow create: if incoming().keys().hasOnly(['from', 'text', 'createdAt']) &&
+                         incoming().text is string && incoming().text.size() >= 1 && incoming().text.size() <= 1000 &&
+                         isValidTimestamp(incoming().createdAt) &&
+                         ((isAdmin() && incoming().from == 'support') ||
+                          (isSignedIn() && incoming().from == 'user' &&
+                           get(/databases/$(database)/documents/support_tickets/$(ticketId)).data.userId == request.auth.uid));
+        allow update, delete: if false;
+      }
     }
 
     // Driver face photo shown to passengers. Copied by the owner when approving a driver.

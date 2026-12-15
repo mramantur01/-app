@@ -123,7 +123,7 @@ fun ProfileWalletOverlay(
                 if (section == "family") ClosePeopleSection(people = state.passengerPeople, onSave = viewModel::savePassengerPeople)
                 if (section == "promo") PromoSection(state = state, viewModel = viewModel)
                 if (section == "safety") SafetySection(state = state, onOpenFamily = { section = "family" })
-                if (section == "support") SupportSection(sending = state.supportSending, onSend = { viewModel.sendSupportMessage(it, null) })
+                if (section == "support") SupportSection(state = state, viewModel = viewModel)
                 if (section == "info") InfoSection()
                 if (section == "settings") GeneralSettingsSection(state = state, viewModel = viewModel)
                 if (section == "settings") {
@@ -872,15 +872,108 @@ private fun SafetySection(state: KgTaxiUiState, onOpenFamily: () -> Unit) {
     }
 }
 
-/** Message to support (answers come to the owner panel). */
+private fun ticketStatus(status: String): Pair<String, Boolean> = when (status) {
+    "resolved" -> t("Решено", "Чечилди") to true
+    "answered" -> t("Есть ответ", "Жооп бар") to true
+    else -> t("Отправлено", "Жөнөтүлдү") to false
+}
+
+private fun fmtWhen(ms: Long): String =
+    java.text.SimpleDateFormat("d MMM, HH:mm", java.util.Locale("ru")).format(java.util.Date(ms))
+
+/** Message to support: topic, a list of my messages with their state, and the conversation. */
 @Composable
-private fun SupportSection(sending: Boolean, onSend: (String) -> Unit) {
+private fun SupportSection(state: KgTaxiUiState, viewModel: KgTaxiViewModel) {
     var text by remember { mutableStateOf("") }
+    var topic by remember { mutableStateOf<String?>(null) }
+    var openId by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(Unit) { viewModel.watchMySupport() }
+    val topics = listOf(
+        "trip" to t("Поездка", "Сапар"),
+        "pay" to t("Оплата", "Төлөм"),
+        "lost" to t("Забытая вещь", "Унутулган буюм"),
+        "other" to t("Другое", "Башка")
+    )
+    val open = state.mySupportTickets.firstOrNull { it.id == openId }
+    if (open != null) {
+        SupportThreadView(open, state, viewModel, onBack = { openId = null; viewModel.openSupportThread(null) })
+        return
+    }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text(t("Напишите нам: поможем с поездкой, оплатой или забытыми вещами. Ответим в ближайшее время.", "Бизге жазыңыз: сапар, төлөм же унутулган буюм боюнча жардам беребиз. Жакын арада жооп беребиз."), style = MaterialTheme.typography.bodyMedium)
+        Text(t("Напишите нам: поможем с поездкой, оплатой или забытыми вещами.", "Бизге жазыңыз: сапар, төлөм же унутулган буюм боюнча жардам беребиз."), style = MaterialTheme.typography.bodyMedium)
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
+            topics.forEach { (key, label) ->
+                FilterChip(selected = topic == key, onClick = { topic = if (topic == key) null else key }, label = { Text(label) })
+            }
+        }
         OutlinedTextField(value = text, onValueChange = { text = it.take(1000) }, label = { Text(t("Ваш вопрос", "Сурооңуз")) }, minLines = 4, modifier = Modifier.fillMaxWidth().testTag("profile_support_text"))
-        Button(onClick = { onSend(text); text = "" }, enabled = text.isNotBlank() && !sending, modifier = Modifier.fillMaxWidth()) { Text(t("Отправить", "Жөнөтүү")) }
+        Button(onClick = { viewModel.sendSupportMessage(text, null, topic); text = ""; topic = null }, enabled = text.isNotBlank() && !state.supportSending, modifier = Modifier.fillMaxWidth()) { Text(t("Отправить", "Жөнөтүү")) }
         Text(t("Жалоба на конкретную поездку — в «Заказы» → «Пожаловаться».", "Конкреттүү сапарга даттануу — «Буйрутмалар» → «Даттануу»."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(t("Мои обращения", "Менин кайрылууларым"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        if (!state.isSignedIn) {
+            Text(t("Войдите в аккаунт, чтобы видеть свои обращения.", "Кайрылууларды көрүү үчүн аккаунтка кириңиз."), style = MaterialTheme.typography.bodySmall)
+        } else if (state.mySupportTickets.isEmpty()) {
+            Text(t("Пока нет обращений. Отправленные сообщения появятся здесь.", "Азырынча кайрылуу жок. Жөнөтүлгөн билдирүүлөр ушул жерде көрүнөт."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        state.mySupportTickets.forEach { tk ->
+            val (label, done) = ticketStatus(tk.status)
+            Surface(
+                onClick = { openId = tk.id; viewModel.openSupportThread(tk.id) },
+                shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceVariant,
+                modifier = Modifier.fillMaxWidth().testTag("support_ticket_${tk.id}")
+            ) {
+                Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Column(Modifier.weight(1f)) {
+                        Text(tk.text, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, fontWeight = if (tk.hasUnreadReply) FontWeight.Bold else FontWeight.Normal)
+                        Text(fmtWhen(tk.createdAtMillis), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Surface(shape = RoundedCornerShape(50), color = if (tk.hasUnreadReply) MaterialTheme.colorScheme.primary else if (done) KgTurquoiseLight else MaterialTheme.colorScheme.surface) {
+                        Text(label, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                            color = if (tk.hasUnreadReply) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** The conversation: my first message, the answers from support and what I wrote after. */
+@Composable
+private fun SupportThreadView(tk: com.example.data.firebase.MyTicket, state: KgTaxiUiState, viewModel: KgTaxiViewModel, onBack: () -> Unit) {
+    var reply by remember { mutableStateOf("") }
+    val (label, _) = ticketStatus(tk.status)
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            TextButton(onClick = onBack) { Text(t("← Назад", "← Артка")) }
+            Spacer(Modifier.weight(1f))
+            Text(label, style = MaterialTheme.typography.labelLarge, color = KgTurquoiseDark)
+        }
+        SupportBubble(fromSupport = false, text = tk.text, whenMs = tk.createdAtMillis)
+        state.supportThread.forEach { SupportBubble(it.fromSupport, it.text, it.createdAtMillis) }
+        if (tk.status == "open" && state.supportThread.none { it.fromSupport }) {
+            Text(t("Получили. Ответим в ближайшее время, ответ появится здесь.", "Алдык. Жакында жооп беребиз, жооп ушул жерде чыгат."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        OutlinedTextField(value = reply, onValueChange = { reply = it.take(1000) }, label = { Text(t("Сообщение", "Билдирүү")) }, modifier = Modifier.fillMaxWidth().testTag("support_reply_text"))
+        Button(onClick = { viewModel.sendSupportFollowUp(tk.id, reply); reply = "" }, enabled = reply.isNotBlank(), modifier = Modifier.fillMaxWidth()) { Text(t("Отправить", "Жөнөтүү")) }
+    }
+}
+
+@Composable
+private fun SupportBubble(fromSupport: Boolean, text: String, whenMs: Long) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = if (fromSupport) Arrangement.Start else Arrangement.End) {
+        Surface(
+            shape = RoundedCornerShape(14.dp),
+            color = if (fromSupport) MaterialTheme.colorScheme.surfaceVariant else KgTurquoiseLight,
+            modifier = Modifier.fillMaxWidth(0.82f)
+        ) {
+            Column(Modifier.padding(10.dp)) {
+                Text(text)
+                Text(
+                    (if (fromSupport) t("Поддержка • ", "Колдоо • ") else "") + fmtWhen(whenMs),
+                    style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
     }
 }
 

@@ -85,6 +85,21 @@ data class SupportTicket(
     val createdAtMillis: Long
 )
 
+/** One of my own messages to support, with its state. */
+data class MyTicket(
+    val id: String,
+    val text: String,
+    val topic: String,
+    val status: String,
+    val createdAtMillis: Long,
+    val lastReplyAtMillis: Long,
+    val userSeenAtMillis: Long
+) {
+    val hasUnreadReply get() = lastReplyAtMillis > userSeenAtMillis
+}
+
+data class SupportLine(val fromSupport: Boolean, val text: String, val createdAtMillis: Long)
+
 private fun db(context: Context): FirebaseFirestore =
     FirebaseFirestore.getInstance(context.applicationContext.getString(R.string.firestore_database_id))
 
@@ -342,7 +357,7 @@ class AppConfigRepository(context: Context) {
 class SupportRepository(context: Context, private val auth: FirebaseAuth = Firebase.auth) {
     private val col = db(context).collection("support_tickets")
 
-    suspend fun send(name: String, phone: String, text: String, rideId: String?): Result<Unit> {
+    suspend fun send(name: String, phone: String, text: String, rideId: String?, topic: String? = null): Result<Unit> {
         val uid = auth.currentUser?.uid ?: return Result.failure(IllegalStateException("Войдите в аккаунт"))
         return try {
             val data = mutableMapOf<String, Any>(
@@ -354,6 +369,7 @@ class SupportRepository(context: Context, private val auth: FirebaseAuth = Fireb
                 "createdAt" to FieldValue.serverTimestamp()
             )
             if (!rideId.isNullOrBlank()) data["rideId"] = rideId.take(60)
+            if (!topic.isNullOrBlank()) data["topic"] = topic.take(20)
             col.add(data).await()
             Result.success(Unit)
         } catch (e: CancellationException) {
@@ -362,6 +378,66 @@ class SupportRepository(context: Context, private val auth: FirebaseAuth = Fireb
             handleFirestoreError(e, OperationType.CREATE, "support_tickets")
             Result.failure(e)
         }
+    }
+
+    /** My own tickets, newest first. Sorted here so no extra index is needed. */
+    fun observeMine(): Flow<List<MyTicket>> {
+        val uid = auth.currentUser?.uid ?: return kotlinx.coroutines.flow.flowOf(emptyList())
+        return col.whereEqualTo("userId", uid).limit(50).snapshots()
+            .map { qs ->
+                qs.documents.map { d ->
+                    MyTicket(
+                        id = d.id,
+                        text = d.getString("text").orEmpty(),
+                        topic = d.getString("topic").orEmpty(),
+                        status = d.getString("status") ?: "open",
+                        createdAtMillis = d.getTimestamp("createdAt")?.toDate()?.time ?: System.currentTimeMillis(),
+                        lastReplyAtMillis = d.getTimestamp("lastReplyAt")?.toDate()?.time ?: 0L,
+                        userSeenAtMillis = d.getTimestamp("userSeenAt")?.toDate()?.time ?: 0L
+                    )
+                }.sortedByDescending { it.createdAtMillis }
+            }
+            .catch { e ->
+                if (e is CancellationException) throw e
+                handleFirestoreError(e, OperationType.LIST, "support_tickets")
+                emit(emptyList())
+            }
+    }
+
+    fun observeThread(ticketId: String): Flow<List<SupportLine>> =
+        col.document(ticketId).collection("messages").orderBy("createdAt").snapshots()
+            .map { qs ->
+                qs.documents.map { d ->
+                    SupportLine(
+                        fromSupport = d.getString("from") == "support",
+                        text = d.getString("text").orEmpty(),
+                        createdAtMillis = d.getTimestamp("createdAt")?.toDate()?.time ?: System.currentTimeMillis()
+                    )
+                }
+            }
+            .catch { e ->
+                if (e is CancellationException) throw e
+                handleFirestoreError(e, OperationType.LIST, "support_tickets/$ticketId/messages")
+                emit(emptyList())
+            }
+
+    /** A follow-up from the author: adds the line and puts the ticket back to "open". */
+    suspend fun sendFollowUp(ticketId: String, text: String): Result<Unit> = try {
+        col.document(ticketId).collection("messages")
+            .add(mapOf("from" to "user", "text" to text.trim().take(1000), "createdAt" to FieldValue.serverTimestamp())).await()
+        col.document(ticketId).update(mapOf("status" to "open", "lastUserAt" to FieldValue.serverTimestamp())).await()
+        Result.success(Unit)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        handleFirestoreError(e, OperationType.CREATE, "support_tickets/$ticketId/messages")
+        Result.failure(e)
+    }
+
+    suspend fun markSeen(ticketId: String) {
+        try { col.document(ticketId).update("userSeenAt", FieldValue.serverTimestamp()).await() }
+        catch (e: CancellationException) { throw e }
+        catch (_: Exception) { }
     }
 
     /** All tickets, newest first (owner only). */

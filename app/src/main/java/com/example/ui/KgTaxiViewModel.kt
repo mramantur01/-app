@@ -149,6 +149,8 @@ data class KgTaxiUiState(
     val phoneOrders: List<SharedRide> = emptyList(),
     val supportSending: Boolean = false,
     val supportTickets: List<com.example.data.firebase.SupportTicket> = emptyList(),
+    val mySupportTickets: List<com.example.data.firebase.MyTicket> = emptyList(),
+    val supportThread: List<com.example.data.firebase.SupportLine> = emptyList(),
     val accountDeleting: Boolean = false,
     /** Driver documents: OSAGO and technical inspection valid until (millis), saved on the phone. */
     val osagoUntilMillis: Long? = null,
@@ -2670,12 +2672,41 @@ class KgTaxiViewModel(
         refreshLiveRoadRoute()
     }
 
-    fun sendSupportMessage(text: String, rideId: String?) {
+    private var mySupportJob: kotlinx.coroutines.Job? = null
+    private var threadJob: kotlinx.coroutines.Job? = null
+
+    /** Starts following my own messages to support while the support page is open. */
+    fun watchMySupport() {
+        if (mySupportJob?.isActive == true) return
+        mySupportJob = viewModelScope.launch {
+            supportRepo.observeMine().collect { list -> _uiState.update { it.copy(mySupportTickets = list) } }
+        }
+    }
+
+    fun openSupportThread(id: String?) {
+        threadJob?.cancel()
+        _uiState.update { it.copy(supportThread = emptyList()) }
+        if (id == null) return
+        threadJob = viewModelScope.launch {
+            supportRepo.markSeen(id)
+            supportRepo.observeThread(id).collect { lines -> _uiState.update { it.copy(supportThread = lines) } }
+        }
+    }
+
+    fun sendSupportFollowUp(id: String, text: String) {
+        if (text.isBlank()) return
+        viewModelScope.launch {
+            val res = supportRepo.sendFollowUp(id, text)
+            if (res.isFailure) _uiState.update { it.copy(statusBanner = t("Не удалось отправить. Проверьте интернет.", "Жөнөтүлбөй калды. Интернетти текшериңиз.")) }
+        }
+    }
+
+    fun sendSupportMessage(text: String, rideId: String?, topic: String? = null) {
         if (text.isBlank()) return
         _uiState.update { it.copy(supportSending = true) }
         viewModelScope.launch {
             val p = _uiState.value.profile
-            val res = supportRepo.send(p.displayName, p.phone, text, rideId)
+            val res = supportRepo.send(p.displayName, p.phone, text, rideId, topic)
             _uiState.update {
                 it.copy(
                     supportSending = false,
