@@ -176,9 +176,15 @@ private fun PassengerControlSheet(
     // Exact pickup spot marked with the pin next to point A.
     var pinPickupOnMap by remember { mutableStateOf(false) }
     var pickupPinned by remember { mutableStateOf(false) }
+    // Taxi: once the destination is known, the passenger must mark point A on the map first,
+    // so the driver and the passenger do not look for each other.
+    val needsPin = state.serviceType == ServiceType.TAXI && state.dropoffAddress.isNotBlank() && !pickupPinned
+    androidx.compose.runtime.LaunchedEffect(state.dropoffAddress, state.serviceType) {
+        if (needsPin) pinPickupOnMap = true
+    }
     if (pinPickupOnMap) {
         com.example.ui.components.MapPointPickerDialog(
-            title = t("Где вас ждать? Подвиньте карту к точному месту", "Сизди кайда күтөлү? Картаны так жерге жылдырыңыз"),
+            title = t("Точка А: где вас забрать? Подвиньте карту к точному месту", "А чекити: сизди кайдан алабыз? Картаны так жерге жылдырыңыз"),
             start = state.pickupPoint,
             pinColor = Color(0xFFC62828),
             onPicked = { p ->
@@ -935,7 +941,7 @@ private fun PassengerControlSheet(
             }
 
             Button(
-                onClick = { viewModel.requestOrder() },
+                onClick = { if (needsPin) pinPickupOnMap = true else viewModel.requestOrder() },
                 enabled = state.serviceType != ServiceType.FOOD || state.foodCart.isNotEmpty(),
                 shape = RoundedCornerShape(14.dp),
                 colors = ButtonDefaults.buttonColors(
@@ -949,6 +955,7 @@ private fun PassengerControlSheet(
             ) {
                 Text(
                     text = if (state.serviceType == ServiceType.TAXI && state.dropoffAddress.isBlank()) com.example.i18n.t("Укажите, куда едем", "Кайда барасыз?")
+                    else if (needsPin) t("Отметьте, где вас забрать", "Сизди кайдан алаарын белгилеңиз")
                     else (if (state.serviceType == ServiceType.INTERCITY && state.intercityDepartureMillis != null) t("Предзаказать", "Алдын ала буйрутма") else orderLabel(strings, state)) +
                         " • ${state.displayCurrency.formatSom(pb.finalTotalSom)}",
                     style = MaterialTheme.typography.titleMedium,

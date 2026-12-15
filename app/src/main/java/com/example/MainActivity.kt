@@ -273,7 +273,16 @@ fun KgTaxiAppRoot() {
         }
     }
 
+    // Day and night follow the real sunrise and sunset where the person is (checked every minute).
+    var sunTick by remember { mutableStateOf(System.currentTimeMillis()) }
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        while (true) {
+            kotlinx.coroutines.delay(60_000)
+            sunTick = System.currentTimeMillis()
+        }
+    }
     val effectiveDarkTheme = when (state.themeMode) {
+        AppThemeMode.SUN -> com.example.util.SunTheme.isNight(state.pickupPoint.lat, state.pickupPoint.lng, sunTick)
         AppThemeMode.SYSTEM -> isSystemInDarkTheme()
         AppThemeMode.LIGHT -> false
         AppThemeMode.DARK -> true

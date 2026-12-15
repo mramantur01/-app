@@ -159,9 +159,10 @@ data class PriceBreakdown(
 }
 
 enum class AppThemeMode(val label: String) {
-    SYSTEM("Авто"),
+    SUN("По солнцу"),
     LIGHT("Светлая"),
-    DARK("Тёмная")
+    DARK("Тёмная"),
+    SYSTEM("Как в телефоне")
 }
 
 enum class MapLayerStyle(val label: String) {

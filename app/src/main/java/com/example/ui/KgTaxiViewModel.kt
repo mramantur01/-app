@@ -357,7 +357,7 @@ data class KgTaxiUiState(
     val driverTips: List<DriverTipEntry> = emptyList(),
     val driverPayouts: List<DriverPayoutRecord> = emptyList(),
     // 12-Feature Ecosystem Upgrade State
-    val themeMode: AppThemeMode = AppThemeMode.LIGHT,
+    val themeMode: AppThemeMode = AppThemeMode.SUN,
     val mapLayerStyle: MapLayerStyle = MapLayerStyle.STANDARD,
     val carpoolModeEnabled: Boolean = false,
     val driverBackToBackOffer: DriverIncomingOrder? = null,
@@ -608,6 +608,9 @@ class KgTaxiViewModel(
     private var cloudObserverJobs: MutableList<Job> = mutableListOf()
 
     init {
+        themePrefs().getString("theme_mode", null)?.let { saved ->
+            runCatching { AppThemeMode.valueOf(saved) }.getOrNull()?.let { m -> _uiState.update { it.copy(themeMode = m) } }
+        }
         // A trip has ended while the account ran out: leave the line now.
         viewModelScope.launch {
             _uiState.map { it.driverOnline && it.driverAcceptedOrder == null && it.appConfig.prepaid }.distinctUntilChanged().collect { free ->
@@ -705,7 +708,7 @@ class KgTaxiViewModel(
                         language = AppLanguage.fromCode(profile.language),
                         darkTheme = profile.darkTheme,
                         // The saved choice decides the theme after a restart ("Авто" stays as chosen in this session).
-                        themeMode = if (state.themeMode == AppThemeMode.SYSTEM) state.themeMode else if (profile.darkTheme) AppThemeMode.DARK else AppThemeMode.LIGHT,
+                        themeMode = state.themeMode,
                         soundEnabled = profile.soundEnabled,
                         selectedCity = if (!cityFromGps && state.selectedCity.name != city.name) city else state.selectedCity
                     )
@@ -2962,8 +2965,20 @@ class KgTaxiViewModel(
 
     fun setLanguage(lang: AppLanguage) = updateProfile { it.copy(language = lang.code) }
 
+    private fun themePrefs() = appContext.getSharedPreferences("app_settings", android.content.Context.MODE_PRIVATE)
+
+    private fun saveThemeMode(mode: AppThemeMode) = themePrefs().edit().putString("theme_mode", mode.name).apply()
+
     fun toggleDarkTheme() {
-        val nextDark = _uiState.value.themeMode != AppThemeMode.DARK
+        val cur = _uiState.value
+        val currentlyDark = when (cur.themeMode) {
+            AppThemeMode.DARK -> true
+            AppThemeMode.LIGHT -> false
+            AppThemeMode.SUN -> com.example.util.SunTheme.isNight(cur.pickupPoint.lat, cur.pickupPoint.lng)
+            AppThemeMode.SYSTEM -> cur.darkTheme
+        }
+        val nextDark = !currentlyDark
+        saveThemeMode(if (nextDark) AppThemeMode.DARK else AppThemeMode.LIGHT)
         _uiState.update {
             it.copy(
                 darkTheme = nextDark,
@@ -2975,6 +2990,7 @@ class KgTaxiViewModel(
     }
 
     fun setThemeMode(mode: AppThemeMode) {
+        saveThemeMode(mode)
         _uiState.update {
             it.copy(
                 themeMode = mode,
