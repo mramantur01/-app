@@ -5,6 +5,7 @@ import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardOptions
@@ -252,21 +253,40 @@ fun SignInDialog(
                 if (verificationId == null && mode == "choice") {
                     Text(
                         if (orderWaiting) t("Ваш заказ сохранён: после входа мы сразу ищем машину. Так вы и водитель знаете друг друга, а чек и история поездок сохранятся.", "Буйрутмаңыз сакталды: киргенден кийин дароо унаа издейбиз. Чек жана сапарлар тарыхы сакталат.")
-                        else t("Так сохранятся ваши поездки, адреса и чеки. Мы берём только имя и почту, пароль Google не передаётся.", "Сапарлар, даректер жана чектер сакталат. Атыңызды жана почтаңызды гана алабыз, Google сыр сөзү берилбейт."),
+                        else t("Номер нужен, чтобы водитель мог вам позвонить. Так сохранятся ваши поездки, адреса и чеки.", "Айдоочу сизге чалышы үчүн номер керек. Сапарлар, даректер жана чектер сакталат."),
                         style = MaterialTheme.typography.bodyMedium
                     )
+                    OutlinedTextField(
+                        value = guestPhone,
+                        onValueChange = { guestPhone = it.filter { c -> c.isDigit() || c == '+' || c == ' ' }.take(20); error = null },
+                        label = { Text(t("Ваш номер телефона", "Телефон номериңиз")) },
+                        placeholder = { Text("0555 123 456") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                        modifier = Modifier.fillMaxWidth().testTag("guest_phone_input")
+                    )
                     Button(
-                        onClick = { onDismiss(); onSignInWithGoogle() },
-                        modifier = Modifier.fillMaxWidth().testTag("sign_in_google")
-                    ) { Text(t("Войти через Google", "Google аркылуу кирүү")) }
-                    OutlinedButton(
-                        onClick = { mode = "email"; error = null },
-                        modifier = Modifier.fillMaxWidth().testTag("sign_in_email")
-                    ) { Text(t("По почте и паролю", "Почта жана сыр сөз менен")) }
-                    OutlinedButton(
-                        onClick = { mode = "guest"; error = null },
+                        onClick = { guestStart() },
+                        enabled = !busy && guestPhone.isNotBlank(),
                         modifier = Modifier.fillMaxWidth().testTag("sign_in_guest")
-                    ) { Text(if (orderWaiting) t("Заказать только по номеру", "Номер менен гана буйрутма") else t("По номеру телефона", "Телефон номери менен")) }
+                    ) { Text(if (orderWaiting) t("Заказать", "Буйрутма берүү") else t("Продолжить", "Улантуу")) }
+                    Text(
+                        t("или войти через", "же ушуну менен кириңиз"),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.fillMaxWidth(),
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        OutlinedButton(
+                            onClick = { onDismiss(); onSignInWithGoogle() },
+                            modifier = Modifier.weight(1f).testTag("sign_in_google")
+                        ) { Text("Google") }
+                        OutlinedButton(
+                            onClick = { mode = "email"; error = null },
+                            modifier = Modifier.weight(1f).testTag("sign_in_email")
+                        ) { Text(t("Почта", "Почта")) }
+                    }
                     if (SMS_SIGN_IN) {
                         OutlinedButton(
                             onClick = { mode = "phone"; error = null },
