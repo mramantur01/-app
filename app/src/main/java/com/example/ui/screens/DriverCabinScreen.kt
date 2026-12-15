@@ -395,8 +395,7 @@ private fun DriverEarningsTabContent(
     ) {
         DriverPageTitle(t("Деньги", "Акча"))
         DriverEarningsHero(state)
-        if (state.appConfig.prepaid) DriverAccountCard(state = state, onSupport = onSupport, onTopupQr = onTopupQr, onCloseQr = onCloseQr, onPayout = onPayout)
-        else DriverBalanceCard(state = state, onSupport = onSupport)
+        DriverAccountCard(state = state, onSupport = onSupport, onTopupQr = onTopupQr, onCloseQr = onCloseQr, onPayout = onPayout)
         DriverGoalCard(state = state)
         com.example.ui.components.DriverSummaryCard(state)
         com.example.ui.components.DriverBestTimesCard(state)
@@ -489,6 +488,12 @@ private fun DriverEarningsHero(state: KgTaxiUiState) {
                         add(t("${trips.size} поездок", "${trips.size} сапар"))
                         if (period == EarningsPeriod.DAY && state.driverShiftHours > 0) add(t("${state.driverShiftHours} ч на линии", "${state.driverShiftHours} с линияда"))
                         if (gross > net) add(t("комиссия ${gross - net} сом", "комиссия ${gross - net} сом"))
+                        if (period == EarningsPeriod.MONTH) {
+                            val monthRanges = listOf(1..7, 8..14, 15..21, 22..28, 29..31)
+                            val perWeek = trips.groupBy { r -> monthRanges.indexOfFirst { java.util.Calendar.getInstance().apply { timeInMillis = r.createdAtMillis }.get(java.util.Calendar.DAY_OF_MONTH) in it } }
+                                .mapValues { (_, v) -> v.sumOf { r -> com.example.util.OwnerPayoutGatewayClient.calculateOrderSplit(r.priceSom, state.commissionAt(r.createdAtMillis)).driverNetSom } }
+                            perWeek.maxByOrNull { it.value }?.takeIf { it.value > 0 }?.let { (idx, _) -> add(t("лучшая неделя ${idx + 1}-я", "эң жакшы жума ${idx + 1}")) }
+                        }
                         if (period == EarningsPeriod.WEEK) {
                             val perDay = trips.groupBy { java.util.Calendar.getInstance().apply { timeInMillis = it.createdAtMillis }.get(java.util.Calendar.DAY_OF_WEEK) }
                                 .mapValues { (_, v) -> v.sumOf { r -> com.example.util.OwnerPayoutGatewayClient.calculateOrderSplit(r.priceSom, state.commissionAt(r.createdAtMillis)).driverNetSom } }
@@ -522,9 +527,12 @@ private fun DriverEarningsHero(state: KgTaxiUiState) {
                     nowIdx = (java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_WEEK) + 5) % 7
                 }
                 period == EarningsPeriod.MONTH -> {
+                    // Five bars: days 1–7, 8–14, 15–21, 22–28, 29 to the end of the month.
                     val days = java.util.Calendar.getInstance().getActualMaximum(java.util.Calendar.DAY_OF_MONTH)
-                    buckets = (1..days).map { d -> "$d" to trips.filter { cal.timeInMillis = it.createdAtMillis; cal.get(java.util.Calendar.DAY_OF_MONTH) == d }.sumOf { netOf(it) } }
-                    nowIdx = java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_MONTH) - 1
+                    val ranges = listOf(1..7, 8..14, 15..21, 22..28, 29..days).filter { !it.isEmpty() }
+                    buckets = ranges.map { r -> (if (r.first == r.last) "${r.first}" else "${r.first}–${r.last}") to trips.filter { cal.timeInMillis = it.createdAtMillis; cal.get(java.util.Calendar.DAY_OF_MONTH) in r }.sumOf { netOf(it) } }
+                    val today = java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_MONTH)
+                    nowIdx = ranges.indexOfFirst { today in it }
                 }
                 else -> {
                     buckets = (0..23).map { h -> String.format(Locale.US, "%02d", h) to trips.filter { cal.timeInMillis = it.createdAtMillis; cal.get(java.util.Calendar.HOUR_OF_DAY) == h }.sumOf { netOf(it) } }
@@ -562,7 +570,7 @@ private fun DriverEarningsHero(state: KgTaxiUiState) {
                 buckets.forEachIndexed { i, (label, _) ->
                     val show = when {
                         buckets.size == 7 -> true
-                        period == EarningsPeriod.MONTH -> i == 0 || (i + 1) % 5 == 0
+                        period == EarningsPeriod.MONTH -> true
                         else -> i % 6 == 0 || i == 23
                     }
                     Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
@@ -1439,13 +1447,49 @@ private fun DriverAccountCard(
         modifier = Modifier.testTag("driver_account_card"),
         border = if (account <= 0) androidx.compose.foundation.BorderStroke(1.dp, UberRed.copy(alpha = 0.6f)) else null
     ) {
+        val doneTrips = state.driverHistory.count { it.status == com.example.data.firebase.RideStatus.COMPLETED }
+        val avgCommission = if (doneTrips >= 3 && b.commissionSom > 0) b.commissionSom / doneTrips else 0
+        val context = androidx.compose.ui.platform.LocalContext.current
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(t("Лицевой счёт", "Жеке эсеп"), fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-            Text(
-                "$account сом",
-                fontSize = 22.sp, fontWeight = FontWeight.Bold,
-                color = if (account <= 0) com.example.ui.components.driverDanger() else com.example.ui.components.driverAccent()
+            if (account > 0 && avgCommission > 0) Text(
+                t("по вашим поездкам хватит на ~${account / avgCommission}", "сапарлар боюнча ~${account / avgCommission} жетет"),
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+        }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    "$account сом",
+                    fontSize = 28.sp, fontWeight = FontWeight.Bold,
+                    color = if (account <= 0) com.example.ui.components.driverDanger() else com.example.ui.components.driverAccent()
+                )
+                val prepaidMode = state.appConfig.prepaid
+                Text(
+                    when {
+                        prepaidMode && account <= 0 -> t("Заказы не приходят. Пополните, чтобы нажать GO", "Буйрутма келбейт. GO басуу үчүн толуктаңыз")
+                        !prepaidMode && account < 0 -> t("Долг сервису ${-account} сом. Пополните счёт", "Кызматка ${-account} сом карыз. Эсепти толуктаңыз")
+                        else -> t("Заказы идут", "Буйрутмалар келүүдө")
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (account <= 0 && (prepaidMode || account < 0)) com.example.ui.components.driverDanger() else MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            if (state.qrTopupOn) {
+                val link = state.qrTopupLink
+                Box(
+                    Modifier.size(104.dp).clip(RoundedCornerShape(10.dp)).background(Color.White)
+                        .clickable(enabled = link != null) { runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(link))) } }
+                        .testTag("account_qr_box"),
+                    contentAlignment = Alignment.Center
+                ) {
+                    when {
+                        state.qrTopupBusy -> CircularProgressIndicator(modifier = Modifier.size(28.dp), color = Color(0xFF2E9E8F))
+                        link != null -> androidx.compose.foundation.Image(remember(link) { topupQrBitmap(link) }, contentDescription = "QR", modifier = Modifier.fillMaxSize().padding(4.dp))
+                        else -> Text(t("Выберите сумму — тут появится QR", "Сумманы тандаңыз — QR ушул жерде"), color = Color(0xFF444444), fontSize = 11.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.padding(6.dp))
+                    }
+                }
+            }
         }
         val number = state.driverAccountNo
         if (number.isNotEmpty()) {
@@ -1467,12 +1511,6 @@ private fun DriverAccountCard(
             )
         }
         run {
-            val done = state.driverHistory.count { it.status == com.example.data.firebase.RideStatus.COMPLETED }
-            val avgCommission = if (done >= 3 && b.commissionSom > 0) b.commissionSom / done else 0
-            if (account > 0 && avgCommission > 0) Text(
-                t("По вашим прошлым поездкам хватит примерно на ${account / avgCommission}", "Мурунку сапарларыңыз боюнча болжол менен ${account / avgCommission} сапарга жетет"),
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
             LinearProgressIndicator(
                 progress = { (account.coerceAtLeast(0).coerceAtMost(1000) / 1000f).coerceAtLeast(0.03f) },
                 color = if (account <= 0) com.example.ui.components.driverDanger() else com.example.ui.components.driverAccent(),
@@ -1487,40 +1525,45 @@ private fun DriverAccountCard(
             color = if (account <= 0) com.example.ui.components.driverDanger() else MaterialTheme.colorScheme.onSurfaceVariant
         )
         if (state.qrTopupOn) {
-            Text(t("Пополнить по QR", "QR менен толуктоо"), fontWeight = FontWeight.SemiBold)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            var picked by remember { mutableIntStateOf(0) }
+            var own by remember { mutableStateOf(false) }
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 listOf(200, 500, 1000).forEach { sum ->
-                    Button(
-                        onClick = { onTopupQr(sum) },
-                        enabled = !state.qrTopupBusy,
-                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary),
-                        modifier = Modifier.weight(1f).testTag("topup_qr_$sum")
-                    ) { Text("$sum") }
+                    DriverChoiceChip("$sum", picked == sum, { picked = sum; onTopupQr(sum) }, modifier = Modifier.testTag("topup_qr_$sum"), enabled = !state.qrTopupBusy)
                 }
-                var own by remember { mutableStateOf(false) }
-                OutlinedButton(onClick = { own = true }, enabled = !state.qrTopupBusy, modifier = Modifier.weight(1f).testTag("topup_qr_own")) { Text(t("Своя", "Башка")) }
-                if (own) {
-                    var text by remember { mutableStateOf("") }
-                    AlertDialog(
-                        onDismissRequest = { own = false },
-                        title = { Text(t("Сумма пополнения", "Толуктоо суммасы")) },
-                        text = {
-                            OutlinedTextField(
-                                value = text, onValueChange = { text = it.filter { c -> c.isDigit() }.take(5) },
-                                label = { Text(t("Сом, от 50 до 50000", "Сом, 50дөн 50000ге чейин")) }, singleLine = true,
-                                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number),
-                                modifier = Modifier.testTag("topup_own_sum")
-                            )
-                        },
-                        confirmButton = {
-                            TextButton(enabled = (text.toIntOrNull() ?: 0) in 50..50000, onClick = { own = false; onTopupQr(text.toInt()) }) { Text(t("Показать QR", "QR көрсөтүү")) }
-                        },
-                        dismissButton = { TextButton(onClick = { own = false }) { Text(t("Отмена", "Жокко чыгаруу")) } }
-                    )
-                }
+                DriverChoiceChip(t("Своя", "Башка"), picked == -1, { own = true }, modifier = Modifier.testTag("topup_qr_own"), enabled = !state.qrTopupBusy)
             }
+            if (own) {
+                var text by remember { mutableStateOf("") }
+                AlertDialog(
+                    onDismissRequest = { own = false },
+                    title = { Text(t("Сумма пополнения", "Толуктоо суммасы")) },
+                    text = {
+                        OutlinedTextField(
+                            value = text, onValueChange = { text = it.filter { c -> c.isDigit() }.take(5) },
+                            label = { Text(t("Сом, от 50 до 50000", "Сом, 50дөн 50000ге чейин")) }, singleLine = true,
+                            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number),
+                            modifier = Modifier.testTag("topup_own_sum")
+                        )
+                    },
+                    confirmButton = {
+                        TextButton(enabled = (text.toIntOrNull() ?: 0) in 50..50000, onClick = { own = false; picked = -1; onTopupQr(text.toInt()) }) { Text(t("Показать QR", "QR көрсөтүү")) }
+                    },
+                    dismissButton = { TextButton(onClick = { own = false }) { Text(t("Отмена", "Жокко чыгаруу")) } }
+                )
+            }
+            Button(
+                onClick = {
+                    val link = state.qrTopupLink
+                    if (link != null) runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(link))) }
+                    else { picked = 500; onTopupQr(500) }
+                },
+                enabled = !state.qrTopupBusy,
+                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier.fillMaxWidth().testTag("topup_open_bank")
+            ) { Text(if (state.qrTopupLink != null) t("Открыть в банке", "Банкта ачуу") else t("Пополнить по QR", "QR менен толуктоо")) }
+            if (state.qrTopupLink != null) TextButton(onClick = onCloseQr, modifier = Modifier.fillMaxWidth()) { Text(t("Скрыть QR", "QR жашыруу")) }
         }
-        state.qrTopupLink?.let { TopupQrDialog(it, state.driverAccountNo, onCloseQr) }
         // Only money that came by card can be taken out, and part of the account stays for tomorrow.
         // The server makes the final count.
         val canTake = minOf(state.driverBalance.accountSom - state.payoutKeepSom, state.driverBalance.cardPayoutSom)
@@ -1569,6 +1612,13 @@ private fun DriverAccountCard(
             if (b.parkSom > 0) BalanceLine(t("Доля таксопарка", "Таксопарктын үлүшү"), "−${b.parkSom} сом")
         }
     }
+}
+
+private fun topupQrBitmap(link: String): androidx.compose.ui.graphics.ImageBitmap {
+    val size = 600
+    val dots = com.google.zxing.qrcode.QRCodeWriter().encode(link, com.google.zxing.BarcodeFormat.QR_CODE, size, size)
+    val pixels = IntArray(size * size) { if (dots[it % size, it / size]) android.graphics.Color.BLACK else android.graphics.Color.WHITE }
+    return android.graphics.Bitmap.createBitmap(pixels, size, size, android.graphics.Bitmap.Config.ARGB_8888).asImageBitmap()
 }
 
 /**
