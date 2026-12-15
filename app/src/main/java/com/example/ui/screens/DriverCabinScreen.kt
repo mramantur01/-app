@@ -437,7 +437,7 @@ private fun startOfDay(millis: Long, field: Int? = null): Long = java.util.Calen
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun DriverEarningsHero(state: KgTaxiUiState) {
-    var period by remember { mutableStateOf(EarningsPeriod.DAY) }
+    var period by remember { mutableStateOf(EarningsPeriod.WEEK) }
     var pickedDay by remember { mutableStateOf<Long?>(null) }
     var showPicker by remember { mutableStateOf(false) }
     val commission = state.ownerBankConfig.commissionPercent
@@ -489,6 +489,14 @@ private fun DriverEarningsHero(state: KgTaxiUiState) {
                         add(t("${trips.size} поездок", "${trips.size} сапар"))
                         if (period == EarningsPeriod.DAY && state.driverShiftHours > 0) add(t("${state.driverShiftHours} ч на линии", "${state.driverShiftHours} с линияда"))
                         if (gross > net) add(t("комиссия ${gross - net} сом", "комиссия ${gross - net} сом"))
+                        if (period == EarningsPeriod.WEEK) {
+                            val perDay = trips.groupBy { java.util.Calendar.getInstance().apply { timeInMillis = it.createdAtMillis }.get(java.util.Calendar.DAY_OF_WEEK) }
+                                .mapValues { (_, v) -> v.sumOf { r -> com.example.util.OwnerPayoutGatewayClient.calculateOrderSplit(r.priceSom, state.commissionAt(r.createdAtMillis)).driverNetSom } }
+                            perDay.maxByOrNull { it.value }?.takeIf { it.value > 0 }?.let { (dow, _) ->
+                                val n = listOf("Вс", "Пн", "Вт", "Ср", "Чт", "Пт", "Сб")[dow - 1]
+                                add(t("лучший день $n", "эң жакшы күн ${WEEK_DAYS_KG[n] ?: n}"))
+                            }
+                        }
                     }.joinToString(" · "),
                     style = MaterialTheme.typography.bodySmall,
                     color = onHero.copy(alpha = 0.85f)
@@ -499,29 +507,34 @@ private fun DriverEarningsHero(state: KgTaxiUiState) {
             fun netOf(r: com.example.data.firebase.SharedRide) =
                 com.example.util.OwnerPayoutGatewayClient.calculateOrderSplit(r.priceSom, state.commissionAt(r.createdAtMillis)).driverNetSom
             val weekNames = listOf("Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс")
+            val weekFrom = startOfDay(now, java.util.Calendar.WEEK_OF_YEAR)
+            val weekTrips = com.example.data.model.DemoExamples.rides(state.driverHistory).filter {
+                it.status == com.example.data.firebase.RideStatus.COMPLETED && it.createdAtMillis >= weekFrom
+            }
+            val byDays = period == EarningsPeriod.DAY || period == EarningsPeriod.WEEK
             val buckets: List<Pair<String, Int>>
             val nowIdx: Int
-            when (period) {
-                EarningsPeriod.WEEK -> {
+            when {
+                byDays -> {
                     buckets = weekNames.mapIndexed { i, d ->
-                        d to trips.filter { cal.timeInMillis = it.createdAtMillis; (cal.get(java.util.Calendar.DAY_OF_WEEK) + 5) % 7 == i }.sumOf { netOf(it) }
+                        d to weekTrips.filter { cal.timeInMillis = it.createdAtMillis; (cal.get(java.util.Calendar.DAY_OF_WEEK) + 5) % 7 == i }.sumOf { netOf(it) }
                     }
                     nowIdx = (java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_WEEK) + 5) % 7
                 }
-                EarningsPeriod.MONTH -> {
+                period == EarningsPeriod.MONTH -> {
                     val days = java.util.Calendar.getInstance().getActualMaximum(java.util.Calendar.DAY_OF_MONTH)
                     buckets = (1..days).map { d -> "$d" to trips.filter { cal.timeInMillis = it.createdAtMillis; cal.get(java.util.Calendar.DAY_OF_MONTH) == d }.sumOf { netOf(it) } }
                     nowIdx = java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_MONTH) - 1
                 }
                 else -> {
                     buckets = (0..23).map { h -> String.format(Locale.US, "%02d", h) to trips.filter { cal.timeInMillis = it.createdAtMillis; cal.get(java.util.Calendar.HOUR_OF_DAY) == h }.sumOf { netOf(it) } }
-                    nowIdx = if (period == EarningsPeriod.DAY) java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY) else -1
+                    nowIdx = -1
                 }
             }
             var selected by remember(period, pickedDay) { mutableStateOf<Int?>(null) }
             val maxV = buckets.maxOf { it.second }
             val bestIdx = if (maxV > 0) buckets.indexOfFirst { it.second == maxV } else -1
-            Row(Modifier.fillMaxWidth().height(72.dp).testTag("earnings_chart"), horizontalArrangement = Arrangement.spacedBy(if (buckets.size > 12) 2.dp else 6.dp), verticalAlignment = Alignment.Bottom) {
+            Row(Modifier.fillMaxWidth().height(96.dp).testTag("earnings_chart"), horizontalArrangement = Arrangement.spacedBy(if (buckets.size > 12) 2.dp else 6.dp), verticalAlignment = Alignment.Bottom) {
                 buckets.forEachIndexed { i, (_, v) ->
                     val frac = if (maxV > 0) (v.toFloat() / maxV).coerceIn(0.05f, 1f) else 0.05f
                     Box(
@@ -530,7 +543,7 @@ private fun DriverEarningsHero(state: KgTaxiUiState) {
                     ) {
                         Box(
                             Modifier.fillMaxWidth().fillMaxHeight(frac)
-                                .clip(RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp))
+                                .clip(RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp))
                                 .background(
                                     when {
                                         selected == i -> onHero
@@ -547,14 +560,14 @@ private fun DriverEarningsHero(state: KgTaxiUiState) {
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(if (buckets.size > 12) 2.dp else 6.dp)) {
                 buckets.forEachIndexed { i, (label, _) ->
-                    val show = when (period) {
-                        EarningsPeriod.WEEK -> true
-                        EarningsPeriod.MONTH -> i == 0 || (i + 1) % 5 == 0
+                    val show = when {
+                        buckets.size == 7 -> true
+                        period == EarningsPeriod.MONTH -> i == 0 || (i + 1) % 5 == 0
                         else -> i % 6 == 0 || i == 23
                     }
                     Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                         if (show) Text(
-                            if (period == EarningsPeriod.WEEK) t(label, WEEK_DAYS_KG[label] ?: label) else label,
+                            if (buckets.size == 7) t(label, WEEK_DAYS_KG[label] ?: label) else label,
                             style = MaterialTheme.typography.labelSmall, color = onHero.copy(alpha = 0.8f), maxLines = 1, softWrap = false,
                             modifier = Modifier.wrapContentWidth(unbounded = true)
                         )
@@ -562,8 +575,8 @@ private fun DriverEarningsHero(state: KgTaxiUiState) {
                 }
             }
             Text(
-                selected?.let { buckets[it].let { (l, v) -> (if (period == EarningsPeriod.DAY || period == EarningsPeriod.DATE) "$l:00" else l) + " — $v " + t("сом", "сом") } }
-                    ?: if (bestIdx >= 0) t("Лучшее: ", "Эң жакшысы: ") + buckets[bestIdx].first + (if (period == EarningsPeriod.DAY || period == EarningsPeriod.DATE) ":00" else "") + " — ${buckets[bestIdx].second} " + t("сом", "сом")
+                selected?.let { buckets[it].let { (l, v) -> (if (period == EarningsPeriod.DATE) "$l:00" else l) + " — $v " + t("сом", "сом") } }
+                    ?: if (bestIdx >= 0) t("Лучшее: ", "Эң жакшысы: ") + buckets[bestIdx].first + (if (period == EarningsPeriod.DATE) ":00" else "") + " — ${buckets[bestIdx].second} " + t("сом", "сом")
                     else t("Пока нет поездок за этот период", "Бул мезгилде сапар жок"),
                 style = MaterialTheme.typography.bodySmall, color = onHero.copy(alpha = 0.85f)
             )
