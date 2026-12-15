@@ -220,7 +220,12 @@ fun OsmMapLayer(
     )
 }
 
-private val hasMapbox = com.example.BuildConfig.MAPBOX_TOKEN.startsWith("pk.")
+/**
+ * Mapbox raster tiles always have English labels (Bishkek), so for now the map uses OpenStreetMap tiles,
+ * which show local Russian/Kyrgyz names (Бишкек). Switch to true only with a style that has Russian labels.
+ */
+private const val USE_MAPBOX_TILES = false
+private val hasMapbox = USE_MAPBOX_TILES && com.example.BuildConfig.MAPBOX_TOKEN.startsWith("pk.")
 
 /** Mapbox street map (light or dark) when a token is set, otherwise the free OpenStreetMap tiles. */
 private fun mapTiles(dark: Boolean): org.osmdroid.tileprovider.tilesource.ITileSource {
