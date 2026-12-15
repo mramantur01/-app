@@ -120,6 +120,15 @@ fun KgTaxiAppRoot() {
     var showSignInDialog by remember { mutableStateOf(false) }
     var signInStartMode by remember { mutableStateOf("choice") }
     var showGuestOffer by remember { mutableStateOf(false) }
+    // Phone is required after any real sign-in (Google or e-mail): the driver must be able to call the client.
+    var phoneCheckReady by remember { mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(authUser?.uid) {
+        phoneCheckReady = false
+        if (authUser != null && authUser?.isAnonymous != true) {
+            kotlinx.coroutines.delay(4000) // let the saved profile arrive first
+            phoneCheckReady = true
+        }
+    }
     // After a guest's first finished trip: offer to create an account (once).
     androidx.compose.runtime.LaunchedEffect(state.passengerRides, authUser?.isAnonymous) {
         val prefs = context.getSharedPreferences("app_settings", android.content.Context.MODE_PRIVATE)
@@ -299,7 +308,11 @@ fun KgTaxiAppRoot() {
                     onToggleTheme = viewModel::toggleDarkTheme,
                     onOpenProfile = {
                         if (state.role == AppRole.DRIVER) openDriverProfile = true
-                        else showProfile = true
+                        else if (!com.example.util.AppKind.isDriver && (!state.isSignedIn || authUser?.isAnonymous == true)) {
+                            // The profile is for people with an account: sign in or register first.
+                            signInStartMode = "choice"
+                            showSignInDialog = true
+                        } else showProfile = true
                     },
                     onClickSignIn = { showSignInDialog = true },
                     showDispatcher = !com.example.util.AppKind.isDriver && com.example.data.model.AppRole.DISPATCHER in state.allowedRoles,
@@ -440,6 +453,44 @@ fun KgTaxiAppRoot() {
                     onDismiss = { showDriverChat = false },
                     status = activeRideForChat.status,
                     etaMin = activeRideForChat.driverEtaMin
+                )
+            }
+
+            if (phoneCheckReady && !com.example.util.AppKind.isDriver && authUser != null && authUser?.isAnonymous != true &&
+                com.example.ui.components.normalizeKgPhone(state.profile.phone) == null
+            ) {
+                var phoneText by remember { mutableStateOf("") }
+                var phoneError by remember { mutableStateOf(false) }
+                AlertDialog(
+                    onDismissRequest = {},
+                    title = { Text(t("Ваш номер телефона", "Телефон номериңиз")) },
+                    text = {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(t("Номер нужен, чтобы водитель мог позвонить вам. Без него заказывать нельзя.", "Айдоочу сизге чалышы үчүн номер керек. Номерсиз буйрутма берүүгө болбойт."))
+                            androidx.compose.material3.OutlinedTextField(
+                                value = phoneText,
+                                onValueChange = { phoneText = it.filter { c -> c.isDigit() || c == '+' }.take(16); phoneError = false },
+                                label = { Text(t("Телефон, например 0555 123 456", "Телефон, мисалы 0555 123 456")) },
+                                singleLine = true,
+                                isError = phoneError,
+                                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Phone),
+                                modifier = Modifier.fillMaxWidth().testTag("required_phone_input")
+                            )
+                            if (phoneError) Text(t("Проверьте номер: 9 цифр, например 0555123456.", "Номерди текшериңиз: 9 сан, мисалы 0555123456."), color = MaterialTheme.colorScheme.error)
+                        }
+                    },
+                    confirmButton = {
+                        Button(
+                            onClick = {
+                                val n = com.example.ui.components.normalizeKgPhone(phoneText)
+                                if (n == null) phoneError = true else viewModel.updateProfile { it.copy(phone = n) }
+                            },
+                            modifier = Modifier.testTag("required_phone_save")
+                        ) { Text(t("Сохранить", "Сактоо")) }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { signOut() }) { Text(t("Выйти из аккаунта", "Аккаунттан чыгуу")) }
+                    }
                 )
             }
 

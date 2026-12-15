@@ -768,7 +768,7 @@ private fun OwnerMissingCarsMap(state: KgTaxiUiState) {
         },
         route = emptyList(),
         routeColor = carColor,
-        darkTheme = false,
+        darkTheme = com.example.ui.theme.isAppDark(),
         fitTo = points,
         onTap = null,
         heat = points,

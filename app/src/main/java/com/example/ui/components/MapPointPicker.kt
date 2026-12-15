@@ -42,7 +42,7 @@ fun MapPointPickerDialog(
                     pins = emptyList(),
                     route = emptyList(),
                     routeColor = 0xFF0097A7.toInt(),
-                    darkTheme = false,
+                    darkTheme = com.example.ui.theme.isAppDark(),
                     fitTo = emptyList(),
                     onTap = null,
                     zoom = 16.0,
@@ -58,16 +58,16 @@ fun MapPointPickerDialog(
                 )
                 Surface(
                     shape = RoundedCornerShape(16.dp),
-                    color = Color.White,
+                    color = Color(0xFFC62828),
                     shadowElevation = 6.dp,
                     modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(12.dp).fillMaxWidth()
                 ) {
                     Row(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(title, fontWeight = FontWeight.Bold, color = KgInk)
-                            Text(t("Двигайте карту, чтобы булавка стояла на нужном месте", "Төөнөгүч керектүү жерде турушу үчүн картаны жылдырыңыз"), style = MaterialTheme.typography.bodySmall, color = KgInk.copy(alpha = 0.7f))
+                            Text(title, fontWeight = FontWeight.Bold, color = Color.White)
+                            Text(t("Двигайте карту, чтобы булавка стояла на нужном месте", "Төөнөгүч керектүү жерде турушу үчүн картаны жылдырыңыз"), style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.9f))
                         }
-                        IconButton(onClick = onDismiss) { Icon(Icons.Default.Close, contentDescription = t("Закрыть", "Жабуу"), tint = KgInk) }
+                        IconButton(onClick = onDismiss) { Icon(Icons.Default.Close, contentDescription = t("Закрыть", "Жабуу"), tint = Color.White) }
                     }
                 }
                 Button(

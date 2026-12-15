@@ -1,6 +1,7 @@
 package com.example.ui.theme
 
 import android.app.Activity
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LocalContentColor
@@ -116,4 +117,10 @@ fun KgTaxiTheme(
             )
         }
     )
+}
+
+/** True while the app shows its dark theme (maps follow it instead of a fixed day style). */
+@androidx.compose.runtime.Composable
+fun isAppDark(): Boolean = androidx.compose.material3.MaterialTheme.colorScheme.background.let {
+    it.luminance() < 0.5f
 }

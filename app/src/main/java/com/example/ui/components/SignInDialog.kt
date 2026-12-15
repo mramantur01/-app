@@ -95,6 +95,7 @@ fun SignInDialog(
     var passInput by remember { mutableStateOf("") }
     var info by remember { mutableStateOf<String?>(null) }
     var guestPhone by remember { mutableStateOf("") }
+    var regPhone by remember { mutableStateOf("") }
 
     /** Order with just a phone number: a hidden guest account, the driver calls this number. */
     fun guestStart() {
@@ -136,6 +137,11 @@ fun SignInDialog(
             error = t("Пароль: минимум 6 символов.", "Сыр сөз: кеминде 6 белги.")
             return
         }
+        val regNumber = if (create) normalizeKgPhone(regPhone) else null
+        if (create && regNumber == null) {
+            error = t("Укажите номер телефона: он обязателен при регистрации.", "Телефон номерин жазыңыз: катталууда милдеттүү.")
+            return
+        }
         busy = true
         error = null
         info = null
@@ -144,6 +150,7 @@ fun SignInDialog(
                 if (create) {
                     val res = Firebase.auth.createUserWithEmailAndPassword(mail, passInput).await()
                     runCatching { res.user?.sendEmailVerification()?.await() }
+                    regNumber?.let { onGuest(it) }
                 } else {
                     Firebase.auth.signInWithEmailAndPassword(mail, passInput).await()
                 }
@@ -256,12 +263,10 @@ fun SignInDialog(
                         onClick = { mode = "email"; error = null },
                         modifier = Modifier.fillMaxWidth().testTag("sign_in_email")
                     ) { Text(t("По почте и паролю", "Почта жана сыр сөз менен")) }
-                    if (orderWaiting) {
-                        TextButton(
-                            onClick = { mode = "guest"; error = null },
-                            modifier = Modifier.fillMaxWidth().testTag("sign_in_guest")
-                        ) { Text(t("Заказать только по номеру", "Номер менен гана буйрутма")) }
-                    }
+                    OutlinedButton(
+                        onClick = { mode = "guest"; error = null },
+                        modifier = Modifier.fillMaxWidth().testTag("sign_in_guest")
+                    ) { Text(if (orderWaiting) t("Заказать только по номеру", "Номер менен гана буйрутма") else t("По номеру телефона", "Телефон номери менен")) }
                     if (SMS_SIGN_IN) {
                         OutlinedButton(
                             onClick = { mode = "phone"; error = null },
@@ -303,6 +308,14 @@ fun SignInDialog(
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                         modifier = Modifier.fillMaxWidth().testTag("password_input")
                     )
+                    OutlinedTextField(
+                        value = regPhone,
+                        onValueChange = { regPhone = it.filter { c -> c.isDigit() || c == '+' }.take(16); error = null },
+                        label = { Text(t("Телефон (обязательно при регистрации)", "Телефон (катталууда милдеттүү)")) },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                        modifier = Modifier.fillMaxWidth().testTag("reg_phone_input")
+                    )
                     Button(
                         onClick = { emailAuth(create = false) },
                         enabled = !busy && emailInput.isNotBlank() && passInput.isNotEmpty(),
@@ -310,7 +323,7 @@ fun SignInDialog(
                     ) { Text(t("Войти", "Кирүү")) }
                     OutlinedButton(
                         onClick = { emailAuth(create = true) },
-                        enabled = !busy && emailInput.isNotBlank() && passInput.isNotEmpty(),
+                        enabled = !busy && emailInput.isNotBlank() && passInput.isNotEmpty() && regPhone.isNotBlank(),
                         modifier = Modifier.fillMaxWidth().testTag("email_create")
                     ) { Text(t("Создать аккаунт", "Аккаунт түзүү")) }
                     TextButton(onClick = { resetPassword() }, enabled = !busy) { Text(t("Забыли пароль?", "Сыр сөздү унуттуңузбу?")) }

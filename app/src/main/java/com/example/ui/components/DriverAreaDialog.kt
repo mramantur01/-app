@@ -54,7 +54,7 @@ fun DriverAreaDialog(
                             pins = emptyList(),
                             route = emptyList(),
                             routeColor = 0xFF2F7A5B.toInt(),
-                            darkTheme = false,
+                            darkTheme = com.example.ui.theme.isAppDark(),
                             fitTo = emptyList(),
                             onTap = null,
                             zoom = ringZoom(km),

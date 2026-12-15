@@ -29,9 +29,7 @@ import com.example.data.model.KgGeoCatalog
 import com.example.data.model.ServiceType
 import com.example.ui.KgTaxiUiState
 import com.example.ui.KgTaxiViewModel
-import com.example.ui.theme.KgInk
 import com.example.ui.theme.KgTurquoise
-import com.example.ui.theme.KgTurquoiseLight
 
 /**
  * Passenger home: greeting, "Куда едем?", service tiles and recent addresses.
@@ -123,28 +121,28 @@ fun PassengerHomeMenu(
                     },
                     route = emptyList(),
                     routeColor = 0xFF0097A7.toInt(),
-                    darkTheme = false,
+                    darkTheme = com.example.ui.theme.isAppDark(),
                     fitTo = emptyList(),
                     onTap = { viewModel.openPassengerOrder(ServiceType.TAXI) },
                     zoom = 15.5,
                     modifier = Modifier.fillMaxSize()
                 )
             } else {
-                Box(Modifier.fillMaxSize().background(KgTurquoiseLight), contentAlignment = Alignment.Center) {
-                    Text(t("Нет интернета — карта недоступна", "Интернет жок — карта жеткиликсиз"), color = KgInk)
+                Box(Modifier.fillMaxSize().background(tealLight), contentAlignment = Alignment.Center) {
+                    Text(t("Нет интернета — карта недоступна", "Интернет жок — карта жеткиликсиз"), color = ink)
                 }
             }
             // Address of the current place and "my location" button.
             Surface(
                 shape = RoundedCornerShape(12.dp),
-                color = Color.White,
+                color = paper,
                 shadowElevation = 4.dp,
                 modifier = Modifier.align(Alignment.TopStart).padding(10.dp).fillMaxWidth(0.78f)
             ) {
                 Row(modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Default.MyLocation, contentDescription = null, tint = KgTurquoise, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text(state.pickupAddress, style = MaterialTheme.typography.bodySmall, color = KgInk, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(state.pickupAddress, style = MaterialTheme.typography.bodySmall, color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
             SmallFloatingActionButton(
@@ -159,7 +157,7 @@ fun PassengerHomeMenu(
         Surface(
             onClick = { viewModel.openPassengerOrder(ServiceType.TAXI) },
             shape = RoundedCornerShape(16.dp),
-            color = Color.White,
+            color = paper,
             border = androidx.compose.foundation.BorderStroke(2.dp, KgTurquoise),
             modifier = Modifier.fillMaxWidth().testTag("home_search")
         ) {
@@ -169,7 +167,7 @@ fun PassengerHomeMenu(
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Icon(Icons.Default.Search, contentDescription = null, tint = KgTurquoise)
-                Text(com.example.i18n.t("Куда едем?", "Кайда барабыз?"), style = MaterialTheme.typography.titleMedium, color = KgInk)
+                Text(com.example.i18n.t("Куда едем?", "Кайда барабыз?"), style = MaterialTheme.typography.titleMedium, color = ink)
             }
         }
 
@@ -206,16 +204,16 @@ fun PassengerHomeMenu(
             var rated by remember(unrated.id) { mutableStateOf(0) }
             Surface(
                 shape = RoundedCornerShape(16.dp),
-                color = com.example.ui.theme.KgTurquoiseBg,
-                border = androidx.compose.foundation.BorderStroke(1.dp, KgTurquoiseLight),
+                color = tealBg,
+                border = androidx.compose.foundation.BorderStroke(1.dp, tealLight),
                 modifier = Modifier.fillMaxWidth().testTag("home_quick_rate")
             ) {
                 Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
                     Text(
                         if (rated > 0) t("Спасибо за оценку!", "Бааңыз үчүн рахмат!") else t("Оцените поездку: ${unrated.driverName.orEmpty()}", "Сапарды баалаңыз: ${unrated.driverName.orEmpty()}"),
-                        fontWeight = FontWeight.Bold, color = KgInk, maxLines = 1, overflow = TextOverflow.Ellipsis
+                        fontWeight = FontWeight.Bold, color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis
                     )
-                    Text(unrated.dropoffAddress, style = MaterialTheme.typography.bodySmall, color = KgInk.copy(alpha = 0.65f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(unrated.dropoffAddress, style = MaterialTheme.typography.bodySmall, color = ink.copy(alpha = 0.65f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Row {
                         (1..5).forEach { star ->
                             IconButton(
@@ -225,7 +223,7 @@ fun PassengerHomeMenu(
                                 Icon(
                                     Icons.Default.Star,
                                     contentDescription = "$star",
-                                    tint = if (star <= rated) Color(0xFFFFB300) else KgInk.copy(alpha = 0.25f),
+                                    tint = if (star <= rated) Color(0xFFFFB300) else ink.copy(alpha = 0.25f),
                                     modifier = Modifier.size(32.dp)
                                 )
                             }
@@ -243,7 +241,7 @@ fun PassengerHomeMenu(
             Surface(
                 onClick = { viewModel.repeatRide(lastRide) },
                 shape = RoundedCornerShape(16.dp),
-                color = KgTurquoiseLight,
+                color = tealLight,
                 modifier = Modifier.fillMaxWidth().testTag("home_repeat_last_ride")
             ) {
                 Row(
@@ -255,11 +253,11 @@ fun PassengerHomeMenu(
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             t("Повторить: ${lastRide.dropoffAddress}", "Кайталоо: ${lastRide.dropoffAddress}"),
-                            fontWeight = FontWeight.Bold, color = KgInk, maxLines = 1, overflow = TextOverflow.Ellipsis
+                            fontWeight = FontWeight.Bold, color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis
                         )
                         Text(
                             t("из: ${lastRide.pickupAddress} • в прошлый раз ${lastRide.priceSom} сом", "кайдан: ${lastRide.pickupAddress} • мурда ${lastRide.priceSom} сом"),
-                            style = MaterialTheme.typography.bodySmall, color = KgInk.copy(alpha = 0.7f), maxLines = 1, overflow = TextOverflow.Ellipsis
+                            style = MaterialTheme.typography.bodySmall, color = ink.copy(alpha = 0.7f), maxLines = 1, overflow = TextOverflow.Ellipsis
                         )
                     }
                     Icon(Icons.Default.ChevronRight, contentDescription = null, tint = KgTurquoise)
@@ -389,14 +387,14 @@ private fun HomeTile(
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(18.dp),
-        color = if (highlighted) KgTurquoise else KgTurquoiseLight,
+        color = if (highlighted) KgTurquoise else tealLight,
         modifier = modifier.heightIn(min = 108.dp).testTag(tag)
     ) {
         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Icon(icon, contentDescription = null, tint = if (highlighted) Color.White else KgTurquoise, modifier = Modifier.size(28.dp))
             Spacer(Modifier.height(4.dp))
-            Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = if (highlighted) Color.White else KgInk)
-            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = if (highlighted) Color.White.copy(alpha = 0.9f) else KgInk.copy(alpha = 0.7f))
+            Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = if (highlighted) Color.White else ink)
+            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = if (highlighted) Color.White.copy(alpha = 0.9f) else ink.copy(alpha = 0.7f))
         }
     }
 }
@@ -406,17 +404,17 @@ private fun QuickPlaceChip(icon: ImageVector, title: String, address: String, ta
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(14.dp),
-        color = Color.White,
-        border = androidx.compose.foundation.BorderStroke(1.dp, KgTurquoiseLight),
+        color = paper,
+        border = androidx.compose.foundation.BorderStroke(1.dp, tealLight),
         modifier = modifier.testTag(tag)
     ) {
         Row(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Icon(icon, contentDescription = null, tint = KgTurquoise, modifier = Modifier.size(20.dp))
             Column {
-                Text(title, fontWeight = FontWeight.SemiBold, color = KgInk, maxLines = 1)
+                Text(title, fontWeight = FontWeight.SemiBold, color = ink, maxLines = 1)
                 Text(
                     address.ifBlank { t("указать адрес", "даректи көрсөтүү") },
-                    style = MaterialTheme.typography.labelSmall, color = KgInk.copy(alpha = 0.6f), maxLines = 1, overflow = TextOverflow.Ellipsis
+                    style = MaterialTheme.typography.labelSmall, color = ink.copy(alpha = 0.6f), maxLines = 1, overflow = TextOverflow.Ellipsis
                 )
             }
         }
@@ -425,20 +423,20 @@ private fun QuickPlaceChip(icon: ImageVector, title: String, address: String, ta
 
 @Composable
 private fun RecentRow(icon: ImageVector, title: String, subtitle: String, onClick: () -> Unit) {
-    Surface(onClick = onClick, shape = RoundedCornerShape(14.dp), color = com.example.ui.theme.KgTurquoiseBg, border = androidx.compose.foundation.BorderStroke(1.dp, KgTurquoiseLight), modifier = Modifier.fillMaxWidth()) {
+    Surface(onClick = onClick, shape = RoundedCornerShape(14.dp), color = tealBg, border = androidx.compose.foundation.BorderStroke(1.dp, tealLight), modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Surface(shape = RoundedCornerShape(10.dp), color = KgTurquoiseLight, modifier = Modifier.size(38.dp)) {
+            Surface(shape = RoundedCornerShape(10.dp), color = tealLight, modifier = Modifier.size(38.dp)) {
                 Box(contentAlignment = Alignment.Center) { Icon(icon, contentDescription = null, tint = KgTurquoise, modifier = Modifier.size(20.dp)) }
             }
             Column(modifier = Modifier.weight(1f)) {
-                Text(title, fontWeight = FontWeight.SemiBold, color = KgInk, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = KgInk.copy(alpha = 0.65f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(title, fontWeight = FontWeight.SemiBold, color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = ink.copy(alpha = 0.65f), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            Icon(Icons.Default.ChevronRight, contentDescription = null, tint = KgInk.copy(alpha = 0.4f))
+            Icon(Icons.Default.ChevronRight, contentDescription = null, tint = ink.copy(alpha = 0.4f))
         }
     }
 }
@@ -455,7 +453,7 @@ private fun MyRidesSheet(
 ) {
     var complainRide by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<com.example.data.firebase.SharedRide?>(null) }
     var openRide by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<com.example.data.firebase.SharedRide?>(null) }
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = Color.White) {
+    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = paper) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -465,9 +463,9 @@ private fun MyRidesSheet(
                 .testTag("my_rides_sheet"),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Text(com.example.i18n.t("Мои поездки", "Менин сапарларым"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = KgInk)
+            Text(com.example.i18n.t("Мои поездки", "Менин сапарларым"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = ink)
 
-            Text(com.example.i18n.t("Недавние адреса", "Акыркы даректер"), fontWeight = FontWeight.Bold, color = KgInk)
+            Text(com.example.i18n.t("Недавние адреса", "Акыркы даректер"), fontWeight = FontWeight.Bold, color = ink)
             RecentRow(
                 icon = Icons.Default.Home,
                 title = com.example.i18n.t("Дом", "Үй"),
@@ -489,9 +487,9 @@ private fun MyRidesSheet(
                 )
             }
 
-            Text(com.example.i18n.t("История заказов", "Заказдар тарыхы"), fontWeight = FontWeight.Bold, color = KgInk, modifier = Modifier.padding(top = 6.dp))
+            Text(com.example.i18n.t("История заказов", "Заказдар тарыхы"), fontWeight = FontWeight.Bold, color = ink, modifier = Modifier.padding(top = 6.dp))
             if (state.passengerRides.isEmpty()) {
-                Text(com.example.i18n.t("Здесь появятся ваши заказы.", "Бул жерде заказдарыңыз пайда болот."), color = KgInk.copy(alpha = 0.6f))
+                Text(com.example.i18n.t("Здесь появятся ваши заказы.", "Бул жерде заказдарыңыз пайда болот."), color = ink.copy(alpha = 0.6f))
             }
             com.example.data.model.DemoExamples.rides(state.passengerRides).take(30).forEach { r ->
                 val real = !com.example.data.model.DemoExamples.isDemo(r.id)
@@ -541,13 +539,13 @@ private fun RideHistoryRow(ride: com.example.data.firebase.SharedRide, onRepeat:
         RideStatus.SEARCHING -> t("Ищем водителя", "Айдоочу изделүүдө")
         else -> t("В пути", "Жолдо")
     }
-    Surface(onClick = onOpen, shape = RoundedCornerShape(14.dp), color = com.example.ui.theme.KgTurquoiseBg, border = androidx.compose.foundation.BorderStroke(1.dp, KgTurquoiseLight), modifier = Modifier.fillMaxWidth()) {
+    Surface(onClick = onOpen, shape = RoundedCornerShape(14.dp), color = tealBg, border = androidx.compose.foundation.BorderStroke(1.dp, tealLight), modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row {
-                Text(date, style = MaterialTheme.typography.labelMedium, color = KgInk.copy(alpha = 0.6f), modifier = Modifier.weight(1f))
-                Text("${ride.priceSom} сом", fontWeight = FontWeight.Bold, color = KgInk)
+                Text(date, style = MaterialTheme.typography.labelMedium, color = ink.copy(alpha = 0.6f), modifier = Modifier.weight(1f))
+                Text("${ride.priceSom} сом", fontWeight = FontWeight.Bold, color = ink)
             }
-            Text("${ride.pickupAddress} → ${ride.dropoffAddress}", color = KgInk, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text("${ride.pickupAddress} → ${ride.dropoffAddress}", color = ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(
                 listOfNotNull(status, ride.driverName?.takeIf { it.isNotBlank() }, ride.driverCar?.takeIf { it.isNotBlank() }).joinToString(" • "),
                 style = MaterialTheme.typography.bodySmall,
@@ -586,17 +584,17 @@ private fun InfoCardFrame(
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val prefs = remember(context) { context.getSharedPreferences("home_ui", android.content.Context.MODE_PRIVATE) }
-    var expanded by remember(collapseKey) { mutableStateOf(collapseKey == null || prefs.getBoolean(collapseKey, true)) }
+    var expanded by remember(collapseKey) { mutableStateOf(collapseKey == null) } // optional cards start hidden every time
     Surface(
         shape = RoundedCornerShape(18.dp),
-        color = com.example.ui.theme.KgTurquoiseBg,
-        border = androidx.compose.foundation.BorderStroke(1.dp, KgTurquoiseLight),
+        color = tealBg,
+        border = androidx.compose.foundation.BorderStroke(1.dp, tealLight),
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Icon(icon, contentDescription = null, tint = KgTurquoise, modifier = Modifier.size(22.dp))
-                Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = KgInk, modifier = Modifier.weight(1f))
+                Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = ink, modifier = Modifier.weight(1f))
                 if (collapseKey != null) {
                     IconButton(
                         onClick = {
@@ -622,7 +620,7 @@ private fun InfoCardFrame(
 private fun InfoLine(icon: ImageVector, text: String) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Icon(icon, contentDescription = null, tint = KgTurquoise, modifier = Modifier.size(18.dp))
-        Text(text, style = MaterialTheme.typography.bodyMedium, color = KgInk)
+        Text(text, style = MaterialTheme.typography.bodyMedium, color = ink)
     }
 }
 
@@ -659,7 +657,7 @@ private fun BecomeDriverCard(isDriver: Boolean, status: String?, onStart: () -> 
             Text(
                 com.example.i18n.t("Вы водитель KG Taxi. Для работы есть отдельное приложение «KG Водитель».", "Сиз KG Taxi айдоочусусуз. Иштөө үчүн өзүнчө «KG Водитель» тиркемеси бар."),
                 style = MaterialTheme.typography.bodyMedium,
-                color = KgInk
+                color = ink
             )
             Button(
                 onClick = onOpenDriverMode,
@@ -675,7 +673,7 @@ private fun BecomeDriverCard(isDriver: Boolean, status: String?, onStart: () -> 
                 else -> com.example.i18n.t("Водитель: паспорт, права и фото машины. Курьер: доставляет еду и продукты, нужен только паспорт.", "Айдоочу: паспорт, күбөлүк жана унаанын сүрөтү. Курьер: тамак-аш жеткирет, паспорт гана керек.")
             },
             style = MaterialTheme.typography.bodyMedium,
-            color = KgInk
+            color = ink
         )
         Button(
             onClick = onStart,
@@ -702,7 +700,7 @@ private fun SupportCard(sending: Boolean, onSend: (String) -> Unit) {
         Text(
             com.example.i18n.t("Есть вопрос или что-то пошло не так? Напишите нам: поможем с поездкой, оплатой или забытыми вещами. Ответим в ближайшее время.", "Сурооңуз барбы же бир нерсе туура эмес болдубу? Бизге жазыңыз: сапар, төлөм же унаада калган буюмдар боюнча жардам беребиз. Жакын арада жооп беребиз."),
             style = MaterialTheme.typography.bodyMedium,
-            color = KgInk
+            color = ink
         )
         OutlinedButton(onClick = { open = true }, modifier = Modifier.fillMaxWidth().testTag("home_support")) {
             Icon(Icons.Default.Chat, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -743,9 +741,9 @@ private fun InviteFriendCard(code: String, percent: Int) {
         Text(
             com.example.i18n.t("Отправьте другу свой код. Он получит скидку $percent% на первую поездку.", "Досуңузга кодуңузду жөнөтүңүз. Ал биринчи сапарга $percent% арзандатуу алат."),
             style = MaterialTheme.typography.bodyMedium,
-            color = KgInk
+            color = ink
         )
-        Surface(shape = RoundedCornerShape(12.dp), color = Color.White, border = androidx.compose.foundation.BorderStroke(1.dp, KgTurquoise)) {
+        Surface(shape = RoundedCornerShape(12.dp), color = paper, border = androidx.compose.foundation.BorderStroke(1.dp, KgTurquoise)) {
             Text(
                 code,
                 style = MaterialTheme.typography.titleLarge,
@@ -772,3 +770,10 @@ private fun InviteFriendCard(code: String, percent: Int) {
         }
     }
 }
+
+
+// Home colours that follow the day/night theme (the screen used fixed light colours).
+private val ink: Color @androidx.compose.runtime.Composable get() = if (com.example.ui.theme.isAppDark()) Color(0xFFE6F0F1) else Color(0xFF1F2D30)
+private val tealLight: Color @androidx.compose.runtime.Composable get() = if (com.example.ui.theme.isAppDark()) Color(0xFF17383B) else Color(0xFFE0F5F6)
+private val tealBg: Color @androidx.compose.runtime.Composable get() = if (com.example.ui.theme.isAppDark()) Color(0xFF142A2C) else com.example.ui.theme.KgTurquoiseBg
+private val paper: Color @androidx.compose.runtime.Composable get() = if (com.example.ui.theme.isAppDark()) Color(0xFF1E2426) else Color.White

@@ -114,7 +114,7 @@ fun AiTourGuideCard(
     val context = LocalContext.current
     // Collapsed / expanded is remembered on the phone.
     val guidePrefs = remember(context) { context.getSharedPreferences("home_ui", android.content.Context.MODE_PRIVATE) }
-    var expanded by remember { mutableStateOf(guidePrefs.getBoolean("guide_expanded", true)) }
+    var expanded by remember { mutableStateOf(false) }
     var ttsReady by remember { mutableStateOf(false) }
     var isSpeaking by remember { mutableStateOf(false) }
     val tts = remember(context) {

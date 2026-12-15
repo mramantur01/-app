@@ -152,7 +152,7 @@ fun DispatcherDashboardScreen(
             return@Column
         }
 
-        com.example.ui.components.LiveCarsCard(darkTheme = false)
+        com.example.ui.components.LiveCarsCard(darkTheme = com.example.ui.theme.isAppDark())
 
         // KPI Grid
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -189,7 +189,7 @@ fun DispatcherDashboardScreen(
             city = state.selectedCity,
             drivers = state.nearbyDrivers,
             sosAlerts = state.sosAlerts,
-            darkTheme = state.darkTheme,
+            darkTheme = com.example.ui.theme.isAppDark(),
             onSimulateSos = onSimulateSos,
             onResolveSos = onResolveSos
         )

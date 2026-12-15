@@ -754,6 +754,13 @@ class KgTaxiViewModel(
         startAppConfig()
         watchDriverApplication()
         viewModelScope.launch { referralRepo.ensureMyCode() }
+        pendingFood?.let { food ->
+            pendingFood = null
+            viewModelScope.launch {
+                delay(2500)
+                food()
+            }
+        }
         if (pendingRide) {
             pendingRide = false
             val price = pendingRidePrice
@@ -3772,12 +3779,14 @@ class KgTaxiViewModel(
     private var pendingRide = false
     private var pendingRidePrice: Int? = null
 
-    fun hasPendingRide(): Boolean = pendingRide
+    private var pendingFood: (() -> Unit)? = null
+
+    fun hasPendingRide(): Boolean = pendingRide || pendingFood != null
 
     fun clearSignInRequest() { _uiState.update { it.copy(signInRequested = false) } }
 
     /** Called when the person closes the sign-in window without signing in: the saved order is dropped. */
-    fun cancelPendingRide() { pendingRide = false }
+    fun cancelPendingRide() { pendingRide = false; pendingFood = null }
 
     private fun requestRealRide(customPriceSom: Int?) {
         val s = _uiState.value
@@ -3943,7 +3952,8 @@ class KgTaxiViewModel(
     fun requestFoodOrder(kind: String, items: String, shop: String, goodsSom: Int, note: String) {
         val s = _uiState.value
         if (!s.isSignedIn) {
-            _uiState.update { it.copy(statusBanner = t("Войдите в аккаунт, чтобы заказать доставку.", "Жеткирүүгө буйрутма берүү үчүн аккаунтка кириңиз.")) }
+            pendingFood = { requestFoodOrder(kind, items, shop, goodsSom, note) }
+            _uiState.update { it.copy(signInRequested = true, statusBanner = t("Войдите, и заказ отправится сам.", "Кириңиз, буйрутма өзү жөнөтүлөт.")) }
             return
         }
         if (items.isBlank()) {
