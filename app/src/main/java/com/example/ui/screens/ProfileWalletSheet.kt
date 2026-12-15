@@ -814,34 +814,73 @@ private fun MyCardSection(mask: String?, onLink: () -> Unit, onUnlink: () -> Uni
     )
 }
 
-/** Promo code and "invite a friend" code. */
+/** Promo code, my discounts (bonuses and history) and the code to invite a friend. */
 @Composable
 private fun PromoSection(state: KgTaxiUiState, viewModel: KgTaxiViewModel) {
     val context = LocalContext.current
+    LaunchedEffect(Unit) { viewModel.loadPromoHistory() }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(t("Промокод", "Промокод"), fontWeight = FontWeight.Bold)
-        OutlinedTextField(
-            value = state.promoCodeInput,
-            onValueChange = { viewModel.setPromoInput(it.uppercase().take(20)) },
-            label = { Text(t("Введите промокод", "Промокод киргизиңиз")) },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth().testTag("profile_promo_input")
-        )
-        Button(onClick = viewModel::applyPromoCode, enabled = state.promoCodeInput.isNotBlank(), modifier = Modifier.fillMaxWidth()) { Text(t("Применить", "Колдонуу")) }
-        Text(t("Скидка применится к следующему заказу.", "Арзандатуу кийинки буйрутмага колдонулат."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            OutlinedTextField(
+                value = state.promoCodeInput,
+                onValueChange = { viewModel.setPromoInput(it.uppercase().take(20)) },
+                label = { Text(t("Введите промокод", "Промокод киргизиңиз")) },
+                singleLine = true,
+                modifier = Modifier.weight(1f).testTag("profile_promo_input")
+            )
+            Button(onClick = viewModel::applyPromoCode, enabled = state.promoCodeInput.isNotBlank()) { Text(t("Применить", "Колдонуу")) }
+        }
+        Text(t("Коды бывают в акциях KG Taxi и от друзей.", "Коддор KG Taxi акцияларында жана достордон болот."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (state.appliedPromoPercent > 0) {
+            Surface(shape = RoundedCornerShape(12.dp), color = KgTurquoiseLight, modifier = Modifier.fillMaxWidth().testTag("promo_applied")) {
+                Text(
+                    t("${state.appliedPromoCode}: скидка ${state.appliedPromoPercent}% на следующий заказ", "${state.appliedPromoCode}: кийинки буйрутмага ${state.appliedPromoPercent}% арзандатуу"),
+                    modifier = Modifier.padding(12.dp), color = KgTurquoiseDark, fontWeight = FontWeight.Medium
+                )
+            }
+        }
+
+        Text(t("Мои скидки", "Менин арзандатууларым"), fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 6.dp))
+        Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.fillMaxWidth()) {
+            Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(t("Бонусы", "Бонустар"))
+                    Text(t("Можно списать при оплате поездки", "Сапар үчүн төлөгөндө жумшаса болот"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Text(t("${state.profile.bonusPoints} баллов", "${state.profile.bonusPoints} упай"), fontWeight = FontWeight.Bold)
+            }
+        }
+        state.promoHistory.firstOrNull()?.let {
+            Text(
+                t("Раньше: ", "Мурда: ") + state.promoHistory.joinToString(", ") { h -> h.substringBefore("|") + " (" + h.substringAfter("|") + ")" },
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+
         val code = viewModel.myInviteCode()
         if (code != null) {
-            HorizontalDivider()
-            Text(t("Пригласите друга", "Досуңузду чакырыңыз"), fontWeight = FontWeight.Bold)
-            Text(t("Друг получит скидку ${state.appConfig.referralPercent}% на первую поездку по вашему коду.", "Досуңуз сиздин код менен биринчи сапарга ${state.appConfig.referralPercent}% арзандатуу алат."), style = MaterialTheme.typography.bodySmall)
-            Text(code, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Black, color = KgTurquoiseDark)
-            OutlinedButton(onClick = {
-                val send = Intent(Intent.ACTION_SEND).apply {
-                    type = "text/plain"
-                    putExtra(Intent.EXTRA_TEXT, t("Мой код в KG Taxi: $code — скидка на первую поездку. Скачать: https://mramantur-site.vercel.app/", "KG Taxi'деги кодум: $code — биринчи сапарга арзандатуу. Жүктөө: https://mramantur-site.vercel.app/"))
+            Surface(shape = RoundedCornerShape(16.dp), color = KgTurquoiseLight, modifier = Modifier.fillMaxWidth().padding(top = 6.dp)) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(t("Ваш код для друзей", "Достор үчүн кодуңуз"), color = KgTurquoiseDark)
+                    Text(code, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black, color = KgTurquoiseDark, modifier = Modifier.testTag("my_invite_code"))
+                    Text(t("Друг получит скидку ${state.appConfig.referralPercent}% на первую поездку.", "Досуңуз биринчи сапарга ${state.appConfig.referralPercent}% арзандатуу алат."), style = MaterialTheme.typography.bodySmall, color = KgTurquoiseDark)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onClick = {
+                            val send = Intent(Intent.ACTION_SEND).apply {
+                                type = "text/plain"
+                                putExtra(Intent.EXTRA_TEXT, t("Мой код в KG Taxi: $code — скидка на первую поездку. Скачать: https://mramantur-site.vercel.app/", "KG Taxi'деги кодум: $code — биринчи сапарга арзандатуу. Жүктөө: https://mramantur-site.vercel.app/"))
+                            }
+                            context.startActivity(Intent.createChooser(send, t("Поделиться кодом", "Кодду бөлүшүү")))
+                        }, modifier = Modifier.weight(1f)) { Text(t("Поделиться", "Бөлүшүү")) }
+                        OutlinedButton(onClick = {
+                            (context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager)
+                                .setPrimaryClip(android.content.ClipData.newPlainText("code", code))
+                            android.widget.Toast.makeText(context, t("Код скопирован", "Код көчүрүлдү"), android.widget.Toast.LENGTH_SHORT).show()
+                        }, modifier = Modifier.weight(1f)) { Text(t("Копировать", "Көчүрүү")) }
+                    }
                 }
-                context.startActivity(Intent.createChooser(send, t("Поделиться кодом", "Кодду бөлүшүү")))
-            }, modifier = Modifier.fillMaxWidth()) { Text(t("Поделиться кодом", "Кодду бөлүшүү")) }
+            }
         }
     }
 }

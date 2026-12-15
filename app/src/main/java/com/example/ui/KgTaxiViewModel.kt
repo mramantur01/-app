@@ -106,6 +106,8 @@ data class KgTaxiUiState(
     val preferences: RidePreferences = RidePreferences(),
     val promoCodeInput: String = "",
     val appliedPromoPercent: Int = 0,
+    val appliedPromoCode: String = "",
+    val promoHistory: List<String> = emptyList(),
     val useBonusPoints: Boolean = false,
     val splitCount: Int = 1,
     val reserveTimeLabel: String? = null,
@@ -3314,9 +3316,11 @@ class KgTaxiViewModel(
                     !firstRide -> -2
                     else -> cfg.referralPercent
                 }
+                if (p > 0) rememberPromo(code)
                 _uiState.update {
                     it.copy(
                         appliedPromoPercent = p.coerceAtLeast(0),
+                        appliedPromoCode = if (p > 0) code else "",
                         statusBanner = when (p) {
                             -1 -> t("Такого кода нет", "Мындай код жок")
                             -2 -> t("Код друга действует только на первую поездку", "Досунун коду биринчи сапарга гана жарайт")
@@ -3334,9 +3338,11 @@ class KgTaxiViewModel(
             !firstRide -> -2
             else -> cfg.promoPercent
         }
+        if (pct > 0) rememberPromo(code)
         _uiState.update {
             it.copy(
                 appliedPromoPercent = pct.coerceAtLeast(0),
+                appliedPromoCode = if (pct > 0) code else "",
                 statusBanner = when (pct) {
                     -1 -> t("Такого промокода нет", "Мындай промокод жок")
                     -2 -> t("Промокод действует только на первую поездку", "Промокод биринчи сапарга гана жарайт")
@@ -3346,6 +3352,21 @@ class KgTaxiViewModel(
             )
         }
     }
+
+    private fun promoPrefs() = appContext.getSharedPreferences("app_settings", android.content.Context.MODE_PRIVATE)
+
+    /** Keeps the last codes that worked, newest first: "CODE|date". */
+    private fun rememberPromo(code: String) {
+        val date = java.text.SimpleDateFormat("d MMM", java.util.Locale("ru")).format(java.util.Date())
+        val list = (listOf("$code|$date") + loadPromoHistoryRaw().filterNot { it.startsWith("$code|") }).take(5)
+        promoPrefs().edit().putString("promo_history", list.joinToString(";")).apply()
+        _uiState.update { it.copy(promoHistory = list) }
+    }
+
+    private fun loadPromoHistoryRaw(): List<String> =
+        promoPrefs().getString("promo_history", "").orEmpty().split(";").filter { it.contains("|") }
+
+    fun loadPromoHistory() = _uiState.update { it.copy(promoHistory = loadPromoHistoryRaw()) }
 
     fun toggleUseBonusPoints() = _uiState.update { it.copy(useBonusPoints = !it.useBonusPoints) }
     fun setSplitCount(count: Int) = _uiState.update { it.copy(splitCount = count.coerceIn(1, 4)) }
