@@ -67,19 +67,20 @@ private fun doneTrips(state: KgTaxiUiState): List<SharedRide> =
 @Composable
 fun DriverSummaryCard(state: KgTaxiUiState) {
     val context = LocalContext.current
-    var week by remember { mutableStateOf(false) }
+    var period by remember { mutableStateOf(0) } // 0 day, 1 week, 2 month
     val now = System.currentTimeMillis()
-    val from = if (week) dayStart(now, weekStart = true) else dayStart(now)
+    val from = when (period) { 1 -> dayStart(now, weekStart = true); 2 -> dayStart(now, monthStart = true); else -> dayStart(now) }
     val trips = doneTrips(state).filter { it.createdAtMillis >= from }
     val gross = trips.sumOf { it.priceSom }
     val net = trips.sumOf { netOf(state, it) }
     val avg = if (trips.isEmpty()) 0 else net / trips.size
-    val title = if (week) t("Итоги недели", "Жумалык жыйынтык") else t("Итоги дня", "Күндүк жыйынтык")
+    val title = when (period) { 1 -> t("Итоги недели", "Жумалык жыйынтык"); 2 -> t("Итоги месяца", "Айлык жыйынтык"); else -> t("Итоги дня", "Күндүк жыйынтык") }
     DriverCard(modifier = Modifier.testTag("driver_summary_card")) {
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(title, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-            DriverChoiceChip(t("День", "Күн"), !week, { week = false })
-            DriverChoiceChip(t("Неделя", "Жума"), week, { week = true })
+            Text(title, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium, maxLines = 1, softWrap = false, modifier = Modifier.weight(1f))
+            DriverChoiceChip(t("День", "Күн"), period == 0, { period = 0 })
+            DriverChoiceChip(t("Неделя", "Жума"), period == 1, { period = 1 })
+            DriverChoiceChip(t("Месяц", "Ай"), period == 2, { period = 2 })
         }
         if (trips.isEmpty()) {
             Text(t("Пока нет выполненных поездок.", "Азырынча аткарылган сапар жок."), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
