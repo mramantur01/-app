@@ -695,10 +695,16 @@ private fun DriverHistorySection(state: KgTaxiUiState, onReport: (String, String
     val today = startOfDay(System.currentTimeMillis())
     val dayFmt = remember { java.text.SimpleDateFormat("d MMMM", Locale("ru")) }
     val timeFmt = remember { java.text.SimpleDateFormat("HH:mm", Locale.US) }
+    // Days are folded by default; tap a day to see its trips.
+    var openDays by remember { mutableStateOf(setOf<Long>()) }
     list.take(limit).groupBy { if (it.createdAtMillis > 0) startOfDay(it.createdAtMillis) else 0L }.forEach { (day, rides) ->
         val dayNet = rides.filter { it.status == com.example.data.firebase.RideStatus.COMPLETED }
             .sumOf { com.example.util.OwnerPayoutGatewayClient.calculateOrderSplit(it.priceSom, commission).driverNetSom }
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        val dayOpen = day in openDays
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { openDays = if (dayOpen) openDays - day else openDays + day }.padding(vertical = 4.dp).testTag("driver_history_day_$day")
+        ) {
             DriverCaption(
                 when {
                     day == 0L -> "—"
@@ -708,9 +714,13 @@ private fun DriverHistorySection(state: KgTaxiUiState, onReport: (String, String
                 },
                 Modifier.weight(1f)
             )
-            if (dayNet > 0) Text("+$dayNet сом", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(
+                (if (dayNet > 0) "+$dayNet сом • " else "") + t("${rides.size} поездок", "${rides.size} сапар"),
+                style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Icon(if (dayOpen) androidx.compose.material.icons.Icons.Default.ExpandLess else androidx.compose.material.icons.Icons.Default.ExpandMore, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        DriverCard {
+        if (dayOpen) DriverCard {
             rides.forEachIndexed { i, ride ->
                 if (i > 0) HorizontalDivider()
                 val done = ride.status == com.example.data.firebase.RideStatus.COMPLETED
