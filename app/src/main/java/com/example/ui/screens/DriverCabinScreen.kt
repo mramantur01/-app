@@ -494,28 +494,78 @@ private fun DriverEarningsHero(state: KgTaxiUiState) {
                     color = onHero.copy(alpha = 0.85f)
                 )
             }
-            val week = state.driverWeeklyEarnings
-            if (week.isNotEmpty() && week.any { it.second > 0 }) {
-                val maxWeek = week.maxOf { it.second }.coerceAtLeast(1)
-                Canvas(modifier = Modifier.fillMaxWidth().height(56.dp)) {
-                    val slotW = size.width / week.size
-                    val barW = slotW * 0.56f
-                    week.forEachIndexed { idx, (_, amount) ->
-                        val h = size.height * (amount.toFloat() / maxWeek).coerceIn(0.06f, 1f)
-                        drawRoundRect(
-                            color = if (idx == week.lastIndex) onHero else onHero.copy(alpha = 0.4f),
-                            topLeft = Offset(idx * slotW + (slotW - barW) / 2f, size.height - h),
-                            size = Size(barW, h),
-                            cornerRadius = CornerRadius(6f, 6f)
-                        )
+            // Bars for the chosen period: hours of a day, days of the week, days of the month.
+            val cal = java.util.Calendar.getInstance()
+            fun netOf(r: com.example.data.firebase.SharedRide) =
+                com.example.util.OwnerPayoutGatewayClient.calculateOrderSplit(r.priceSom, state.commissionAt(r.createdAtMillis)).driverNetSom
+            val weekNames = listOf("Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс")
+            val buckets: List<Pair<String, Int>>
+            val nowIdx: Int
+            when (period) {
+                EarningsPeriod.WEEK -> {
+                    buckets = weekNames.mapIndexed { i, d ->
+                        d to trips.filter { cal.timeInMillis = it.createdAtMillis; (cal.get(java.util.Calendar.DAY_OF_WEEK) + 5) % 7 == i }.sumOf { netOf(it) }
                     }
+                    nowIdx = (java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_WEEK) + 5) % 7
                 }
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceAround) {
-                    week.forEach { (day, _) ->
-                        Text(t(day, WEEK_DAYS_KG[day] ?: day), style = MaterialTheme.typography.labelSmall, color = onHero.copy(alpha = 0.8f))
+                EarningsPeriod.MONTH -> {
+                    val days = java.util.Calendar.getInstance().getActualMaximum(java.util.Calendar.DAY_OF_MONTH)
+                    buckets = (1..days).map { d -> "$d" to trips.filter { cal.timeInMillis = it.createdAtMillis; cal.get(java.util.Calendar.DAY_OF_MONTH) == d }.sumOf { netOf(it) } }
+                    nowIdx = java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_MONTH) - 1
+                }
+                else -> {
+                    buckets = (0..23).map { h -> String.format(Locale.US, "%02d", h) to trips.filter { cal.timeInMillis = it.createdAtMillis; cal.get(java.util.Calendar.HOUR_OF_DAY) == h }.sumOf { netOf(it) } }
+                    nowIdx = if (period == EarningsPeriod.DAY) java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY) else -1
+                }
+            }
+            var selected by remember(period, pickedDay) { mutableStateOf<Int?>(null) }
+            val maxV = buckets.maxOf { it.second }
+            val bestIdx = if (maxV > 0) buckets.indexOfFirst { it.second == maxV } else -1
+            Row(Modifier.fillMaxWidth().height(72.dp).testTag("earnings_chart"), horizontalArrangement = Arrangement.spacedBy(if (buckets.size > 12) 2.dp else 6.dp), verticalAlignment = Alignment.Bottom) {
+                buckets.forEachIndexed { i, (_, v) ->
+                    val frac = if (maxV > 0) (v.toFloat() / maxV).coerceIn(0.05f, 1f) else 0.05f
+                    Box(
+                        Modifier.weight(1f).fillMaxHeight(),
+                        contentAlignment = Alignment.BottomCenter
+                    ) {
+                        Box(
+                            Modifier.fillMaxWidth().fillMaxHeight(frac)
+                                .clip(RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp))
+                                .background(
+                                    when {
+                                        selected == i -> onHero
+                                        i == bestIdx -> Color(0xFFFFD54F)
+                                        i == nowIdx -> onHero
+                                        else -> onHero.copy(alpha = if (v > 0) 0.45f else 0.2f)
+                                    }
+                                )
+                        )
+                        // Whole column is the tap target, not only the bar.
+                        Box(Modifier.fillMaxSize().clickable { selected = if (selected == i) null else i })
                     }
                 }
             }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(if (buckets.size > 12) 2.dp else 6.dp)) {
+                buckets.forEachIndexed { i, (label, _) ->
+                    val show = when (period) {
+                        EarningsPeriod.WEEK -> true
+                        EarningsPeriod.MONTH -> i == 0 || (i + 1) % 5 == 0
+                        else -> i % 6 == 0 || i == 23
+                    }
+                    Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                        if (show) Text(
+                            if (period == EarningsPeriod.WEEK) t(label, WEEK_DAYS_KG[label] ?: label) else label,
+                            style = MaterialTheme.typography.labelSmall, color = onHero.copy(alpha = 0.8f), maxLines = 1, softWrap = false
+                        )
+                    }
+                }
+            }
+            Text(
+                selected?.let { buckets[it].let { (l, v) -> (if (period == EarningsPeriod.DAY || period == EarningsPeriod.DATE) "$l:00" else l) + " — $v " + t("сом", "сом") } }
+                    ?: if (bestIdx >= 0) t("Лучшее: ", "Эң жакшысы: ") + buckets[bestIdx].first + (if (period == EarningsPeriod.DAY || period == EarningsPeriod.DATE) ":00" else "") + " — ${buckets[bestIdx].second} " + t("сом", "сом")
+                    else t("Пока нет поездок за этот период", "Бул мезгилде сапар жок"),
+                style = MaterialTheme.typography.bodySmall, color = onHero.copy(alpha = 0.85f)
+            )
         }
     }
     if (showPicker) {
