@@ -1590,18 +1590,12 @@ private fun DriverAccountCard(
                 "Пополнение счёта KG Taxi ${if (number.isEmpty()) "" else "№ $number. "}Водитель: ${state.profile.displayName}. Чек прикрепляю.",
                 "KG Taxi эсебин толуктоо ${if (number.isEmpty()) "" else "№ $number. "}Айдоочу: ${state.profile.displayName}. Чекти тиркеп жатам."
             )
-        ) else if (!state.qrTopupOn) OutlinedButton(
-            onClick = {
-                onSupport(t("Хочу пополнить лицевой счёт. Подскажите номер, куда перевести.", "Жеке эсебимди толуктагым келет. Кайда которууну айтып бериңизчи."))
-                asked = true
-            },
-            enabled = !asked,
+        )
+        OutlinedButton(
+            onClick = { details = !details },
             shape = RoundedCornerShape(14.dp),
-            modifier = Modifier.fillMaxWidth().testTag("driver_ask_pay_number")
-        ) { Text(if (asked) t("Отправлено — ответим в поддержке", "Жөнөтүлдү — колдоодо жооп беребиз") else t("Спросить, куда перевести", "Кайда которууну суроо")) }
-        TextButton(onClick = { details = !details }, contentPadding = PaddingValues(0.dp), modifier = Modifier.testTag("driver_balance_details")) {
-            Text(if (details) t("Скрыть подробности", "Майда-чүйдөсүн жашыруу") else t("Как посчитано", "Кантип эсептелди"), color = com.example.ui.components.driverAccent())
-        }
+            modifier = Modifier.fillMaxWidth().testTag("driver_balance_details")
+        ) { Text(if (details) t("Скрыть", "Жашыруу") else t("История пополнений", "Толуктоолор тарыхы")) }
         if (details) {
             BalanceLine(t("Вы пополнили", "Сиз толуктадыңыз"), "${b.paidSom} сом")
             if (b.cardPayoutSom > 0) BalanceLine(t("Вам за поездки по карте", "Карта менен төлөнгөн сапарлар үчүн сизге"), "+${b.cardPayoutSom} сом")
