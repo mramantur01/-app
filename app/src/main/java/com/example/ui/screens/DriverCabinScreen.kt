@@ -157,6 +157,7 @@ fun DriverCabinScreen(
                     onSelectShiftPass = viewModel::purchaseDriverShiftPass,
                     onWithdrawEarnings = viewModel::withdrawDriverEarnings,
                     onSupport = { viewModel.sendSupportMessage(it, null) },
+                    onReport = { text, rideId, topic -> viewModel.sendSupportMessage(text, rideId, topic) },
                     onTopupQr = viewModel::requestTopupQr,
                     onCloseQr = viewModel::closeTopupQr,
                     onPayout = viewModel::requestCardPayout
@@ -377,6 +378,7 @@ private fun DriverEarningsTabContent(
     onSelectShiftPass: (DriverShiftPass) -> Unit,
     onWithdrawEarnings: (bankName: String, targetAccount: String, amountSom: Int) -> Unit,
     onSupport: (String) -> Unit,
+    onReport: (String, String, String) -> Unit,
     onTopupQr: (Int) -> Unit,
     onCloseQr: () -> Unit,
     onPayout: (Int, String) -> Unit
@@ -394,7 +396,7 @@ private fun DriverEarningsTabContent(
         if (state.appConfig.prepaid) DriverAccountCard(state = state, onSupport = onSupport, onTopupQr = onTopupQr, onCloseQr = onCloseQr, onPayout = onPayout)
         else DriverBalanceCard(state = state, onSupport = onSupport)
         DriverGoalCard(state = state)
-        DriverHistorySection(state = state)
+        DriverHistorySection(state = state, onReport = onReport)
 
         // Commission-free shift purchase (needs real payments)
         if (com.example.FeatureFlags.DRIVER_SHIFT_PASSES) DriverShiftPassCard(
@@ -535,7 +537,9 @@ private enum class HistoryFilter { ALL, DONE, CANCELLED }
 
 /** Trip history: filter, grouped by day, 20 at a time. */
 @Composable
-private fun RideDetailsDialog(ride: com.example.data.firebase.SharedRide, commission: Int, onClose: () -> Unit) {
+private fun RideDetailsDialog(ride: com.example.data.firebase.SharedRide, commission: Int, onReport: (text: String, rideId: String, topic: String) -> Unit, onClose: () -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var reportKind by remember { mutableStateOf<String?>(null) }
     val split = com.example.util.OwnerPayoutGatewayClient.calculateOrderSplit(ride.priceSom, commission)
     val done = ride.status == com.example.data.firebase.RideStatus.COMPLETED
     val cancelled = ride.status == com.example.data.firebase.RideStatus.CANCELLED
@@ -581,18 +585,68 @@ private fun RideDetailsDialog(ride: com.example.data.firebase.SharedRide, commis
                     line(t("Комиссия", "Комиссия"), "−${ride.priceSom - split.driverNetSom} сом ($commission%)")
                     line(t("Вам", "Сизге"), "${split.driverNetSom} сом", color = DriverGreenDark, bold = true)
                 }
+                if (!com.example.data.model.DemoExamples.isDemo(ride.id)) {
+                    HorizontalDivider()
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        val recent = System.currentTimeMillis() - ride.createdAtMillis < 24 * 3600_000L
+                        if (ride.passengerPhone.isNotBlank() && recent) {
+                            OutlinedButton(
+                                onClick = { runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_DIAL, android.net.Uri.parse("tel:" + ride.passengerPhone))) } },
+                                modifier = Modifier.weight(1f).testTag("driver_ride_call")
+                            ) { Text(t("Позвонить", "Чалуу")) }
+                        }
+                        if (done) {
+                            OutlinedButton(
+                                onClick = {
+                                    val text = buildString {
+                                        appendLine("KG Taxi · " + t("квитанция", "квитанция"))
+                                        appendLine(ride.pickupAddress + " → " + ride.dropoffAddress)
+                                        appendLine(t("Цена: ", "Баасы: ") + ride.priceSom + " " + t("сом", "сом"))
+                                        appendLine(t("Комиссия: ", "Комиссия: ") + (ride.priceSom - split.driverNetSom) + " " + t("сом", "сом"))
+                                        appendLine(t("Вам: ", "Сизге: ") + split.driverNetSom + " " + t("сом", "сом"))
+                                        append(t("Заказ № ", "Буйрутма № ") + ride.id.take(8))
+                                    }
+                                    runCatching {
+                                        context.startActivity(android.content.Intent.createChooser(
+                                            android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, text), null))
+                                    }
+                                },
+                                modifier = Modifier.weight(1f).testTag("driver_ride_receipt")
+                            ) { Text(t("Квитанция", "Квитанция")) }
+                        }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        OutlinedButton(onClick = { reportKind = "complaint" }, modifier = Modifier.weight(1f).testTag("driver_ride_complain")) { Text(t("Пожаловаться", "Даттануу"), maxLines = 1) }
+                        if (done) OutlinedButton(onClick = { reportKind = "payment" }, modifier = Modifier.weight(1f).testTag("driver_ride_payment")) { Text(t("Проблема с оплатой", "Төлөм көйгөйү"), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
+                    }
+                    reportKind?.let { kind ->
+                        var note by remember(kind) { mutableStateOf("") }
+                        Text(if (kind == "payment") t("Что случилось с оплатой?", "Төлөм менен эмне болду?") else t("Что случилось в поездке?", "Сапарда эмне болду?"), style = MaterialTheme.typography.bodySmall)
+                        OutlinedTextField(note, { note = it.take(300) }, modifier = Modifier.fillMaxWidth().testTag("driver_ride_report_text"))
+                        Button(
+                            onClick = {
+                                val head = if (kind == "payment") t("Проблема с оплатой", "Төлөм көйгөйү") else t("Жалоба на пассажира", "Жүргүнчүгө даттануу")
+                                onReport("$head. ${ride.pickupAddress} → ${ride.dropoffAddress}. $note", ride.id, if (kind == "payment") "Оплата" else "Жалоба")
+                                reportKind = null
+                                onClose()
+                            },
+                            enabled = note.trim().length >= 5,
+                            modifier = Modifier.fillMaxWidth().testTag("driver_ride_report_send")
+                        ) { Text(t("Отправить в поддержку", "Колдоого жөнөтүү")) }
+                    }
+                }
             }
         }
     )
 }
 
 @Composable
-private fun DriverHistorySection(state: KgTaxiUiState) {
+private fun DriverHistorySection(state: KgTaxiUiState, onReport: (String, String, String) -> Unit) {
     var filter by remember { mutableStateOf(HistoryFilter.ALL) }
     var limit by remember { mutableIntStateOf(20) }
     val commission = state.ownerBankConfig.commissionPercent
     var opened by remember { mutableStateOf<com.example.data.firebase.SharedRide?>(null) }
-    opened?.let { RideDetailsDialog(it, state.commissionAt(it.createdAtMillis)) { opened = null } }
+    opened?.let { RideDetailsDialog(it, state.commissionAt(it.createdAtMillis), onReport) { opened = null } }
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
         Text(t("История поездок", "Сапарлар тарыхы"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
     }

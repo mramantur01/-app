@@ -225,7 +225,7 @@ fun OsmMapLayer(
  * Mapbox raster tiles have English labels (Bishkek); the owner chose to keep them. false = OpenStreetMap tiles,
  * which show local Russian/Kyrgyz names (Бишкек).
  */
-private const val USE_MAPBOX_TILES = true
+private const val USE_MAPBOX_TILES = false
 private val hasMapbox = USE_MAPBOX_TILES && com.example.BuildConfig.MAPBOX_TOKEN.startsWith("pk.")
 
 /** Mapbox street map (light or dark) when a token is set, otherwise the free OpenStreetMap tiles. */

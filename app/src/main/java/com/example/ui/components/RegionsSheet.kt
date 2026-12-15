@@ -73,38 +73,9 @@ fun RegionsSheet(currentCity: String, onDismiss: () -> Unit) {
                     if (found.isEmpty()) item { Text(t("Ничего не найдено", "Эч нерсе табылган жок"), color = MaterialTheme.colorScheme.onSurfaceVariant) }
                     items(found) { s -> SettlementRow(s.name, typeLabel(s.type, s.districtCenter), "${s.region}${if (s.district.isNotBlank()) " • ${s.district}" else ""}", s.name == currentCity) }
                 } else {
-                    items(KgSettlements.regions) { r ->
-                        val expanded = openRegion == r.name
-                        val inRegion = KgSettlements.all.filter { it.region == r.name }
-                        Column {
-                            Surface(onClick = { openRegion = if (expanded) null else r.name }, color = androidx.compose.ui.graphics.Color.Transparent, modifier = Modifier.fillMaxWidth()) {
-                                Row(Modifier.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    Column(Modifier.weight(1f)) {
-                                        Text(r.name, fontWeight = FontWeight.Bold)
-                                        Text(
-                                            t("Центр: ${r.center}${if (r.districts.isNotEmpty()) t(" • районов: ${r.districts.size}", " • райондор: ${r.districts.size}") else ""} • пунктов: ${inRegion.size}", "Борбору: ${r.center}${if (r.districts.isNotEmpty()) t(" • районов: ${r.districts.size}", " • райондор: ${r.districts.size}") else ""} • пунктов: ${inRegion.size}"),
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
-                                    Icon(if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore, contentDescription = null)
-                                }
-                            }
-                            if (expanded) {
-                                if (r.districts.isNotEmpty()) {
-                                    Text(t("Районы", "Райондор"), style = MaterialTheme.typography.labelLarge, color = KgTurquoiseDark, modifier = Modifier.padding(start = 8.dp, top = 4.dp))
-                                    r.districts.forEach { d ->
-                                        Text(t("• ${d.name} — центр ${d.center}", "• ${d.name} — борбору ${d.center}"), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(start = 12.dp, top = 2.dp))
-                                    }
-                                }
-                                Text(t("Города и посёлки", "Шаарлар жана кыштактар"), style = MaterialTheme.typography.labelLarge, color = KgTurquoiseDark, modifier = Modifier.padding(start = 8.dp, top = 8.dp))
-                                inRegion.sortedBy { it.type.ordinal }.forEach { s ->
-                                    SettlementRow(s.name, typeLabel(s.type, s.districtCenter), s.district, s.name == currentCity)
-                                }
-                            }
-                            HorizontalDivider()
-                        }
-                    }
+                    // One flat list of all cities and villages, the current one first, then A to Я.
+                    val flat = KgSettlements.all.sortedWith(compareBy({ it.name != currentCity }, { it.name }))
+                    items(flat) { s -> SettlementRow(s.name, typeLabel(s.type, s.districtCenter), s.region, s.name == currentCity) }
                 }
             }
         }
@@ -132,45 +103,34 @@ private fun SettlementRow(name: String, type: String, place: String, current: Bo
 }
 
 
-/** Regions → districts and settlements, each region opens and closes (for the passenger home page). */
+/** All cities and villages in one list with a search box (for the passenger home page). */
 @Composable
 fun RegionsBrowser(currentCity: String) {
-    var openRegion by remember { mutableStateOf<String?>(null) }
+    var query by remember { mutableStateOf("") }
+    var showAll by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth().testTag("regions_browser")) {
         Text(
             t("Вы здесь: $currentCity — город определяется по геолокации.", "Сиз бул жердесиз: $currentCity — шаар геолокация боюнча аныкталат."),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-        KgSettlements.regions.forEach { r ->
-            val expanded = openRegion == r.name
-            val inRegion = KgSettlements.all.filter { it.region == r.name }
-            Surface(onClick = { openRegion = if (expanded) null else r.name }, color = androidx.compose.ui.graphics.Color.Transparent, modifier = Modifier.fillMaxWidth()) {
-                Row(Modifier.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(r.name, fontWeight = FontWeight.SemiBold)
-                        Text(
-                            t("Центр: ${r.center}${if (r.districts.isNotEmpty()) t(" • районов: ${r.districts.size}", " • райондор: ${r.districts.size}") else ""} • пунктов: ${inRegion.size}", "Борбору: ${r.center}${if (r.districts.isNotEmpty()) t(" • районов: ${r.districts.size}", " • райондор: ${r.districts.size}") else ""} • пунктов: ${inRegion.size}"),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    Icon(if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore, contentDescription = if (expanded) t("Свернуть", "Жыйноо") else t("Развернуть", "Жайып көрсөтүү"))
-                }
-            }
-            if (expanded) {
-                if (r.districts.isNotEmpty()) {
-                    Text(t("Районы", "Райондор"), style = MaterialTheme.typography.labelLarge, color = KgTurquoiseDark, modifier = Modifier.padding(start = 8.dp))
-                    r.districts.forEach { d ->
-                        Text(t("• ${d.name} — центр ${d.center}", "• ${d.name} — борбору ${d.center}"), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(start = 12.dp, top = 2.dp))
-                    }
-                }
-                Text(t("Города и посёлки", "Шаарлар жана кыштактар"), style = MaterialTheme.typography.labelLarge, color = KgTurquoiseDark, modifier = Modifier.padding(start = 8.dp, top = 8.dp))
-                inRegion.sortedBy { it.type.ordinal }.forEach { st ->
-                    SettlementRow(st.name, typeLabel(st.type, st.districtCenter), st.district, st.name == currentCity)
-                }
-            }
-            HorizontalDivider()
+        OutlinedTextField(
+            value = query,
+            onValueChange = { query = it },
+            placeholder = { Text(t("Поиск: город, район, село", "Издөө: шаар, район, айыл")) },
+            singleLine = true,
+            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+            modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)
+        )
+        val q = query.trim()
+        val list = KgSettlements.all
+            .filter { q.isEmpty() || it.name.contains(q, ignoreCase = true) || it.district.contains(q, ignoreCase = true) || it.region.contains(q, ignoreCase = true) }
+            .sortedWith(compareBy({ it.name != currentCity }, { it.name }))
+        val shown = if (q.isEmpty() && !showAll) list.take(30) else list
+        shown.forEach { st -> SettlementRow(st.name, typeLabel(st.type, st.districtCenter), st.region, st.name == currentCity) }
+        if (q.isEmpty() && !showAll && list.size > shown.size) {
+            TextButton(onClick = { showAll = true }) { Text(t("Показать все (${list.size})", "Баарын көрсөтүү (${list.size})")) }
         }
+        if (list.isEmpty()) Text(t("Ничего не найдено", "Эч нерсе табылган жок"), color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
