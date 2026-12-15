@@ -153,13 +153,13 @@ fun TopHeaderBar(
                                 modifier = Modifier.size(20.dp)
                             )
                         }
-                        IconButton(onClick = onToggleTheme, modifier = Modifier.size(38.dp).testTag("theme_toggle")) {
-                            Icon(
-                                imageVector = if (darkTheme) Icons.Default.LightMode else Icons.Default.DarkMode,
-                                contentDescription = "Toggle theme",
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
+                    }
+                    IconButton(onClick = onToggleTheme, modifier = Modifier.size(38.dp).testTag("theme_toggle")) {
+                        Icon(
+                            imageVector = if (darkTheme) Icons.Default.LightMode else Icons.Default.DarkMode,
+                            contentDescription = "Toggle theme",
+                            modifier = Modifier.size(20.dp)
+                        )
                     }
 
                     // Driver: the name stands before the profile circle.
