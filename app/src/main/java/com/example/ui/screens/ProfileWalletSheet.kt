@@ -125,7 +125,11 @@ fun ProfileWalletOverlay(
                 if (section == "promo") PromoSection(state = state, viewModel = viewModel)
                 if (section == "safety") SafetySection(state = state, onOpenFamily = { section = "family" }, onOpenSupport = { section = "support" })
                 if (section == "support") SupportSection(state = state, viewModel = viewModel)
-                if (section == "info") InfoSection()
+                if (section == "info") InfoSection(
+                    state = state, viewModel = viewModel,
+                    onHowTo = { onDismiss(); onReopenOnboarding() },
+                    onSupport = { section = "support" }
+                )
                 if (section == "settings") GeneralSettingsSection(state = state, viewModel = viewModel)
                 if (section == "settings") {
                 // Google Cloud Account Card (Works without login + Google Sign-In for cloud sync!)
@@ -518,20 +522,6 @@ fun ProfileWalletOverlay(
                 }
                 }
 
-                if (section == "info") {
-                // Replay Interactive Onboarding Guide
-                OutlinedButton(
-                    onClick = {
-                        onDismiss()
-                        onReopenOnboarding()
-                    },
-                    modifier = Modifier.fillMaxWidth().testTag("replay_onboarding_button")
-                ) {
-                    Icon(Icons.Default.HelpOutline, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text(t("Как пользоваться приложением", "Колдонмону кантип пайдалануу керек"))
-                }
-                }
             }
         }
     }
@@ -1065,18 +1055,65 @@ private fun SupportBubble(fromSupport: Boolean, text: String, whenMs: Long) {
     }
 }
 
-/** About the app. */
+/** About the app: logo and version, help, documents and the site. */
 @Composable
-private fun InfoSection() {
+private fun InfoSection(state: KgTaxiUiState, viewModel: KgTaxiViewModel, onHowTo: () -> Unit, onSupport: () -> Unit) {
     val context = LocalContext.current
+    var faqOpen by remember { mutableStateOf(false) }
     fun open(url: String) = runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url))) }
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(t("KG Taxi • версия ${com.example.BuildConfig.VERSION_NAME}", "KG Taxi • версия ${com.example.BuildConfig.VERSION_NAME}"), fontWeight = FontWeight.Bold)
-        Text(t("Такси, межгород и доставка по Кыргызстану.", "Кыргызстан боюнча такси, шаар аралык жана жеткирүү."), style = MaterialTheme.typography.bodySmall)
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) {
+            Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.primary, modifier = Modifier.size(60.dp)) {
+                Box(contentAlignment = Alignment.Center) { Text("KG", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimary, style = MaterialTheme.typography.titleLarge) }
+            }
+            Text("KG Taxi", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp))
+            Text(t("Такси, межгород и доставка по Кыргызстану", "Кыргызстан боюнча такси, шаар аралык жана жеткирүү"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.fillMaxWidth()) {
+            Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(t("Версия ${com.example.BuildConfig.VERSION_NAME}", "Версия ${com.example.BuildConfig.VERSION_NAME}"), fontWeight = FontWeight.Medium)
+                    Text(if (state.updateAvailable != null) t("Есть новая версия ${state.updateAvailable.versionName}", "Жаңы версия бар ${state.updateAvailable.versionName}") else t("Проверьте, нет ли обновления", "Жаңыртуу бар-жогун текшериңиз"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                OutlinedButton(onClick = { viewModel.checkForUpdate(manual = true) }, modifier = Modifier.testTag("info_check_update")) { Text(t("Проверить", "Текшерүү")) }
+            }
+        }
+        Text(t("Помощь", "Жардам"), fontWeight = FontWeight.Bold)
+        ProfileMenuGroup {
+            ProfileMenuItem(Icons.Default.HelpOutline, t("Как пользоваться", "Кантип пайдалануу"), t("Короткое обучение", "Кыска үйрөтүү"), onHowTo)
+            ProfileMenuItem(Icons.Default.QuestionAnswer, t("Частые вопросы", "Көп берилүүчү суроолор"), t("Ответы без звонка", "Чалбай жооп алуу")) { faqOpen = true }
+            ProfileMenuItem(Icons.Default.SupportAgent, t("Написать в поддержку", "Колдоого жазуу"), null, onSupport)
+        }
+        Text(t("Документы и сайт", "Документтер жана сайт"), fontWeight = FontWeight.Bold)
         ProfileMenuGroup {
             ProfileMenuItem(Icons.Default.Policy, t("Политика конфиденциальности", "Купуялык саясаты"), null) { open("https://mramantur-site.vercel.app/privacy.html") }
             ProfileMenuItem(Icons.Default.Language, t("Сайт и последняя версия", "Сайт жана акыркы версия"), null) { open("https://mramantur-site.vercel.app/") }
         }
+    }
+    if (faqOpen) {
+        val faq = listOf(
+            t("Как заказать такси?", "Такси кантип буйрутма кылам?") to t("На главном экране укажите «Куда едем?», выберите тариф и нажмите «Заказать». Водитель увидит заказ и приедет.", "Башкы экранда «Кайда барабыз?» деп көрсөтүп, тарифти тандап «Буйрутма» басыңыз. Айдоочу буйрутманы көрүп келет."),
+            t("Как платить?", "Кантип төлөйм?") to t("Водителю наличными или по QR. Оплата картой появится позже.", "Айдоочуга накталай же QR менен. Карта менен төлөө кийинчерээк чыгат."),
+            t("Что такое PIN-код?", "PIN-код деген эмне?") to t("Это код поездки. Назовите его водителю, чтобы убедиться, что это ваша машина.", "Бул сапардын коду. Бул сиздин унаа экенине ынануу үчүн айдоочуга айтыңыз."),
+            t("Как применить промокод?", "Промокодду кантип колдоном?") to t("Профиль → «Скидки и промокод». Код друга действует на первую поездку.", "Профиль → «Арзандатуу жана промокод». Досунун коду биринчи сапарга жарайт."),
+            t("Забыл вещь в машине", "Унаада буюм унутуп калдым") to t("Напишите в поддержку и выберите тему «Забытая вещь». Мы свяжемся с водителем.", "Колдоого жазып, «Унутулган буюм» темасын тандаңыз. Биз айдоочу менен байланышабыз."),
+            t("Как стать водителем?", "Айдоочу кантип болом?") to t("Профиль → «Работа в такси». Установите приложение «KG Водитель» и пройдите регистрацию.", "Профиль → «Таксиде иштөө». «KG Водитель» тиркемесин орнотуп, катталыңыз.")
+        )
+        AlertDialog(
+            onDismissRequest = { faqOpen = false },
+            title = { Text(t("Частые вопросы", "Көп берилүүчү суроолор")) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.verticalScroll(rememberScrollState())) {
+                    faq.forEach { (q, a) ->
+                        Column {
+                            Text(q, fontWeight = FontWeight.Bold)
+                            Text(a, style = MaterialTheme.typography.bodyMedium)
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { faqOpen = false }) { Text(t("Закрыть", "Жабуу")) } }
+        )
     }
 }
 
