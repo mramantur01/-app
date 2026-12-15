@@ -119,6 +119,16 @@ fun KgTaxiAppRoot() {
     var showAiChat by remember { mutableStateOf(false) }
     var showSignInDialog by remember { mutableStateOf(false) }
     var signInStartMode by remember { mutableStateOf("choice") }
+    var showGuestOffer by remember { mutableStateOf(false) }
+    // After a guest's first finished trip: offer to create an account (once).
+    androidx.compose.runtime.LaunchedEffect(state.passengerRides, authUser?.isAnonymous) {
+        val prefs = context.getSharedPreferences("app_settings", android.content.Context.MODE_PRIVATE)
+        if (authUser?.isAnonymous == true && !prefs.getBoolean("guest_offer_shown", false) &&
+            state.passengerRides.any { it.status == com.example.data.firebase.RideStatus.COMPLETED }) {
+            prefs.edit().putBoolean("guest_offer_shown", true).apply()
+            showGuestOffer = true
+        }
+    }
     androidx.compose.runtime.LaunchedEffect(Unit) { viewModel.loadTextScale() }
     androidx.compose.runtime.LaunchedEffect(state.signInRequested) {
         if (state.signInRequested) { showSignInDialog = true; viewModel.clearSignInRequest() }
@@ -433,6 +443,30 @@ fun KgTaxiAppRoot() {
                 )
             }
 
+            if (showGuestOffer) {
+                AlertDialog(
+                    onDismissRequest = { showGuestOffer = false },
+                    title = { Text(t("Спасибо за поездку!", "Сапар үчүн рахмат!")) },
+                    text = { Text(t("Создайте аккаунт, чтобы сохранить поездки, чек и бонусы.", "Сапарларды, чекти жана бонустарды сактоо үчүн аккаунт түзүңүз.")) },
+                    confirmButton = {
+                        androidx.compose.foundation.layout.Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(
+                                onClick = { showGuestOffer = false; signInStartMode = "choice"; showSignInDialog = true },
+                                shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = androidx.compose.ui.graphics.Color(0xFF1B1B1B), contentColor = androidx.compose.ui.graphics.Color.White),
+                                modifier = Modifier.fillMaxWidth().height(50.dp).testTag("guest_offer_account")
+                            ) { Text(t("Создать аккаунт", "Аккаунт түзүү")) }
+                            OutlinedButton(
+                                onClick = { showGuestOffer = false; showProfile = true },
+                                shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
+                                modifier = Modifier.fillMaxWidth().height(50.dp).testTag("guest_offer_business")
+                            ) { Text(t("Создать бизнес-аккаунт", "Бизнес-аккаунт түзүү")) }
+                            TextButton(onClick = { showGuestOffer = false }, modifier = Modifier.fillMaxWidth()) { Text(t("Не сейчас", "Азыр эмес")) }
+                        }
+                    }
+                )
+            }
+
             if (showSignInDialog) {
                 SignInDialog(
                     startMode = signInStartMode,
@@ -558,7 +592,8 @@ fun KgTaxiAppRoot() {
             }
 
             // Registration: "Кто вы?" passenger / driver, documents, car and photo check.
-            if (state.registrationOpen && state.isSignedIn) {
+            // A guest (ordered by phone only) is not sent to the passport form; the offer comes after the trip.
+            if (state.registrationOpen && state.isSignedIn && authUser?.isAnonymous != true) {
                 com.example.ui.screens.RegistrationScreen(
                     registration = state.registration,
                     startAsDriver = state.registrationStartAsDriver,

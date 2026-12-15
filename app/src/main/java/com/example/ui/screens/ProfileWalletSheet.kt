@@ -373,7 +373,8 @@ fun ProfileWalletOverlay(
                     state = state, viewModel = viewModel, strings = strings,
                     companyInput = companyInput, onCompany = { companyInput = it },
                     innInput = companyInnInput, onInn = { companyInnInput = it },
-                    emailInput = companyEmailInput, onEmail = { companyEmailInput = it }
+                    emailInput = companyEmailInput, onEmail = { companyEmailInput = it },
+                    onSignInWithGoogle = onSignInWithGoogle
                 )
 
                 if (section == "support") {
@@ -689,7 +690,7 @@ private fun PassengerProfileMenu(state: KgTaxiUiState, onOpen: (String) -> Unit,
     // The driver app shows this only before the driver is let in: no passenger things there.
     val driver = com.example.util.AppKind.isDriver
     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth().testTag("profile_menu")) {
-        if (!state.isSignedIn && !driver) {
+        if ((!state.isSignedIn || com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.isAnonymous == true) && !driver) {
             Surface(shape = RoundedCornerShape(14.dp), color = KgTurquoiseLight, modifier = Modifier.fillMaxWidth().padding(bottom = 14.dp)) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(t("Вы не вошли в аккаунт", "Сиз аккаунтка кире элексиз"), fontWeight = FontWeight.Bold, color = KgTurquoiseDark)
@@ -1423,7 +1424,8 @@ private fun PaymentChoiceSection(state: KgTaxiUiState, viewModel: KgTaxiViewMode
 @Composable
 private fun BusinessSection(
     state: KgTaxiUiState, viewModel: KgTaxiViewModel, strings: KgStrings,
-    companyInput: String, onCompany: (String) -> Unit, innInput: String, onInn: (String) -> Unit, emailInput: String, onEmail: (String) -> Unit
+    companyInput: String, onCompany: (String) -> Unit, innInput: String, onInn: (String) -> Unit, emailInput: String, onEmail: (String) -> Unit,
+    onSignInWithGoogle: () -> Unit = {}
 ) {
     LaunchedEffect(Unit) { viewModel.watchBusinessRequest() }
     val br = state.businessRequest
@@ -1521,7 +1523,20 @@ private fun BusinessSection(
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 if (br == null || br.status == "rejected") {
-                    OutlinedButton(onClick = { requestOpen = true }, modifier = Modifier.fillMaxWidth().testTag("business_apply")) { Text(t("Подать заявку", "Арыз берүү")) }
+                    val isGuest = !state.isSignedIn || com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.isAnonymous == true
+                    if (isGuest) {
+                        Button(
+                            onClick = onSignInWithGoogle,
+                            shape = RoundedCornerShape(14.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1B1B1B), contentColor = Color.White),
+                            modifier = Modifier.fillMaxWidth().height(50.dp).testTag("business_create_account")
+                        ) { Text(t("Создать аккаунт", "Аккаунт түзүү")) }
+                    }
+                    OutlinedButton(
+                        onClick = { if (!isGuest) requestOpen = true else onSignInWithGoogle() },
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.fillMaxWidth().height(50.dp).testTag("business_apply")
+                    ) { Text(t("Создать бизнес-аккаунт", "Бизнес-аккаунт түзүү")) }
                 }
             }
         }
