@@ -398,6 +398,10 @@ private fun DriverEarningsTabContent(
         if (state.appConfig.prepaid) DriverAccountCard(state = state, onSupport = onSupport, onTopupQr = onTopupQr, onCloseQr = onCloseQr, onPayout = onPayout)
         else DriverBalanceCard(state = state, onSupport = onSupport)
         DriverGoalCard(state = state)
+        com.example.ui.components.DriverSummaryCard(state)
+        com.example.ui.components.DriverBestTimesCard(state)
+        com.example.ui.components.DriverExpensesCard(state)
+        com.example.ui.components.DriverCarRemindersCard()
         DriverHistorySection(state = state, onReport = onReport, onRate = onRate)
 
         // Commission-free shift purchase (needs real payments)
