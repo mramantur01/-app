@@ -293,8 +293,9 @@ fun ProfileWalletOverlay(
 
                 if (section == "payment") {
                 // Kyrgyzstan Payment Methods (Наличные, MBank, O!Деньги, Элкарт, Visa/Mastercard)
-                Text(strings.paymentMethods, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                Row(
+                if (!FeatureFlags.ONLINE_PAYMENTS) PaymentChoiceSection(state, viewModel)
+                if (FeatureFlags.ONLINE_PAYMENTS) Text(strings.paymentMethods, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                if (FeatureFlags.ONLINE_PAYMENTS) Row(
                     modifier = Modifier.horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
@@ -1271,4 +1272,52 @@ private fun BusinessRequestDialog(phone: String, onClose: () -> Unit, onSend: (S
         },
         dismissButton = { TextButton(onClick = onClose) { Text(t("Отмена", "Жокко чыгаруу")) } }
     )
+}
+
+
+/** Payment choice while online payments are off: cash (or QR to the driver), card soon, bonuses and business receipts. */
+@Composable
+private fun PaymentChoiceSection(state: KgTaxiUiState, viewModel: KgTaxiViewModel) {
+    val outline = MaterialTheme.colorScheme.outlineVariant
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Surface(shape = RoundedCornerShape(14.dp), color = KgTurquoiseLight, border = androidx.compose.foundation.BorderStroke(2.dp, MaterialTheme.colorScheme.primary), modifier = Modifier.fillMaxWidth().testTag("payment_cash")) {
+            Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Icon(Icons.Default.Payments, contentDescription = null, tint = KgTurquoiseDark)
+                Column(Modifier.weight(1f)) {
+                    Text(t("Наличные или QR", "Накталай же QR"), fontWeight = FontWeight.Medium)
+                    Text(t("Платите водителю в машине", "Айдоочуга унаада төлөйсүз"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Icon(Icons.Default.Check, contentDescription = null, tint = KgTurquoiseDark)
+            }
+        }
+        if (!state.cardPayOn) {
+            Surface(shape = RoundedCornerShape(14.dp), color = Color.Transparent, border = androidx.compose.foundation.BorderStroke(1.dp, outline), modifier = Modifier.fillMaxWidth().testTag("payment_card_soon")) {
+                Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Icon(Icons.Default.CreditCard, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Column(Modifier.weight(1f)) {
+                        Text(t("Банковская карта", "Банк картасы"), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(t("Скоро", "Жакында"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+        }
+        Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(horizontal = 14.dp, vertical = 6.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(t("Списывать бонусы", "Бонустарды жумшоо"))
+                        Text(t("Сейчас ${state.profile.bonusPoints} баллов", "Азыр ${state.profile.bonusPoints} упай"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Switch(checked = state.useBonusPoints, onCheckedChange = { viewModel.toggleUseBonusPoints() }, modifier = Modifier.testTag("payment_bonus_switch"))
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(t("Для работы", "Иш үчүн"))
+                        Text(t("Чек на компанию", "Компанияга чек"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Switch(checked = state.profile.businessProfileActive, onCheckedChange = { on -> viewModel.updateProfile { it.copy(businessProfileActive = on) } }, modifier = Modifier.testTag("payment_business_switch"))
+                }
+            }
+        }
+    }
 }
