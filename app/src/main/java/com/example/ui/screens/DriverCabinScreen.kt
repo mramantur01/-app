@@ -1518,7 +1518,7 @@ private fun DriverAccountCard(
                 modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)).testTag("driver_account_bar")
             )
         }
-        Text(
+        if (state.appConfig.prepaid) Text(
             if (account <= 0) t("Заказы не приходят. Пополните счёт и нажмите GO.", "Буйрутмалар келбейт. Эсепти толуктап, GO басыңыз.")
             else t("После каждой поездки комиссия списывается со счёта.", "Ар бир сапардан кийин комиссия эсептен алынат."),
             style = MaterialTheme.typography.bodySmall,
