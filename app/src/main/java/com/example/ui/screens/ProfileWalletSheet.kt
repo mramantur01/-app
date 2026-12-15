@@ -1515,7 +1515,7 @@ private fun BusinessSection(
                         Row(verticalAlignment = Alignment.Top) {
                             Column(Modifier.weight(1f)) {
                                 Text(rowFmt.format(java.util.Date(tr.createdAtMillis)), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                Text("${tr.pickupAddress} → ${tr.dropoffAddress}", style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                Text("${tr.pickupAddress} → ${tr.dropoffAddress}", style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                             }
                             Text("${tr.totalPriceSom} сом", fontWeight = FontWeight.Medium, style = MaterialTheme.typography.bodyMedium)
                         }
