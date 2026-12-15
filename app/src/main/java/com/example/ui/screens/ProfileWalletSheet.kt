@@ -677,7 +677,7 @@ private fun profileSectionTitle(section: String?): String = when (section) {
     "settings" -> t("Настройки", "Жөндөөлөр")
     "promo" -> t("Скидки и промокод", "Арзандатуу жана промокод")
     "payment" -> t("Способы оплаты", "Төлөө жолдору")
-    "business" -> t("Работа и бизнес", "Иш жана бизнес")
+    "business" -> t("Бизнес-профиль", "Бизнес-профиль")
     "family" -> t("Близкие и семья", "Жакындар жана үй-бүлө")
     "safety" -> t("Безопасность", "Коопсуздук")
     "info" -> t("Информация", "Маалымат")
@@ -756,7 +756,7 @@ private fun PassengerProfileMenu(state: KgTaxiUiState, onOpen: (String) -> Unit,
         Spacer(Modifier.height(12.dp))
         ProfileMenuGroup {
             ProfileMenuItem(Icons.Default.DirectionsCar, t("Работа в такси", "Таксиде иштөө"), if (com.example.data.model.AppRole.DRIVER in state.allowedRoles) t("Открыть KG Водитель", "KG Водителди ачуу") else t("Стать водителем KG Taxi", "KG Taxi айдоочусу болуу"), onWorkInTaxi)
-            ProfileMenuItem(Icons.Default.BusinessCenter, t("Работа и бизнес", "Иш жана бизнес"), t("Чеки на фирму, бизнес-профиль", "Фирмага чектер, бизнес-профиль")) { onOpen("business") }
+            ProfileMenuItem(Icons.Default.BusinessCenter, t("Бизнес-профиль", "Бизнес-профиль"), t("Чеки на фирму", "Фирмага чектер")) { onOpen("business") }
             ProfileMenuItem(Icons.Default.FamilyRestroom, t("Близкие и семья", "Жакындар жана үй-бүлө"), if (state.passengerPeople.isEmpty()) t("Заказывать для близких", "Жакындарга буйрутма кылуу") else t("${state.passengerPeople.size} чел.", "${state.passengerPeople.size} киши")) { onOpen("family") }
             ProfileMenuItem(Icons.Default.Shield, t("Безопасность", "Коопсуздук"), t("SOS, PIN-код, поездка близким", "SOS, PIN-код, сапарды жакындарга жөнөтүү")) { onOpen("safety") }
         }
@@ -1100,6 +1100,8 @@ private fun InfoSection(state: KgTaxiUiState, viewModel: KgTaxiViewModel, onHowT
         }
         Text(t("Документы и сайт", "Документтер жана сайт"), fontWeight = FontWeight.Bold)
         ProfileMenuGroup {
+            ProfileMenuItem(Icons.Default.Policy, t("Правила сервиса", "Кызмат эрежелери"), null) { open("https://mramantur-site.vercel.app/rules.html") }
+            ProfileMenuItem(Icons.Default.Policy, t("Публичная оферта", "Ачык оферта"), null) { open("https://mramantur-site.vercel.app/offer.html") }
             ProfileMenuItem(Icons.Default.Policy, t("Политика конфиденциальности", "Купуялык саясаты"), null) { open("https://mramantur-site.vercel.app/privacy.html") }
             ProfileMenuItem(Icons.Default.Language, t("Сайт и последняя версия", "Сайт жана акыркы версия"), null) { open("https://mramantur-site.vercel.app/") }
         }
