@@ -98,28 +98,6 @@ fun SignInDialog(
     var guestPhone by remember { mutableStateOf("") }
     var regPhone by remember { mutableStateOf("") }
 
-    /** Order with just a phone number: a hidden guest account, the driver calls this number. */
-    fun guestStart() {
-        val phone = normalizeKgPhone(guestPhone)
-        if (phone == null) {
-            error = t("Введите номер: 0555 123 456", "Номерди жазыңыз: 0555 123 456")
-            return
-        }
-        busy = true
-        error = null
-        scope.launch {
-            try {
-                Firebase.auth.signInAnonymously().await()
-                onGuest(phone)
-                busy = false
-                onDismiss()
-            } catch (e: Exception) {
-                busy = false
-                error = t("Заказ без аккаунта пока недоступен. Войдите через Google или почту.", "Аккаунтсыз буйрутма азырынча жок. Google же почта менен кириңиз.")
-            }
-        }
-    }
-
     fun emailMessage(e: Exception): String = when (e) {
         is FirebaseAuthWeakPasswordException -> t("Пароль слишком простой: нужно минимум 6 символов.", "Сыр сөз өтө жөнөкөй: кеминде 6 белги керек.")
         is FirebaseAuthUserCollisionException -> t("Эта почта уже зарегистрирована. Нажмите «Войти».", "Бул почта катталган. «Кирүү» баскычын басыңыз.")
@@ -253,63 +231,23 @@ fun SignInDialog(
                 if (verificationId == null && mode == "choice") {
                     Text(
                         if (orderWaiting) t("Ваш заказ сохранён: после входа мы сразу ищем машину. Так вы и водитель знаете друг друга, а чек и история поездок сохранятся.", "Буйрутмаңыз сакталды: киргенден кийин дароо унаа издейбиз. Чек жана сапарлар тарыхы сакталат.")
-                        else t("Номер нужен, чтобы водитель мог вам позвонить. Так сохранятся ваши поездки, адреса и чеки.", "Айдоочу сизге чалышы үчүн номер керек. Сапарлар, даректер жана чектер сакталат."),
+                        else t("Заказывать можно после регистрации: так водитель знает, кто едет, и может позвонить. Номер телефона нужно указать при регистрации.", "Буйрутма катталгандан кийин берилет: айдоочу ким баратканын билет жана чалат. Катталганда телефон номерин көрсөтүңүз."),
                         style = MaterialTheme.typography.bodyMedium
                     )
-                    OutlinedTextField(
-                        value = guestPhone,
-                        onValueChange = { guestPhone = it.filter { c -> c.isDigit() || c == '+' || c == ' ' }.take(20); error = null },
-                        label = { Text(t("Ваш номер телефона", "Телефон номериңиз")) },
-                        placeholder = { Text("0555 123 456") },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-                        modifier = Modifier.fillMaxWidth().testTag("guest_phone_input")
-                    )
                     Button(
-                        onClick = { guestStart() },
-                        enabled = !busy && guestPhone.isNotBlank(),
-                        modifier = Modifier.fillMaxWidth().testTag("sign_in_guest")
-                    ) { Text(if (orderWaiting) t("Заказать", "Буйрутма берүү") else t("Продолжить", "Улантуу")) }
-                    Text(
-                        t("или войти через", "же ушуну менен кириңиз"),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.fillMaxWidth(),
-                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                        OutlinedButton(
-                            onClick = { onDismiss(); onSignInWithGoogle() },
-                            modifier = Modifier.weight(1f).testTag("sign_in_google")
-                        ) { Text("Google") }
-                        OutlinedButton(
-                            onClick = { mode = "email"; error = null },
-                            modifier = Modifier.weight(1f).testTag("sign_in_email")
-                        ) { Text(t("Почта", "Почта")) }
-                    }
+                        onClick = { onDismiss(); onSignInWithGoogle() },
+                        modifier = Modifier.fillMaxWidth().testTag("sign_in_google")
+                    ) { Text(t("Войти через Google", "Google аркылуу кирүү")) }
+                    OutlinedButton(
+                        onClick = { mode = "email"; error = null },
+                        modifier = Modifier.fillMaxWidth().testTag("sign_in_email")
+                    ) { Text(t("По почте и паролю", "Почта жана сыр сөз менен")) }
                     if (SMS_SIGN_IN) {
                         OutlinedButton(
                             onClick = { mode = "phone"; error = null },
                             modifier = Modifier.fillMaxWidth().testTag("sign_in_phone")
                         ) { Text(t("По номеру телефона (SMS)", "Телефон номери менен (SMS)")) }
                     }
-                } else if (verificationId == null && mode == "guest") {
-                    Text(t("Водитель позвонит на этот номер. Аккаунт можно создать позже.", "Айдоочу ушул номерге чалат. Аккаунтту кийинчерээк түзсөңүз болот."), style = MaterialTheme.typography.bodyMedium)
-                    OutlinedTextField(
-                        value = guestPhone,
-                        onValueChange = { guestPhone = it.take(20); error = null },
-                        label = { Text(t("Ваш номер", "Номериңиз")) },
-                        placeholder = { Text("0555 123 456") },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-                        modifier = Modifier.fillMaxWidth().testTag("guest_phone_input")
-                    )
-                    Button(
-                        onClick = { guestStart() },
-                        enabled = !busy && guestPhone.isNotBlank(),
-                        modifier = Modifier.fillMaxWidth().testTag("guest_order")
-                    ) { Text(t("Заказать", "Буйрутма берүү")) }
-                    TextButton(onClick = { mode = "choice"; error = null }, enabled = !busy) { Text(t("← Другие способы", "← Башка жолдор")) }
                 } else if (verificationId == null && mode == "email") {
                     OutlinedTextField(
                         value = emailInput,

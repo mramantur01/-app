@@ -3804,9 +3804,13 @@ class KgTaxiViewModel(
     /** Called when the person closes the sign-in window without signing in: the saved order is dropped. */
     fun cancelPendingRide() { pendingRide = false; pendingFood = null }
 
+    /** Orders only for registered accounts: an old hidden guest (anonymous) account does not count. */
+    private fun isRegisteredUser(): Boolean =
+        _uiState.value.isSignedIn && com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.isAnonymous != true
+
     private fun requestRealRide(customPriceSom: Int?) {
         val s = _uiState.value
-        if (!s.isSignedIn) {
+        if (!isRegisteredUser()) {
             pendingRide = true
             pendingRidePrice = customPriceSom
             _uiState.update { it.copy(signInRequested = true, statusBanner = t("Войдите, и заказ отправится сам.", "Кириңиз, буйрутма өзү жөнөтүлөт.")) }
@@ -3967,7 +3971,7 @@ class KgTaxiViewModel(
      */
     fun requestFoodOrder(kind: String, items: String, shop: String, goodsSom: Int, note: String) {
         val s = _uiState.value
-        if (!s.isSignedIn) {
+        if (!isRegisteredUser()) {
             pendingFood = { requestFoodOrder(kind, items, shop, goodsSom, note) }
             _uiState.update { it.copy(signInRequested = true, statusBanner = t("Войдите, и заказ отправится сам.", "Кириңиз, буйрутма өзү жөнөтүлөт.")) }
             return
