@@ -2686,6 +2686,14 @@ class KgTaxiViewModel(
         refreshLiveRoadRoute()
     }
 
+    /** The same trip the other way round: from where it ended back to where it started. */
+    fun repeatRideReversed(r: SharedRide) = repeatRide(
+        r.copy(
+            pickupAddress = r.dropoffAddress, pickupLat = r.dropoffLat, pickupLng = r.dropoffLng,
+            dropoffAddress = r.pickupAddress, dropoffLat = r.pickupLat, dropoffLng = r.pickupLng
+        )
+    )
+
     private val businessRepo by lazy { com.example.data.firebase.BusinessRequestRepository(appContext) }
     private var businessJob: kotlinx.coroutines.Job? = null
 

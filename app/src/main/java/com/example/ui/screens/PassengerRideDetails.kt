@@ -47,7 +47,9 @@ fun rideTimes(ride: SharedRide): List<Pair<String, String>> {
 
 /** One trip as the passenger sees it. [onRepeat] and [onComplain] are null for a sample ride. */
 @Composable
-fun PassengerRideDetails(ride: SharedRide, onRepeat: (() -> Unit)?, onComplain: (() -> Unit)?, marks: (@Composable () -> Unit)? = null, onClose: () -> Unit) {
+fun PassengerRideDetails(ride: SharedRide, onRepeat: (() -> Unit)?, onComplain: (() -> Unit)?, marks: (@Composable () -> Unit)? = null, onReverse: (() -> Unit)? = null, onClose: () -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val demo = com.example.data.model.DemoExamples.isDemo(ride.id)
     val times = remember(ride) { rideTimes(ride) }
     val status = when (ride.status) {
         RideStatus.COMPLETED -> t("выполнен", "аткарылды")
@@ -103,9 +105,51 @@ fun PassengerRideDetails(ride: SharedRide, onRepeat: (() -> Unit)?, onComplain: 
                     Text("${ride.priceSom} сом", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
                 }
                 marks?.invoke()
-                Row {
-                    onRepeat?.let { TextButton(onClick = { onClose(); it() }) { Text(t("Повторить", "Кайталоо")) } }
-                    if (finished) onComplain?.let { TextButton(onClick = { onClose(); it() }) { Text(t("Пожаловаться", "Арыздануу")) } }
+                if (demo) {
+                    Text(
+                        t("Это пример. У настоящих поездок здесь будут кнопки «Повторить», «Обратный маршрут», «Чек» и «Забыл вещь».", "Бул мисал. Чыныгы сапарларда бул жерде «Кайталоо», «Тескери маршрут», «Чек» жана «Буюм унутуп калдым» баскычтары болот."),
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                } else {
+                    onRepeat?.let {
+                        androidx.compose.material3.Button(
+                            onClick = { onClose(); it() },
+                            modifier = Modifier.fillMaxWidth().testTag("ride_repeat")
+                        ) { Text(t("Повторить поездку", "Сапарды кайталоо")) }
+                    }
+                    onReverse?.let {
+                        androidx.compose.material3.OutlinedButton(
+                            onClick = { onClose(); it() },
+                            modifier = Modifier.fillMaxWidth().testTag("ride_reverse")
+                        ) { Text(t("Обратный маршрут", "Тескери маршрут")) }
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (ride.status == RideStatus.COMPLETED) {
+                            androidx.compose.material3.OutlinedButton(
+                                onClick = {
+                                    val text = buildString {
+                                        appendLine("KG Taxi · " + t("чек", "чек"))
+                                        appendLine(ride.pickupAddress + " → " + ride.dropoffAddress)
+                                        times.firstOrNull { it.first == t("Завершён", "Аяктады") }?.let { appendLine(it.second) }
+                                        ride.driverName?.takeIf { it.isNotBlank() }?.let { appendLine(it + (ride.driverCar?.let { c -> " · $c" } ?: "") + (ride.driverPlate?.let { p -> " · $p" } ?: "")) }
+                                        appendLine(t("Итого: ", "Жалпы: ") + ride.priceSom + " " + t("сом", "сом"))
+                                        append(t("Заказ № ", "Буйрутма № ") + ride.id.take(8))
+                                    }
+                                    runCatching {
+                                        context.startActivity(android.content.Intent.createChooser(
+                                            android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, text), null))
+                                    }
+                                },
+                                modifier = Modifier.weight(1f).testTag("ride_receipt")
+                            ) { Text(t("Чек", "Чек")) }
+                        }
+                        if (finished) onComplain?.let {
+                            androidx.compose.material3.OutlinedButton(
+                                onClick = { onClose(); it() },
+                                modifier = Modifier.weight(1f).testTag("ride_problem")
+                            ) { Text(if (ride.status == RideStatus.COMPLETED) t("Забыл вещь / проблема", "Буюм / көйгөй") else t("Пожаловаться", "Арыздануу"), maxLines = 1) }
+                        }
+                    }
                 }
             }
         },

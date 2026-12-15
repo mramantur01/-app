@@ -500,7 +500,7 @@ private fun MyRidesSheet(
                 RideHistoryRow(ride = r, onRepeat = repeat, onComplain = { complainRide = r }, onOpen = { openRide = r })
                 if (openRide?.id == r.id) PassengerRideDetails(r, repeat.takeIf { real }, { complainRide = r }.takeIf { real }, marks = r.driverId?.takeIf { real && r.status == com.example.data.firebase.RideStatus.COMPLETED }?.let { id ->
                     { com.example.ui.components.DriverMarkChips(id, r.driverName.orEmpty(), state.favoriteDrivers, state.blockedDrivers, viewModel::toggleFavoriteDriver, viewModel::toggleBlockedDriver) }
-                }) { openRide = null }
+                }, onReverse = ({ onDismiss(); viewModel.repeatRideReversed(r) }).takeIf { real }) { openRide = null }
             }
         }
     }
