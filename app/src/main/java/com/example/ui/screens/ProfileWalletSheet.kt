@@ -1342,16 +1342,17 @@ private fun SettingsMore(state: KgTaxiUiState, viewModel: KgTaxiViewModel) {
         }
     }
 
-    if (businessOpen) BusinessRequestDialog(state.profile.phone, onClose = { businessOpen = false }) { c, i, n, p -> viewModel.submitBusinessRequest(c, i, n, p); businessOpen = false }
+    if (businessOpen) BusinessRequestDialog(state.profile.phone, state.profile.companyEmail, onClose = { businessOpen = false }) { c, i, n, p, m -> viewModel.submitBusinessRequest(c, i, n, p); if (m.isNotBlank()) viewModel.updateProfile { it.copy(companyEmail = m) }; businessOpen = false }
     if (deleteOpen) DeleteAccountDialog(state, viewModel) { deleteOpen = false }
 }
 
 @Composable
-private fun BusinessRequestDialog(phone: String, onClose: () -> Unit, onSend: (String, String, String, String) -> Unit) {
+private fun BusinessRequestDialog(phone: String, email: String, onClose: () -> Unit, onSend: (String, String, String, String, String) -> Unit) {
     var company by remember { mutableStateOf("") }
     var inn by remember { mutableStateOf("") }
     var contact by remember { mutableStateOf("") }
     var ph by remember { mutableStateOf(phone) }
+    var mail by remember { mutableStateOf(email.takeIf { it != "receipts@company.kg" }.orEmpty()) }
     AlertDialog(
         onDismissRequest = onClose,
         title = { Text(t("Бизнес-аккаунт", "Бизнес-аккаунт")) },
@@ -1362,10 +1363,12 @@ private fun BusinessRequestDialog(phone: String, onClose: () -> Unit, onSend: (S
                 OutlinedTextField(inn, { inn = it.filter(Char::isDigit).take(14) }, label = { Text(t("ИНН (14 цифр)", "ИНН (14 сан)")) }, singleLine = true, modifier = Modifier.fillMaxWidth().testTag("business_inn"))
                 OutlinedTextField(contact, { contact = it.take(60) }, label = { Text(t("Контактное лицо", "Байланыш адамы")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(ph, { ph = it.take(20) }, label = { Text(t("Телефон", "Телефон")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(mail, { mail = it.take(80) }, label = { Text(t("Почта бухгалтерии для чеков", "Чектер үчүн бухгалтерия почтасы")) }, singleLine = true, modifier = Modifier.fillMaxWidth().testTag("business_email"))
+                Text(t("Эта почта сохранится в профиле. Чек по поездке можно отправить из «Моих поездок» кнопкой «Чек». Счёт за месяц мы выставим после проверки заявки.", "Бул почта профилде сакталат. Сапардын чегин «Менин сапарларым» бөлүмүндөгү «Чек» баскычы менен жөнөтсө болот. Айлык эсепти арыз текшерилгенден кийин чыгарабыз."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         },
         confirmButton = {
-            Button(onClick = { onSend(company, inn, contact, ph) }, enabled = company.trim().length >= 2 && inn.length == 14 && contact.isNotBlank() && ph.filter(Char::isDigit).length >= 9) {
+            Button(onClick = { onSend(company, inn, contact, ph, mail.trim()) }, enabled = company.trim().length >= 2 && inn.length == 14 && contact.isNotBlank() && ph.filter(Char::isDigit).length >= 9 && (mail.isBlank() || android.util.Patterns.EMAIL_ADDRESS.matcher(mail.trim()).matches())) {
                 Text(t("Отправить заявку", "Арыз жөнөтүү"))
             }
         },
@@ -1433,7 +1436,7 @@ private fun BusinessSection(
     val br = state.businessRequest
     var requestOpen by remember { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(t("Чек для бухгалтерии придёт на почту после каждой рабочей поездки.", "Бухгалтерия үчүн чек ар бир жумуш сапарынан кийин почтага келет."), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(t("Для рабочих поездок в чеке будут название фирмы и ИНН. Чек можно отправить из «Моих поездок» кнопкой «Чек».", "Жумуш сапарларынын чегинде фирманын аталышы жана ИНН болот. Чекти «Менин сапарларым» бөлүмүндөгү «Чек» баскычы менен жөнөтсө болот."), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (state.profile.companyName.isNotBlank() && state.profile.businessProfileActive) {
             Surface(shape = RoundedCornerShape(14.dp), color = KgTurquoiseLight, modifier = Modifier.fillMaxWidth().testTag("business_company_card")) {
                 Column(Modifier.padding(12.dp)) {
