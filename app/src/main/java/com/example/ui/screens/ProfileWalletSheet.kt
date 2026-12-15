@@ -123,7 +123,7 @@ fun ProfileWalletOverlay(
                 }
                 if (section == "family") ClosePeopleSection(people = state.passengerPeople, onSave = viewModel::savePassengerPeople)
                 if (section == "promo") PromoSection(state = state, viewModel = viewModel)
-                if (section == "safety") SafetySection(state = state, onOpenFamily = { section = "family" })
+                if (section == "safety") SafetySection(state = state, onOpenFamily = { section = "family" }, onOpenSupport = { section = "support" })
                 if (section == "support") SupportSection(state = state, viewModel = viewModel)
                 if (section == "info") InfoSection()
                 if (section == "settings") GeneralSettingsSection(state = state, viewModel = viewModel)
@@ -362,44 +362,12 @@ fun ProfileWalletOverlay(
 
                 if (section == "settings") SettingsMore(state = state, viewModel = viewModel)
 
-                if (section == "business") {
-                // Business Profile (Uber for Business)
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = MaterialTheme.colorScheme.surfaceVariant,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(strings.businessProfile, fontWeight = FontWeight.Bold)
-                                Text(t("Чеки с названием и ИНН фирмы", "Фирманын аталышы жана ИНН менен чектер"), style = MaterialTheme.typography.bodySmall)
-                            }
-                            Switch(
-                                checked = state.profile.businessProfileActive,
-                                onCheckedChange = { active -> viewModel.updateProfile { it.copy(businessProfileActive = active) } },
-                                modifier = Modifier.testTag("business_profile_switch")
-                            )
-                        }
-                        if (state.profile.businessProfileActive) {
-                            OutlinedTextField(value = companyInput, onValueChange = { companyInput = it }, label = { Text(t("Компания", "Компания")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                            OutlinedTextField(value = companyInnInput, onValueChange = { companyInnInput = it.filter(Char::isDigit).take(14) }, label = { Text(t("ИНН компании (КР, 14 цифр)", "Компаниянын ИНН (КР, 14 сан)")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                            OutlinedTextField(value = companyEmailInput, onValueChange = { companyEmailInput = it }, label = { Text(t("Email для корпоративных чеков", "Корпоративдик чектер үчүн Email")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                            FilledTonalButton(
-                                onClick = {
-                                    viewModel.updateProfile { it.copy(companyName = companyInput, companyEmail = companyEmailInput) }
-                                    viewModel.setBusinessCompanyInn(companyInnInput)
-                                },
-                                modifier = Modifier.align(Alignment.End)
-                            ) { Text(strings.save) }
-                        }
-                    }
-                }
-                }
+                if (section == "business") BusinessSection(
+                    state = state, viewModel = viewModel, strings = strings,
+                    companyInput = companyInput, onCompany = { companyInput = it },
+                    innInput = companyInnInput, onInn = { companyInnInput = it },
+                    emailInput = companyEmailInput, onEmail = { companyEmailInput = it }
+                )
 
                 if (section == "support") {
                 // Lost & Found Support Tickets + Favorite & Blocked Drivers Management
@@ -695,7 +663,7 @@ private fun profileSectionTitle(section: String?): String = when (section) {
     "settings" -> t("Настройки", "Жөндөөлөр")
     "promo" -> t("Скидки и промокод", "Арзандатуу жана промокод")
     "payment" -> t("Способы оплаты", "Төлөө жолдору")
-    "business" -> t("Поездки по работе", "Жумуш боюнча сапарлар")
+    "business" -> t("Работа и бизнес", "Иш жана бизнес")
     "family" -> t("Близкие и семья", "Жакындар жана үй-бүлө")
     "safety" -> t("Безопасность", "Коопсуздук")
     "info" -> t("Информация", "Маалымат")
@@ -918,13 +886,57 @@ private fun PromoSection(state: KgTaxiUiState, viewModel: KgTaxiViewModel) {
 
 /** Safety: SOS, PIN code, sending the trip to close people. */
 @Composable
-private fun SafetySection(state: KgTaxiUiState, onOpenFamily: () -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+private fun SafetySection(state: KgTaxiUiState, onOpenFamily: () -> Unit, onOpenSupport: () -> Unit) {
+    val context = LocalContext.current
+    val sharing = state.passengerPeople.filter { it.shareTrips }
+    val red = Color(0xFFC62828)
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Surface(shape = RoundedCornerShape(18.dp), color = if (sharing.isNotEmpty()) KgTurquoiseLight else Color(0xFFFFF3E0), modifier = Modifier.fillMaxWidth().testTag("safety_status")) {
+            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    if (sharing.isNotEmpty()) t("Вы под защитой", "Сиз коргоодосуз") else t("Защита почти готова", "Коргоо дээрлик даяр"),
+                    style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = if (sharing.isNotEmpty()) KgTurquoiseDark else Color(0xFF8A4B00)
+                )
+                listOf(
+                    true to t("PIN-код в каждой поездке", "Ар бир сапарда PIN-код"),
+                    true to t("Кнопка SOS в поездке", "Сапарда SOS баскычы"),
+                    sharing.isNotEmpty() to if (sharing.isNotEmpty()) t("Близкие получают поездки: ${sharing.joinToString { it.name.ifBlank { it.phone } }}", "Жакындар сапарды алышат: ${sharing.joinToString { it.name.ifBlank { it.phone } }}") else t("Добавьте близких, чтобы они видели вашу поездку", "Жакындарды кошуңуз, алар сапарыңызды көрсүн")
+                ).forEach { (ok, text) ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(if (ok) Icons.Default.CheckCircle else Icons.Default.Warning, contentDescription = null, tint = if (ok) KgTurquoiseDark else Color(0xFF8A4B00), modifier = Modifier.size(20.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(text, style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+            }
+        }
+        if (sharing.isEmpty()) {
+            Button(onClick = onOpenFamily, modifier = Modifier.fillMaxWidth().testTag("safety_add_close")) { Text(t("Добавить близких", "Жакындарды кошуу")) }
+        } else {
+            OutlinedButton(onClick = onOpenFamily, modifier = Modifier.fillMaxWidth()) { Text(t("Изменить близких", "Жакындарды өзгөртүү")) }
+        }
+
+        Surface(shape = RoundedCornerShape(18.dp), color = Color(0xFFFDECEA), modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(t("Экстренная помощь", "Тез жардам"), fontWeight = FontWeight.Bold, color = red)
+                Text(t("Если вам угрожает опасность, звоните 112. В поездке есть кнопка SOS: она ещё и сообщит диспетчеру.", "Коркунуч болсо, 112ге чалыңыз. Сапарда SOS баскычы бар: ал диспетчерге да билдирет."), style = MaterialTheme.typography.bodySmall)
+                Button(
+                    onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_DIAL, android.net.Uri.parse("tel:112"))) } },
+                    colors = ButtonDefaults.buttonColors(containerColor = red, contentColor = Color.White),
+                    modifier = Modifier.fillMaxWidth().testTag("safety_call_112")
+                ) {
+                    Icon(Icons.Default.Call, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(t("Позвонить 112", "112ге чалуу"), fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+
+        Text(t("Как мы защищаем", "Биз кантип коргойбуз"), fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 4.dp))
         listOf(
-            Icons.Default.VerifiedUser to t("Все водители проверены: паспорт, права, справка о несудимости, ОСАГО и фотоконтроль машины каждые 30 дней.", "Бардык айдоочулар текшерилген: паспорт, айдоочулук күбөлүк, соттуулугу жоктугу тууралуу маалымкат, ОСАГО жана 30 күндө бир унаанын фотоконтролу."),
-            Icons.Default.Pin to t("PIN-код в поездке помогает пассажиру и водителю убедиться, что они нашли друг друга.", "Сапардагы PIN-код жүргүнчү менен айдоочуга бири-бирин туура табууга жардам берет."),
-            Icons.Default.Sos to t("Кнопка SOS в поездке — быстрый звонок 112 и сигнал диспетчеру.", "Сапардагы SOS баскычы — 112ге тез чалуу жана диспетчерге белги."),
-            Icons.Default.Share to t("«Поделиться» в поездке — отправьте маршрут и машину кому угодно.", "Сапарда «Бөлүшүү» — маршрут менен унааны каалаган адамга жөнөтүңүз.")
+            Icons.Default.VerifiedUser to t("Водители проверены: паспорт, права, справка о несудимости, страховка. Фото машины обновляется каждые 30 дней.", "Айдоочулар текшерилген: паспорт, күбөлүк, соттуулугу жок маалымкат, камсыздандыруу. Унаанын сүрөтү 30 күндө бир жаңыланат."),
+            Icons.Default.Pin to t("PIN-код: назовите его водителю, чтобы убедиться, что это ваша машина.", "PIN-код: бул сиздин унаа экенине ынануу үчүн айдоочуга айтыңыз."),
+            Icons.Default.Share to t("«Поделиться» в поездке: маршрут и машина уйдут любому человеку.", "Сапарда «Бөлүшүү»: маршрут жана унаа каалаган адамга жөнөтүлөт.")
         ).forEach { (icon, text) ->
             Row(verticalAlignment = Alignment.Top) {
                 Icon(icon, contentDescription = null, tint = KgTurquoiseDark, modifier = Modifier.size(22.dp))
@@ -932,15 +944,9 @@ private fun SafetySection(state: KgTaxiUiState, onOpenFamily: () -> Unit) {
                 Text(text, style = MaterialTheme.typography.bodyMedium)
             }
         }
-        HorizontalDivider()
-        Text(t("Доверенные контакты", "Ишенимдүү байланыштар"), fontWeight = FontWeight.Bold)
-        val sharing = state.passengerPeople.filter { it.shareTrips }
-        Text(
-            if (sharing.isEmpty()) t("Добавьте близких — в поездке появится кнопка «Отправить поездку близким».", "Жакындарыңызды кошуңуз — сапарда «Сапарды жакындарга жөнөтүү» баскычы чыгат.")
-            else t("Получают ваши поездки: ${sharing.joinToString { it.name.ifBlank { it.phone } }}", "Сапарларыңызды алышат: ${sharing.joinToString { it.name.ifBlank { it.phone } }}"),
-            style = MaterialTheme.typography.bodySmall
-        )
-        OutlinedButton(onClick = onOpenFamily, modifier = Modifier.fillMaxWidth()) { Text(t("Близкие и семья", "Жакындар жана үй-бүлө")) }
+        OutlinedButton(onClick = onOpenSupport, modifier = Modifier.fillMaxWidth().testTag("safety_report")) {
+            Text(t("Сообщить о проблеме с поездкой", "Сапар боюнча көйгөй жөнүндө билдирүү"))
+        }
     }
 }
 
@@ -1350,4 +1356,115 @@ private fun PaymentChoiceSection(state: KgTaxiUiState, viewModel: KgTaxiViewMode
             }
         }
     }
+}
+
+
+/** Work trips: the switch and company data for receipts, and the business account request with its status. */
+@Composable
+private fun BusinessSection(
+    state: KgTaxiUiState, viewModel: KgTaxiViewModel, strings: KgStrings,
+    companyInput: String, onCompany: (String) -> Unit, innInput: String, onInn: (String) -> Unit, emailInput: String, onEmail: (String) -> Unit
+) {
+    LaunchedEffect(Unit) { viewModel.watchBusinessRequest() }
+    val br = state.businessRequest
+    var requestOpen by remember { mutableStateOf(false) }
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(t("Чек для бухгалтерии придёт на почту после каждой рабочей поездки.", "Бухгалтерия үчүн чек ар бир жумуш сапарынан кийин почтага келет."), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (state.profile.companyName.isNotBlank() && state.profile.businessProfileActive) {
+            Surface(shape = RoundedCornerShape(14.dp), color = KgTurquoiseLight, modifier = Modifier.fillMaxWidth().testTag("business_company_card")) {
+                Column(Modifier.padding(12.dp)) {
+                    Text(state.profile.companyName, fontWeight = FontWeight.Bold, color = KgTurquoiseDark)
+                    Text(t("ИНН ${state.businessCompanyInn.ifBlank { "не указан" }} • чеки: ${state.profile.companyEmail.ifBlank { "почта не указана" }}", "ИНН ${state.businessCompanyInn.ifBlank { "көрсөтүлгөн эмес" }} • чектер: ${state.profile.companyEmail.ifBlank { "почта көрсөтүлгөн эмес" }}"), style = MaterialTheme.typography.bodySmall, color = KgTurquoiseDark)
+                }
+            }
+        }
+        Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.fillMaxWidth()) {
+            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(t("Поездки по работе", "Жумуш сапарлары"), fontWeight = FontWeight.Bold)
+                        Text(t("Чеки с названием и ИНН фирмы", "Фирманын аталышы жана ИНН менен чектер"), style = MaterialTheme.typography.bodySmall)
+                    }
+                    Switch(checked = state.profile.businessProfileActive, onCheckedChange = { on -> viewModel.updateProfile { it.copy(businessProfileActive = on) } }, modifier = Modifier.testTag("business_profile_switch"))
+                }
+                if (state.profile.businessProfileActive) {
+                    OutlinedTextField(value = companyInput, onValueChange = { onCompany(it.take(80)) }, label = { Text(t("Название компании", "Компаниянын аталышы")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(
+                        value = innInput, onValueChange = { onInn(it.filter(Char::isDigit).take(14)) },
+                        label = { Text(t("ИНН (14 цифр) • ${innInput.length} из 14", "ИНН (14 сан) • ${innInput.length} / 14")) },
+                        singleLine = true, modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(value = emailInput, onValueChange = { onEmail(it.take(80)) }, label = { Text(t("Почта для чеков", "Чектер үчүн почта")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    FilledTonalButton(
+                        onClick = {
+                            viewModel.updateProfile { it.copy(companyName = companyInput.trim(), companyEmail = emailInput.trim()) }
+                            viewModel.setBusinessCompanyInn(innInput)
+                        },
+                        enabled = companyInput.isNotBlank() && (innInput.isEmpty() || innInput.length == 14),
+                        modifier = Modifier.align(Alignment.End).testTag("business_save")
+                    ) { Text(strings.save) }
+                }
+            }
+        }
+        val context = LocalContext.current
+        val monthStart = remember { java.util.Calendar.getInstance().apply { set(java.util.Calendar.DAY_OF_MONTH, 1); set(java.util.Calendar.HOUR_OF_DAY, 0); set(java.util.Calendar.MINUTE, 0); set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0) }.timeInMillis }
+        val work = state.trips.filter { it.businessTrip && it.createdAtMillis >= monthStart && it.status.equals("COMPLETED", ignoreCase = true) }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth().testTag("business_month_stats")) {
+            Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.weight(1f)) {
+                Column(Modifier.padding(12.dp)) {
+                    Text(t("В этом месяце", "Ушул айда"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(t("${work.size} поездок", "${work.size} сапар"), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                }
+            }
+            Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.weight(1f)) {
+                Column(Modifier.padding(12.dp)) {
+                    Text(t("Сумма", "Суммасы"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("${work.sumOf { it.totalPriceSom }} сом", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                }
+            }
+        }
+        OutlinedButton(
+            onClick = {
+                val fmt = java.text.SimpleDateFormat("d.MM HH:mm", java.util.Locale("ru"))
+                val body = buildString {
+                    append(t("Рабочие поездки за месяц", "Айдагы жумуш сапарлары")).append('\n')
+                    if (state.profile.companyName.isNotBlank()) append(state.profile.companyName).append(" • ИНН ").append(state.businessCompanyInn).append('\n')
+                    append('\n')
+                    work.sortedBy { it.createdAtMillis }.forEach { append(fmt.format(java.util.Date(it.createdAtMillis))).append("  ").append(it.pickupAddress.take(40)).append(" → ").append(it.dropoffAddress.take(40)).append("  ").append(it.totalPriceSom).append(" сом\n") }
+                    append('\n').append(t("Итого: ${work.size} поездок, ${work.sumOf { it.totalPriceSom }} сом", "Жалпы: ${work.size} сапар, ${work.sumOf { it.totalPriceSom }} сом"))
+                }
+                val send = Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, body) }
+                context.startActivity(Intent.createChooser(send, t("Отчёт за месяц", "Айлык отчёт")))
+            },
+            enabled = work.isNotEmpty(),
+            modifier = Modifier.fillMaxWidth().testTag("business_report")
+        ) { Text(if (work.isEmpty()) t("Отчёт появится после первой рабочей поездки", "Отчёт биринчи жумуш сапарынан кийин чыгат") else t("Отправить отчёт за месяц", "Айлык отчётту жөнөтүү")) }
+        Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.fillMaxWidth().testTag("business_account_card")) {
+            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(t("Бизнес-аккаунт", "Бизнес-аккаунт"), fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                    val (label, color) = when (br?.status) {
+                        "approved" -> t("Одобрен", "Бекитилди") to KgTurquoiseDark
+                        "pending" -> t("На проверке", "Текшерүүдө") to Color(0xFF8A4B00)
+                        "rejected" -> t("Отклонён", "Четке кагылды") to Color(0xFFC62828)
+                        else -> "" to Color.Unspecified
+                    }
+                    if (label.isNotEmpty()) Text(label, color = color, style = MaterialTheme.typography.labelLarge)
+                }
+                Text(
+                    when (br?.status) {
+                        "approved" -> t("Компания «${br.company}» подтверждена. Счёт за рабочие поездки выставляем в конце месяца.", "«${br.company}» компаниясы бекитилди. Жумуш сапарлары үчүн эсеп айдын аягында чыгарылат.")
+                        "pending" -> t("Заявка от «${br.company}» принята. Мы проверим её и ответим.", "«${br.company}» арызы кабыл алынды. Текшерип, жооп беребиз.")
+                        "rejected" -> t("Заявку не одобрили. Проверьте данные и подайте снова.", "Арыз бекитилген жок. Маалыматты текшерип, кайра бериңиз.")
+                        else -> t("Один счёт в конце месяца вместо чеков за каждую поездку.", "Ар бир сапар үчүн чектин ордуна айдын аягында бир эсеп.")
+                    },
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                if (br == null || br.status == "rejected") {
+                    OutlinedButton(onClick = { requestOpen = true }, modifier = Modifier.fillMaxWidth().testTag("business_apply")) { Text(t("Подать заявку", "Арыз берүү")) }
+                }
+            }
+        }
+    }
+    if (requestOpen) BusinessRequestDialog(state.profile.phone, onClose = { requestOpen = false }) { c, i, n, p -> viewModel.submitBusinessRequest(c, i, n, p); requestOpen = false }
 }

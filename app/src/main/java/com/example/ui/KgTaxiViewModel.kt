@@ -3782,6 +3782,7 @@ class KgTaxiViewModel(
         val commentBody = listOfNotNull(
             s.passengerComment.trim().takeIf { it.isNotBlank() }?.let { "Комментарий: $it" },
             if (s.meetAndGreetEnabled) "Табличка: " + s.meetAndGreetSignText.ifBlank { s.profile.displayName }.take(40) else null,
+            s.profile.companyName.trim().takeIf { s.profile.businessProfileActive && it.isNotBlank() }?.let { "Работа: ${it.take(40)}" },
             s.selectedPickupSpot?.let { "Подъезд/место: $it" },
             if (s.bookingForOther) "Для: ${s.recipientName} ${s.recipientPhone}".trim() else null,
             listOfNotNull(
