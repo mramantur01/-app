@@ -555,7 +555,8 @@ private fun DriverEarningsHero(state: KgTaxiUiState) {
                     Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                         if (show) Text(
                             if (period == EarningsPeriod.WEEK) t(label, WEEK_DAYS_KG[label] ?: label) else label,
-                            style = MaterialTheme.typography.labelSmall, color = onHero.copy(alpha = 0.8f), maxLines = 1, softWrap = false
+                            style = MaterialTheme.typography.labelSmall, color = onHero.copy(alpha = 0.8f), maxLines = 1, softWrap = false,
+                            modifier = Modifier.wrapContentWidth(unbounded = true)
                         )
                     }
                 }
@@ -1452,6 +1453,20 @@ private fun DriverAccountCard(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
+        run {
+            val done = state.driverHistory.count { it.status == com.example.data.firebase.RideStatus.COMPLETED }
+            val avgCommission = if (done >= 3 && b.commissionSom > 0) b.commissionSom / done else 0
+            if (account > 0 && avgCommission > 0) Text(
+                t("По вашим прошлым поездкам хватит примерно на ${account / avgCommission}", "Мурунку сапарларыңыз боюнча болжол менен ${account / avgCommission} сапарга жетет"),
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            LinearProgressIndicator(
+                progress = { (account.coerceAtLeast(0).coerceAtMost(1000) / 1000f).coerceAtLeast(0.03f) },
+                color = if (account <= 0) com.example.ui.components.driverDanger() else com.example.ui.components.driverAccent(),
+                trackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.15f),
+                modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)).testTag("driver_account_bar")
+            )
+        }
         Text(
             if (account <= 0) t("Заказы не приходят. Пополните счёт и нажмите GO.", "Буйрутмалар келбейт. Эсепти толуктап, GO басыңыз.")
             else t("После каждой поездки комиссия списывается со счёта.", "Ар бир сапардан кийин комиссия эсептен алынат."),
@@ -1468,6 +1483,27 @@ private fun DriverAccountCard(
                         colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary),
                         modifier = Modifier.weight(1f).testTag("topup_qr_$sum")
                     ) { Text("$sum") }
+                }
+                var own by remember { mutableStateOf(false) }
+                OutlinedButton(onClick = { own = true }, enabled = !state.qrTopupBusy, modifier = Modifier.weight(1f).testTag("topup_qr_own")) { Text(t("Своя", "Башка")) }
+                if (own) {
+                    var text by remember { mutableStateOf("") }
+                    AlertDialog(
+                        onDismissRequest = { own = false },
+                        title = { Text(t("Сумма пополнения", "Толуктоо суммасы")) },
+                        text = {
+                            OutlinedTextField(
+                                value = text, onValueChange = { text = it.filter { c -> c.isDigit() }.take(5) },
+                                label = { Text(t("Сом, от 50 до 50000", "Сом, 50дөн 50000ге чейин")) }, singleLine = true,
+                                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number),
+                                modifier = Modifier.testTag("topup_own_sum")
+                            )
+                        },
+                        confirmButton = {
+                            TextButton(enabled = (text.toIntOrNull() ?: 0) in 50..50000, onClick = { own = false; onTopupQr(text.toInt()) }) { Text(t("Показать QR", "QR көрсөтүү")) }
+                        },
+                        dismissButton = { TextButton(onClick = { own = false }) { Text(t("Отмена", "Жокко чыгаруу")) } }
+                    )
                 }
             }
         }
