@@ -592,33 +592,53 @@ fun ProfileWalletOverlay(
 @Composable
 private fun ClosePeopleSection(people: List<com.example.util.ClosePerson>, onSave: (List<com.example.util.ClosePerson>) -> Unit) {
     var adding by remember { mutableStateOf(false) }
-    Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.fillMaxWidth().testTag("close_people_section")) {
-        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(t("Близкие и семья", "Жакындар жана үй-бүлө"), fontWeight = FontWeight.Bold)
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth().testTag("close_people_section")) {
+        Surface(shape = RoundedCornerShape(14.dp), color = KgTurquoiseLight, modifier = Modifier.fillMaxWidth()) {
             Text(
-                t("Можно быстро заказать такси для них. Если включить «Получает мои поездки», в поездке появится кнопка — отправить им маршрут и машину.", "Алар үчүн такси тез буйрутма кылса болот. «Менин сапарларымды алат» күйгүзүлсө, сапарда маршрут менен унааны жөнөтүү баскычы чыгат."),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                t("Зачем это: закажете такси маме или ребёнку, а в вашей поездке близкие увидят маршрут и машину.", "Эмнеге керек: апаңызга же балаңызга такси буйрутма кыласыз, ал эми сиздин сапарда жакындар маршрутту жана унааны көрө алышат."),
+                style = MaterialTheme.typography.bodyMedium, color = KgTurquoiseDark, modifier = Modifier.padding(12.dp)
             )
-            people.forEachIndexed { i, p ->
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(p.name.ifBlank { t("Без имени", "Аты жок") }, fontWeight = FontWeight.SemiBold)
-                        Text(p.phone, style = MaterialTheme.typography.bodySmall)
-                    }
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Switch(checked = p.shareTrips, onCheckedChange = { on -> onSave(people.mapIndexed { j, q -> if (j == i) q.copy(shareTrips = on) else q }) })
-                        Text(t("Получает поездки", "Сапарларды алат"), style = MaterialTheme.typography.labelSmall)
-                    }
-                    IconButton(onClick = { onSave(people.filterIndexed { j, _ -> j != i }) }) { Icon(Icons.Default.Delete, contentDescription = t("Удалить", "Өчүрүү")) }
+        }
+        if (people.isEmpty()) {
+            Surface(shape = RoundedCornerShape(14.dp), color = Color.Transparent, border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant), modifier = Modifier.fillMaxWidth().testTag("close_people_empty")) {
+                Column(Modifier.padding(20.dp).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Icon(Icons.Default.PersonAdd, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(t("Пока никого нет", "Азырынча эч ким жок"), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-            if (people.size < com.example.util.PassengerPeople.MAX) {
-                OutlinedButton(onClick = { adding = true }, modifier = Modifier.fillMaxWidth().testTag("close_people_add")) {
-                    Icon(Icons.Default.PersonAdd, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text(t("Добавить близкого", "Жакын адам кошуу"))
+        }
+        people.forEachIndexed { i, p ->
+            Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Surface(shape = androidx.compose.foundation.shape.CircleShape, color = KgTurquoiseLight, modifier = Modifier.size(40.dp)) {
+                            Box(contentAlignment = Alignment.Center) { Text((p.name.ifBlank { "?" }).take(1).uppercase(), fontWeight = FontWeight.Bold, color = KgTurquoiseDark) }
+                        }
+                        Column(Modifier.weight(1f)) {
+                            Text(p.name.ifBlank { t("Без имени", "Аты жок") }, fontWeight = FontWeight.SemiBold)
+                            Text(p.phone, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Surface(shape = RoundedCornerShape(50), color = if (p.shareTrips) KgTurquoiseLight else MaterialTheme.colorScheme.surface) {
+                            Text(
+                                if (p.shareTrips) t("видит поездки", "сапарларды көрөт") else t("только заказ", "буйрутма гана"),
+                                style = MaterialTheme.typography.labelMedium, color = if (p.shareTrips) KgTurquoiseDark else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                            )
+                        }
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(t("Получает мои поездки", "Менин сапарларымды алат"), modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                        Switch(checked = p.shareTrips, onCheckedChange = { on -> onSave(people.mapIndexed { j, q -> if (j == i) q.copy(shareTrips = on) else q }) })
+                        IconButton(onClick = { onSave(people.filterIndexed { j, _ -> j != i }) }) { Icon(Icons.Default.Delete, contentDescription = t("Удалить", "Өчүрүү")) }
+                    }
                 }
+            }
+        }
+        if (people.size < com.example.util.PassengerPeople.MAX) {
+            Button(onClick = { adding = true }, modifier = Modifier.fillMaxWidth().testTag("close_people_add")) {
+                Icon(Icons.Default.PersonAdd, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(t("Добавить близкого", "Жакын адам кошуу"))
             }
         }
     }
