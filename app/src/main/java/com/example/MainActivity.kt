@@ -308,7 +308,7 @@ fun KgTaxiAppRoot() {
                     darkTheme = effectiveDarkTheme,
                     soundEnabled = state.soundEnabled,
                     offlineMode = state.offlineMode,
-                    isSignedIn = state.isSignedIn && authUser?.isAnonymous != true,
+                    isSignedIn = state.isSignedIn && (authUser?.isAnonymous != true || com.example.ui.components.normalizeKgPhone(state.profile.phone) != null),
                     userName = state.profile.displayName,
                     isSigningIn = isSigningIn,
                     onSelectRole = viewModel::setRole,
@@ -317,7 +317,7 @@ fun KgTaxiAppRoot() {
                     onToggleTheme = viewModel::toggleDarkTheme,
                     onOpenProfile = {
                         if (state.role == AppRole.DRIVER) openDriverProfile = true
-                        else if (!com.example.util.AppKind.isDriver && (!state.isSignedIn || authUser?.isAnonymous == true)) {
+                        else if (!com.example.util.AppKind.isDriver && (!state.isSignedIn || (authUser?.isAnonymous == true && com.example.ui.components.normalizeKgPhone(state.profile.phone) == null))) {
                             // The profile is for people with an account: sign in or register first.
                             signInStartMode = "choice"
                             showSignInDialog = true
@@ -532,6 +532,7 @@ fun KgTaxiAppRoot() {
                     startMode = signInStartMode,
                     onSignInWithGoogle = triggerGoogleSignIn,
                     onGuest = { phone -> viewModel.updateProfile { it.copy(phone = phone) } },
+                    onRegister = { phone, name, mail -> viewModel.updateProfile { it.copy(phone = phone, displayName = name, email = mail.ifBlank { it.email }) } },
                     orderWaiting = viewModel.hasPendingRide(),
                     onDismiss = { showSignInDialog = false; if (Firebase.auth.currentUser == null) viewModel.cancelPendingRide() }
                 )

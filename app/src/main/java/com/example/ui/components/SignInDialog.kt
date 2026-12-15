@@ -89,6 +89,7 @@ fun SignInDialog(
     onSignInWithGoogle: () -> Unit,
     onDismiss: () -> Unit,
     onGuest: (String) -> Unit = {},
+    onRegister: (phone: String, name: String, email: String) -> Unit = { _, _, _ -> },
     orderWaiting: Boolean = false,
     startMode: String = "choice"
 ) {
@@ -106,6 +107,50 @@ fun SignInDialog(
     var info by remember { mutableStateOf<String?>(null) }
     var guestPhone by remember { mutableStateOf("") }
     var regPhone by remember { mutableStateOf("") }
+
+    var regName by remember { mutableStateOf("") }
+    var regEmail by remember { mutableStateOf("") }
+    var regPass by remember { mutableStateOf("") }
+
+    /** Registration by phone number: the number is the account; e-mail and password are optional. */
+    fun phoneRegister() {
+        val phone = normalizeKgPhone(guestPhone)
+        if (phone == null) {
+            error = t("Введите номер: 0555 123 456", "Номерди жазыңыз: 0555 123 456")
+            return
+        }
+        if (regName.isBlank()) {
+            error = t("Напишите, как к вам обращаться.", "Атыңызды жазыңыз.")
+            return
+        }
+        val mail = regEmail.trim()
+        if (mail.isNotEmpty() && !android.util.Patterns.EMAIL_ADDRESS.matcher(mail).matches()) {
+            error = t("Почта написана неверно.", "Почта туура эмес жазылган.")
+            return
+        }
+        if (mail.isNotEmpty() && regPass.length < 6) {
+            error = t("Пароль к почте: минимум 6 символов.", "Почта үчүн сыр сөз: кеминде 6 белги.")
+            return
+        }
+        busy = true
+        error = null
+        scope.launch {
+            try {
+                val user = Firebase.auth.currentUser ?: Firebase.auth.signInAnonymously().await().user
+                if (mail.isNotEmpty() && user != null) {
+                    runCatching {
+                        user.linkWithCredential(com.google.firebase.auth.EmailAuthProvider.getCredential(mail, regPass)).await()
+                    }
+                }
+                onRegister(phone, regName.trim(), mail)
+                busy = false
+                onDismiss()
+            } catch (e: Exception) {
+                busy = false
+                error = t("Не получилось создать аккаунт. Проверьте интернет и попробуйте ещё раз.", "Аккаунт түзүлгөн жок. Интернетти текшерип, кайра аракет кылыңыз.")
+            }
+        }
+    }
 
     fun emailMessage(e: Exception): String = when (e) {
         is FirebaseAuthWeakPasswordException -> t("Пароль слишком простой: нужно минимум 6 символов.", "Сыр сөз өтө жөнөкөй: кеминде 6 белги керек.")
@@ -240,35 +285,42 @@ fun SignInDialog(
                 if (verificationId == null && mode == "choice") {
                     Text(
                         if (orderWaiting) t("Ваш заказ сохранён: после входа мы сразу ищем машину. Так вы и водитель знаете друг друга, а чек и история поездок сохранятся.", "Буйрутмаңыз сакталды: киргенден кийин дароо унаа издейбиз. Чек жана сапарлар тарыхы сакталат.")
-                        else t("Смотреть приложение можно без входа. Для заказа нужен аккаунт: водитель знает, кто едет, и может позвонить.", "Тиркемени кирбей эле көрсө болот. Буйрутма үчүн аккаунт керек: айдоочу ким баратканын билет жана чалат."),
+                        else t("Номер нужен, чтобы водитель мог вам позвонить. Так сохранятся ваши поездки, адреса и чеки.", "Айдоочу сизге чалышы үчүн номер керек. Сапарлар, даректер жана чектер сакталат."),
                         style = MaterialTheme.typography.bodyMedium
                     )
-                    Surface(
-                        shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
-                        color = MaterialTheme.colorScheme.primaryContainer,
-                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(t("Как это работает", "Бул кантип иштейт"), style = MaterialTheme.typography.labelLarge)
-                            Text(t("1. Войдите или создайте аккаунт\n2. Укажите номер телефона\n3. Отметьте точку подачи и заказывайте", "1. Кириңиз же аккаунт түзүңүз\n2. Телефон номерин көрсөтүңүз\n3. Отургузуу чекитин белгилеп буйрутма бериңиз"), style = MaterialTheme.typography.bodySmall)
-                        }
-                    }
+                    OutlinedTextField(
+                        value = guestPhone,
+                        onValueChange = { guestPhone = it.filter { c -> c.isDigit() || c == '+' || c == ' ' }.take(20); error = null },
+                        label = { Text(t("Ваш номер телефона", "Телефон номериңиз")) },
+                        placeholder = { Text("0555 123 456") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                        modifier = Modifier.fillMaxWidth().testTag("guest_phone_input")
+                    )
                     Button(
-                        onClick = { onDismiss(); onSignInWithGoogle() },
-                        modifier = Modifier.fillMaxWidth().height(52.dp).testTag("sign_in_google")
-                    ) {
-                        Icon(androidx.compose.material.icons.Icons.Default.AccountCircle, contentDescription = null, modifier = Modifier.size(20.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text(t("Продолжить с Google", "Google менен улантуу"))
-                    }
-                    OutlinedButton(
-                        onClick = { mode = "email"; error = null },
-                        modifier = Modifier.fillMaxWidth().height(52.dp).testTag("sign_in_email")
-                    ) {
-                        Icon(androidx.compose.material.icons.Icons.Default.Email, contentDescription = null, modifier = Modifier.size(20.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text(t("Войти или создать по почте", "Почта менен кирүү же түзүү"))
+                        onClick = {
+                            if (normalizeKgPhone(guestPhone) == null) error = t("Введите номер: 0555 123 456", "Номерди жазыңыз: 0555 123 456")
+                            else { error = null; mode = "register" }
+                        },
+                        enabled = !busy && guestPhone.isNotBlank(),
+                        modifier = Modifier.fillMaxWidth().testTag("sign_in_guest")
+                    ) { Text(t("Регистрация", "Катталуу")) }
+                    Text(
+                        t("или войти через", "же ушуну менен кириңиз"),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.fillMaxWidth(),
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        OutlinedButton(
+                            onClick = { onDismiss(); onSignInWithGoogle() },
+                            modifier = Modifier.weight(1f).testTag("sign_in_google")
+                        ) { Text("Google") }
+                        OutlinedButton(
+                            onClick = { mode = "email"; error = null },
+                            modifier = Modifier.weight(1f).testTag("sign_in_email")
+                        ) { Text(t("Почта", "Почта")) }
                     }
                     if (SMS_SIGN_IN) {
                         OutlinedButton(
@@ -276,6 +328,40 @@ fun SignInDialog(
                             modifier = Modifier.fillMaxWidth().testTag("sign_in_phone")
                         ) { Text(t("По номеру телефона (SMS)", "Телефон номери менен (SMS)")) }
                     }
+                } else if (verificationId == null && mode == "register") {
+                    Text(t("Номер ${normalizeKgPhone(guestPhone) ?: guestPhone}. Осталось назвать имя: водитель позвонит на этот номер.", "Номер ${normalizeKgPhone(guestPhone) ?: guestPhone}. Атыңызды жазыңыз: айдоочу ушул номерге чалат."), style = MaterialTheme.typography.bodyMedium)
+                    OutlinedTextField(
+                        value = regName,
+                        onValueChange = { regName = it.take(40); error = null },
+                        label = { Text(t("Ваше имя", "Атыңыз")) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth().testTag("register_name")
+                    )
+                    Text(t("Почту можно добавить сейчас или позже (по желанию):", "Почтаны азыр же кийин кошсоңуз болот (каалоо боюнча):"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    OutlinedTextField(
+                        value = regEmail,
+                        onValueChange = { regEmail = it.take(80); error = null },
+                        label = { Text(t("Почта", "Почта")) },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                        modifier = Modifier.fillMaxWidth().testTag("register_email")
+                    )
+                    if (regEmail.isNotBlank()) {
+                        OutlinedTextField(
+                            value = regPass,
+                            onValueChange = { regPass = it.take(60); error = null },
+                            label = { Text(t("Пароль (от 6 символов)", "Сыр сөз (6 белгиден)")) },
+                            singleLine = true,
+                            visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                            modifier = Modifier.fillMaxWidth().testTag("register_pass")
+                        )
+                    }
+                    Button(
+                        onClick = { phoneRegister() },
+                        enabled = !busy && regName.isNotBlank(),
+                        modifier = Modifier.fillMaxWidth().testTag("register_submit")
+                    ) { Text(if (orderWaiting) t("Зарегистрироваться и заказать", "Катталып буйрутма берүү") else t("Создать аккаунт", "Аккаунт түзүү")) }
+                    TextButton(onClick = { mode = "choice"; error = null }, enabled = !busy) { Text(t("← Назад", "← Артка")) }
                 } else if (verificationId == null && mode == "email") {
                     OutlinedTextField(
                         value = emailInput,

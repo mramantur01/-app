@@ -3806,7 +3806,7 @@ class KgTaxiViewModel(
 
     /** Orders only for registered accounts: an old hidden guest (anonymous) account does not count. */
     private fun isRegisteredUser(): Boolean =
-        _uiState.value.isSignedIn && com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.isAnonymous != true
+        _uiState.value.isSignedIn && (com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.isAnonymous != true || com.example.ui.components.normalizeKgPhone(_uiState.value.profile.phone) != null)
 
     private fun requestRealRide(customPriceSom: Int?) {
         val s = _uiState.value

@@ -690,7 +690,7 @@ private fun PassengerProfileMenu(state: KgTaxiUiState, onOpen: (String) -> Unit,
     // The driver app shows this only before the driver is let in: no passenger things there.
     val driver = com.example.util.AppKind.isDriver
     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth().testTag("profile_menu")) {
-        if ((!state.isSignedIn || com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.isAnonymous == true) && !driver) {
+        if ((!state.isSignedIn || (com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.isAnonymous == true && com.example.ui.components.normalizeKgPhone(state.profile.phone) == null)) && !driver) {
             Surface(shape = RoundedCornerShape(14.dp), color = KgTurquoiseLight, modifier = Modifier.fillMaxWidth().padding(bottom = 14.dp)) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(t("Вы не вошли в аккаунт", "Сиз аккаунтка кире элексиз"), fontWeight = FontWeight.Bold, color = KgTurquoiseDark)
@@ -1523,7 +1523,7 @@ private fun BusinessSection(
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 if (br == null || br.status == "rejected") {
-                    val isGuest = !state.isSignedIn || com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.isAnonymous == true
+                    val isGuest = !state.isSignedIn || (com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.isAnonymous == true && com.example.ui.components.normalizeKgPhone(state.profile.phone) == null)
                     if (isGuest) {
                         Button(
                             onClick = onSignInWithGoogle,
