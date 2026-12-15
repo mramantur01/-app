@@ -4355,6 +4355,12 @@ class KgTaxiViewModel(
 
     fun isQuickRated(rideId: String) = rideId in quickRated
 
+    /** The driver rates the passenger from the trip history. */
+    fun ratePassengerFromHistory(rideId: String, stars: Int) {
+        _uiState.update { it.copy(statusBanner = t("Спасибо за оценку ($stars★)!", "Бааңыз үчүн рахмат ($stars★)!")) }
+        viewModelScope.launch { rides.ratePassenger(rideId, stars.coerceIn(1, 5)) }
+    }
+
     fun dismissPostTripReceipt() = _uiState.update { it.copy(postTripReceipt = null) }
 
     // --- PROFILE, WALLET, FAMILY, BUSINESS & SAVED PLACES ---

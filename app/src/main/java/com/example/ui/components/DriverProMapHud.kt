@@ -172,7 +172,7 @@ fun DriverLineMapCockpit(
             orderStage = state.driverOrderStage,
             currentOffer = if (state.driverOnline && state.driverAcceptedOrder == null) currentOffer else null,
             showSurgeHeatmap = com.example.FeatureFlags.SURGE_PRICING && (state.showSurgeHeatmap || state.driverOnline),
-            darkTheme = com.example.ui.theme.isAppDark() || (state.driverNightMapAuto && com.example.util.DriverWorkPrefs.isNight()),
+            darkTheme = com.example.ui.theme.isAppDark() || state.driverNightMapAuto,
             offlineMode = state.offlineMode,
             heat = if (state.driverShowDemand && state.driverAcceptedOrder == null) state.driverDemandPoints else emptyList(),
             navLine = state.driverNavLine,
@@ -1990,7 +1990,7 @@ internal fun DriverLineSettingsSheet(
                 )
                 DriverMenuRow(
                     Icons.Default.DarkMode, t("Ночная карта", "Түнкү карта"),
-                    note = t("Тёмная карта с 20:00 до 6:00", "20:00дөн 6:00гө чейин караңгы карта"),
+                    note = t("Карта сразу становится тёмной", "Карта дароо караңгы болот"),
                     trailing = { Switch(checked = state.driverNightMapAuto, onCheckedChange = onSetNightMap, modifier = Modifier.testTag("line_night_map")) }
                 )
             }

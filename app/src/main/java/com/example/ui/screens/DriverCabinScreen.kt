@@ -158,6 +158,7 @@ fun DriverCabinScreen(
                     onWithdrawEarnings = viewModel::withdrawDriverEarnings,
                     onSupport = { viewModel.sendSupportMessage(it, null) },
                     onReport = { text, rideId, topic -> viewModel.sendSupportMessage(text, rideId, topic) },
+                    onRate = viewModel::ratePassengerFromHistory,
                     onTopupQr = viewModel::requestTopupQr,
                     onCloseQr = viewModel::closeTopupQr,
                     onPayout = viewModel::requestCardPayout
@@ -379,6 +380,7 @@ private fun DriverEarningsTabContent(
     onWithdrawEarnings: (bankName: String, targetAccount: String, amountSom: Int) -> Unit,
     onSupport: (String) -> Unit,
     onReport: (String, String, String) -> Unit,
+    onRate: (String, Int) -> Unit,
     onTopupQr: (Int) -> Unit,
     onCloseQr: () -> Unit,
     onPayout: (Int, String) -> Unit
@@ -396,7 +398,7 @@ private fun DriverEarningsTabContent(
         if (state.appConfig.prepaid) DriverAccountCard(state = state, onSupport = onSupport, onTopupQr = onTopupQr, onCloseQr = onCloseQr, onPayout = onPayout)
         else DriverBalanceCard(state = state, onSupport = onSupport)
         DriverGoalCard(state = state)
-        DriverHistorySection(state = state, onReport = onReport)
+        DriverHistorySection(state = state, onReport = onReport, onRate = onRate)
 
         // Commission-free shift purchase (needs real payments)
         if (com.example.FeatureFlags.DRIVER_SHIFT_PASSES) DriverShiftPassCard(
@@ -537,7 +539,7 @@ private enum class HistoryFilter { ALL, DONE, CANCELLED }
 
 /** Trip history: filter, grouped by day, 20 at a time. */
 @Composable
-private fun RideDetailsDialog(ride: com.example.data.firebase.SharedRide, commission: Int, onReport: (text: String, rideId: String, topic: String) -> Unit, onClose: () -> Unit) {
+private fun RideDetailsDialog(ride: com.example.data.firebase.SharedRide, commission: Int, onReport: (text: String, rideId: String, topic: String) -> Unit, onRate: (String, Int) -> Unit, onClose: () -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
     var reportKind by remember { mutableStateOf<String?>(null) }
     val split = com.example.util.OwnerPayoutGatewayClient.calculateOrderSplit(ride.priceSom, commission)
@@ -587,6 +589,20 @@ private fun RideDetailsDialog(ride: com.example.data.firebase.SharedRide, commis
                 }
                 if (!com.example.data.model.DemoExamples.isDemo(ride.id)) {
                     HorizontalDivider()
+                    if (done) {
+                        var given by remember { mutableStateOf(ride.passengerRating ?: 0) }
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                            Text(if (ride.passengerRating != null) t("Вы оценили пассажира", "Жүргүнчүнү бааладыңыз") else t("Оценить пассажира", "Жүргүнчүнү баалоо"), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                            (1..5).forEach { n ->
+                                Text(
+                                    if (n <= given) "★" else "☆",
+                                    fontSize = 28.sp,
+                                    color = DriverGreenDark,
+                                    modifier = Modifier.clickable(enabled = ride.passengerRating == null && given == 0) { given = n; onRate(ride.id, n) }.padding(2.dp).testTag("driver_rate_$n")
+                                )
+                            }
+                        }
+                    }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                         val recent = System.currentTimeMillis() - ride.createdAtMillis < 24 * 3600_000L
                         if (ride.passengerPhone.isNotBlank() && recent) {
@@ -641,12 +657,12 @@ private fun RideDetailsDialog(ride: com.example.data.firebase.SharedRide, commis
 }
 
 @Composable
-private fun DriverHistorySection(state: KgTaxiUiState, onReport: (String, String, String) -> Unit) {
+private fun DriverHistorySection(state: KgTaxiUiState, onReport: (String, String, String) -> Unit, onRate: (String, Int) -> Unit) {
     var filter by remember { mutableStateOf(HistoryFilter.ALL) }
     var limit by remember { mutableIntStateOf(20) }
     val commission = state.ownerBankConfig.commissionPercent
     var opened by remember { mutableStateOf<com.example.data.firebase.SharedRide?>(null) }
-    opened?.let { RideDetailsDialog(it, state.commissionAt(it.createdAtMillis), onReport) { opened = null } }
+    opened?.let { RideDetailsDialog(it, state.commissionAt(it.createdAtMillis), onReport, onRate) { opened = null } }
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
         Text(t("История поездок", "Сапарлар тарыхы"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
     }
