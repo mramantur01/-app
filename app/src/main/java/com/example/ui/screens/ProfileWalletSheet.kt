@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import androidx.compose.foundation.clickable
 import com.example.i18n.t
 import android.content.Intent
 import androidx.activity.compose.BackHandler
@@ -54,6 +55,8 @@ fun ProfileWalletOverlay(
 ) {
     // null = main menu (like Yandex Go); otherwise one section is open.
     var section by rememberSaveable { mutableStateOf<String?>(null) }
+    var driverInfoOpen by remember { mutableStateOf(false) }
+    if (driverInfoOpen) BecomeDriverDialog(onClose = { driverInfoOpen = false; onDismiss() }, onCancel = { driverInfoOpen = false })
     BackHandler { if (section != null) section = null else onDismiss() }
     val context = LocalContext.current
 
@@ -114,11 +117,7 @@ fun ProfileWalletOverlay(
                     PassengerProfileMenu(
                         state = state,
                         onOpen = { section = it },
-                        onWorkInTaxi = {
-                            if (com.example.data.model.AppRole.DRIVER in state.allowedRoles) viewModel.setRole(com.example.data.model.AppRole.DRIVER)
-                            else viewModel.openRegistration(asDriver = true)
-                            onDismiss()
-                        }
+                        onWorkInTaxi = { driverInfoOpen = true }
                     )
                 }
                 if (section == "family") ClosePeopleSection(people = state.passengerPeople, onSave = viewModel::savePassengerPeople)
@@ -204,43 +203,65 @@ fun ProfileWalletOverlay(
                 }
 
                 if (section == "addresses") {
-                // Editable Profile & Home/Work Addresses (Auto-saved locally + synced to Firestore)
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = MaterialTheme.colorScheme.surfaceVariant,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(t("Профиль и быстрые адреса", "Профиль жана тез даректер"), fontWeight = FontWeight.Bold)
-                        OutlinedTextField(value = nameInput, onValueChange = { nameInput = it }, label = { Text(t("Имя", "Аты")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                        OutlinedTextField(
-                            value = phoneInput,
-                            onValueChange = { phoneInput = it.take(20) },
-                            label = { Text(t("Телефон (для водителя и SOS)", "Телефон (айдоочу жана SOS үчүн)")) },
-                            placeholder = { Text("0555 123 456") },
-                            singleLine = true,
-                            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Phone),
-                            modifier = Modifier.fillMaxWidth().testTag("profile_phone_input")
-                        )
-                        OutlinedTextField(value = homeInput, onValueChange = { homeInput = it }, label = { Text(strings.home) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                        OutlinedTextField(value = workInput, onValueChange = { workInput = it }, label = { Text(strings.work) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                        Button(
-                            onClick = {
-                                viewModel.updateProfile {
-                                    it.copy(
-                                        displayName = nameInput.trim().ifBlank { it.displayName },
-                                        homeAddress = homeInput.trim(),
-                                        workAddress = workInput.trim(),
-                                        phone = phoneInput.trim()
-                                    )
-                                }
-                            },
-                            modifier = Modifier.align(Alignment.End).testTag("save_profile_addresses_button")
-                        ) {
-                            Text(strings.save)
+                    var editKind by remember { mutableStateOf<String?>(null) }
+                    var editText by remember { mutableStateOf("") }
+                    Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.fillMaxWidth()) {
+                        Column {
+                            AddressRow(Icons.Default.Home, strings.home, state.profile.homeAddress, Modifier.testTag("address_home")) {
+                                editKind = "home"; editText = state.profile.homeAddress
+                            }
+                            HorizontalDivider()
+                            AddressRow(Icons.Default.BusinessCenter, strings.work, state.profile.workAddress, Modifier.testTag("address_work")) {
+                                editKind = "work"; editText = state.profile.workAddress
+                            }
                         }
                     }
+                    if (editKind != null) {
+                        AlertDialog(
+                            onDismissRequest = { editKind = null },
+                            title = { Text(if (editKind == "home") strings.home else strings.work) },
+                            text = {
+                                OutlinedTextField(
+                                    value = editText, onValueChange = { editText = it },
+                                    label = { Text(t("Адрес", "Дарек")) }, singleLine = true,
+                                    modifier = Modifier.fillMaxWidth().testTag("address_edit_field")
+                                )
+                            },
+                            confirmButton = {
+                                Button(onClick = {
+                                    val v = editText.trim()
+                                    viewModel.updateProfile { if (editKind == "home") it.copy(homeAddress = v) else it.copy(workAddress = v) }
+                                    editKind = null
+                                }) { Text(strings.save) }
+                            },
+                            dismissButton = { TextButton(onClick = { editKind = null }) { Text(t("Отмена", "Жокко чыгаруу")) } }
+                        )
+                    }
                 }
+
+                if (section == "me") {
+                    Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.fillMaxWidth()) {
+                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedTextField(value = nameInput, onValueChange = { nameInput = it }, label = { Text(t("Имя", "Аты")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                            OutlinedTextField(
+                                value = phoneInput,
+                                onValueChange = { phoneInput = it.take(20) },
+                                label = { Text(t("Телефон (для водителя и SOS)", "Телефон (айдоочу жана SOS үчүн)")) },
+                                placeholder = { Text("0555 123 456") },
+                                singleLine = true,
+                                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Phone),
+                                modifier = Modifier.fillMaxWidth().testTag("profile_phone_input")
+                            )
+                            Button(
+                                onClick = {
+                                    viewModel.updateProfile {
+                                        it.copy(displayName = nameInput.trim().ifBlank { it.displayName }, phone = phoneInput.trim())
+                                    }
+                                },
+                                modifier = Modifier.align(Alignment.End).testTag("save_profile_addresses_button")
+                            ) { Text(strings.save) }
+                        }
+                    }
                 }
 
                 if (section == "promo") {
@@ -408,10 +429,13 @@ fun ProfileWalletOverlay(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(strings.savedPlaces, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text(t("Избранное", "Тандалмалар"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     TextButton(onClick = { viewModel.addSavedPlace(t("Маршрут (${state.selectedCity.name})", "Маршрут (${state.selectedCity.name})"), state.dropoffAddress, "ROUTE") }) {
-                        Text(t("+ Сохранить текущий", "+ Азыркысын сактоо"))
+                        Text(t("+ Добавить адрес", "+ Дарек кошуу"))
                     }
+                }
+                if (state.savedPlaces.isEmpty()) {
+                    Text(t("Пока пусто. Выберите адрес на главном экране и нажмите «Добавить адрес».", "Азырынча бош. Башкы экранда даректи тандап, «Дарек кошуу» баскычын басыңыз."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 state.savedPlaces.forEach { place ->
                     Surface(
@@ -662,7 +686,8 @@ private fun ClosePeopleSection(people: List<com.example.util.ClosePerson>, onSav
 private fun profileSectionTitle(section: String?): String = when (section) {
     "orders" -> t("Заказы", "Буйрутмалар")
     "support" -> t("Поддержка", "Колдоо")
-    "addresses" -> t("Адреса", "Даректер")
+    "addresses" -> t("Мои адреса", "Менин даректерим")
+    "me" -> t("Мои данные", "Менин маалыматым")
     "settings" -> t("Настройки", "Жөндөөлөр")
     "promo" -> t("Скидки и промокод", "Арзандатуу жана промокод")
     "payment" -> t("Способы оплаты", "Төлөө жолдору")
@@ -705,6 +730,7 @@ private fun PassengerProfileMenu(state: KgTaxiUiState, onOpen: (String) -> Unit,
         Spacer(Modifier.height(18.dp))
         if (!driver) {
         ProfileMenuGroup {
+            ProfileMenuItem(Icons.Default.Person, t("Мои данные", "Менин маалыматым"), t("Имя и телефон", "Аты жана телефону")) { onOpen("me") }
             ProfileMenuItem(Icons.Default.CardGiftcard, t("Скидки и промокод", "Арзандатуу жана промокод"), t("Ввести промокод, пригласить друга", "Промокод киргизүү, дос чакыруу")) { onOpen("promo") }
             ProfileMenuItem(Icons.Default.Payments, t("Способы оплаты", "Төлөө жолдору"), if (state.cardPayOn && state.cardMask != null) t("Карта •••• ${state.cardMask}", "Карта •••• ${state.cardMask}") else t("Наличные или QR", "Накталай же QR")) { onOpen("payment") }
         }
@@ -903,5 +929,59 @@ private fun GeneralSettingsSection(state: KgTaxiUiState, viewModel: KgTaxiViewMo
                 }
             }) { Text(t("Настройки уведомлений телефона", "Телефондун билдирме жөндөөлөрү")) }
         }
+    }
+}
+
+
+/** Explains the two-app setup before sending a passenger to the driver app. */
+@Composable
+private fun BecomeDriverDialog(onClose: () -> Unit, onCancel: () -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val installed = remember { com.example.util.AppKind.isDriverInstalled(context) }
+    AlertDialog(
+        onDismissRequest = onCancel,
+        icon = { Icon(Icons.Default.DirectionsCar, contentDescription = null) },
+        title = { Text(t("Стать водителем", "Айдоочу болуу")) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(t("Для работы нужно отдельное приложение «KG Водитель». Вход в него тот же, что и здесь.", "Иштөө үчүн өзүнчө «KG Водитель» тиркемеси керек. Кирүү ушул эле."))
+                Text(t("1. Установите приложение\n2. Заполните анкету о себе\n3. Таксопарк проверит ваши документы", "1. Тиркемени орнотуңуз\n2. Өзүңүз жөнүндө анкета толтуруңуз\n3. Таксопарк документтериңизди текшерет"))
+                TextButton(onClick = {
+                    val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(android.content.Intent.EXTRA_TEXT, t("Работай водителем в KG Taxi. Скачать приложение: ", "KG Taxi айдоочусу бол. Тиркемени жүктөө: ") + com.example.util.AppKind.DRIVER_PAGE_URL)
+                    }
+                    context.startActivity(android.content.Intent.createChooser(send, t("Отправить ссылку", "Шилтемени жөнөтүү")))
+                }) { Text(t("Отправить ссылку другу", "Шилтемени досуңузга жөнөтүү")) }
+            }
+        },
+        confirmButton = {
+            Button(onClick = { com.example.util.AppKind.openDriverApp(context); onClose() }) {
+                Text(if (installed) t("Открыть KG Водитель", "KG Водителди ачуу") else t("Установить KG Водитель", "KG Водителди орнотуу"))
+            }
+        },
+        dismissButton = { TextButton(onClick = onCancel) { Text(t("Не сейчас", "Азыр эмес")) } }
+    )
+}
+
+
+@Composable
+private fun AddressRow(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, address: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Row(
+        modifier = modifier.fillMaxWidth().clickable(onClick = onClick).padding(14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+        Column(modifier = Modifier.weight(1f)) {
+            Text(title, fontWeight = FontWeight.SemiBold)
+            Text(
+                address.ifBlank { t("Укажите адрес", "Даректи жазыңыз") },
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+            )
+        }
+        Icon(if (address.isBlank()) Icons.Default.Add else Icons.Default.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

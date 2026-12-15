@@ -12,6 +12,11 @@ object AppKind {
     private const val DRIVER_PACKAGE = "com.kgtaxi.driver"
     private const val DRIVER_PAGE = "https://mramantur-site.vercel.app/download.html?app=driver"
 
+    const val DRIVER_PAGE_URL = DRIVER_PAGE
+
+    fun isDriverInstalled(context: Context): Boolean =
+        context.packageManager.getLaunchIntentForPackage(DRIVER_PACKAGE) != null
+
     /** Opens the driver app, or its download page if it is not installed. */
     fun openDriverApp(context: Context) {
         val installed = context.packageManager.getLaunchIntentForPackage(DRIVER_PACKAGE)
