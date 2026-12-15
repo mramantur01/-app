@@ -1475,7 +1475,7 @@ private fun DriverAccountCard(
                     color = if (account <= 0 && (prepaidMode || account < 0)) com.example.ui.components.driverDanger() else MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            if (state.qrTopupOn) {
+            run {
                 val link = state.qrTopupLink
                 Box(
                     Modifier.size(104.dp).clip(RoundedCornerShape(10.dp)).background(Color.White)
@@ -1486,7 +1486,7 @@ private fun DriverAccountCard(
                     when {
                         state.qrTopupBusy -> CircularProgressIndicator(modifier = Modifier.size(28.dp), color = Color(0xFF2E9E8F))
                         link != null -> androidx.compose.foundation.Image(remember(link) { topupQrBitmap(link) }, contentDescription = "QR", modifier = Modifier.fillMaxSize().padding(4.dp))
-                        else -> Text(t("Выберите сумму — тут появится QR", "Сумманы тандаңыз — QR ушул жерде"), color = Color(0xFF444444), fontSize = 11.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.padding(6.dp))
+                        else -> Text(if (state.qrTopupOn) t("Выберите сумму — тут появится QR", "Сумманы тандаңыз — QR ушул жерде") else t("QR появится после подключения оплаты", "QR төлөм кошулгандан кийин чыгат"), color = Color(0xFF444444), fontSize = 11.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.padding(6.dp))
                     }
                 }
             }
@@ -1524,12 +1524,17 @@ private fun DriverAccountCard(
             style = MaterialTheme.typography.bodySmall,
             color = if (account <= 0) com.example.ui.components.driverDanger() else MaterialTheme.colorScheme.onSurfaceVariant
         )
-        if (state.qrTopupOn) {
+        run {
             var picked by remember { mutableIntStateOf(0) }
             var own by remember { mutableStateOf(false) }
+            // Until the bank QR is switched on, the buttons tell the driver how to pay by the account number.
+            val request: (Int) -> Unit = { sum ->
+                if (state.qrTopupOn) onTopupQr(sum)
+                else android.widget.Toast.makeText(context, t("Пополнение по QR пока не подключено. Переведите на номер, указанный выше, и напишите номер счёта ${state.driverAccountNo} в комментарии.", "QR менен толуктоо азырынча кошула элек. Жогорудагы номерге которуп, комментарийге эсеп номерин жазыңыз."), android.widget.Toast.LENGTH_LONG).show()
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 listOf(200, 500, 1000).forEach { sum ->
-                    DriverChoiceChip("$sum", picked == sum, { picked = sum; onTopupQr(sum) }, modifier = Modifier.testTag("topup_qr_$sum"), enabled = !state.qrTopupBusy)
+                    DriverChoiceChip("$sum", picked == sum, { picked = sum; request(sum) }, modifier = Modifier.testTag("topup_qr_$sum"), enabled = !state.qrTopupBusy)
                 }
                 DriverChoiceChip(t("Своя", "Башка"), picked == -1, { own = true }, modifier = Modifier.testTag("topup_qr_own"), enabled = !state.qrTopupBusy)
             }
@@ -1547,7 +1552,7 @@ private fun DriverAccountCard(
                         )
                     },
                     confirmButton = {
-                        TextButton(enabled = (text.toIntOrNull() ?: 0) in 50..50000, onClick = { own = false; picked = -1; onTopupQr(text.toInt()) }) { Text(t("Показать QR", "QR көрсөтүү")) }
+                        TextButton(enabled = (text.toIntOrNull() ?: 0) in 50..50000, onClick = { own = false; picked = -1; request(text.toInt()) }) { Text(t("Показать QR", "QR көрсөтүү")) }
                     },
                     dismissButton = { TextButton(onClick = { own = false }) { Text(t("Отмена", "Жокко чыгаруу")) } }
                 )
@@ -1556,7 +1561,7 @@ private fun DriverAccountCard(
                 onClick = {
                     val link = state.qrTopupLink
                     if (link != null) runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(link))) }
-                    else { picked = 500; onTopupQr(500) }
+                    else { picked = 500; request(500) }
                 },
                 enabled = !state.qrTopupBusy,
                 shape = RoundedCornerShape(14.dp),
