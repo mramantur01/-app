@@ -47,6 +47,7 @@ fun ProfileWalletOverlay(
     authError: String?,
     viewModel: KgTaxiViewModel,
     onSignInWithGoogle: () -> Unit,
+    onRegister: () -> Unit = {},
     onSignOut: () -> Unit,
     onExportAllPdf: () -> Unit,
     onExportSingleTripPdf: (LocalTripEntity) -> Unit,
@@ -118,7 +119,9 @@ fun ProfileWalletOverlay(
                         state = state,
                         onOpen = { section = it },
                         onWorkInTaxi = { driverInfoOpen = true },
-                        onSignOut = onSignOut
+                        onSignOut = onSignOut,
+                        onSignIn = onSignInWithGoogle,
+                        onRegister = onRegister
                     )
                 }
                 if (section == "family") ClosePeopleSection(people = state.passengerPeople, onSave = viewModel::savePassengerPeople)
@@ -682,10 +685,20 @@ private fun profileSectionTitle(section: String?): String = when (section) {
 
 /** Main profile screen: photo, name, phone, 4 round buttons and a list (like Yandex Go). */
 @Composable
-private fun PassengerProfileMenu(state: KgTaxiUiState, onOpen: (String) -> Unit, onWorkInTaxi: () -> Unit, onSignOut: () -> Unit) {
+private fun PassengerProfileMenu(state: KgTaxiUiState, onOpen: (String) -> Unit, onWorkInTaxi: () -> Unit, onSignOut: () -> Unit, onSignIn: () -> Unit = {}, onRegister: () -> Unit = {}) {
     // The driver app shows this only before the driver is let in: no passenger things there.
     val driver = com.example.util.AppKind.isDriver
     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth().testTag("profile_menu")) {
+        if (!state.isSignedIn && !driver) {
+            Surface(shape = RoundedCornerShape(14.dp), color = KgTurquoiseLight, modifier = Modifier.fillMaxWidth().padding(bottom = 14.dp)) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(t("Вы не вошли в аккаунт", "Сиз аккаунтка кире элексиз"), fontWeight = FontWeight.Bold, color = KgTurquoiseDark)
+                    Text(t("Войдите, чтобы поездки, адреса и бонусы сохранялись и не потерялись.", "Сапарлар, даректер жана бонустар сакталышы үчүн кириңиз."), style = MaterialTheme.typography.bodySmall, color = KgTurquoiseDark)
+                    Button(onClick = onSignIn, modifier = Modifier.fillMaxWidth().height(48.dp).testTag("profile_sign_in")) { Text(t("Войти", "Кирүү"), fontWeight = FontWeight.Bold) }
+                    TextButton(onClick = onRegister, modifier = Modifier.fillMaxWidth().testTag("profile_register")) { Text(t("Зарегистрироваться", "Катталуу")) }
+                }
+            }
+        }
         val name = state.profile.displayName.ifBlank { if (driver) t("Водитель", "Айдоочу") else t("Пассажир", "Жүргүнчү") }
         Surface(shape = androidx.compose.foundation.shape.CircleShape, color = KgTurquoiseLight, modifier = Modifier.size(92.dp)) {
             Box(contentAlignment = Alignment.Center) {

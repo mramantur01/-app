@@ -21,6 +21,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.credentials.CredentialManager
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -117,6 +118,7 @@ fun KgTaxiAppRoot() {
     var openDriverProfile by remember { mutableStateOf(false) }
     var showAiChat by remember { mutableStateOf(false) }
     var showSignInDialog by remember { mutableStateOf(false) }
+    var signInStartMode by remember { mutableStateOf("choice") }
     androidx.compose.runtime.LaunchedEffect(Unit) { viewModel.loadTextScale() }
     androidx.compose.runtime.LaunchedEffect(state.signInRequested) {
         if (state.signInRequested) { showSignInDialog = true; viewModel.clearSignInRequest() }
@@ -285,7 +287,10 @@ fun KgTaxiAppRoot() {
                     onCycleLanguage = viewModel::cycleLanguage,
                     onToggleSound = viewModel::toggleSound,
                     onToggleTheme = viewModel::toggleDarkTheme,
-                    onOpenProfile = { if (state.role == AppRole.DRIVER) openDriverProfile = true else showProfile = true },
+                    onOpenProfile = {
+                        if (state.role == AppRole.DRIVER) openDriverProfile = true
+                        else showProfile = true
+                    },
                     onClickSignIn = { showSignInDialog = true },
                     showDispatcher = !com.example.util.AppKind.isDriver && com.example.data.model.AppRole.DISPATCHER in state.allowedRoles,
                     driver = com.example.util.AppKind.isDriver
@@ -393,7 +398,8 @@ fun KgTaxiAppRoot() {
                     isSigningIn = isSigningIn,
                     authError = authError,
                     viewModel = viewModel,
-                    onSignInWithGoogle = { showSignInDialog = true },
+                    onSignInWithGoogle = { signInStartMode = "choice"; showSignInDialog = true },
+                    onRegister = { signInStartMode = "email"; showSignInDialog = true },
                     onSignOut = signOut,
                     onExportAllPdf = {
                         pendingPdfSingleTrip = null
@@ -429,6 +435,7 @@ fun KgTaxiAppRoot() {
 
             if (showSignInDialog) {
                 SignInDialog(
+                    startMode = signInStartMode,
                     onSignInWithGoogle = triggerGoogleSignIn,
                     onGuest = { phone -> viewModel.updateProfile { it.copy(phone = phone) } },
                     orderWaiting = viewModel.hasPendingRide(),

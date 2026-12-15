@@ -208,8 +208,8 @@ fun TopHeaderBar(
                         }
                     }
 
-                    // Google Sign-In button right beside Profile when signed out
-                    if (!isSignedIn) {
+                    // Passenger app: no second button, "Войти" lives inside the profile. Driver app keeps it.
+                    if (!isSignedIn && driver) {
                         Button(
                             onClick = onClickSignIn,
                             enabled = !isSigningIn,
@@ -238,6 +238,25 @@ fun TopHeaderBar(
                                 )
                             }
                         }
+                    }
+                }
+            }
+
+            // Passenger without an account: a quiet hint instead of a second header button. It opens the profile, where "Войти" is.
+            if (!isSignedIn && !driver) {
+                Surface(
+                    onClick = onOpenProfile,
+                    shape = RoundedCornerShape(10.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant,
+                    modifier = Modifier.fillMaxWidth().testTag("header_guest_hint")
+                ) {
+                    Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            com.example.i18n.t("Войдите, чтобы сохранить поездки и адреса", "Сапарларды жана даректерди сактоо үчүн кириңиз"),
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Icon(Icons.Default.ChevronRight, contentDescription = null, modifier = Modifier.size(18.dp))
                     }
                 }
             }

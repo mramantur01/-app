@@ -79,7 +79,8 @@ fun SignInDialog(
     onSignInWithGoogle: () -> Unit,
     onDismiss: () -> Unit,
     onGuest: (String) -> Unit = {},
-    orderWaiting: Boolean = false
+    orderWaiting: Boolean = false,
+    startMode: String = "choice"
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -89,7 +90,7 @@ fun SignInDialog(
     var resendToken by remember { mutableStateOf<PhoneAuthProvider.ForceResendingToken?>(null) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
-    var mode by remember { mutableStateOf("choice") }
+    var mode by remember { mutableStateOf(startMode) }
     var emailInput by remember { mutableStateOf("") }
     var passInput by remember { mutableStateOf("") }
     var info by remember { mutableStateOf<String?>(null) }
