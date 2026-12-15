@@ -2175,7 +2175,7 @@ class KgTaxiViewModel(
     }
 
     /** Given at driver registration; people registered before get it the next time the app opens. */
-    private fun loadAccountNumber() {
+    fun loadAccountNumber() {
         if (_uiState.value.driverAccountNo.isNotEmpty()) return
         viewModelScope.launch {
             rides.myAccountNumber()?.let { number -> _uiState.update { it.copy(driverAccountNo = number) } }

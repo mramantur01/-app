@@ -161,7 +161,8 @@ fun DriverCabinScreen(
                     onRate = viewModel::ratePassengerFromHistory,
                     onTopupQr = viewModel::requestTopupQr,
                     onCloseQr = viewModel::closeTopupQr,
-                    onPayout = viewModel::requestCardPayout
+                    onPayout = viewModel::requestCardPayout,
+                    onLoadAccountNo = viewModel::loadAccountNumber
                 )
 
                 DriverCabinTab.VEHICLE -> DriverVehicleAndDocsTabContent(
@@ -383,7 +384,8 @@ private fun DriverEarningsTabContent(
     onRate: (String, Int) -> Unit,
     onTopupQr: (Int) -> Unit,
     onCloseQr: () -> Unit,
-    onPayout: (Int, String) -> Unit
+    onPayout: (Int, String) -> Unit,
+    onLoadAccountNo: () -> Unit = {}
 ) {
     com.example.ui.components.DriverPageTheme(darkCards = true) {
     Column(
@@ -395,7 +397,7 @@ private fun DriverEarningsTabContent(
     ) {
         DriverPageTitle(t("Деньги", "Акча"))
         DriverEarningsHero(state)
-        DriverAccountCard(state = state, onSupport = onSupport, onTopupQr = onTopupQr, onCloseQr = onCloseQr, onPayout = onPayout)
+        DriverAccountCard(state = state, onSupport = onSupport, onTopupQr = onTopupQr, onCloseQr = onCloseQr, onPayout = onPayout, onLoadAccountNo = onLoadAccountNo)
         DriverGoalCard(state = state)
         com.example.ui.components.DriverSummaryCard(state)
         com.example.ui.components.DriverBestTimesCard(state)
@@ -1437,7 +1439,8 @@ private fun DriverAccountCard(
     onSupport: (String) -> Unit,
     onTopupQr: (Int) -> Unit,
     onCloseQr: () -> Unit,
-    onPayout: (Int, String) -> Unit
+    onPayout: (Int, String) -> Unit,
+    onLoadAccountNo: () -> Unit = {}
 ) {
     val b = state.driverBalance
     val account = b.accountSom
@@ -1492,6 +1495,17 @@ private fun DriverAccountCard(
             }
         }
         val number = state.driverAccountNo
+        if (number.isEmpty()) {
+            // The number is fetched once at start; if the phone was offline then, ask again whenever the card is on screen.
+            LaunchedEffect(Unit) { onLoadAccountNo() }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(t("Номер счёта", "Эсеп номери"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(t("Загружается…", "Жүктөлүүдө…"), fontSize = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                TextButton(onClick = onLoadAccountNo, modifier = Modifier.testTag("reload_account_number")) { Text(t("Обновить", "Жаңыртуу"), color = com.example.ui.components.driverAccent()) }
+            }
+        }
         if (number.isNotEmpty()) {
             val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
             var copied by remember { mutableStateOf(false) }
