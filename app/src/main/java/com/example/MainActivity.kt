@@ -290,7 +290,7 @@ fun KgTaxiAppRoot() {
                     darkTheme = effectiveDarkTheme,
                     soundEnabled = state.soundEnabled,
                     offlineMode = state.offlineMode,
-                    isSignedIn = state.isSignedIn,
+                    isSignedIn = state.isSignedIn && authUser?.isAnonymous != true,
                     userName = state.profile.displayName,
                     isSigningIn = isSigningIn,
                     onSelectRole = viewModel::setRole,
