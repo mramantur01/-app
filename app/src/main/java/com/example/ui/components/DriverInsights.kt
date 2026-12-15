@@ -88,7 +88,7 @@ fun DriverSummaryCard(state: KgTaxiUiState) {
                 t("${trips.size} поездок • всего $gross сом • комиссия ${gross - net} сом", "${trips.size} сапар • жалпы $gross сом • комиссия ${gross - net} сом"),
                 style = MaterialTheme.typography.bodyMedium
             )
-            Text(t("На руки: $net сом (в среднем $avg за поездку)", "Колго: $net сом (орточо $avg сапарга)"), fontWeight = FontWeight.Bold, color = DriverGreenDark)
+            Text(t("На руки: $net сом (в среднем $avg за поездку)", "Колго: $net сом (орточо $avg сапарга)"), fontWeight = FontWeight.Bold, color = driverAccent())
             OutlinedButton(
                 onClick = {
                     val text = "KG Taxi • $title\n" +
@@ -152,7 +152,7 @@ fun DriverExpensesCard(state: KgTaxiUiState) {
         }
         Text(
             t("На руки $net − расходы $spent = ${net - spent} сом", "Колго $net − чыгым $spent = ${net - spent} сом"),
-            fontWeight = FontWeight.Bold, color = if (net - spent >= 0) DriverGreenDark else MaterialTheme.colorScheme.error
+            fontWeight = FontWeight.Bold, color = if (net - spent >= 0) driverAccent() else MaterialTheme.colorScheme.error
         )
         monthExp.sortedByDescending { it.first }.take(5).forEach { (ms, cat, sum) ->
             Row(verticalAlignment = Alignment.CenterVertically) {
