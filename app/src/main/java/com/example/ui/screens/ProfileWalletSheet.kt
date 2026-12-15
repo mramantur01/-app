@@ -908,55 +908,39 @@ private fun PromoSection(state: KgTaxiUiState, viewModel: KgTaxiViewModel) {
 @Composable
 private fun SafetySection(state: KgTaxiUiState, onOpenFamily: () -> Unit, onOpenSupport: () -> Unit) {
     val context = LocalContext.current
+    var shareHelp by remember { mutableStateOf(false) }
     val sharing = state.passengerPeople.filter { it.shareTrips }
     val red = Color(0xFFC62828)
+    @Composable
+    fun Tile(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, note: String, bg: Color, fg: Color, tag: String, modifier: Modifier, onClick: () -> Unit) {
+        Surface(onClick = onClick, shape = RoundedCornerShape(18.dp), color = bg, modifier = modifier.fillMaxHeight().testTag(tag)) {
+            Column(Modifier.padding(horizontal = 12.dp, vertical = 18.dp).fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Icon(icon, contentDescription = null, tint = fg, modifier = Modifier.size(30.dp))
+                Text(title, fontWeight = FontWeight.Bold, color = fg)
+                Text(note, style = MaterialTheme.typography.bodySmall, color = fg, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            }
+        }
+    }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Surface(shape = RoundedCornerShape(18.dp), color = if (sharing.isNotEmpty()) KgTurquoiseLight else Color(0xFFFFF3E0), modifier = Modifier.fillMaxWidth().testTag("safety_status")) {
-            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(
-                    if (sharing.isNotEmpty()) t("Вы под защитой", "Сиз коргоодосуз") else t("Защита почти готова", "Коргоо дээрлик даяр"),
-                    style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = if (sharing.isNotEmpty()) KgTurquoiseDark else Color(0xFF8A4B00)
-                )
-                listOf(
-                    true to t("PIN-код в каждой поездке", "Ар бир сапарда PIN-код"),
-                    true to t("Кнопка SOS в поездке", "Сапарда SOS баскычы"),
-                    sharing.isNotEmpty() to if (sharing.isNotEmpty()) t("Близкие получают поездки: ${sharing.joinToString { it.name.ifBlank { it.phone } }}", "Жакындар сапарды алышат: ${sharing.joinToString { it.name.ifBlank { it.phone } }}") else t("Добавьте близких, чтобы они видели вашу поездку", "Жакындарды кошуңуз, алар сапарыңызды көрсүн")
-                ).forEach { (ok, text) ->
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(if (ok) Icons.Default.CheckCircle else Icons.Default.Warning, contentDescription = null, tint = if (ok) KgTurquoiseDark else Color(0xFF8A4B00), modifier = Modifier.size(20.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text(text, style = MaterialTheme.typography.bodyMedium)
-                    }
-                }
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min)) {
+            Tile(Icons.Default.Call, "112", t("Позвонить", "Чалуу"), Color(0xFFFDECEA), red, "safety_call_112", Modifier.weight(1f)) {
+                runCatching { context.startActivity(Intent(Intent.ACTION_DIAL, android.net.Uri.parse("tel:112"))) }
             }
+            Tile(
+                Icons.Default.Group, t("Близкие", "Жакындар"),
+                if (sharing.isEmpty()) t("Добавьте, чтобы видели поездку", "Сапарды көрүшү үчүн кошуңуз") else t("Видят поездки: ${sharing.size}", "Сапарды көрөт: ${sharing.size}"),
+                KgTurquoiseLight, KgTurquoiseDark, "safety_close", Modifier.weight(1f), onOpenFamily
+            )
         }
-        if (sharing.isEmpty()) {
-            Button(onClick = onOpenFamily, modifier = Modifier.fillMaxWidth().testTag("safety_add_close")) { Text(t("Добавить близких", "Жакындарды кошуу")) }
-        } else {
-            OutlinedButton(onClick = onOpenFamily, modifier = Modifier.fillMaxWidth()) { Text(t("Изменить близких", "Жакындарды өзгөртүү")) }
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min)) {
+            Tile(Icons.Default.Share, t("Поделиться", "Бөлүшүү"), t("Маршрут и машина", "Маршрут жана унаа"), MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.colorScheme.onSurface, "safety_share", Modifier.weight(1f)) { shareHelp = true }
+            Tile(Icons.Default.Report, t("Жалоба", "Даттануу"), t("Написать в поддержку", "Колдоого жазуу"), MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.colorScheme.onSurface, "safety_report", Modifier.weight(1f), onOpenSupport)
         }
-
-        Surface(shape = RoundedCornerShape(18.dp), color = Color(0xFFFDECEA), modifier = Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(t("Экстренная помощь", "Тез жардам"), fontWeight = FontWeight.Bold, color = red)
-                Text(t("Если вам угрожает опасность, звоните 112. В поездке есть кнопка SOS: она ещё и сообщит диспетчеру.", "Коркунуч болсо, 112ге чалыңыз. Сапарда SOS баскычы бар: ал диспетчерге да билдирет."), style = MaterialTheme.typography.bodySmall)
-                Button(
-                    onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_DIAL, android.net.Uri.parse("tel:112"))) } },
-                    colors = ButtonDefaults.buttonColors(containerColor = red, contentColor = Color.White),
-                    modifier = Modifier.fillMaxWidth().testTag("safety_call_112")
-                ) {
-                    Icon(Icons.Default.Call, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text(t("Позвонить 112", "112ге чалуу"), fontWeight = FontWeight.Bold)
-                }
-            }
-        }
-
-        Text(t("Как мы защищаем", "Биз кантип коргойбуз"), fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 4.dp))
+        Text(t("Как мы защищаем", "Биз кантип коргойбуз"), fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 6.dp))
         listOf(
             Icons.Default.VerifiedUser to t("Водители проверены: паспорт, права, справка о несудимости, страховка. Фото машины обновляется каждые 30 дней.", "Айдоочулар текшерилген: паспорт, күбөлүк, соттуулугу жок маалымкат, камсыздандыруу. Унаанын сүрөтү 30 күндө бир жаңыланат."),
             Icons.Default.Pin to t("PIN-код: назовите его водителю, чтобы убедиться, что это ваша машина.", "PIN-код: бул сиздин унаа экенине ынануу үчүн айдоочуга айтыңыз."),
-            Icons.Default.Share to t("«Поделиться» в поездке: маршрут и машина уйдут любому человеку.", "Сапарда «Бөлүшүү»: маршрут жана унаа каалаган адамга жөнөтүлөт.")
+            Icons.Default.Sos to t("Кнопка SOS в поездке: быстрый звонок 112 и сигнал диспетчеру.", "Сапардагы SOS баскычы: 112ге тез чалуу жана диспетчерге белги.")
         ).forEach { (icon, text) ->
             Row(verticalAlignment = Alignment.Top) {
                 Icon(icon, contentDescription = null, tint = KgTurquoiseDark, modifier = Modifier.size(22.dp))
@@ -964,9 +948,15 @@ private fun SafetySection(state: KgTaxiUiState, onOpenFamily: () -> Unit, onOpen
                 Text(text, style = MaterialTheme.typography.bodyMedium)
             }
         }
-        OutlinedButton(onClick = onOpenSupport, modifier = Modifier.fillMaxWidth().testTag("safety_report")) {
-            Text(t("Сообщить о проблеме с поездкой", "Сапар боюнча көйгөй жөнүндө билдирүү"))
-        }
+    }
+    if (shareHelp) {
+        AlertDialog(
+            onDismissRequest = { shareHelp = false },
+            title = { Text(t("Поделиться поездкой", "Сапарды бөлүшүү")) },
+            text = { Text(t("Во время поездки нажмите «Поделиться»: близкие получат маршрут и машину. Чтобы они видели поездки сами, добавьте их в «Близкие».", "Сапар учурунда «Бөлүшүү» баскычын басыңыз: жакындар маршрутту жана унааны алышат. Алар сапарларды өзү көрүшү үчүн «Жакындар» бөлүмүнө кошуңуз.")) },
+            confirmButton = { TextButton(onClick = { shareHelp = false }) { Text(t("Понятно", "Түшүндүм")) } },
+            dismissButton = { TextButton(onClick = { shareHelp = false; onOpenFamily() }) { Text(t("Мои близкие", "Менин жакындарым")) } }
+        )
     }
 }
 
