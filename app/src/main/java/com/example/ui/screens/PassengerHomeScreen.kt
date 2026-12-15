@@ -347,17 +347,6 @@ private fun PassengerControlSheet(
                     if (OrderOptions.COMMENT !in state.appConfig.hiddenOptions) {
                         EntranceChip(state.passengerComment, viewModel::setPassengerComment)
                     }
-                    if (state.profile.businessProfileActive) {
-                        Surface(shape = RoundedCornerShape(6.dp), color = UberBlue.copy(alpha = 0.16f)) {
-                            Text(
-                                t("Работа", "Жумуш"),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = UberBlue,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                            )
-                        }
-                    }
                 }
                 if (state.serviceType != ServiceType.INTERCITY) HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
                 if (state.serviceType != ServiceType.INTERCITY) Row(
@@ -884,6 +873,22 @@ private fun PassengerControlSheet(
             color = MaterialTheme.colorScheme.primary,
             fontWeight = FontWeight.Bold
         )
+        // "For work": the trip goes to the monthly work report. Shown when a company is set up in Profile → Работа и бизнес.
+        if (state.serviceType == ServiceType.TAXI && state.profile.companyName.isNotBlank()) {
+            Row(Modifier.fillMaxWidth().testTag("order_work_switch"), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Default.Work, contentDescription = null, modifier = Modifier.size(18.dp), tint = UberBlue)
+                Spacer(Modifier.width(8.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(t("Для работы", "Жумуш үчүн"), fontWeight = FontWeight.Medium)
+                    Text(
+                        if (state.profile.businessProfileActive) t("Поездка пойдёт в рабочий отчёт: ${state.profile.companyName.take(30)}", "Сапар жумуш отчетуна кошулат: ${state.profile.companyName.take(30)}")
+                        else t("Включите, и поездка попадёт в рабочий отчёт", "Күйгүзсөңүз, сапар жумуш отчетуна кирет"),
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1
+                    )
+                }
+                Switch(checked = state.profile.businessProfileActive, onCheckedChange = { on -> viewModel.updateProfile { it.copy(businessProfileActive = on) } })
+            }
+        }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (OrderOptions.ALL.any { it.first !in state.appConfig.hiddenOptions }) {
                 val chosen = listOf(
