@@ -1474,13 +1474,30 @@ private fun BusinessSection(
             }
         }
         val context = LocalContext.current
-        val monthStart = remember { java.util.Calendar.getInstance().apply { set(java.util.Calendar.DAY_OF_MONTH, 1); set(java.util.Calendar.HOUR_OF_DAY, 0); set(java.util.Calendar.MINUTE, 0); set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0) }.timeInMillis }
-        val work = state.trips.filter { it.businessTrip && it.createdAtMillis >= monthStart && it.status.equals("COMPLETED", ignoreCase = true) }
+        // Month report: pick the month (this one and five before), see every work trip, send a table to the accountant.
+        var monthBack by remember { mutableStateOf(0) }
+        val (monthStart, monthEnd) = remember(monthBack) {
+            val c = java.util.Calendar.getInstance().apply {
+                set(java.util.Calendar.DAY_OF_MONTH, 1); set(java.util.Calendar.HOUR_OF_DAY, 0); set(java.util.Calendar.MINUTE, 0)
+                set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0); add(java.util.Calendar.MONTH, -monthBack)
+            }
+            val start = c.timeInMillis
+            c.add(java.util.Calendar.MONTH, 1)
+            start to c.timeInMillis
+        }
+        val monthTitle = remember(monthStart) { java.text.SimpleDateFormat("LLLL yyyy", java.util.Locale("ru")).format(java.util.Date(monthStart)).replaceFirstChar { it.uppercase() } }
+        val work = state.trips.filter { it.businessTrip && it.createdAtMillis in monthStart until monthEnd && it.status.equals("COMPLETED", ignoreCase = true) }
+            .sortedBy { it.createdAtMillis }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            TextButton(onClick = { if (monthBack < 5) monthBack++ }, enabled = monthBack < 5, modifier = Modifier.testTag("business_month_prev")) { Text("‹") }
+            Text(monthTitle, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            TextButton(onClick = { if (monthBack > 0) monthBack-- }, enabled = monthBack > 0, modifier = Modifier.testTag("business_month_next")) { Text("›") }
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth().testTag("business_month_stats")) {
             Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.weight(1f)) {
                 Column(Modifier.padding(12.dp)) {
-                    Text(t("В этом месяце", "Ушул айда"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(t("${work.size} поездок", "${work.size} сапар"), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                    Text(t("Поездок", "Сапар"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("${work.size}", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
                 }
             }
             Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.weight(1f)) {
@@ -1490,22 +1507,59 @@ private fun BusinessSection(
                 }
             }
         }
+        if (work.isNotEmpty()) {
+            val rowFmt = java.text.SimpleDateFormat("d.MM HH:mm", java.util.Locale("ru"))
+            Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.fillMaxWidth().testTag("business_trip_list")) {
+                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    work.forEach { tr ->
+                        Row(verticalAlignment = Alignment.Top) {
+                            Column(Modifier.weight(1f)) {
+                                Text(rowFmt.format(java.util.Date(tr.createdAtMillis)), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text("${tr.pickupAddress} → ${tr.dropoffAddress}", style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            }
+                            Text("${tr.totalPriceSom} сом", fontWeight = FontWeight.Medium, style = MaterialTheme.typography.bodyMedium)
+                        }
+                    }
+                }
+            }
+        }
         OutlinedButton(
             onClick = {
-                val fmt = java.text.SimpleDateFormat("d.MM HH:mm", java.util.Locale("ru"))
+                val fmt = java.text.SimpleDateFormat("dd.MM.yyyy HH:mm", java.util.Locale("ru"))
+                fun csv(v: String) = "\"" + v.replace("\"", "\"\"") + "\""
+                val table = buildString {
+                    append('\uFEFF')
+                    appendLine(listOf("Дата и время", "Откуда", "Куда", "Водитель", "Машина", "Сумма, сом", "Заказ №").joinToString(";"))
+                    work.forEach {
+                        appendLine(listOf(fmt.format(java.util.Date(it.createdAtMillis)), it.pickupAddress, it.dropoffAddress, it.driverName, it.driverCar, it.totalPriceSom.toString(), it.id.takeLast(8)).joinToString(";") { v -> csv(v) })
+                    }
+                    appendLine(listOf("", "", "", "", "ИТОГО", work.sumOf { it.totalPriceSom }.toString(), "").joinToString(";") { v -> csv(v) })
+                }
                 val body = buildString {
-                    append(t("Рабочие поездки за месяц", "Айдагы жумуш сапарлары")).append('\n')
+                    append(t("Рабочие поездки: ", "Жумуш сапарлары: ")).append(monthTitle).append('\n')
                     if (state.profile.companyName.isNotBlank()) append(state.profile.companyName).append(" • ИНН ").append(state.businessCompanyInn).append('\n')
                     append('\n')
-                    work.sortedBy { it.createdAtMillis }.forEach { append(fmt.format(java.util.Date(it.createdAtMillis))).append("  ").append(it.pickupAddress.take(40)).append(" → ").append(it.dropoffAddress.take(40)).append("  ").append(it.totalPriceSom).append(" сом\n") }
-                    append('\n').append(t("Итого: ${work.size} поездок, ${work.sumOf { it.totalPriceSom }} сом", "Жалпы: ${work.size} сапар, ${work.sumOf { it.totalPriceSom }} сом"))
+                    work.forEach { append(fmt.format(java.util.Date(it.createdAtMillis))).append("\n").append(it.pickupAddress).append(" → ").append(it.dropoffAddress).append("\n").append(it.driverName).append(" • ").append(it.totalPriceSom).append(" сом\n\n") }
+                    append(t("Итого: ${work.size} поездок, ${work.sumOf { it.totalPriceSom }} сом", "Жалпы: ${work.size} сапар, ${work.sumOf { it.totalPriceSom }} сом"))
                 }
-                val send = Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, body) }
+                val send = Intent(Intent.ACTION_SEND).apply {
+                    type = "text/csv"
+                    putExtra(Intent.EXTRA_SUBJECT, "KG Taxi: " + monthTitle)
+                    putExtra(Intent.EXTRA_TEXT, body)
+                    state.profile.companyEmail.takeIf { it.contains("@") && it != "receipts@company.kg" }?.let { putExtra(Intent.EXTRA_EMAIL, arrayOf(it)) }
+                    runCatching {
+                        val dir = java.io.File(context.cacheDir, "exports").apply { mkdirs() }
+                        val file = java.io.File(dir, "kgtaxi-work-trips-${java.text.SimpleDateFormat("yyyy-MM", java.util.Locale.US).format(java.util.Date(monthStart))}.csv")
+                        file.writeText(table)
+                        putExtra(Intent.EXTRA_STREAM, androidx.core.content.FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file))
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    }
+                }
                 context.startActivity(Intent.createChooser(send, t("Отчёт за месяц", "Айлык отчёт")))
             },
             enabled = work.isNotEmpty(),
             modifier = Modifier.fillMaxWidth().testTag("business_report")
-        ) { Text(if (work.isEmpty()) t("Отчёт появится после первой рабочей поездки", "Отчёт биринчи жумуш сапарынан кийин чыгат") else t("Отправить отчёт за месяц", "Айлык отчётту жөнөтүү")) }
+        ) { Text(if (work.isEmpty()) t("Рабочих поездок за этот месяц нет", "Бул айда жумуш сапарлары жок") else t("Отправить отчёт с таблицей", "Таблица менен отчётту жөнөтүү")) }
         Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.fillMaxWidth().testTag("business_account_card")) {
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
