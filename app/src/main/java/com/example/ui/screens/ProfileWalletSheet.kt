@@ -1546,5 +1546,5 @@ private fun BusinessSection(
             }
         }
     }
-    if (requestOpen) BusinessRequestDialog(state.profile.phone, onClose = { requestOpen = false }) { c, i, n, p -> viewModel.submitBusinessRequest(c, i, n, p); requestOpen = false }
+    if (requestOpen) BusinessRequestDialog(state.profile.phone, state.profile.companyEmail, onClose = { requestOpen = false }) { c, i, n, p, m -> viewModel.submitBusinessRequest(c, i, n, p); if (m.isNotBlank()) viewModel.updateProfile { it.copy(companyEmail = m) }; requestOpen = false }
 }
