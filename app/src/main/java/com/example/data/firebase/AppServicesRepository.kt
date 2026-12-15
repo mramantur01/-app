@@ -474,6 +474,46 @@ class SupportRepository(context: Context, private val auth: FirebaseAuth = Fireb
     }
 }
 
+/** A company asks for a business account: the owner checks it and approves. */
+class BusinessRequestRepository(context: Context, private val auth: FirebaseAuth = Firebase.auth) {
+    private val col = db(context).collection("business_requests")
+
+    data class Request(val company: String, val inn: String, val contact: String, val phone: String, val status: String)
+
+    fun observeMine(): Flow<Request?> {
+        val uid = auth.currentUser?.uid ?: return kotlinx.coroutines.flow.flowOf(null)
+        return col.document(uid).snapshots()
+            .map { d ->
+                if (!d.exists()) null else Request(
+                    company = d.getString("company").orEmpty(), inn = d.getString("inn").orEmpty(),
+                    contact = d.getString("contact").orEmpty(), phone = d.getString("phone").orEmpty(),
+                    status = d.getString("status") ?: "pending"
+                )
+            }
+            .catch { e ->
+                if (e is CancellationException) throw e
+                emit(null)
+            }
+    }
+
+    suspend fun submit(company: String, inn: String, contact: String, phone: String): Result<Unit> {
+        val uid = auth.currentUser?.uid ?: return Result.failure(IllegalStateException("Войдите в аккаунт"))
+        return try {
+            col.document(uid).set(mapOf(
+                "userId" to uid, "company" to company.trim().take(80), "inn" to inn.filter { it.isDigit() }.take(14),
+                "contact" to contact.trim().take(60), "phone" to phone.trim().take(20),
+                "status" to "pending", "createdAt" to FieldValue.serverTimestamp()
+            )).await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.WRITE, "business_requests/$uid")
+            Result.failure(e)
+        }
+    }
+}
+
 /** Messages from the owner, newest first. */
 class AnnouncementRepository(context: Context) {
     private val col = db(context).collection("announcements")

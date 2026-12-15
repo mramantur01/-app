@@ -117,6 +117,7 @@ fun KgTaxiAppRoot() {
     var openDriverProfile by remember { mutableStateOf(false) }
     var showAiChat by remember { mutableStateOf(false) }
     var showSignInDialog by remember { mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(Unit) { viewModel.loadTextScale() }
     var showDriverChat by remember { mutableStateOf(false) }
     var isSigningIn by remember { mutableStateOf(false) }
     var authError by remember { mutableStateOf<String?>(null) }
@@ -256,7 +257,7 @@ fun KgTaxiAppRoot() {
 
     // Newer screens read the language from here (RU / KG).
     com.example.i18n.Lang.kg = state.language == com.example.i18n.AppLanguage.KG
-    KgTaxiTheme(darkTheme = effectiveDarkTheme) {
+    KgTaxiTheme(darkTheme = effectiveDarkTheme, textScale = state.textScale) {
         if (!state.prefsLoaded) {
             // Same color as the splash screen: the first real screen (onboarding or home) appears right after.
             Box(modifier = Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color(0xFF1F2026)))
@@ -282,7 +283,7 @@ fun KgTaxiAppRoot() {
                     onToggleSound = viewModel::toggleSound,
                     onToggleTheme = viewModel::toggleDarkTheme,
                     onOpenProfile = { if (state.role == AppRole.DRIVER) openDriverProfile = true else showProfile = true },
-                    onClickSignIn = triggerGoogleSignIn,
+                    onClickSignIn = { showSignInDialog = true },
                     showDispatcher = !com.example.util.AppKind.isDriver && com.example.data.model.AppRole.DISPATCHER in state.allowedRoles,
                     driver = com.example.util.AppKind.isDriver
                 )
@@ -295,7 +296,7 @@ fun KgTaxiAppRoot() {
                                 isSignedIn = state.isSignedIn,
                                 status = state.registration?.driverStatus,
                                 accountNo = state.driverAccountNo,
-                                onSignIn = triggerGoogleSignIn,
+                                onSignIn = { showSignInDialog = true },
                                 onApply = { viewModel.setRole(AppRole.DRIVER) }
                             )
                         } else PassengerHomeScreen(
@@ -389,7 +390,7 @@ fun KgTaxiAppRoot() {
                     isSigningIn = isSigningIn,
                     authError = authError,
                     viewModel = viewModel,
-                    onSignInWithGoogle = triggerGoogleSignIn,
+                    onSignInWithGoogle = { showSignInDialog = true },
                     onSignOut = signOut,
                     onExportAllPdf = {
                         pendingPdfSingleTrip = null

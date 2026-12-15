@@ -27,10 +27,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.google.firebase.FirebaseException
 import com.google.firebase.FirebaseTooManyRequestsException
 import com.google.firebase.auth.FirebaseAuthInvalidCredentialsException
+import com.google.firebase.auth.FirebaseAuthInvalidUserException
+import com.google.firebase.auth.FirebaseAuthUserCollisionException
+import com.google.firebase.auth.FirebaseAuthWeakPasswordException
 import com.google.firebase.auth.PhoneAuthCredential
 import com.google.firebase.auth.PhoneAuthOptions
 import com.google.firebase.auth.PhoneAuthProvider
@@ -83,6 +87,67 @@ fun SignInDialog(
     var resendToken by remember { mutableStateOf<PhoneAuthProvider.ForceResendingToken?>(null) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    var mode by remember { mutableStateOf("choice") }
+    var emailInput by remember { mutableStateOf("") }
+    var passInput by remember { mutableStateOf("") }
+    var info by remember { mutableStateOf<String?>(null) }
+
+    fun emailMessage(e: Exception): String = when (e) {
+        is FirebaseAuthWeakPasswordException -> t("Пароль слишком простой: нужно минимум 6 символов.", "Сыр сөз өтө жөнөкөй: кеминде 6 белги керек.")
+        is FirebaseAuthUserCollisionException -> t("Эта почта уже зарегистрирована. Нажмите «Войти».", "Бул почта катталган. «Кирүү» баскычын басыңыз.")
+        is FirebaseAuthInvalidUserException, is FirebaseAuthInvalidCredentialsException -> t("Неверная почта или пароль.", "Почта же сыр сөз туура эмес.")
+        else -> t("Не удалось: ${e.message ?: t("нет интернета", "интернет жок")}", "Болбой калды: ${e.message ?: t("нет интернета", "интернет жок")}")
+    }
+
+    /** E-mail and password: create an account (and send the confirmation letter) or sign in. */
+    fun emailAuth(create: Boolean) {
+        val mail = emailInput.trim()
+        if (!android.util.Patterns.EMAIL_ADDRESS.matcher(mail).matches()) {
+            error = t("Введите почту, например name@mail.com", "Почтаны жазыңыз, мисалы name@mail.com")
+            return
+        }
+        if (passInput.length < 6) {
+            error = t("Пароль: минимум 6 символов.", "Сыр сөз: кеминде 6 белги.")
+            return
+        }
+        busy = true
+        error = null
+        info = null
+        scope.launch {
+            try {
+                if (create) {
+                    val res = Firebase.auth.createUserWithEmailAndPassword(mail, passInput).await()
+                    runCatching { res.user?.sendEmailVerification()?.await() }
+                } else {
+                    Firebase.auth.signInWithEmailAndPassword(mail, passInput).await()
+                }
+                busy = false
+                onDismiss()
+            } catch (e: Exception) {
+                busy = false
+                error = emailMessage(e)
+            }
+        }
+    }
+
+    fun resetPassword() {
+        val mail = emailInput.trim()
+        if (!android.util.Patterns.EMAIL_ADDRESS.matcher(mail).matches()) {
+            error = t("Сначала введите почту.", "Алгач почтаны жазыңыз.")
+            return
+        }
+        busy = true
+        error = null
+        scope.launch {
+            try {
+                Firebase.auth.sendPasswordResetEmail(mail).await()
+                info = t("Письмо для смены пароля отправлено на $mail.", "Сыр сөздү алмаштыруу каты $mail дарегине жөнөтүлдү.")
+            } catch (e: Exception) {
+                error = emailMessage(e)
+            }
+            busy = false
+        }
+    }
 
     fun signInWith(credential: PhoneAuthCredential) {
         busy = true
@@ -151,15 +216,52 @@ fun SignInDialog(
         title = { Text(if (verificationId == null) t("Вход в KG Taxi", "KG Taxi'ге кирүү") else t("Код из SMS", "SMSтеги код")) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                if (verificationId == null && !SMS_SIGN_IN) {
-                    Text(t("Войдите через Google — это быстро и без SMS. Номер телефона укажете при регистрации.", "Google аркылуу кириңиз — тез жана SMSсиз. Телефон номерин каттоодо көрсөтөсүз."), style = MaterialTheme.typography.bodyMedium)
+                if (verificationId == null && mode == "choice") {
+                    Text(t("Выберите, как войти.", "Кантип кирерди тандаңыз."), style = MaterialTheme.typography.bodyMedium)
                     Button(
-                        onClick = {
-                            onDismiss()
-                            onSignInWithGoogle()
-                        },
+                        onClick = { onDismiss(); onSignInWithGoogle() },
                         modifier = Modifier.fillMaxWidth().testTag("sign_in_google")
                     ) { Text(t("Войти через Google", "Google аркылуу кирүү")) }
+                    OutlinedButton(
+                        onClick = { mode = "email"; error = null },
+                        modifier = Modifier.fillMaxWidth().testTag("sign_in_email")
+                    ) { Text(t("По почте и паролю", "Почта жана сыр сөз менен")) }
+                    if (SMS_SIGN_IN) {
+                        OutlinedButton(
+                            onClick = { mode = "phone"; error = null },
+                            modifier = Modifier.fillMaxWidth().testTag("sign_in_phone")
+                        ) { Text(t("По номеру телефона (SMS)", "Телефон номери менен (SMS)")) }
+                    }
+                } else if (verificationId == null && mode == "email") {
+                    OutlinedTextField(
+                        value = emailInput,
+                        onValueChange = { emailInput = it.take(100); error = null },
+                        label = { Text(t("Почта", "Почта")) },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                        modifier = Modifier.fillMaxWidth().testTag("email_input")
+                    )
+                    OutlinedTextField(
+                        value = passInput,
+                        onValueChange = { passInput = it.take(64); error = null },
+                        label = { Text(t("Пароль (от 6 символов)", "Сыр сөз (6 белгиден)")) },
+                        singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                        modifier = Modifier.fillMaxWidth().testTag("password_input")
+                    )
+                    Button(
+                        onClick = { emailAuth(create = false) },
+                        enabled = !busy && emailInput.isNotBlank() && passInput.isNotEmpty(),
+                        modifier = Modifier.fillMaxWidth().testTag("email_sign_in")
+                    ) { Text(t("Войти", "Кирүү")) }
+                    OutlinedButton(
+                        onClick = { emailAuth(create = true) },
+                        enabled = !busy && emailInput.isNotBlank() && passInput.isNotEmpty(),
+                        modifier = Modifier.fillMaxWidth().testTag("email_create")
+                    ) { Text(t("Создать аккаунт", "Аккаунт түзүү")) }
+                    TextButton(onClick = { resetPassword() }, enabled = !busy) { Text(t("Забыли пароль?", "Сыр сөздү унуттуңузбу?")) }
+                    TextButton(onClick = { mode = "choice"; error = null; info = null }, enabled = !busy) { Text(t("← Другие способы", "← Башка жолдор")) }
                 } else if (verificationId == null) {
                     OutlinedTextField(
                         value = phoneInput,
@@ -175,15 +277,7 @@ fun SignInDialog(
                         enabled = !busy && phoneInput.isNotBlank(),
                         modifier = Modifier.fillMaxWidth().testTag("send_sms_code")
                     ) { Text(t("Получить код по SMS", "SMS менен код алуу")) }
-                    HorizontalDivider()
-                    OutlinedButton(
-                        onClick = {
-                            onDismiss()
-                            onSignInWithGoogle()
-                        },
-                        enabled = !busy,
-                        modifier = Modifier.fillMaxWidth().testTag("sign_in_google")
-                    ) { Text(t("Войти через Google", "Google аркылуу кирүү")) }
+                    TextButton(onClick = { mode = "choice"; error = null }, enabled = !busy) { Text(t("← Другие способы", "← Башка жолдор")) }
                 } else {
                     Text(
                         t("Мы отправили код на ${normalizeKgPhone(phoneInput) ?: phoneInput}", "Кодду ${normalizeKgPhone(phoneInput) ?: phoneInput} номерине жөнөттүк"),
@@ -213,6 +307,7 @@ fun SignInDialog(
                     }
                 }
                 if (busy) CircularProgressIndicator()
+                info?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
             }
         },

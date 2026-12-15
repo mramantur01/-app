@@ -164,6 +164,8 @@ object SoundAndNotificationManager {
         isHighPriority: Boolean = true,
         notificationId: Int? = null
     ) {
+        // The passenger can turn off trip notifications in the settings.
+        if (isHighPriority && !context.getSharedPreferences("app_settings", Context.MODE_PRIVATE).getBoolean("trip_notifications", true)) return
         ensureChannels(context)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             val granted = ContextCompat.checkSelfPermission(

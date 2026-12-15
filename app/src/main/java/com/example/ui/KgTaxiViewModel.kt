@@ -150,6 +150,8 @@ data class KgTaxiUiState(
     val supportSending: Boolean = false,
     val supportTickets: List<com.example.data.firebase.SupportTicket> = emptyList(),
     val mySupportTickets: List<com.example.data.firebase.MyTicket> = emptyList(),
+    val businessRequest: com.example.data.firebase.BusinessRequestRepository.Request? = null,
+    val textScale: Float = 1f,
     val supportThread: List<com.example.data.firebase.SupportLine> = emptyList(),
     val accountDeleting: Boolean = false,
     /** Driver documents: OSAGO and technical inspection valid until (millis), saved on the phone. */
@@ -2672,6 +2674,35 @@ class KgTaxiViewModel(
         refreshLiveRoadRoute()
     }
 
+    private val businessRepo by lazy { com.example.data.firebase.BusinessRequestRepository(appContext) }
+    private var businessJob: kotlinx.coroutines.Job? = null
+
+    fun watchBusinessRequest() {
+        if (businessJob?.isActive == true) return
+        businessJob = viewModelScope.launch {
+            businessRepo.observeMine().collect { r -> _uiState.update { it.copy(businessRequest = r) } }
+        }
+    }
+
+    fun submitBusinessRequest(company: String, inn: String, contact: String, phone: String) {
+        viewModelScope.launch {
+            val res = businessRepo.submit(company, inn, contact, phone)
+            _uiState.update {
+                it.copy(statusBanner = if (res.isSuccess) t("Заявка отправлена. Мы проверим её и ответим.", "Арыз жөнөтүлдү. Текшерип, жооп беребиз.") else t("Не удалось отправить. Проверьте поля и интернет.", "Жөнөтүлбөй калды. Талааларды жана интернетти текшериңиз."))
+            }
+        }
+    }
+
+    fun setTextScale(scale: Float) {
+        appContext.getSharedPreferences("app_settings", android.content.Context.MODE_PRIVATE).edit().putFloat("text_scale", scale).apply()
+        _uiState.update { it.copy(textScale = scale) }
+    }
+
+    fun loadTextScale() {
+        val v = appContext.getSharedPreferences("app_settings", android.content.Context.MODE_PRIVATE).getFloat("text_scale", 1f)
+        _uiState.update { it.copy(textScale = v) }
+    }
+
     private var mySupportJob: kotlinx.coroutines.Job? = null
     private var threadJob: kotlinx.coroutines.Job? = null
 
@@ -2788,10 +2819,11 @@ class KgTaxiViewModel(
 
     // --- APP UPDATES FROM THE WEBSITE ---
 
-    fun checkForUpdate() {
+    fun checkForUpdate(manual: Boolean = false) {
         viewModelScope.launch {
             val info = com.example.util.UpdateChecker.check(appContext)
             if (info != null) _uiState.update { it.copy(updateAvailable = info) }
+            else if (manual) _uiState.update { it.copy(statusBanner = t("У вас последняя версия.", "Сизде акыркы версия.")) }
         }
     }
 

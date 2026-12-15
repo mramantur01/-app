@@ -358,6 +358,8 @@ fun ProfileWalletOverlay(
                 )
                 }
 
+                if (section == "settings") SettingsMore(state = state, viewModel = viewModel)
+
                 if (section == "business") {
                 // Business Profile (Uber for Business)
                 Surface(
@@ -1077,4 +1079,157 @@ private fun AddressRow(icon: androidx.compose.ui.graphics.vector.ImageVector, ti
         }
         Icon(if (address.isBlank()) Icons.Default.Add else Icons.Default.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
+}
+
+
+@Composable
+private fun SettingsGroupTitle(text: String) {
+    Text(text, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
+}
+
+@Composable
+private fun SettingsRow(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, note: String? = null, trailing: String? = null, tint: Color = MaterialTheme.colorScheme.primary, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null) {
+    Row(
+        modifier = modifier.fillMaxWidth().let { if (onClick != null) it.clickable(onClick = onClick) else it }.padding(14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Icon(icon, contentDescription = null, tint = tint)
+        Column(Modifier.weight(1f)) {
+            Text(title)
+            if (note != null) Text(note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        if (trailing != null) Text(trailing, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/** Payment, business account, ride wishes, text size, updates and account deletion. */
+@Composable
+private fun SettingsMore(state: KgTaxiUiState, viewModel: KgTaxiViewModel) {
+    val context = LocalContext.current
+    val prefs = remember { context.getSharedPreferences("app_settings", android.content.Context.MODE_PRIVATE) }
+    var tripNotes by remember { mutableStateOf(prefs.getBoolean("trip_notifications", true)) }
+    var businessOpen by remember { mutableStateOf(false) }
+    var deleteOpen by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { viewModel.watchBusinessRequest() }
+    val card = MaterialTheme.colorScheme.surfaceVariant
+
+    SettingsGroupTitle(t("Оплата и бизнес", "Төлөм жана бизнес"))
+    Surface(shape = RoundedCornerShape(16.dp), color = card, modifier = Modifier.fillMaxWidth()) {
+        Column {
+            if (state.cardPayOn) {
+                SettingsRow(
+                    Icons.Default.CreditCard, t("Банковская карта", "Банк картасы"),
+                    note = state.cardMask?.let { "•••• $it" } ?: t("Не привязана", "Байланышкан эмес"),
+                    trailing = if (state.cardMask != null) t("Отвязать", "Ажыратуу") else t("Привязать", "Байлоо"),
+                    modifier = Modifier.testTag("settings_card"),
+                    onClick = { if (state.cardMask != null) viewModel.unlinkCard() else viewModel.linkCard() }
+                )
+            } else {
+                SettingsRow(Icons.Default.CreditCard, t("Банковские карты", "Банк карталары"), note = t("Откроется после подключения банка", "Банк туташканда ачылат"), modifier = Modifier.testTag("settings_card"))
+            }
+            HorizontalDivider()
+            SettingsRow(Icons.Default.Payments, t("Оплата по умолчанию", "Демейки төлөм"), trailing = t("Наличные", "Накталай"))
+            HorizontalDivider()
+            val br = state.businessRequest
+            SettingsRow(
+                Icons.Default.BusinessCenter, t("Бизнес-аккаунт", "Бизнес-аккаунт"),
+                note = when (br?.status) {
+                    "approved" -> br.company
+                    "pending" -> t("Заявка на проверке: ${br.company}", "Арыз текшерилүүдө: ${br.company}")
+                    "rejected" -> t("Отклонено. Можно подать заново", "Четке кагылды. Кайра берсе болот")
+                    else -> t("Подать заявку: название, ИНН, контакт", "Арыз берүү: аталышы, ИНН, байланыш")
+                },
+                trailing = when (br?.status) { "approved" -> t("Одобрен", "Бекитилди"); "pending" -> t("На проверке", "Текшерүүдө"); else -> null },
+                modifier = Modifier.testTag("settings_business"),
+                onClick = { if (br?.status != "pending" && br?.status != "approved") businessOpen = true }
+            )
+        }
+    }
+
+    SettingsGroupTitle(t("Пожелания водителю", "Айдоочуга каалоолор"))
+    Surface(shape = RoundedCornerShape(16.dp), color = card, modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(horizontal = 14.dp, vertical = 4.dp)) {
+            val p = state.preferences
+            listOf(
+                Triple(t("Тихая поездка", "Тынч сапар"), p.quietRide) { v: Boolean -> viewModel.updatePreferences { it.copy(quietRide = v) } },
+                Triple(t("Кондиционер", "Кондиционер"), p.climateAc) { v: Boolean -> viewModel.updatePreferences { it.copy(climateAc = v) } },
+                Triple(t("Помощь с багажом", "Жүк менен жардам"), p.luggageHelp) { v: Boolean -> viewModel.updatePreferences { it.copy(luggageHelp = v) } },
+                Triple(t("Еду с животным", "Үй жаныбары менен"), p.petFriendly) { v: Boolean -> viewModel.updatePreferences { it.copy(petFriendly = v) } }
+            ).forEach { (label, on, set) ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(label, modifier = Modifier.weight(1f))
+                    Switch(checked = on, onCheckedChange = set)
+                }
+            }
+        }
+    }
+
+    SettingsGroupTitle(t("Уведомления", "Билдирмелер"))
+    Surface(shape = RoundedCornerShape(16.dp), color = card, modifier = Modifier.fillMaxWidth()) {
+        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(t("О поездке", "Сапар жөнүндө"))
+                Text(t("Водитель найден, приехал", "Айдоочу табылды, келди"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Switch(checked = tripNotes, onCheckedChange = { tripNotes = it; prefs.edit().putBoolean("trip_notifications", it).apply() }, modifier = Modifier.testTag("trip_notifications_switch"))
+        }
+    }
+
+    SettingsGroupTitle(t("Приложение", "Тиркеме"))
+    Surface(shape = RoundedCornerShape(16.dp), color = card, modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(t("Размер текста", "Тексттин өлчөмү"))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(0.9f to t("Мелкий", "Кичине"), 1f to t("Обычный", "Кадимки"), 1.15f to t("Крупный", "Чоң"), 1.3f to t("Макс.", "Макс.")).forEach { (v, label) ->
+                    FilterChip(selected = state.textScale == v, onClick = { viewModel.setTextScale(v) }, label = { Text(label, maxLines = 1) }, modifier = Modifier.testTag("text_scale_$v"))
+                }
+            }
+        }
+    }
+    Surface(shape = RoundedCornerShape(16.dp), color = card, modifier = Modifier.fillMaxWidth()) {
+        SettingsRow(
+            Icons.Default.Refresh, t("Версия ${com.example.BuildConfig.VERSION_NAME}", "Версия ${com.example.BuildConfig.VERSION_NAME}"),
+            trailing = t("Проверить обновление", "Жаңыртууну текшерүү"),
+            modifier = Modifier.testTag("settings_check_update"),
+            onClick = { viewModel.checkForUpdate(manual = true) }
+        )
+    }
+
+    if (state.isSignedIn) {
+        SettingsGroupTitle(t("Данные", "Маалыматтар"))
+        Surface(shape = RoundedCornerShape(16.dp), color = card, modifier = Modifier.fillMaxWidth()) {
+            SettingsRow(Icons.Default.DeleteForever, t("Удалить аккаунт", "Аккаунтту өчүрүү"), tint = Color(0xFFC62828), modifier = Modifier.testTag("settings_delete_account"), onClick = { deleteOpen = true })
+        }
+    }
+
+    if (businessOpen) BusinessRequestDialog(state.profile.phone, onClose = { businessOpen = false }) { c, i, n, p -> viewModel.submitBusinessRequest(c, i, n, p); businessOpen = false }
+    if (deleteOpen) DeleteAccountDialog(state, viewModel) { deleteOpen = false }
+}
+
+@Composable
+private fun BusinessRequestDialog(phone: String, onClose: () -> Unit, onSend: (String, String, String, String) -> Unit) {
+    var company by remember { mutableStateOf("") }
+    var inn by remember { mutableStateOf("") }
+    var contact by remember { mutableStateOf("") }
+    var ph by remember { mutableStateOf(phone) }
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text(t("Бизнес-аккаунт", "Бизнес-аккаунт")) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(t("Чеки на фирму и один счёт в конце месяца. Мы проверим заявку.", "Фирмага чектер жана айдын аягында бир эсеп. Арызды текшеребиз."), style = MaterialTheme.typography.bodySmall)
+                OutlinedTextField(company, { company = it.take(80) }, label = { Text(t("Название компании", "Компаниянын аталышы")) }, singleLine = true, modifier = Modifier.fillMaxWidth().testTag("business_company"))
+                OutlinedTextField(inn, { inn = it.filter(Char::isDigit).take(14) }, label = { Text(t("ИНН (14 цифр)", "ИНН (14 сан)")) }, singleLine = true, modifier = Modifier.fillMaxWidth().testTag("business_inn"))
+                OutlinedTextField(contact, { contact = it.take(60) }, label = { Text(t("Контактное лицо", "Байланыш адамы")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(ph, { ph = it.take(20) }, label = { Text(t("Телефон", "Телефон")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            }
+        },
+        confirmButton = {
+            Button(onClick = { onSend(company, inn, contact, ph) }, enabled = company.trim().length >= 2 && inn.length == 14 && contact.isNotBlank() && ph.filter(Char::isDigit).length >= 9) {
+                Text(t("Отправить заявку", "Арыз жөнөтүү"))
+            }
+        },
+        dismissButton = { TextButton(onClick = onClose) { Text(t("Отмена", "Жокко чыгаруу")) } }
+    )
 }

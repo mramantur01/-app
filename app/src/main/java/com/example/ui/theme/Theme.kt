@@ -84,6 +84,7 @@ private val UberShapes = Shapes(
 @Composable
 fun KgTaxiTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
+    textScale: Float = 1f,
     content: @Composable () -> Unit
 ) {
     val colorScheme = if (darkTheme) DarkColors else LightColors
@@ -106,6 +107,13 @@ fun KgTaxiTheme(
         shapes = UberShapes,
         // Text with no colour of its own must follow the theme; the default is black,
         // which was invisible on the dark screens.
-        content = { CompositionLocalProvider(LocalContentColor provides colorScheme.onBackground, content = content) }
+        content = {
+            val base = androidx.compose.ui.platform.LocalDensity.current
+            CompositionLocalProvider(
+                LocalContentColor provides colorScheme.onBackground,
+                androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(base.density, base.fontScale * textScale),
+                content = content
+            )
+        }
     )
 }

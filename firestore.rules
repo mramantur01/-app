@@ -516,6 +516,28 @@ service cloud.firestore {
       allow delete: if isAdmin() || ('parkId' in resource.data && isParkStaff(resource.data.parkId));
     }
 
+    // A company asks for a business account. The owner approves or rejects.
+    match /business_requests/{uid} {
+      allow get: if isOwner(uid) || isAdmin();
+      allow list: if isAdmin();
+      allow create: if isOwner(uid) && isValidBusinessRequest(uid);
+      // After a rejection the company may send the form again.
+      allow update: if (isOwner(uid) && existing().status == 'rejected' && isValidBusinessRequest(uid)) ||
+                       (isAdmin() && incoming().status in ['approved', 'rejected'] && onlyChanged(['status', 'reviewedAt']));
+      allow delete: if false;
+    }
+
+    function isValidBusinessRequest(uid) {
+      return incoming().keys().hasOnly(['userId', 'company', 'inn', 'contact', 'phone', 'status', 'createdAt']) &&
+             incoming().userId == uid &&
+             incoming().company is string && incoming().company.size() >= 2 && incoming().company.size() <= 80 &&
+             incoming().inn is string && incoming().inn.matches('^[0-9]{14}$') &&
+             incoming().contact is string && incoming().contact.size() >= 1 && incoming().contact.size() <= 60 &&
+             incoming().phone is string && incoming().phone.size() >= 9 && incoming().phone.size() <= 20 &&
+             incoming().status == 'pending' &&
+             isValidTimestamp(incoming().createdAt);
+    }
+
     // Messages to support and complaints about rides. The owner reads and resolves them.
     match /support_tickets/{ticketId} {
       allow get: if isAdmin() || (isSignedIn() && existing().userId == request.auth.uid);
