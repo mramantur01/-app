@@ -77,7 +77,9 @@ private const val SMS_SIGN_IN = false
 @Composable
 fun SignInDialog(
     onSignInWithGoogle: () -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    onGuest: (String) -> Unit = {},
+    orderWaiting: Boolean = false
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -91,6 +93,29 @@ fun SignInDialog(
     var emailInput by remember { mutableStateOf("") }
     var passInput by remember { mutableStateOf("") }
     var info by remember { mutableStateOf<String?>(null) }
+    var guestPhone by remember { mutableStateOf("") }
+
+    /** Order with just a phone number: a hidden guest account, the driver calls this number. */
+    fun guestStart() {
+        val phone = normalizeKgPhone(guestPhone)
+        if (phone == null) {
+            error = t("Введите номер: 0555 123 456", "Номерди жазыңыз: 0555 123 456")
+            return
+        }
+        busy = true
+        error = null
+        scope.launch {
+            try {
+                Firebase.auth.signInAnonymously().await()
+                onGuest(phone)
+                busy = false
+                onDismiss()
+            } catch (e: Exception) {
+                busy = false
+                error = t("Заказ без аккаунта пока недоступен. Войдите через Google или почту.", "Аккаунтсыз буйрутма азырынча жок. Google же почта менен кириңиз.")
+            }
+        }
+    }
 
     fun emailMessage(e: Exception): String = when (e) {
         is FirebaseAuthWeakPasswordException -> t("Пароль слишком простой: нужно минимум 6 символов.", "Сыр сөз өтө жөнөкөй: кеминде 6 белги керек.")
@@ -213,11 +238,15 @@ fun SignInDialog(
 
     AlertDialog(
         onDismissRequest = { if (!busy) onDismiss() },
-        title = { Text(if (verificationId == null) t("Вход в KG Taxi", "KG Taxi'ге кирүү") else t("Код из SMS", "SMSтеги код")) },
+        title = { Text(if (verificationId != null) t("Код из SMS", "SMSтеги код") else if (orderWaiting) t("Войдите, чтобы заказать", "Буйрутма үчүн кириңиз") else t("Вход в KG Taxi", "KG Taxi'ге кирүү")) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (verificationId == null && mode == "choice") {
-                    Text(t("Выберите, как войти.", "Кантип кирерди тандаңыз."), style = MaterialTheme.typography.bodyMedium)
+                    Text(
+                        if (orderWaiting) t("Ваш заказ сохранён: после входа мы сразу ищем машину. Так вы и водитель знаете друг друга, а чек и история поездок сохранятся.", "Буйрутмаңыз сакталды: киргенден кийин дароо унаа издейбиз. Чек жана сапарлар тарыхы сакталат.")
+                        else t("Так сохранятся ваши поездки, адреса и чеки. Мы берём только имя и почту, пароль Google не передаётся.", "Сапарлар, даректер жана чектер сакталат. Атыңызды жана почтаңызды гана алабыз, Google сыр сөзү берилбейт."),
+                        style = MaterialTheme.typography.bodyMedium
+                    )
                     Button(
                         onClick = { onDismiss(); onSignInWithGoogle() },
                         modifier = Modifier.fillMaxWidth().testTag("sign_in_google")
@@ -226,12 +255,35 @@ fun SignInDialog(
                         onClick = { mode = "email"; error = null },
                         modifier = Modifier.fillMaxWidth().testTag("sign_in_email")
                     ) { Text(t("По почте и паролю", "Почта жана сыр сөз менен")) }
+                    if (orderWaiting) {
+                        TextButton(
+                            onClick = { mode = "guest"; error = null },
+                            modifier = Modifier.fillMaxWidth().testTag("sign_in_guest")
+                        ) { Text(t("Заказать только по номеру", "Номер менен гана буйрутма")) }
+                    }
                     if (SMS_SIGN_IN) {
                         OutlinedButton(
                             onClick = { mode = "phone"; error = null },
                             modifier = Modifier.fillMaxWidth().testTag("sign_in_phone")
                         ) { Text(t("По номеру телефона (SMS)", "Телефон номери менен (SMS)")) }
                     }
+                } else if (verificationId == null && mode == "guest") {
+                    Text(t("Водитель позвонит на этот номер. Аккаунт можно создать позже.", "Айдоочу ушул номерге чалат. Аккаунтту кийинчерээк түзсөңүз болот."), style = MaterialTheme.typography.bodyMedium)
+                    OutlinedTextField(
+                        value = guestPhone,
+                        onValueChange = { guestPhone = it.take(20); error = null },
+                        label = { Text(t("Ваш номер", "Номериңиз")) },
+                        placeholder = { Text("0555 123 456") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                        modifier = Modifier.fillMaxWidth().testTag("guest_phone_input")
+                    )
+                    Button(
+                        onClick = { guestStart() },
+                        enabled = !busy && guestPhone.isNotBlank(),
+                        modifier = Modifier.fillMaxWidth().testTag("guest_order")
+                    ) { Text(t("Заказать", "Буйрутма берүү")) }
+                    TextButton(onClick = { mode = "choice"; error = null }, enabled = !busy) { Text(t("← Другие способы", "← Башка жолдор")) }
                 } else if (verificationId == null && mode == "email") {
                     OutlinedTextField(
                         value = emailInput,

@@ -118,6 +118,9 @@ fun KgTaxiAppRoot() {
     var showAiChat by remember { mutableStateOf(false) }
     var showSignInDialog by remember { mutableStateOf(false) }
     androidx.compose.runtime.LaunchedEffect(Unit) { viewModel.loadTextScale() }
+    androidx.compose.runtime.LaunchedEffect(state.signInRequested) {
+        if (state.signInRequested) { showSignInDialog = true; viewModel.clearSignInRequest() }
+    }
     var showDriverChat by remember { mutableStateOf(false) }
     var isSigningIn by remember { mutableStateOf(false) }
     var authError by remember { mutableStateOf<String?>(null) }
@@ -427,7 +430,9 @@ fun KgTaxiAppRoot() {
             if (showSignInDialog) {
                 SignInDialog(
                     onSignInWithGoogle = triggerGoogleSignIn,
-                    onDismiss = { showSignInDialog = false }
+                    onGuest = { phone -> viewModel.updateProfile { it.copy(phone = phone) } },
+                    orderWaiting = viewModel.hasPendingRide(),
+                    onDismiss = { showSignInDialog = false; if (Firebase.auth.currentUser == null) viewModel.cancelPendingRide() }
                 )
             }
 

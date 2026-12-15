@@ -154,6 +154,8 @@ data class KgTaxiUiState(
     val mySupportTickets: List<com.example.data.firebase.MyTicket> = emptyList(),
     val businessRequest: com.example.data.firebase.BusinessRequestRepository.Request? = null,
     val textScale: Float = 1f,
+    /** The screen should open the sign-in window (an order was started without an account). */
+    val signInRequested: Boolean = false,
     val supportThread: List<com.example.data.firebase.SupportLine> = emptyList(),
     val accountDeleting: Boolean = false,
     /** Driver documents: OSAGO and technical inspection valid until (millis), saved on the phone. */
@@ -752,6 +754,14 @@ class KgTaxiViewModel(
         startAppConfig()
         watchDriverApplication()
         viewModelScope.launch { referralRepo.ensureMyCode() }
+        if (pendingRide) {
+            pendingRide = false
+            val price = pendingRidePrice
+            viewModelScope.launch {
+                delay(2500) // let the profile and the pickup point load
+                requestRealRide(price)
+            }
+        }
 
         viewModelScope.launch {
             // Read the saved profile first: the screen state may still be the empty default at startup,
@@ -3750,10 +3760,23 @@ class KgTaxiViewModel(
 
     // --- REAL RIDES (Firestore) — passenger side ---
 
+    /** An order started before signing in: it is sent by itself right after the sign-in. */
+    private var pendingRide = false
+    private var pendingRidePrice: Int? = null
+
+    fun hasPendingRide(): Boolean = pendingRide
+
+    fun clearSignInRequest() { _uiState.update { it.copy(signInRequested = false) } }
+
+    /** Called when the person closes the sign-in window without signing in: the saved order is dropped. */
+    fun cancelPendingRide() { pendingRide = false }
+
     private fun requestRealRide(customPriceSom: Int?) {
         val s = _uiState.value
         if (!s.isSignedIn) {
-            _uiState.update { it.copy(statusBanner = t("Войдите в аккаунт, чтобы заказать такси.", "Такси буйрутма кылуу үчүн аккаунтка кириңиз.")) }
+            pendingRide = true
+            pendingRidePrice = customPriceSom
+            _uiState.update { it.copy(signInRequested = true, statusBanner = t("Войдите, и заказ отправится сам.", "Кириңиз, буйрутма өзү жөнөтүлөт.")) }
             return
         }
         if (s.serviceType == ServiceType.TAXI && s.dropoffAddress.isBlank()) {
