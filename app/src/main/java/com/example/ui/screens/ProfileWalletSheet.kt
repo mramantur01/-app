@@ -117,7 +117,8 @@ fun ProfileWalletOverlay(
                     PassengerProfileMenu(
                         state = state,
                         onOpen = { section = it },
-                        onWorkInTaxi = { driverInfoOpen = true }
+                        onWorkInTaxi = { driverInfoOpen = true },
+                        onSignOut = onSignOut
                     )
                 }
                 if (section == "family") ClosePeopleSection(people = state.passengerPeople, onSave = viewModel::savePassengerPeople)
@@ -703,7 +704,7 @@ private fun profileSectionTitle(section: String?): String = when (section) {
 
 /** Main profile screen: photo, name, phone, 4 round buttons and a list (like Yandex Go). */
 @Composable
-private fun PassengerProfileMenu(state: KgTaxiUiState, onOpen: (String) -> Unit, onWorkInTaxi: () -> Unit) {
+private fun PassengerProfileMenu(state: KgTaxiUiState, onOpen: (String) -> Unit, onWorkInTaxi: () -> Unit, onSignOut: () -> Unit) {
     // The driver app shows this only before the driver is let in: no passenger things there.
     val driver = com.example.util.AppKind.isDriver
     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth().testTag("profile_menu")) {
@@ -723,6 +724,29 @@ private fun PassengerProfileMenu(state: KgTaxiUiState, onOpen: (String) -> Unit,
             style = MaterialTheme.typography.labelLarge, color = KgTurquoiseDark, modifier = Modifier.testTag("profile_my_rating")
         )
         }
+        if (!driver) {
+            Text(t("${state.profile.bonusPoints} баллов", "${state.profile.bonusPoints} упай"), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.testTag("profile_bonus_line"))
+            val steps = listOf(
+                state.profile.displayName.isNotBlank(), state.profile.phone.isNotBlank(),
+                state.profile.homeAddress.isNotBlank(), state.profile.workAddress.isNotBlank(), state.passengerPeople.isNotEmpty()
+            )
+            val done = steps.count { it }
+            if (done < steps.size) {
+                Spacer(Modifier.height(12.dp))
+                val next = when {
+                    !steps[0] || !steps[1] -> t("Добавьте имя и телефон", "Атыңызды жана телефонуңузду кошуңуз")
+                    !steps[2] || !steps[3] -> t("Добавьте адрес дома и работы", "Үй жана иш дарегин кошуңуз")
+                    else -> t("Добавьте близких для безопасной поездки", "Коопсуз сапар үчүн жакындарды кошуңуз")
+                }
+                Surface(shape = RoundedCornerShape(14.dp), color = KgTurquoiseLight, modifier = Modifier.fillMaxWidth().testTag("profile_completeness")) {
+                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(t("Профиль заполнен на ${done * 100 / steps.size}%", "Профиль ${done * 100 / steps.size}% толтурулган"), fontWeight = FontWeight.Medium, color = KgTurquoiseDark)
+                        LinearProgressIndicator(progress = { done / steps.size.toFloat() }, modifier = Modifier.fillMaxWidth())
+                        Text(next, style = MaterialTheme.typography.bodySmall, color = KgTurquoiseDark)
+                    }
+                }
+            }
+        }
         Spacer(Modifier.height(18.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
             ProfileRoundButton(Icons.Default.Schedule, t("Заказы", "Буйрутмалар")) { onOpen("orders") }
@@ -740,7 +764,7 @@ private fun PassengerProfileMenu(state: KgTaxiUiState, onOpen: (String) -> Unit,
         Spacer(Modifier.height(12.dp))
         ProfileMenuGroup {
             ProfileMenuItem(Icons.Default.DirectionsCar, t("Работа в такси", "Таксиде иштөө"), if (com.example.data.model.AppRole.DRIVER in state.allowedRoles) t("Открыть KG Водитель", "KG Водителди ачуу") else t("Стать водителем KG Taxi", "KG Taxi айдоочусу болуу"), onWorkInTaxi)
-            ProfileMenuItem(Icons.Default.BusinessCenter, t("Поездки по работе", "Жумуш боюнча сапарлар"), t("Чеки на фирму", "Фирмага чектер")) { onOpen("business") }
+            ProfileMenuItem(Icons.Default.BusinessCenter, t("Работа и бизнес", "Иш жана бизнес"), t("Чеки на фирму, бизнес-профиль", "Фирмага чектер, бизнес-профиль")) { onOpen("business") }
             ProfileMenuItem(Icons.Default.FamilyRestroom, t("Близкие и семья", "Жакындар жана үй-бүлө"), if (state.passengerPeople.isEmpty()) t("Заказывать для близких", "Жакындарга буйрутма кылуу") else t("${state.passengerPeople.size} чел.", "${state.passengerPeople.size} киши")) { onOpen("family") }
             ProfileMenuItem(Icons.Default.Shield, t("Безопасность", "Коопсуздук"), t("SOS, PIN-код, поездка близким", "SOS, PIN-код, сапарды жакындарга жөнөтүү")) { onOpen("safety") }
         }
@@ -748,6 +772,12 @@ private fun PassengerProfileMenu(state: KgTaxiUiState, onOpen: (String) -> Unit,
         }
         ProfileMenuGroup {
             ProfileMenuItem(Icons.Default.Info, t("Информация", "Маалымат"), t("О приложении, правила", "Тиркеме жөнүндө, эрежелер")) { onOpen("info") }
+        }
+        if (state.isSignedIn) {
+            Spacer(Modifier.height(12.dp))
+            TextButton(onClick = onSignOut, modifier = Modifier.testTag("profile_menu_sign_out")) {
+                Text(t("Выйти из аккаунта", "Аккаунттан чыгуу"), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
     }
 }
