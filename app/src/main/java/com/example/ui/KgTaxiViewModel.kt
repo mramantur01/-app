@@ -1752,6 +1752,8 @@ class KgTaxiViewModel(
 
     private fun docPhotoPrefs() = appContext.getSharedPreferences("driver_doc_photos", android.content.Context.MODE_PRIVATE)
 
+    suspend fun driverCarPhoto(): String? = registrationRepo.fetchOwnCarPhoto()
+
     fun loadDriverDocPhotos() {
         val uid = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid ?: return
         val got = docPhotoPrefs().getStringSet("sent_$uid", emptySet()).orEmpty()

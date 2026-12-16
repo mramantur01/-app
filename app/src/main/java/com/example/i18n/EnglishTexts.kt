@@ -1886,6 +1886,13 @@ private fun english17() = arrayOf(
 )
 
 private fun english18() = arrayOf(
+    "Уровень и приоритет", "Level and priority",
+    "{1} из {2}", "{1} of {2}",
+    "приоритет", "priority",
+    "Нажмите, чтобы загрузить фото машины", "Tap to upload a photo of the car",
+    "Заменить фото", "Replace photo",
+    "Фото машины появится после фотоконтроля", "The car photo will appear after the photo check",
+    "Фотоконтроль: {1} дн.", "Photo check: {1} days",
     "Фотоконтроль плитками, приоритет на 100 баллов, уровни водителя, диагностика, новые настройки.", "Photo check as tiles, priority out of 100 points, driver levels, diagnostics, new settings.",
     "Сам отмечать «На месте»", "Mark «Arrived» by itself",
     "Когда вы у точки подачи", "When you are at the pickup point",

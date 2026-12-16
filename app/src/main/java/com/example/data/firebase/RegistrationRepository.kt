@@ -173,6 +173,18 @@ class RegistrationRepository(
         }
     }
 
+    /** The front photo of the driver's own car, or null when it was never sent. */
+    suspend fun fetchOwnCarPhoto(): String? {
+        val id = uid ?: return null
+        return try {
+            db.collection("registrations").document(id).collection("photos").document(RegPhoto.CAR_FRONT.id).get().await().getString("data")
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            null
+        }
+    }
+
     /** The signed-in driver's face photo: the latest one taken, else the one passengers see. */
     suspend fun fetchOwnFace(): String? {
         val id = uid ?: return null

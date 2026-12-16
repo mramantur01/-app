@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -51,10 +52,11 @@ private val StarYellow = Color(0xFFF5A623)
 /** A full screen with a back arrow, used by the driver's own pages. */
 @Composable
 private fun DriverFullPage(title: String, onClose: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+    val hidden = com.example.ui.components.dialogHiddenBottom()
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         DriverPageTheme(darkCards = true) {
             Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {
-                Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
+                Column(Modifier.fillMaxSize().padding(bottom = hidden)) {
                     Row(Modifier.padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
                         IconButton(onClick = onClose, modifier = Modifier.testTag("driver_page_back")) {
                             Icon(Icons.Default.ArrowBack, contentDescription = t("Назад", "Артка"))
@@ -98,6 +100,12 @@ private fun photoGroups() = listOf(
 /** Big tiles: what is done, what is left, and when the next monthly check is. */
 @Composable
 internal fun DriverPhotoControlPage(state: KgTaxiUiState, viewModel: KgTaxiViewModel, onClose: () -> Unit) {
+    DriverFullPage(t("Фотоконтроль", "Фотоконтроль"), onClose) { PhotoControlTiles(state, viewModel) }
+}
+
+/** The four tiles with the date of the next check; the same on the photo check page and in the profile. */
+@Composable
+internal fun PhotoControlTiles(state: KgTaxiUiState, viewModel: KgTaxiViewModel) {
     var steps by rememberSaveable { mutableStateOf<String?>(null) }
     LaunchedEffect(Unit) { viewModel.loadDriverDocPhotos() }
     val overdue = state.registration?.type == "driver" && viewModel.photoCheckOverdue()
@@ -106,7 +114,10 @@ internal fun DriverPhotoControlPage(state: KgTaxiUiState, viewModel: KgTaxiViewM
     }
     fun sent(g: PhotoGroup) = g.kinds.filterNot { it in RegPhoto.PHOTO_CHECK_OPTIONAL }.all { it.id in state.driverDocPhotos }
     val groups = photoGroups()
-    DriverFullPage(t("Фотоконтроль", "Фотоконтроль"), onClose) {
+    // The tiles sit on a green card in the profile and on the plain page elsewhere: take the colours from where they are.
+    val ink = LocalContentColor.current
+    val onDark = ink.luminance() > 0.5f
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (overdue) Text(
             t("Пора пройти фотоконтроль заново: без него нельзя выйти на линию.", "Фотоконтролдон кайра өтүү керек: ансыз линияга чыгууга болбойт."),
             color = TodoOrange, fontWeight = FontWeight.SemiBold
@@ -118,13 +129,14 @@ internal fun DriverPhotoControlPage(state: KgTaxiUiState, viewModel: KgTaxiViewM
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 row.forEach { g ->
                     val done = sent(g) && !overdue
-                    val color = if (done) OkGreen else TodoOrange
+                    val color = if (done) (if (onDark) Color(0xFFA8F0C4) else OkGreen) else (if (onDark) Color(0xFFFFB38C) else TodoOrange)
                     Surface(
                         onClick = { steps = if (overdue) "all" else g.tag },
                         enabled = !state.driverPhotoCheckSending,
                         shape = RoundedCornerShape(18.dp),
-                        color = MaterialTheme.colorScheme.surfaceVariant,
-                        border = if (done) null else BorderStroke(1.5.dp, color),
+                        color = ink.copy(alpha = 0.08f),
+                        contentColor = ink,
+                        border = BorderStroke(1.5.dp, color),
                         modifier = Modifier.weight(1f).height(128.dp).testTag("photo_tile_${g.tag}")
                     ) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
@@ -270,9 +282,9 @@ private fun priorityName(item: String): String = when (item) {
     else -> t("Рейтинг от 4,9 (минимум ${DriverPriority.MIN_RATINGS} оценок)", "Рейтинг 4,9дан жогору (кеминде ${DriverPriority.MIN_RATINGS} баа)")
 }
 
-/** A ring with the points, then what can still be earned and what is already counted. */
+/** Level and priority together: two tiles switch between them, a ring shows the points, the details follow. */
 @Composable
-internal fun DriverPriorityPage(state: KgTaxiUiState, viewModel: KgTaxiViewModel, onClose: () -> Unit) {
+internal fun DriverRankPage(state: KgTaxiUiState, viewModel: KgTaxiViewModel, startOnPriority: Boolean, onClose: () -> Unit) {
     var document by rememberSaveable { mutableStateOf("") }
     var photo by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(Unit) { viewModel.loadDriverDocPhotos() }
@@ -281,20 +293,19 @@ internal fun DriverPriorityPage(state: KgTaxiUiState, viewModel: KgTaxiViewModel
     val camera = com.example.ui.components.rememberFrameCamera { uri ->
         RegPhoto.values().firstOrNull { it.id == document }?.let { viewModel.uploadDriverDocPhoto(it, uri) }
     }
-    DriverFullPage(t("Приоритет на заказы", "Буйрутмага артыкчылык"), onClose) {
-        Box(Modifier.fillMaxWidth().height(170.dp), contentAlignment = Alignment.Center) {
-            val track = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
-            Canvas(Modifier.size(150.dp)) {
-                val width = 14.dp.toPx()
-                val at = Offset(width / 2, width / 2)
-                val box = Size(size.width - width, size.height - width)
-                drawArc(track, 0f, 360f, false, at, box, style = Stroke(width))
-                if (points > 0) drawArc(OkGreen, -90f, 360f * points / DriverPriority.MAX, false, at, box, style = Stroke(width, cap = StrokeCap.Round))
-            }
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("$points", fontSize = 40.sp, fontWeight = FontWeight.Black, modifier = Modifier.testTag("priority_points"))
-                Text(t("из ${DriverPriority.MAX}", "${DriverPriority.MAX} баллдан"), color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
+    var onPriority by rememberSaveable { mutableStateOf(startOnPriority) }
+    val status = levelStatus(state)
+    DriverFullPage(t("Уровень и приоритет", "Деңгээл жана артыкчылык"), onClose) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            RankTile(Icons.Default.WorkspacePremium, levelName(status.level), t("${status.points} из ${status.needed}", "${status.needed} ичинен ${status.points}"),
+                !onPriority, Modifier.weight(1f).testTag("rank_level")) { onPriority = false }
+            RankTile(Icons.Default.Bolt, t("$points из ${DriverPriority.MAX}", "${DriverPriority.MAX} ичинен $points"), t("приоритет", "артыкчылык"),
+                onPriority, Modifier.weight(1f).testTag("rank_priority")) { onPriority = true }
+        }
+        if (onPriority) ScoreRing(points, DriverPriority.MAX) else ScoreRing(status.points, status.needed)
+        if (!onPriority) {
+            LevelDetails(state)
+            return@DriverFullPage
         }
         Text(
             t("Чем больше баллов, тем раньше вы видите новый заказ.", "Балл канчалык көп болсо, жаңы буйрутманы ошончолук эрте көрөсүз."),
@@ -334,6 +345,38 @@ internal fun DriverPriorityPage(state: KgTaxiUiState, viewModel: KgTaxiViewModel
         }
     }
     if (photo) DriverPhotoControlPage(state = state, viewModel = viewModel, onClose = { photo = false })
+}
+
+@Composable
+private fun RankTile(icon: ImageVector, value: String, label: String, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    Surface(
+        onClick = onClick, shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceVariant,
+        border = if (selected) BorderStroke(2.dp, OkGreen) else null, modifier = modifier.height(100.dp)
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+            Icon(icon, contentDescription = null, modifier = Modifier.size(28.dp))
+            Text(value, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+            Text(label, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
+        }
+    }
+}
+
+@Composable
+private fun ScoreRing(value: Int, of: Int) {
+    Box(Modifier.fillMaxWidth().height(170.dp), contentAlignment = Alignment.Center) {
+        val track = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
+        Canvas(Modifier.size(150.dp)) {
+            val width = 14.dp.toPx()
+            val at = Offset(width / 2, width / 2)
+            val box = Size(size.width - width, size.height - width)
+            drawArc(track, 0f, 360f, false, at, box, style = Stroke(width))
+            if (value > 0) drawArc(OkGreen, -90f, 360f * (value.toFloat() / of).coerceAtMost(1f), false, at, box, style = Stroke(width, cap = StrokeCap.Round))
+        }
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text("$value", fontSize = 40.sp, fontWeight = FontWeight.Black, modifier = Modifier.testTag("priority_points"))
+            Text(t("из $of", "$of баллдан"), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
 }
 
 // ---------- Настройки ----------
