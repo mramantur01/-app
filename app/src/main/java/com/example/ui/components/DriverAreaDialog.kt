@@ -38,7 +38,7 @@ fun DriverAreaDialog(
     val hidden = with(LocalDensity.current) { (WindowInsets.statusBars.getTop(this) + WindowInsets.navigationBars.getBottom(this)).toDp() }
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         DriverPageTheme {
-            Surface(color = Color.White, modifier = Modifier.fillMaxSize().testTag("driver_area_dialog")) {
+            Surface(color = MaterialTheme.colorScheme.surface, contentColor = MaterialTheme.colorScheme.onSurface, modifier = Modifier.fillMaxSize().testTag("driver_area_dialog")) {
                 Column(Modifier.fillMaxSize().padding(bottom = hidden)) {
                     Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {

@@ -347,50 +347,56 @@ fun DriverLineMapCockpit(
                     onPicked = { p -> pickHome = false; onSetHome(p) },
                     onDismiss = { pickHome = false }
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    if (last) Surface(shape = RoundedCornerShape(12.dp), color = Color.White, shadowElevation = 4.dp) {
-                        Text(t("Последний заказ", "Акыркы буйрутма"), color = UberRed, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp))
+                val buttons: @Composable () -> Unit = {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        if (last) Surface(shape = RoundedCornerShape(12.dp), color = Color.White, shadowElevation = 4.dp) {
+                            Text(t("Последний заказ", "Акыркы буйрутма"), color = UberRed, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp))
+                        }
+                        Surface(
+                            onClick = onToggleLastOrder,
+                            shape = CircleShape,
+                            color = if (last) UberRed else Color.White,
+                            shadowElevation = 6.dp,
+                            modifier = Modifier.size(48.dp).testTag("driver_last_order")
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(Icons.Default.Flag, contentDescription = t("Последний заказ", "Акыркы буйрутма"), tint = if (last) Color.White else UberRed)
+                            }
+                        }
                     }
                     Surface(
-                        onClick = onToggleLastOrder,
+                        onClick = {
+                            when {
+                                state.driverHomePoint == null -> pickHome = true
+                                !state.driverHomeModeOn && state.driverHomeUsesLeft <= 0 -> android.widget.Toast.makeText(homeContext, noUses, android.widget.Toast.LENGTH_LONG).show()
+                                else -> onToggleHomeMode()
+                            }
+                        },
                         shape = CircleShape,
-                        color = if (last) UberRed else Color.White,
+                        color = if (state.driverHomeModeOn) DriverGreen else Color.White,
                         shadowElevation = 6.dp,
-                        modifier = Modifier.size(48.dp).testTag("driver_last_order")
+                        modifier = Modifier.size(48.dp).testTag("driver_order_go_home")
                     ) {
                         Box(contentAlignment = Alignment.Center) {
-                            Icon(Icons.Default.Flag, contentDescription = t("Последний заказ", "Акыркы буйрутма"), tint = if (last) Color.White else UberRed)
+                            Icon(Icons.Default.Home, contentDescription = t("Еду домой", "Үйгө баратам"), tint = if (state.driverHomeModeOn) Color.White else KgTurquoiseDark)
+                        }
+                    }
+                    Surface(
+                        onClick = toggleHeading,
+                        shape = CircleShape,
+                        color = if (headingOn) DriverGreen else Color.White,
+                        shadowElevation = 6.dp,
+                        modifier = Modifier.size(48.dp).testTag("driver_order_heading")
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(Icons.Default.NearMe, contentDescription = t("Моё направление", "Менин багытым"), tint = if (headingOn) Color.White else KgTurquoiseDark)
                         }
                     }
                 }
-                Surface(
-                    onClick = {
-                        when {
-                            state.driverHomePoint == null -> pickHome = true
-                            !state.driverHomeModeOn && state.driverHomeUsesLeft <= 0 -> android.widget.Toast.makeText(homeContext, noUses, android.widget.Toast.LENGTH_LONG).show()
-                            else -> onToggleHomeMode()
-                        }
-                    },
-                    shape = CircleShape,
-                    color = if (state.driverHomeModeOn) DriverGreen else Color.White,
-                    shadowElevation = 6.dp,
-                    modifier = Modifier.size(48.dp).testTag("driver_order_go_home")
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(Icons.Default.Home, contentDescription = t("Еду домой", "Үйгө баратам"), tint = if (state.driverHomeModeOn) Color.White else KgTurquoiseDark)
-                    }
-                }
-                Surface(
-                    onClick = toggleHeading,
-                    shape = CircleShape,
-                    color = if (headingOn) DriverGreen else Color.White,
-                    shadowElevation = 6.dp,
-                    modifier = Modifier.size(48.dp).testTag("driver_order_heading")
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(Icons.Default.NearMe, contentDescription = t("Моё направление", "Менин багытым"), tint = if (headingOn) Color.White else KgTurquoiseDark)
-                    }
-                }
+                // A tall order panel leaves no room for a column: then the buttons stand in one row, on the left.
+                val tight = LocalConfiguration.current.screenHeightDp.dp - orderCardHeight < 520.dp
+                if (tight) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) { buttons() }
+                else buttons()
             }
 
             // Secondary HUD strip: city switch — only before going on the line.
