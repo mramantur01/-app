@@ -160,10 +160,7 @@ fun DriverChatOverlay(
                             modifier = Modifier
                                 .widthIn(max = 290.dp)
                                 .clip(RoundedCornerShape(16.dp))
-                                .background(
-                                    if (msg.fromPassenger) MaterialTheme.colorScheme.primary
-                                    else MaterialTheme.colorScheme.surfaceVariant
-                                )
+                                .background(if (msg.fromPassenger) Color(0xFF00838F) else Color(0xFF2E7D4F))
                                 .padding(12.dp),
                             verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
@@ -171,11 +168,11 @@ fun DriverChatOverlay(
                                 text = if (msg.fromPassenger) t("Вы", "Сиз") else driverName,
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Bold,
-                                color = if (msg.fromPassenger) MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.8f) else MaterialTheme.colorScheme.primary
+                                color = Color.White.copy(alpha = 0.8f)
                             )
                             Text(
                                 text = msg.originalText,
-                                color = if (msg.fromPassenger) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                                color = Color.White,
                                 style = MaterialTheme.typography.bodyMedium
                             )
                             if (!msg.translatedText.isNullOrBlank()) {
@@ -185,14 +182,14 @@ fun DriverChatOverlay(
                                 Text(
                                     text = t("ИИ-перевод: ${msg.translatedText}", "ИИ котормосу: ${msg.translatedText}"),
                                     style = MaterialTheme.typography.labelMedium,
-                                    color = if (msg.fromPassenger) Color(0xFFB3D4FF) else UberBlue,
+                                    color = Color(0xFFE3F2FD),
                                     fontWeight = FontWeight.Medium
                                 )
                             }
                             Text(
                                 text = msg.timeLabel,
                                 style = MaterialTheme.typography.labelSmall,
-                                color = if (msg.fromPassenger) MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.6f) else MaterialTheme.colorScheme.onSurfaceVariant
+                                color = Color.White.copy(alpha = 0.65f)
                             )
                         }
                     }

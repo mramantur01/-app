@@ -574,7 +574,7 @@ fun DriverSidePassengerChatOverlay(
                     ) {
                         Surface(
                             shape = RoundedCornerShape(16.dp),
-                            color = if (isMeDriver) UberBlue else MaterialTheme.colorScheme.surfaceVariant,
+                            color = if (isMeDriver) Color(0xFF2E7D4F) else Color(0xFF00838F),
                             modifier = Modifier.widthIn(max = 290.dp)
                         ) {
                             Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -582,17 +582,17 @@ fun DriverSidePassengerChatOverlay(
                                     text = if (isMeDriver) t("Вы", "Сиз") else passengerName,
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.Bold,
-                                    color = if (isMeDriver) Color.White.copy(alpha = 0.8f) else UberBlue
+                                    color = Color.White.copy(alpha = 0.8f)
                                 )
                                 Text(
                                     text = msg.originalText,
-                                    color = if (isMeDriver) Color.White else MaterialTheme.colorScheme.onSurface
+                                    color = Color.White
                                 )
                                 if (!msg.translatedText.isNullOrBlank()) {
                                     Text(
                                         text = "AI: ${msg.translatedText}",
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = if (isMeDriver) Color.White.copy(alpha = 0.85f) else UberBlue,
+                                        color = Color(0xFFE3F2FD),
                                         fontWeight = FontWeight.SemiBold
                                     )
                                 }

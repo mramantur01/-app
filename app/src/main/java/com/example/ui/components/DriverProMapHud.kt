@@ -175,7 +175,7 @@ fun DriverLineMapCockpit(
             darkTheme = com.example.ui.theme.isAppDark() || state.driverNightMapAuto,
             offlineMode = state.offlineMode,
             heat = if (state.driverShowDemand && state.driverAcceptedOrder == null) state.driverDemandPoints else emptyList(),
-            navLine = state.driverNavLine,
+            navLine = state.driverNavLine.ifEmpty { if (state.driverTripLineOrderId == state.driverAcceptedOrder?.id) state.driverTripLine else emptyList() },
             homeLine = if (state.driverHomeModeOn && state.driverAcceptedOrder == null) state.driverHomeLine else emptyList(),
             home = state.driverHomePoint.takeIf { state.driverHomeModeOn && state.driverAcceptedOrder == null },
             me = state.driverGpsPoint ?: state.pickupPoint,

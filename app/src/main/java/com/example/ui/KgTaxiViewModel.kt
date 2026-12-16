@@ -260,6 +260,9 @@ data class KgTaxiUiState(
     /** Turn-by-turn guidance for the accepted order: to the passenger, then to point B. */
     val driverNav: com.example.util.NavGuidance? = null,
     val driverNavLine: List<GeoPoint> = emptyList(),
+    /** The road from pickup to drop-off of the accepted order (shown while waiting at pickup, before navigation starts). */
+    val driverTripLine: List<GeoPoint> = emptyList(),
+    val driverTripLineOrderId: String? = null,
     val driverPosition: GeoPoint? = null,
     /** Courier (approved "Курьер" tariff): always gets food and grocery orders; other drivers switch them on themselves. */
     val isCourier: Boolean = false,
@@ -1452,6 +1455,14 @@ class KgTaxiViewModel(
                     }
                 }
                 val r = route ?: continue
+                if (stage == DriverOrderStage.EN_ROUTE_TO_PICKUP) {
+                    val toPickupKm = (r.distanceM / 100.0).roundToInt() / 10.0
+                    val eta = max(1, (r.durationS / 60.0).roundToInt())
+                    val cur = _uiState.value.driverAcceptedOrder
+                    if (cur != null && cur.id == order.id && (cur.pickupDistanceKm != toPickupKm || cur.pickupEtaMin != eta)) {
+                        _uiState.update { it.copy(driverAcceptedOrder = it.driverAcceptedOrder?.takeIf { o -> o.id == order.id }?.copy(pickupDistanceKm = toPickupKm, pickupEtaMin = eta) ?: it.driverAcceptedOrder) }
+                    }
+                }
                 stepIdx = com.example.util.TurnByTurnNavigator.nextStepIndex(r, pos, stepIdx)
                 val g = com.example.util.TurnByTurnNavigator.guidance(r, pos, stepIdx)
                 _uiState.update { it.copy(driverNav = g, driverNavLine = r.line, driverPosition = pos) }
@@ -4631,11 +4642,34 @@ class KgTaxiViewModel(
         SoundAndNotificationManager.clearNewOrder(appContext)
     }
 
+    private val ROAD_FACTOR = 1.3
+
+    /** Measures the accepted order on the real road: distance, time and the line to draw. */
+    private fun refineAcceptedOrderOnRoad(orderId: String) {
+        viewModelScope.launch {
+            val o = _uiState.value.driverAcceptedOrder?.takeIf { it.id == orderId } ?: return@launch
+            val r = com.example.util.TurnByTurnNavigator.fetchRoute(o.pickupPoint, o.dropoffPoint) ?: return@launch
+            _uiState.update { st ->
+                val cur = st.driverAcceptedOrder
+                if (cur == null || cur.id != orderId) st
+                else st.copy(
+                    driverAcceptedOrder = cur.copy(
+                        distanceKm = (r.distanceM / 100.0).roundToInt() / 10.0,
+                        durationMin = max(1, (r.durationS / 60.0).roundToInt())
+                    ),
+                    driverTripLine = r.line,
+                    driverTripLineOrderId = orderId
+                )
+            }
+        }
+    }
+
     private fun SharedRide.toDriverOrder(driverPoint: GeoPoint): DriverIncomingOrder {
         val pickup = GeoPoint(pickupLat, pickupLng)
         val dropoff = GeoPoint(dropoffLat, dropoffLng)
-        val tripKm = KgGeoCatalog.haversineKm(pickup, dropoff)
-        val toPickupKm = KgGeoCatalog.haversineKm(driverPoint, pickup)
+        // Straight-line distance times a typical road factor; the accepted order is then measured on the real road.
+        val tripKm = KgGeoCatalog.haversineKm(pickup, dropoff) * ROAD_FACTOR
+        val toPickupKm = KgGeoCatalog.haversineKm(driverPoint, pickup) * ROAD_FACTOR
         val split = OwnerPayoutGatewayClient.calculateOrderSplit(
             grossSom = priceSom,
             commissionPercent = _uiState.value.ownerBankConfig.commissionPercent
@@ -4831,9 +4865,12 @@ class KgTaxiViewModel(
                 driverActiveOrderMessages = if (FeatureFlags.REAL_RIDES) emptyList() else listOf(initPassengerMsg),
                 driverActivityScore = (it.driverActivityScore + 2).coerceAtMost(100),
                 driverIncomingOrders = it.driverIncomingOrders.filterNot { o -> o.id == order.id },
+                driverTripLine = emptyList(),
+                driverTripLineOrderId = null,
                 statusBanner = t("Заказ принят! До пассажира ${order.pickupEtaMin} мин", "Буйрутма кабыл алынды! Жүргүнчүгө чейин ${order.pickupEtaMin} мүн")
             )
         }
+        refineAcceptedOrderOnRoad(order.id)
     }
 
     fun skipDriverOrder(order: DriverIncomingOrder) {
