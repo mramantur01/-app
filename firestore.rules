@@ -941,7 +941,7 @@ service cloud.firestore {
          existing().driverId == request.auth.uid &&
          ((existing().status == 'ASSIGNED' && incoming().status in ['ARRIVED', 'CANCELLED']) ||
           (existing().status == 'ARRIVED' && incoming().status in ['IN_PROGRESS', 'CANCELLED']) ||
-          (existing().status == 'IN_PROGRESS' && incoming().status == 'COMPLETED')) &&
+          (existing().status == 'IN_PROGRESS' && incoming().status in ['COMPLETED', 'CANCELLED'])) &&
          onlyChanged(['status', 'updatedAt', 'driverLat', 'driverLng', 'cancelReason', 'startedAt', 'completedAt', 'cancelledAt']) &&
          stampOk('startedAt', 'IN_PROGRESS') && stampOk('completedAt', 'COMPLETED') && stampOk('cancelledAt', 'CANCELLED') &&
          (!('cancelReason' in incoming()) || incoming().status == 'CANCELLED' ||

@@ -1135,7 +1135,8 @@ private fun DriverActiveOrderExecutionSheet(
                             if (com.example.FeatureFlags.ONLINE_PAYMENTS) DriverActionRow(Icons.Default.QrCode2, "ELQR", tag = "driver_show_elqr_button", onClick = onOpenElqr)
                             if (!order.meetAndGreetSign.isNullOrBlank()) DriverActionRow(Icons.Default.Badge, t("Табличка", "Тактайча"), tag = "driver_meet_greet_button", onClick = onOpenMeetGreet)
                             // While the passenger still has free waiting time, the order cannot be cancelled.
-                            if (stage == DriverOrderStage.EN_ROUTE_TO_PICKUP || (stage == DriverOrderStage.WAITING_AT_PICKUP && waitingSeconds >= freeLimit)) {
+                            // Once the trip has started only the driver can stop it (the passenger has no cancel button then).
+                            if (stage == DriverOrderStage.EN_ROUTE_TO_PICKUP || stage == DriverOrderStage.IN_TRIP || (stage == DriverOrderStage.WAITING_AT_PICKUP && waitingSeconds >= freeLimit)) {
                                 DriverActionRow(Icons.Default.Close, t("Отмена", "Жокко чыгаруу"), tag = "driver_cancel_order_button", color = UberRed, onClick = onCancelOrder)
                             }
                         }
