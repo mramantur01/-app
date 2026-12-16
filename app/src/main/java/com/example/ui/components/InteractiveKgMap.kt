@@ -98,13 +98,34 @@ fun InteractiveKgMap(
             )
         } else if (!offlineMode) {
             // Free real street map (OpenStreetMap) when there is no Google Maps key.
-            val route = if (routePolyline.size >= 2) routePolyline else listOf(pickupPoint, dropoffPoint)
+            val carNow = activeRide?.driverPoint
+            val beforePickup = activeRide != null && activeRide.status != com.example.data.model.TripStatus.IN_PROGRESS &&
+                activeRide.status != com.example.data.model.TripStatus.COMPLETED
+            val ctx = androidx.compose.ui.platform.LocalContext.current
+            // The street the car is on now, and its road to the passenger; refreshed when the car has moved ~100 m.
+            val carKey = carNow?.let { "${(it.lat * 1000).toInt()},${(it.lng * 1000).toInt()}" }
+            val carStreet by produceState<String?>(null, carKey) {
+                value = carNow?.let { runCatching { com.example.util.LocationAndVoiceHelper.reverseGeocode(ctx, city, it).substringBefore(",").trim() }.getOrNull() }
+                    ?.takeIf { it.isNotBlank() }
+            }
+            val carRoad by produceState<List<GeoPoint>>(emptyList(), carKey, beforePickup) {
+                value = if (carNow != null && beforePickup) com.example.util.TurnByTurnNavigator.fetchRoute(carNow, pickupPoint)?.line.orEmpty() else emptyList()
+            }
+            val route = when {
+                carRoad.size >= 2 -> carRoad
+                routePolyline.size >= 2 -> routePolyline
+                else -> listOf(pickupPoint, dropoffPoint)
+            }
             val pins = buildList {
                 nearbyDrivers.forEach { d -> add(OsmPin(d.point, "", 0xFF3B82F6.toInt(), "KG Taxi", small = true)) }
                 waypoints.forEachIndexed { i, wp -> add(OsmPin(wp.point, "${i + 1}", 0xFFFF9500.toInt(), wp.name)) }
                 add(OsmPin(pickupPoint, "A", 0xFF0097A7.toInt(), t("Подача", "Отургузуу")))
                 add(OsmPin(dropoffPoint, "B", 0xFF1F2D30.toInt(), t("Куда", "Кайда")))
-                activeRide?.driverPoint?.let { add(OsmPin(it, "", 0xFF05944F.toInt(), activeRide.driverName)) }
+                carNow?.let {
+                    val eta = activeRide?.driverEtaMin?.takeIf { m -> m > 0 && beforePickup }?.let { m -> t("$m мин", "$m мүн") }
+                    val bubble = listOfNotNull(carStreet, eta).joinToString(" · ").ifBlank { null }
+                    add(OsmPin(it, "", 0xFF05944F.toInt(), activeRide?.driverName ?: "", bubble = bubble))
+                }
             }
             OsmMapLayer(
                 center = city.center,

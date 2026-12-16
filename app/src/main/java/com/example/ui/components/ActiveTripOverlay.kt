@@ -69,6 +69,8 @@ fun ActiveTripCard(
     var showEditDestDialog by remember { mutableStateOf(false) }
     var showRouteChange by remember { mutableStateOf(false) }
     var showCancelDialog by remember { mutableStateOf(false) }
+    // true = switch to a transfer, false = switch to cash; null = no question open.
+    var pendingPayment by remember { mutableStateOf<Boolean?>(null) }
     var newDestText by remember(ride.dropoffAddress) { mutableStateOf(ride.dropoffAddress) }
 
     val statusText = if (ride.serviceType == ServiceType.FOOD) {
@@ -594,13 +596,13 @@ fun ActiveTripCard(
                                     selected = !transfer,
                                     // During the trip a transfer cannot be changed back to cash.
                                     enabled = !(started && transfer),
-                                    onClick = { if (transfer) onSetPayment(false) },
+                                    onClick = { if (transfer) pendingPayment = false },
                                     label = { Text(t("Наличные", "Накталай")) },
                                     modifier = Modifier.testTag("trip_pay_cash")
                                 )
                                 FilterChip(
                                     selected = transfer,
-                                    onClick = { if (!transfer) onSetPayment(true) },
+                                    onClick = { if (!transfer) pendingPayment = true },
                                     label = { Text(if (onPayCard != null) t("Переводом водителю", "Айдоочуга которуу") else t("Картой", "Карта менен")) },
                                     modifier = Modifier.testTag("trip_pay_transfer")
                                 )
@@ -738,7 +740,7 @@ fun ActiveTripCard(
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.weight(1f).testTag("cancel_ride_button")
                 ) {
-                    Text(strings.cancel)
+                    Text(t("Отменить заказ", "Буйрутманы жокко чыгаруу"), color = UberRed, fontWeight = FontWeight.SemiBold)
                 }
                 // In real rides the driver finishes the trip; this shortcut is demo-only.
                 if (!com.example.FeatureFlags.REAL_RIDES) {
@@ -752,6 +754,23 @@ fun ActiveTripCard(
                 }
             }
         }
+    }
+
+    pendingPayment?.let { toTransfer ->
+        AlertDialog(
+            onDismissRequest = { pendingPayment = null },
+            title = { Text(t("Сменить способ оплаты?", "Төлөм ыкмасын алмаштырасызбы?")) },
+            text = {
+                Text(
+                    if (toTransfer) t("Вместо наличных вы заплатите водителю переводом на карту. Переключить?", "Накталайдын ордуна айдоочуга картага которуп төлөйсүз. Алмаштырабызбы?")
+                    else t("Вместо перевода вы заплатите водителю наличными. Переключить?", "Которуунун ордуна айдоочуга накталай төлөйсүз. Алмаштырабызбы?")
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { val v = toTransfer; pendingPayment = null; onSetPayment(v) }, modifier = Modifier.testTag("pay_switch_yes")) { Text(t("Да, переключить", "Ооба, алмаштыруу")) }
+            },
+            dismissButton = { TextButton(onClick = { pendingPayment = null }, modifier = Modifier.testTag("pay_switch_no")) { Text(t("Нет", "Жок")) } }
+        )
     }
 
     if (showCancelDialog) {
