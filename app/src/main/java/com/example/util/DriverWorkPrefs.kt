@@ -21,6 +21,13 @@ object DriverWorkPrefs {
     fun radiusKm(c: Context): Int = p(c).getInt("radius", 0)
     fun setRadiusKm(c: Context, km: Int) = p(c).edit().putInt("radius", km).apply()
 
+    /** Passengers this driver does not want to get again (kept on this phone). */
+    fun blockedPassengers(c: Context): Set<String> = p(c).getStringSet("blocked_passengers", emptySet()) ?: emptySet()
+    fun blockPassenger(c: Context, passengerId: String) {
+        if (passengerId.isBlank()) return
+        p(c).edit().putStringSet("blocked_passengers", blockedPassengers(c) + passengerId).apply()
+    }
+
     /** Minimal passenger rating (0 = any). New passengers without trips always pass. */
     fun minRating(c: Context): Double = p(c).getFloat("min_rating", 0f).toDouble()
     fun setMinRating(c: Context, v: Double) = p(c).edit().putFloat("min_rating", v.toFloat()).apply()

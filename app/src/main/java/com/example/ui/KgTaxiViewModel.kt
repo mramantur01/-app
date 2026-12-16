@@ -4577,7 +4577,8 @@ class KgTaxiViewModel(
                 kotlinx.coroutines.flow.flow { while (true) { emit(Unit); delay(10_000) } }
             ) { list, _ -> list }.collect { all ->
                 val myTariffs = _uiState.value.driverEnabledTariffs
-                val open = all.filterNot { it.isFuturePreorder }
+                val blockedPassengers = DriverWorkPrefs.blockedPassengers(appContext)
+                val open = all.filterNot { it.isFuturePreorder }.filter { it.passengerId !in blockedPassengers }
                     .filter { r -> r.serviceType == "INTERCITY" || r.tariffId == null || r.tariffId in myTariffs }
                 val myPoint = driverFix ?: _uiState.value.pickupPoint
                 val st = _uiState.value
@@ -4697,6 +4698,7 @@ class KgTaxiViewModel(
             paidToService = paidOnline,
             passengerPin = pin.ifBlank { "—" },
             passengerPhone = passengerPhone,
+            passengerId = passengerId,
             // Only a real airport meet-and-greet gives the long free waiting; other comments do not.
             meetAndGreetSign = comment?.split(" • ")?.firstOrNull { it.startsWith("Табличка: ") }?.removePrefix("Табличка: "),
             passengerWishes = comment?.split(" • ")?.filter {
@@ -5268,10 +5270,11 @@ class KgTaxiViewModel(
         }
     }
 
-    fun submitDriverPassengerRating(stars: Int) {
+    fun submitDriverPassengerRating(stars: Int, reasons: List<String> = emptyList(), blockPassenger: Boolean = false) {
         val rated = _uiState.value.driverPendingPassengerRating
         if (FeatureFlags.REAL_RIDES && rated != null && stars in 1..5) {
-            viewModelScope.launch { rides.ratePassenger(rated.id, stars) }
+            viewModelScope.launch { rides.ratePassenger(rated.id, stars, reasons) }
+            if (blockPassenger && rated.passengerId.isNotBlank()) DriverWorkPrefs.blockPassenger(appContext, rated.passengerId)
         }
         _uiState.update {
             it.copy(

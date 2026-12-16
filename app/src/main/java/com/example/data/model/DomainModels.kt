@@ -336,7 +336,9 @@ data class DriverIncomingOrder(
     /** Completed trips of the passenger (0 = new passenger). */
     val passengerTrips: Int = 0,
     /** Passenger's wishes and special needs (from the order comment). */
-    val passengerWishes: String? = null
+    val passengerWishes: String? = null,
+    /** Who ordered (real rides only): needed to stop getting this passenger again. */
+    val passengerId: String = ""
 ) {
     /**
      * What the driver sees as the order sum. Cash: the same full price the passenger pays

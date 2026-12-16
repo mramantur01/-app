@@ -348,11 +348,11 @@ class RideRepository(
         }
 
     /** Driver rates the passenger once after a completed ride. */
-    suspend fun ratePassenger(rideId: String, stars: Int): Result<Unit> =
+    suspend fun ratePassenger(rideId: String, stars: Int, reasons: List<String> = emptyList()): Result<Unit> =
         runWrite(OperationType.UPDATE, "rides/$rideId") {
-            rides.document(rideId).update(
-                mapOf("passengerRating" to stars.coerceIn(1, 5), "updatedAt" to FieldValue.serverTimestamp())
-            ).await()
+            val data = mutableMapOf<String, Any>("passengerRating" to stars.coerceIn(1, 5), "updatedAt" to FieldValue.serverTimestamp())
+            if (reasons.isNotEmpty()) data["passengerRatingReasons"] = reasons.take(6).map { it.take(40) }
+            rides.document(rideId).update(data).await()
         }
 
     /**

@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+
 package com.example.ui.screens
 
 import com.example.i18n.t
@@ -226,6 +228,25 @@ fun DriverCabinScreen(
     val rateOrder = state.driverPendingPassengerRating
     if (rateOrder != null) {
         var passengerStars by remember(rateOrder.id) { mutableIntStateOf(5) }
+        val reasons = remember(rateOrder.id) { mutableStateListOf<String>() }
+        var blockChosen by remember(rateOrder.id) { mutableStateOf(false) }
+        var blockButtonVisible by remember(rateOrder.id) { mutableStateOf(false) }
+        // After a low mark the "never again" button shows for four seconds.
+        LaunchedEffect(passengerStars) {
+            if (passengerStars < 5 && !blockChosen) {
+                blockButtonVisible = true
+                kotlinx.coroutines.delay(4_000)
+                blockButtonVisible = false
+            } else blockButtonVisible = false
+        }
+        // Every mark has its own list of what could have gone wrong.
+        val reasonList = when (passengerStars) {
+            1 -> listOf(t("Угрозы или оскорбления", "Коркутуу же сөгүү"), t("Нетрезвый", "Мас"), t("Отказался платить", "Төлөөдөн баш тартты"), t("Испортил машину", "Машинаны бузду"), t("Другое", "Башка"))
+            2 -> listOf(t("Грубое поведение", "Орой мамиле"), t("Испачкал салон", "Салонду булгады"), t("Скандалил", "Урушту чыгарды"), t("Спорил о цене", "Баа боюнча талашты"), t("Другое", "Башка"))
+            3 -> listOf(t("Долго не выходил", "Көпкө чыккан жок"), t("Менял маршрут в пути", "Жолдо маршрутту өзгөрттү"), t("Шумели в салоне", "Салондо ызы-чуу болду"), t("Неточный адрес", "Дареги так эмес"), t("Другое", "Башка"))
+            4 -> listOf(t("Немного задержался", "Бир аз кечикти"), t("Громко разговаривал", "Катуу сүйлөштү"), t("Оставил мусор", "Таштанды калтырды"), t("Другое", "Башка"))
+            else -> emptyList()
+        }
         AlertDialog(
             onDismissRequest = { viewModel.submitDriverPassengerRating(5) },
             title = {
@@ -250,7 +271,7 @@ fun DriverCabinScreen(
                     Text(t("Оценка влияет только на рейтинг пассажира. Ему она не показывается.", "Баа жүргүнчүнүн рейтингине гана таасир этет. Ага көрсөтүлбөйт."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Row(horizontalArrangement = Arrangement.Center) {
                         (1..5).forEach { s ->
-                            IconButton(onClick = { passengerStars = s }) {
+                            IconButton(onClick = { passengerStars = s; reasons.clear() }) {
                                 Icon(
                                     Icons.Default.Star,
                                     contentDescription = "$s stars",
@@ -260,11 +281,36 @@ fun DriverCabinScreen(
                             }
                         }
                     }
+                    if (passengerStars < 5) {
+                        Text(t("Что не так? Можно выбрать несколько:", "Эмне болду? Бир нечечесин тандасаңыз болот:"), style = MaterialTheme.typography.bodySmall)
+                        androidx.compose.foundation.layout.FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            reasonList.forEach { r ->
+                                FilterChip(
+                                    selected = r in reasons,
+                                    onClick = { if (r in reasons) reasons.remove(r) else reasons.add(r) },
+                                    label = { Text(r) }
+                                )
+                            }
+                        }
+                        if (blockChosen) {
+                            Text(t("✓ Этот пассажир больше не будет вам назначаться", "✓ Бул жүргүнчү сизге экинчи дайындалбайт"), color = UberGreen, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodySmall)
+                        } else if (blockButtonVisible) {
+                            OutlinedButton(
+                                onClick = { blockChosen = true },
+                                colors = ButtonDefaults.outlinedButtonColors(contentColor = com.example.ui.theme.UberRed),
+                                modifier = Modifier.fillMaxWidth().testTag("driver_block_passenger")
+                            ) { Text(t("Больше не назначать этого пассажира", "Бул жүргүнчүнү экинчи дайындабоо")) }
+                        }
+                    }
                 }
             },
             confirmButton = {
                 Button(
-                    onClick = { viewModel.submitDriverPassengerRating(passengerStars) },
+                    onClick = { viewModel.submitDriverPassengerRating(passengerStars, reasons.toList(), blockChosen) },
                     modifier = Modifier.fillMaxWidth().testTag("driver_rate_passenger_submit")
                 ) {
                     Text(t("Оценить и продолжить работу", "Баалап, иштей берүү"), fontWeight = FontWeight.Bold)
@@ -273,7 +319,7 @@ fun DriverCabinScreen(
             dismissButton = {
                 TextButton(
                     onClick = {
-                        viewModel.submitDriverPassengerRating(passengerStars)
+                        viewModel.submitDriverPassengerRating(passengerStars, reasons.toList(), blockChosen)
                         if (state.driverOnline) viewModel.toggleDriverOnline()
                     },
                     modifier = Modifier.fillMaxWidth().testTag("driver_rate_passenger_and_offline")

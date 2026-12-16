@@ -887,7 +887,9 @@ service cloud.firestore {
         (existing().driverId == request.auth.uid &&
          existing().status == 'COMPLETED' &&
          !('passengerRating' in existing()) &&
-         onlyChanged(['passengerRating', 'updatedAt']) &&
+         onlyChanged(['passengerRating', 'passengerRatingReasons', 'updatedAt']) &&
+         (!('passengerRatingReasons' in incoming()) ||
+          (incoming().passengerRatingReasons is list && incoming().passengerRatingReasons.size() <= 6)) &&
          incoming().passengerRating is int && incoming().passengerRating >= 1 && incoming().passengerRating <= 5) ||
         // A dispatcher gives an open order to a driver. Pre-orders are left to the drivers.
         (isDispatcher() &&
