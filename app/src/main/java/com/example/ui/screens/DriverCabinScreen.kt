@@ -1538,16 +1538,6 @@ private fun DriverAccountCard(
                     fontSize = 28.sp, fontWeight = FontWeight.Bold,
                     color = if (account <= 0) com.example.ui.components.driverDanger() else com.example.ui.components.driverAccent()
                 )
-                val prepaidMode = state.appConfig.prepaid
-                Text(
-                    when {
-                        prepaidMode && account <= 0 -> t("Заказы не приходят. Пополните, чтобы нажать GO", "Буйрутма келбейт. GO басуу үчүн толуктаңыз")
-                        !prepaidMode && account < 0 -> t("Пополните счёт, чтобы получать заказы", "Буйрутма алуу үчүн эсепти толуктаңыз")
-                        else -> if (avgCommission > 0 && account > 0) t("Хватит примерно на ${account / avgCommission} поездок", "Болжол менен ${account / avgCommission} сапарга жетет") else t("Заказы идут", "Буйрутмалар келүүдө")
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = if (account <= 0 && (prepaidMode || account < 0)) com.example.ui.components.driverDanger() else MaterialTheme.colorScheme.onSurfaceVariant
-                )
             }
             run {
                 val link = state.qrTopupLink
@@ -1578,12 +1568,6 @@ private fun DriverAccountCard(
                 modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)).testTag("driver_account_bar")
             )
         }
-        if (state.appConfig.prepaid) Text(
-            if (account <= 0) t("Заказы не приходят. Пополните счёт и нажмите GO.", "Буйрутмалар келбейт. Эсепти толуктап, GO басыңыз.")
-            else t("После каждой поездки комиссия списывается со счёта.", "Ар бир сапардан кийин комиссия эсептен алынат."),
-            style = MaterialTheme.typography.bodySmall,
-            color = if (account <= 0) com.example.ui.components.driverDanger() else MaterialTheme.colorScheme.onSurfaceVariant
-        )
         run {
             // One permanent QR for the account number: no sums to pick. It appears by itself.
             LaunchedEffect(state.qrTopupOn, state.driverAccountNo, state.qrTopupLink) {
