@@ -27,6 +27,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.layout
@@ -164,7 +165,26 @@ fun DriverLineMapCockpit(
     // On the line with nothing to do: the pull-up panel sits at the very bottom.
     val waiting = state.driverOnline && !state.driverCoffeeBreakActive && state.driverAcceptedOrder == null && currentOffer == null
 
-    Box(modifier = modifier.fillMaxSize()) {
+    // Any touch shows the big "last order" button for six seconds, so a trip in progress can be the last one.
+    var lastTouchAt by remember { mutableStateOf(0L) }
+    var touchVisible by remember { mutableStateOf(false) }
+    LaunchedEffect(lastTouchAt) {
+        if (lastTouchAt > 0L) {
+            touchVisible = true
+            kotlinx.coroutines.delay(6_000)
+            touchVisible = false
+        }
+    }
+    Box(
+        modifier = modifier.fillMaxSize().pointerInput(Unit) {
+            awaitPointerEventScope {
+                while (true) {
+                    awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+                    lastTouchAt = System.currentTimeMillis()
+                }
+            }
+        }
+    ) {
         // 1. FULL-BLEED DRIVER LIVE NAVIGATION MAP (Google Maps or Uber/Yandex Pro Vector Map)
         DriverNavigationMapSurface(
             city = state.selectedCity,
@@ -537,6 +557,9 @@ fun DriverLineMapCockpit(
                         onQuickMessage = { phrase -> sentPhrases = sentPhrases + phrase; onQuickMessage(phrase) },
                         onAdvanceStage = onAdvanceStage,
                         onCancelOrder = { showCancelReasons = true },
+                        lastOrderOn = state.driverLastOrder,
+                        showLastOrderButton = touchVisible,
+                        onToggleLastOrder = onToggleLastOrder,
                         onOpenChat = onOpenDriverPassengerChat,
                         onOpenElqr = onOpenElqrDialog,
                         onOpenMeetGreet = onOpenMeetGreetPlacard,
@@ -944,6 +967,9 @@ private fun DriverActiveOrderExecutionSheet(
     onQuickMessage: (String) -> Unit,
     onAdvanceStage: () -> Unit,
     onCancelOrder: () -> Unit,
+    lastOrderOn: Boolean = false,
+    showLastOrderButton: Boolean = false,
+    onToggleLastOrder: () -> Unit = {},
     onOpenChat: () -> Unit,
     onOpenElqr: () -> Unit,
     onOpenMeetGreet: () -> Unit,
@@ -1013,6 +1039,26 @@ private fun DriverActiveOrderExecutionSheet(
                             maxLines = 1,
                             modifier = Modifier.weight(1f)
                         )
+                    }
+                    if (lastOrderOn) {
+                        Surface(onClick = onToggleLastOrder, shape = RoundedCornerShape(14.dp), color = UberRed.copy(alpha = 0.14f), modifier = Modifier.fillMaxWidth().testTag("driver_last_order_on")) {
+                            Text(
+                                t("Вы уйдёте с линии после этой поездки · Отменить", "Бул сапардан кийин линиядан чыгасыз · Жокко чыгаруу"),
+                                color = UberRed, fontWeight = FontWeight.Bold, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                modifier = Modifier.fillMaxWidth().padding(14.dp)
+                            )
+                        }
+                    } else if (showLastOrderButton) {
+                        Button(
+                            onClick = onToggleLastOrder,
+                            colors = ButtonDefaults.buttonColors(containerColor = UberRed, contentColor = Color.White),
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier.fillMaxWidth().height(60.dp).testTag("driver_last_order_big")
+                        ) {
+                            Icon(Icons.Default.FlagCircle, contentDescription = null)
+                            Spacer(Modifier.width(8.dp))
+                            Text(t("Последний заказ: уйти с линии после поездки", "Акыркы буйрутма: сапардан кийин линиядан чыгуу"), fontWeight = FontWeight.Bold, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                        }
                     }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         listOf("2GIS" to "2GIS", "YANDEX" to "Яндекс", "GOOGLE" to "Google").forEach { (prov, title) ->
