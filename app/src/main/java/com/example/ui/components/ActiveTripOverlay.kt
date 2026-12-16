@@ -966,7 +966,7 @@ fun PostTripReceiptDialog(
                         FilterChip(
                             selected = t in tags,
                             onClick = { tags = if (t in tags) tags - t else (tags.filter { it in tagOptions }.toSet() + t) },
-                            label = { Text(rateTagLabel(t)) },
+                            label = { Text(rateTagLabel(t), style = MaterialTheme.typography.labelMedium) },
                             modifier = Modifier.testTag("rate_tag_$t")
                         )
                     }
