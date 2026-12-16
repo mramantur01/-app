@@ -1001,7 +1001,42 @@ private fun DriverActiveOrderExecutionSheet(
                     .padding(horizontal = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                if (!open) {
+                if (stage == DriverOrderStage.IN_TRIP) {
+                    // On the way with the passenger: nothing but the choice of map, so the road stays visible.
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Icon(Icons.Default.Navigation, contentDescription = null, modifier = Modifier.size(20.dp))
+                        Text(t("Навигатор", "Навигатор"), fontWeight = FontWeight.SemiBold)
+                        Text(
+                            t("до: ${order.dropoffAddress.substringBefore(",")}", "чейин: ${order.dropoffAddress.substringBefore(",")}"),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        listOf("2GIS" to "2GIS", "YANDEX" to "Яндекс", "GOOGLE" to "Google").forEach { (prov, title) ->
+                            AssistChip(
+                                onClick = {
+                                    ExternalMapNavigator.openTurnByTurnNavigation(
+                                        context = context,
+                                        destination = order.dropoffPoint,
+                                        label = order.dropoffAddress,
+                                        preferredProvider = prov
+                                    )
+                                },
+                                label = { Text(title) },
+                                modifier = Modifier.testTag("driver_nav_${prov.lowercase()}")
+                            )
+                        }
+                        Spacer(Modifier.weight(1f))
+                        AssistChip(
+                            onClick = onCancelOrder,
+                            label = { Text(t("Отмена", "Жокко чыгаруу"), color = UberRed) },
+                            modifier = Modifier.testTag("driver_cancel_order_button")
+                        )
+                    }
+                } else if (!open) {
                     // Closed: only where the driver is going now.
                     if (toPickup) DriverPickupBlock(order.pickupAddress, pickupNote, sentPhrases, onQuickMessage)
                     else DriverPointRow("Б", order.dropoffAddress, dropoffNote)
