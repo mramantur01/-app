@@ -270,7 +270,7 @@ fun DriverCabinScreen(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(t("Оцените пассажира: ${rateOrder.passengerName}", "Жүргүнчүнү баалаңыз: ${rateOrder.passengerName}"), style = MaterialTheme.typography.bodyMedium)
-                    Text(t("Оценка влияет только на рейтинг пассажира. Ему она не показывается.", "Баа жүргүнчүнүн рейтингине гана таасир этет. Ага көрсөтүлбөйт."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(t("Оценка влияет на рейтинг пассажира. Ваше имя он не увидит, только общий счёт.", "Баа жүргүнчүнүн рейтингине таасир этет. Атыңызды көрбөйт, жалпы эсепти гана көрөт."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Row(horizontalArrangement = Arrangement.Center) {
                         (1..5).forEach { s ->
                             IconButton(onClick = { passengerStars = s; reasons.clear() }) {
@@ -1198,14 +1198,7 @@ private fun DriverProStatusTabContent(
         ) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Surface(shape = androidx.compose.foundation.shape.CircleShape, color = Color.White.copy(alpha = 0.18f), modifier = Modifier.size(52.dp)) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Text(
-                                state.profile.displayName.trim().take(1).uppercase().ifBlank { "K" },
-                                fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Color.White
-                            )
-                        }
-                    }
+                    com.example.ui.components.DriverFaceAvatar(state.profile.displayName.trim().take(1).uppercase().ifBlank { "K" })
                     Spacer(Modifier.width(12.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
@@ -1221,14 +1214,6 @@ private fun DriverProStatusTabContent(
                             color = Color.White.copy(alpha = 0.8f)
                         )
                     }
-                    Surface(shape = RoundedCornerShape(50), color = Color.White) {
-                        Text(
-                            state.driverRatingAvg?.let { "★ " + String.format(Locale.US, "%.2f", it) } ?: t("★ новый", "★ жаңы"),
-                            fontWeight = FontWeight.Bold,
-                            color = DriverGreenDark,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
-                        )
-                    }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Default.DirectionsCar, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
@@ -1241,6 +1226,12 @@ private fun DriverProStatusTabContent(
                     )
                     if (state.driverPlate.isNotBlank()) PlateBadge(state.driverPlate)
                 }
+                com.example.ui.components.RatingBadge(
+                    stars = state.driverHistory.mapNotNull { it.driverRating },
+                    praise = state.driverHistory.flatMap { it.driverTags }.filter { it in com.example.ui.components.DRIVER_COMPLIMENTS }.map { com.example.ui.components.rateTagLabel(it) },
+                    notes = state.driverHistory.flatMap { it.driverTags }.filterNot { it in com.example.ui.components.DRIVER_COMPLIMENTS }.map { com.example.ui.components.rateTagLabel(it) },
+                    modifier = Modifier.testTag("driver_rating_badge")
+                )
             }
         }
 
@@ -1840,7 +1831,7 @@ private fun DriverPhotoCheckDialog(state: KgTaxiUiState, viewModel: KgTaxiViewMo
 }
 
 
-/** Trips, cancellations and acceptance (last 100 orders) as three tiles, plus compliments. */
+/** Trips, cancellations and acceptance (last 100 orders) as three tiles. */
 @Composable
 private fun DriverQualityCard(state: KgTaxiUiState) {
     val trips = state.driverHistory.count { it.status == com.example.data.firebase.RideStatus.COMPLETED }
@@ -1850,13 +1841,6 @@ private fun DriverQualityCard(state: KgTaxiUiState) {
             QualityTile(t(tripsWordRu(trips), "сапар"), "$trips", Modifier.weight(1f))
             QualityTile(t("отмен", "жокко чыгаруу"), "$rate%", Modifier.weight(1f), if (rate > 10) UberRed else null)
             QualityTile(t("принято", "кабыл алынды"), state.driverAcceptancePercent?.let { "$it%" } ?: "—", Modifier.weight(1f))
-        }
-        val tags = state.driverHistory.flatMap { it.driverTags }.filter { it in com.example.ui.components.DRIVER_COMPLIMENTS }
-            .groupingBy { it }.eachCount().toList().sortedByDescending { it.second }
-        if (tags.isNotEmpty()) {
-            DriverCard(title = t("Пассажиры хвалят", "Жүргүнчүлөр мактайт")) {
-                Text(tags.take(5).joinToString("  ·  ") { "${com.example.ui.components.rateTagLabel(it.first)} ×${it.second}" }, style = MaterialTheme.typography.bodySmall)
-            }
         }
         if (rate > 10) Text(
             t("Много отмен. Отменяйте только по серьёзной причине — пассажиры ждут. Держите меньше 10%.", "Жокко чыгаруу көп. Олуттуу себеп болгондо гана жокко чыгарыңыз — жүргүнчүлөр күтүшөт. 10%дан аз кармаңыз."),

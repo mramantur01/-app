@@ -710,10 +710,13 @@ private fun PassengerProfileMenu(state: KgTaxiUiState, onOpen: (String) -> Unit,
         Text(name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
         Text(state.profile.phone.ifBlank { t("Телефон не указан", "Телефон көрсөтүлгөн эмес") }, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (!driver) {
-        val myStars = state.passengerRides.mapNotNull { it.passengerRating }
-        Text(
-            if (myStars.isEmpty()) t("Мой рейтинг: появится после первых оценок", "Менин рейтингим: алгачкы баалардан кийин чыгат") else t("Мой рейтинг ★ ${String.format(java.util.Locale.US, "%.2f", myStars.average())} (${myStars.size})", "Менин рейтингим ★ ${String.format(java.util.Locale.US, "%.2f", myStars.average())} (${myStars.size})"),
-            style = MaterialTheme.typography.labelLarge, color = KgTurquoiseDark, modifier = Modifier.testTag("profile_my_rating")
+        com.example.ui.components.RatingBadge(
+            stars = state.passengerRides.mapNotNull { it.passengerRating },
+            praise = emptyList(),
+            notes = state.passengerRides.flatMap { it.passengerRatingReasons }.map { com.example.ui.components.passengerNoteLabel(it) },
+            modifier = Modifier.padding(top = 8.dp).testTag("profile_my_rating"),
+            background = MaterialTheme.colorScheme.surfaceVariant,
+            ink = MaterialTheme.colorScheme.onSurface
         )
         }
         if (!driver) {

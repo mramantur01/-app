@@ -104,6 +104,8 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/file_paths" />
         </provider>
+        <!-- Face check of the driver's photo: Google Play downloads the model at install. -->
+        <meta-data android:name="com.google.mlkit.vision.DEPENDENCIES" android:value="face" />
     </application>
 
 </manifest>

@@ -86,6 +86,8 @@ data class SharedRide(
     val stopAddress: String? = null,
     /** Compliments (or complaints) the passenger chose with the rating. */
     val driverTags: List<String> = emptyList(),
+    /** What the driver ticked about the passenger. */
+    val passengerRatingReasons: List<String> = emptyList(),
     /** Driver is deaf or hard of hearing: write in chat instead of calling. */
     val driverDeaf: Boolean = false,
     /** Paid waiting at the pickup, already included in priceSom. */
@@ -151,6 +153,7 @@ data class SharedRide(
                 routeRequest = com.example.data.model.RouteRequest.from(snap.get("routeRequest") as? Map<*, *>),
                 stopAddress = snap.getString("stopAddress"),
                 driverTags = (snap.get("driverTags") as? List<*>).orEmpty().filterIsInstance<String>(),
+                passengerRatingReasons = (snap.get("passengerRatingReasons") as? List<*>).orEmpty().filterIsInstance<String>(),
                 driverDeaf = snap.getBoolean("driverDeaf") == true,
                 waitingFeeSom = snap.getLong("waitingFeeSom")?.toInt() ?: 0,
                 acceptedAtMillis = snap.getTimestamp("acceptedAt")?.toDate()?.time,

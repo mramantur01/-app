@@ -160,6 +160,28 @@ class RegistrationRepository(
         }
     }
 
+    /** The signed-in driver's face photo: the latest one taken, else the one passengers see. */
+    suspend fun fetchOwnFace(): String? {
+        val id = uid ?: return null
+        suspend fun read(ref: com.google.firebase.firestore.DocumentReference) = try {
+            ref.get().await().getString("data")
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            null
+        }
+        return read(db.collection("registrations").document(id).collection("photos").document(RegPhoto.DRIVER_FACE.id))
+            ?: read(db.collection("driver_avatars").document(id))
+    }
+
+    /** Puts a checked photo where passengers see it. False when the rules don't allow it yet. */
+    suspend fun saveOwnAvatar(data: String): Boolean {
+        val id = uid ?: return false
+        return runCatchingFs("driver_avatars/$id") {
+            db.collection("driver_avatars").document(id).set(mapOf("data" to data, "updatedAt" to FieldValue.serverTimestamp())).await()
+        }.isSuccess
+    }
+
     /** Adds or replaces one document photo of the signed-in driver (profile and car pages). */
     suspend fun saveDocPhoto(kind: RegPhoto, data: String): Result<Unit> {
         val id = uid ?: return Result.failure(IllegalStateException("Войдите в аккаунт"))
