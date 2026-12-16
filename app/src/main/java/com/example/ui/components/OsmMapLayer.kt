@@ -71,6 +71,8 @@ fun OsmMapLayer(
     centerRingKm: Int = 0,
     /** Each increase moves the map to [recenterTo] (the "my location" button). */
     recenterTick: Int = 0,
+    /** The course that points to the top of the screen (null = north is up). */
+    heading: Float? = null,
     recenterTo: GeoPoint? = null
 ) {
     val context = LocalContext.current
@@ -140,6 +142,9 @@ fun OsmMapLayer(
     }
     LaunchedEffect(centerRingKm) {
         if (centerRingKm > 0) mapView.controller.zoomTo(ringZoom(centerRingKm), 400L)
+    }
+    LaunchedEffect(heading) {
+        mapView.mapOrientation = heading?.let { (360f - it) % 360f } ?: 0f
     }
     LaunchedEffect(recenterTick) {
         val p = recenterTo

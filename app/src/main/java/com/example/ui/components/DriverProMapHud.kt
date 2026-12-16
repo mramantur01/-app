@@ -114,6 +114,14 @@ fun DriverLineMapCockpit(
     LaunchedEffect(Unit) { onLocateMe(false) }
     // Taps on "my location": the automatic search when the screen opens does not count.
     var locateTaps by remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    // The arrow button: the map follows the car and turns the way it is heading.
+    var headingOn by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    val headingMe = state.driverPosition.takeIf { state.driverAcceptedOrder != null } ?: state.driverGpsPoint
+    val heading = rememberHeading(headingOn, headingMe)
+    val toggleHeading = {
+        if (!headingOn) onLocateMe(false)
+        headingOn = !headingOn
+    }
     var showLineSettings by remember { mutableStateOf(false) }
     var showPreorders by remember { mutableStateOf(false) }
     var showEarnings by remember { mutableStateOf(false) }
@@ -200,6 +208,8 @@ fun DriverLineMapCockpit(
             me = state.driverGpsPoint,
             locateTick = state.driverLocateTick,
             locateZoom = locateZoom(locateTaps),
+            heading = heading,
+            headingFollow = headingMe.takeIf { headingOn },
             driverPos = if (state.driverAcceptedOrder != null) state.driverPosition else null,
             creditBottom = if (waiting) FILTER_PEEK else if (state.driverAcceptedOrder != null) orderCardHeight else 0.dp,
             modifier = Modifier.fillMaxSize()
@@ -368,6 +378,17 @@ fun DriverLineMapCockpit(
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(Icons.Default.Home, contentDescription = t("Еду домой", "Үйгө баратам"), tint = if (state.driverHomeModeOn) Color.White else KgTurquoiseDark)
+                    }
+                }
+                Surface(
+                    onClick = toggleHeading,
+                    shape = CircleShape,
+                    color = if (headingOn) DriverGreen else Color.White,
+                    shadowElevation = 6.dp,
+                    modifier = Modifier.size(48.dp).testTag("driver_order_heading")
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(Icons.Default.NearMe, contentDescription = t("Моё направление", "Менин багытым"), tint = if (headingOn) Color.White else KgTurquoiseDark)
                     }
                 }
             }
@@ -540,6 +561,7 @@ fun DriverLineMapCockpit(
                 DriverRoundHudButton(onClick = { locateTaps++; onLocateMe(true) }, modifier = Modifier.size(54.dp).testTag("driver_locate_me")) {
                     Icon(Icons.Default.MyLocation, contentDescription = t("Моё местоположение", "Менин жайгашкан жерим"), tint = UberBlue, modifier = Modifier.size(26.dp))
                 }
+                DriverShortcutButton(Icons.Default.NearMe, t("Моё направление", "Менин багытым"), on = headingOn, tag = "hud_heading", onClick = toggleHeading)
             }
             if (pickHomeOnMap) {
                 MapPointPickerDialog(
@@ -1401,6 +1423,8 @@ private fun DriverNavigationMapSurface(
     me: GeoPoint? = null,
     locateTick: Int = 0,
     locateZoom: Double = 16.0,
+    heading: Float? = null,
+    headingFollow: GeoPoint? = null,
     modifier: Modifier = Modifier
 ) {
     val hasValidMapsKey = remember {
@@ -1473,7 +1497,8 @@ private fun DriverNavigationMapSurface(
             onTap = null,
             modifier = modifier,
             heat = heat,
-            follow = driverPos,
+            follow = driverPos ?: headingFollow,
+            heading = heading,
             creditBottom = creditBottom,
             recenterTick = locateTick,
             recenterTo = me,
