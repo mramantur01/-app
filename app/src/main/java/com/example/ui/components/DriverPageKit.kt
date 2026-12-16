@@ -201,12 +201,42 @@ val DriverGreen = Color(0xFF2F7A5A)
 val DriverGreenDark = Color(0xFF3A6B56)
 val DriverGreenLight = Color(0xFFE2F1E9)
 val DriverGreenBg = Color(0xFFF5FAF7)
+/** The dark green page of the driver, and the light green that reads on it. */
+val DriverPageGreen = Color(0xFF21392F)
+val DriverGreenBright = Color(0xFF6FE0A0)
 
 /** Gives switches, chips and buttons on a driver page the green colours. */
 @Composable
 fun DriverPageTheme(darkCards: Boolean = false, content: @Composable () -> Unit) {
     val cs = MaterialTheme.colorScheme
     if (cs.background.luminance() < 0.5f) { content(); return }
+    if (darkCards) {
+        // The whole page is dark green with white text; cards are a lighter green.
+        MaterialTheme(
+            colorScheme = cs.copy(
+                primary = DriverGreenBright, onPrimary = DriverPageGreen,
+                secondary = DriverGreenBright, onSecondary = DriverPageGreen,
+                primaryContainer = DriverGreenDark, onPrimaryContainer = Color.White,
+                secondaryContainer = DriverGreenDark, onSecondaryContainer = Color.White,
+                background = DriverPageGreen, onBackground = Color.White,
+                surface = DriverPageGreen, onSurface = Color.White,
+                surfaceVariant = DriverGreenDark, onSurfaceVariant = Color.White.copy(alpha = 0.85f),
+                // Dialogs, menus and sheets opened from the page.
+                surfaceContainerLowest = DriverPageGreen, surfaceContainerLow = DriverPageGreen, surfaceContainer = DriverPageGreen,
+                surfaceContainerHigh = DriverPageGreen, surfaceContainerHighest = DriverGreenDark,
+                outline = Color.White.copy(alpha = 0.6f), outlineVariant = Color.White.copy(alpha = 0.22f)
+            ),
+            typography = MaterialTheme.typography,
+            shapes = MaterialTheme.shapes
+        ) {
+            Surface(color = DriverPageGreen, contentColor = Color.White) {
+                androidx.compose.runtime.CompositionLocalProvider(
+                    LocalDarkCards provides true, LocalOnGreenCard provides true, content = content
+                )
+            }
+        }
+        return
+    }
     MaterialTheme(
         colorScheme = cs.copy(
             primary = DriverGreen,

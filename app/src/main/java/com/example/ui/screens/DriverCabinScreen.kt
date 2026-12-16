@@ -910,6 +910,13 @@ private fun DriverVehicleAndDocsTabContent(
         DriverDocsCard(state = state, viewModel = viewModel)
 
         DriverFuelCalculatorCard(strings = strings, state = state, viewModel = viewModel)
+
+        var trainingOpen by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+        com.example.ui.components.DriverCard(gap = 0.dp) {
+            DriverMenuRow(Icons.Default.School, t("Обучение", "Окутуу"), note = t("Как пользоваться приложением", "Тиркемени кантип колдонуу керек"),
+                modifier = Modifier.testTag("driver_training"), onClick = { trainingOpen = true })
+        }
+        if (trainingOpen) DriverTrainingPage(onClose = { trainingOpen = false })
     }
     if (photoCheckOpen) DriverPhotoControlPage(state = state, viewModel = viewModel, onClose = { photoCheckOpen = false })
     }
@@ -919,6 +926,29 @@ private fun DriverVehicleAndDocsTabContent(
 @Composable
 private fun DriverCarCard(state: KgTaxiUiState, viewModel: KgTaxiViewModel) {
     val camera = com.example.ui.components.rememberFrameCamera { viewModel.uploadDriverDocPhoto(com.example.data.firebase.RegPhoto.CAR_FRONT, it) }
+    val gallery = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia()
+    ) { uri -> if (uri != null) viewModel.uploadDriverDocPhoto(com.example.data.firebase.RegPhoto.CAR_FRONT, uri) }
+    var choosing by remember { mutableStateOf(false) }
+    if (choosing) androidx.compose.material3.AlertDialog(
+        onDismissRequest = { choosing = false },
+        title = { Text(t("Фото машины", "Унаанын сүрөтү")) },
+        text = {
+            Column {
+                com.example.ui.components.DriverCard(gap = 0.dp) {
+                    DriverMenuRow(Icons.Default.PhotoCamera, t("Снять на камеру", "Камерага тартуу"), modifier = Modifier.testTag("car_photo_camera"),
+                        onClick = { choosing = false; camera(com.example.data.firebase.RegPhoto.CAR_FRONT) })
+                    HorizontalDivider()
+                    DriverMenuRow(Icons.Default.PhotoLibrary, t("Выбрать из галереи", "Галереядан тандоо"), modifier = Modifier.testTag("car_photo_gallery"),
+                        onClick = {
+                            choosing = false
+                            gallery.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly))
+                        })
+                }
+            }
+        },
+        confirmButton = { androidx.compose.material3.TextButton(onClick = { choosing = false }) { Text(t("Отмена", "Жокко чыгаруу")) } }
+    )
     val busy = state.driverDocSending == com.example.data.firebase.RegPhoto.CAR_FRONT.id
     // Read again after a new photo is sent.
     val photo by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, state.driverPhotoCheckSending, state.driverDocPhotos, state.driverDocSending) {
@@ -936,7 +966,7 @@ private fun DriverCarCard(state: KgTaxiUiState, viewModel: KgTaxiViewModel) {
             // A small square photo; a tap takes a new one.
             Box(
                 Modifier.size(96.dp).clip(RoundedCornerShape(14.dp)).background(Color.White.copy(alpha = 0.18f))
-                    .clickable(enabled = !busy) { camera(com.example.data.firebase.RegPhoto.CAR_FRONT) }.testTag("driver_car_photo"),
+                    .clickable(enabled = !busy) { choosing = true }.testTag("driver_car_photo"),
                 contentAlignment = Alignment.Center
             ) {
                 val image = photo
@@ -1825,13 +1855,13 @@ private fun DriverQualityCard(state: KgTaxiUiState) {
     Column(Modifier.fillMaxWidth().testTag("driver_quality_card"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             QualityTile(t(tripsWordRu(trips), "сапар"), "$trips", Modifier.weight(1f))
-            QualityTile(t("отмен", "жокко чыгаруу"), "$rate%", Modifier.weight(1f), if (rate > 10) UberRed else null)
+            QualityTile(t("отмен", "жокко чыгаруу"), "$rate%", Modifier.weight(1f), if (rate > 10) com.example.ui.components.driverDanger() else null)
             QualityTile(t("принято", "кабыл алынды"), state.driverAcceptancePercent?.let { "$it%" } ?: "—", Modifier.weight(1f))
         }
         if (rate > 10) Text(
             t("Много отмен. Отменяйте только по серьёзной причине — пассажиры ждут. Держите меньше 10%.", "Жокко чыгаруу көп. Олуттуу себеп болгондо гана жокко чыгарыңыз — жүргүнчүлөр күтүшөт. 10%дан аз кармаңыз."),
             style = MaterialTheme.typography.bodySmall,
-            color = UberRed
+            color = com.example.ui.components.driverDanger()
         )
     }
 }

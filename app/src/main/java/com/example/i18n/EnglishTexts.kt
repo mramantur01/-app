@@ -1886,6 +1886,23 @@ private fun english17() = arrayOf(
 )
 
 private fun english18() = arrayOf(
+    "Как выйти на линию", "How to go online",
+    "Откройте вкладку «Заказы» и нажмите «GO». Выйти не получится, если на лицевом счёте пусто или долг по комиссии больше лимита, если просрочен фотоконтроль, а после 12 часов на линии нужен отдых 6 часов. Что мешает, покажет «Профиль» → «Диагностика».", "Open the Orders tab and press GO. You cannot go online if your account is empty or the commission debt is over the limit, or if the photo check is overdue; after 12 hours on line you need 6 hours of rest. Profile → Diagnostics shows what is in the way.",
+    "Как принять и выполнить заказ", "How to take and complete an order",
+    "Когда придёт заказ, примите его или пропустите. У пассажира нажмите «На месте», после посадки «Поехали», в конце завершите поездку. Дорогу откроет кнопка «Навигатор». Позвонить и написать пассажиру можно в панели заказа.", "When an order comes, accept or skip it. At the passenger press Arrived, after they get in press Start, and finish the trip at the end. The Navigator button opens the route. You can call or message the passenger in the order panel.",
+    "Оплата, комиссия и счёт", "Payment, commission and account",
+    "Наличными пассажир платит ту же сумму, что видит у себя. Комиссия сервиса берётся с поездок, всё видно во вкладке «Деньги». Если там «Лицевой счёт», пополняйте его заранее: с пустым счётом заказов нет. Если там долг, переведите его владельцу сервиса.", "In cash the passenger pays the same amount they see. The service commission is taken from trips; everything is in the Money tab. If it shows a personal account, top it up in advance: with an empty account there are no orders. If it shows a debt, send it to the service owner.",
+    "Раз в {1} дней: ваше фото, паспорт, права и машина. Снимает камера приложения с рамками. Пока проверка просрочена, выйти на линию нельзя. Пройти: «Авто» → «Пройти всё по шагам».", "Every {1} days: your face, passport, licence and car. The app's camera shows frames. While the check is overdue you cannot go online. To pass: Car → Go through all steps.",
+    "Рейтинг, уровень и приоритет", "Rating, level and priority",
+    "Рейтинг это средняя оценка пассажиров. Уровень растёт от поездок за месяц и оценок в пять звёзд. Приоритет это баллы до 100 за фото, документы и хорошую работу. Чем выше уровень и приоритет, тем раньше вы видите новый заказ.", "Rating is the average mark from passengers. Level grows with trips in the month and five-star marks. Priority is up to 100 points for photos, documents and good work. The higher they are, the sooner you see a new order.",
+    "Отмены и правила", "Cancellations and rules",
+    "Отменить заказ можно в панели заказа, выбрав причину. После «Поехали» пассажир отменить уже не может, только вы. Отменяйте только по серьёзной причине и держите отмены меньше 10%.", "Cancel an order in the order panel by choosing a reason. After Start the passenger can no longer cancel, only you can. Cancel only for a serious reason and stay under 10%.",
+    "Пристёгивайтесь и не берите телефон в руки на ходу. Если есть угроза жизни или здоровью, звоните: 102 милиция, 103 скорая, 112 общий номер спасения.", "Wear a seat belt and do not hold the phone while driving. If life or health is in danger, call: 102 police, 103 ambulance, 112 rescue.",
+    "Обучение", "Training",
+    "Как пользоваться приложением", "How to use the app",
+    "Фото машины", "Car photo",
+    "Снять на камеру", "Take with the camera",
+    "Выбрать из галереи", "Choose from the gallery",
     "Уровень и приоритет", "Level and priority",
     "{1} из {2}", "{1} of {2}",
     "приоритет", "priority",
