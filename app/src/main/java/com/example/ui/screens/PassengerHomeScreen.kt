@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import com.example.i18n.t
@@ -232,10 +233,18 @@ private fun PassengerControlSheet(
 
     // The panel is easy to put away: back, a touch on the map, or a swipe down anywhere on it.
     androidx.activity.compose.BackHandler(enabled = showMap && panelUp) { panelUp = false }
-    val pullPanel = com.example.ui.components.rememberPullPanel { if (showMap) panelUp = it }
+    val panel = com.example.ui.components.rememberPanelDrag(panelUp) { panelUp = it }
+    // Heights with the panel closed; the panel may then grow by what the map gives up.
+    var closedPanelPx by remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    var closedMapPx by remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    panel.range = (closedMapPx - with(density) { 130.dp.toPx() }).coerceAtLeast(1f)
+    // At rest and closed the panel keeps its natural height; while moving or open it gets an exact one.
+    val closed = !panelUp && panel.progress == 0f
+    LaunchedEffect(panelUp) { if (!panelUp) scrollState.animateScrollTo(0) }
 
     Column(modifier = modifier.navigationBarsPadding()) {
-    if (showMap) OrderRouteMap(state, onBack = viewModel::backToPassengerHome, onLocate = { viewModel.locateMyGps() }, modifier = (if (panelUp) Modifier.height(130.dp) else Modifier.weight(1f)).fillMaxWidth().pointerInput(Unit) {
+    if (showMap) OrderRouteMap(state, onBack = viewModel::backToPassengerHome, onLocate = { viewModel.locateMyGps() }, modifier = Modifier.weight(1f).fillMaxWidth().onSizeChanged { if (!panelUp && panel.progress == 0f) closedMapPx = it.height }.pointerInput(Unit) {
         awaitPointerEventScope {
             while (true) {
                 val event = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
@@ -243,12 +252,16 @@ private fun PassengerControlSheet(
             }
         }
     })
-    if (showMap) PanelHandle(up = panelUp, onChange = { panelUp = it })
+    if (showMap) PanelHandle(up = panelUp, panel = panel, onChange = { panelUp = it })
     Column(
-        // Pulled up it takes what is left, so the order button below keeps its size.
-        modifier = (if (showMap && !panelUp) Modifier.heightIn(max = panelMaxHeight) else Modifier.weight(1f))
+        // Without the map it takes what is left, so the order button below keeps its size.
+        modifier = (when {
+            !showMap -> Modifier.weight(1f)
+            closed || closedPanelPx == 0 -> Modifier.heightIn(max = panelMaxHeight).onSizeChanged { if (!panelUp && panel.progress == 0f) closedPanelPx = it.height }
+            else -> Modifier.height(with(density) { (closedPanelPx + panel.range * panel.progress).toDp() })
+        })
             .fillMaxWidth()
-            .nestedScroll(pullPanel)
+            .then(if (showMap) Modifier.nestedScroll(panel.nested) else Modifier)
             .verticalScroll(scrollState)
             .padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 8.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)

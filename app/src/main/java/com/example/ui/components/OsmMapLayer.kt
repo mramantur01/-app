@@ -36,6 +36,9 @@ import org.osmdroid.views.overlay.TilesOverlay
 /** One point drawn on the street map. */
 data class OsmPin(val point: GeoPoint, val label: String, val color: Int, val title: String, val small: Boolean = false, val bubble: String? = null)
 
+/** "My location" by turns: the first tap shows where you are, the next one comes close to the exact spot. */
+fun locateZoom(taps: Int): Double = if (taps > 0 && taps % 2 == 0) 18.5 else 16.0
+
 /**
  * Free real street map (OpenStreetMap) used when there is no Google Maps key.
  * Shows pins, an optional route line and handles taps. Needs internet for tiles.
@@ -52,6 +55,8 @@ fun OsmMapLayer(
     onTap: ((GeoPoint) -> Unit)?,
     modifier: Modifier = Modifier,
     zoom: Double = 13.5,
+    /** The zoom used by [recenterTick]. */
+    recenterZoom: Double = 16.0,
     /** Called when the user stops moving the map, with the point in the middle. */
     onCenterChanged: ((GeoPoint) -> Unit)? = null,
     /** Demand map: soft orange circles where passengers are waiting. */
@@ -138,7 +143,7 @@ fun OsmMapLayer(
     }
     LaunchedEffect(recenterTick) {
         val p = recenterTo
-        if (recenterTick > 0 && p != null) mapView.controller.animateTo(org.osmdroid.util.GeoPoint(p.lat, p.lng), 16.0, 700L)
+        if (recenterTick > 0 && p != null) mapView.controller.animateTo(org.osmdroid.util.GeoPoint(p.lat, p.lng), recenterZoom, 700L)
     }
     LaunchedEffect(follow) {
         val f = follow ?: return@LaunchedEffect

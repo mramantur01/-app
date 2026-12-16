@@ -70,6 +70,7 @@ fun InteractiveKgMap(
     onOpenAiAssistant: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    var locateTaps by remember(activeRide?.status) { androidx.compose.runtime.mutableIntStateOf(0) }
     val hasValidMapsKey = remember {
         BuildConfig.MAPS_API_KEY.isNotBlank() &&
             !BuildConfig.MAPS_API_KEY.contains("YOUR_GOOGLE_MAPS_API_KEY")
@@ -128,13 +129,18 @@ fun InteractiveKgMap(
                 }
             }
             OsmMapLayer(
+                recenterTick = locateTaps,
+                recenterTo = pickupPoint,
+                recenterZoom = locateZoom(locateTaps),
                 center = city.center,
                 centerKey = city.name,
                 pins = pins,
                 route = route,
                 routeColor = 0xFF0097A7.toInt(),
                 darkTheme = darkTheme && mapLayerStyle != MapLayerStyle.SATELLITE,
-                fitTo = remember(pickupPoint, dropoffPoint, activeRide?.driverPoint, activeRide?.status) {
+                // After a tap on "my location" the route no longer holds the map, until the trip moves on.
+                fitTo = remember(pickupPoint, dropoffPoint, activeRide?.driverPoint, activeRide?.status, locateTaps > 0) {
+                    if (locateTaps > 0) return@remember emptyList()
                     // With a live car: show the car and the next stop (the passenger before pickup, the destination in the trip).
                     val car = activeRide?.driverPoint
                     if (car != null && activeRide?.status != null) {
@@ -381,7 +387,7 @@ fun InteractiveKgMap(
 
                 // GPS "My Location" Button
                 SmallFloatingActionButton(
-                    onClick = onLocateGps,
+                    onClick = { locateTaps++; onLocateGps() },
                     containerColor = MaterialTheme.colorScheme.primary,
                     contentColor = MaterialTheme.colorScheme.onPrimary,
                     shape = CircleShape,

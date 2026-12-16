@@ -101,6 +101,7 @@ fun PassengerHomeMenu(
             color = MaterialTheme.colorScheme.onBackground
         )
 
+        var locateTaps by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
         // Compact map with "where I am" right under the greeting.
         Box(
             modifier = Modifier
@@ -111,6 +112,7 @@ fun PassengerHomeMenu(
         ) {
             if (!state.offlineMode) {
                 val me = state.pickupPoint
+                val myZoom = if (locateTaps == 0) 15.5 else com.example.ui.components.locateZoom(locateTaps)
                 com.example.ui.components.OsmMapLayer(
                     center = me,
                     centerKey = "${me.lat},${me.lng}",
@@ -125,7 +127,10 @@ fun PassengerHomeMenu(
                     darkTheme = com.example.ui.theme.isAppDark(),
                     fitTo = emptyList(),
                     onTap = { viewModel.openPassengerOrder(ServiceType.TAXI) },
-                    zoom = 15.5,
+                    zoom = myZoom,
+                    recenterTick = locateTaps,
+                    recenterTo = me,
+                    recenterZoom = myZoom,
                     modifier = Modifier.fillMaxSize()
                 )
             } else {
@@ -147,7 +152,7 @@ fun PassengerHomeMenu(
                 }
             }
             SmallFloatingActionButton(
-                onClick = onRequestGps,
+                onClick = { locateTaps++; onRequestGps() },
                 containerColor = KgTurquoise,
                 contentColor = Color.White,
                 modifier = Modifier.align(Alignment.BottomEnd).padding(12.dp).testTag("home_locate_me")

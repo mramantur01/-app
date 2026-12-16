@@ -3,7 +3,7 @@ package com.example.ui.screens
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.height
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -41,21 +41,19 @@ import kotlin.math.roundToInt
 /** Top of the order screen: the route on the map, trip time at the destination, back and city. */
 /** The bar on top of the order panel: drag or tap it to open and close the panel. */
 @Composable
-fun PanelHandle(up: Boolean, onChange: (Boolean) -> Unit) {
-    var dragged by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+fun PanelHandle(up: Boolean, panel: com.example.ui.components.PanelDrag, onChange: (Boolean) -> Unit) {
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
             .fillMaxWidth()
             .height(40.dp)
             .testTag("order_panel_handle")
+            .draggable(
+                orientation = androidx.compose.foundation.gestures.Orientation.Vertical,
+                state = androidx.compose.foundation.gestures.rememberDraggableState { panel.drag(it) },
+                onDragStopped = { velocity -> panel.release(velocity) }
+            )
             .clickable(onClickLabel = if (up) t("Свернуть", "Жыйноо") else t("Показать больше", "Көбүрөөк көрсөтүү")) { onChange(!up) }
-            .pointerInput(Unit) {
-                detectVerticalDragGestures(
-                    onDragStart = { dragged = 0f },
-                    onDragEnd = { if (dragged < -6f) onChange(true) else if (dragged > 6f) onChange(false) }
-                ) { change, amount -> change.consume(); dragged += amount }
-            }
     ) {
         Box(Modifier.width(44.dp).height(5.dp).background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f), CircleShape))
     }
@@ -65,6 +63,9 @@ fun PanelHandle(up: Boolean, onChange: (Boolean) -> Unit) {
 fun OrderRouteMap(state: KgTaxiUiState, onBack: () -> Unit, onLocate: () -> Unit, modifier: Modifier = Modifier) {
     // A tap on "my location" brings the map back to A even when the point has not moved.
     var recenter by remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    // Taps by turns: the first shows where you are, the second comes close to the exact spot. A new destination starts over.
+    var taps by remember(state.dropoffPoint) { androidx.compose.runtime.mutableIntStateOf(0) }
+    val myZoom = if (taps == 0) 15.5 else com.example.ui.components.locateZoom(taps)
     val hasDestination = state.dropoffAddress.isNotBlank()
     val pickup = state.pickupPoint
     val dropoff = state.dropoffPoint
@@ -93,9 +94,13 @@ fun OrderRouteMap(state: KgTaxiUiState, onBack: () -> Unit, onLocate: () -> Unit
             route = if (!hasDestination) emptyList() else state.routePolyline.ifEmpty { listOf(pickup, dropoff) },
             routeColor = 0xFF00838F.toInt(),
             darkTheme = com.example.ui.theme.isAppDark(),
-            fitTo = remember(pickup, dropoff, hasDestination) { if (hasDestination) listOf(pickup, dropoff) else emptyList() },
+            // After a tap on "my location" the route no longer holds the map.
+            fitTo = remember(pickup, dropoff, hasDestination, taps > 0) { if (hasDestination && taps == 0) listOf(pickup, dropoff) else emptyList() },
             onTap = null,
-            zoom = 15.5,
+            zoom = myZoom,
+            recenterTick = recenter,
+            recenterTo = pickup,
+            recenterZoom = myZoom,
             bottomCovered = false,
             modifier = Modifier.fillMaxSize()
         )
@@ -114,7 +119,7 @@ fun OrderRouteMap(state: KgTaxiUiState, onBack: () -> Unit, onLocate: () -> Unit
             com.example.ui.components.DetectedCityChip(state.selectedCity.name, Modifier.testTag("order_city_picker"), onMap = true)
         }
         Surface(
-            onClick = { recenter++; onLocate() },
+            onClick = { taps++; recenter++; onLocate() },
             shape = CircleShape,
             color = MaterialTheme.colorScheme.surface,
             shadowElevation = 4.dp,

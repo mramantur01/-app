@@ -112,6 +112,8 @@ fun DriverLineMapCockpit(
     val context = LocalContext.current
     // Find the car once when the screen opens, so the dot is there even before GO.
     LaunchedEffect(Unit) { onLocateMe(false) }
+    // Taps on "my location": the automatic search when the screen opens does not count.
+    var locateTaps by remember { androidx.compose.runtime.mutableIntStateOf(0) }
     var showLineSettings by remember { mutableStateOf(false) }
     var showPreorders by remember { mutableStateOf(false) }
     var showEarnings by remember { mutableStateOf(false) }
@@ -197,6 +199,7 @@ fun DriverLineMapCockpit(
             home = state.driverHomePoint.takeIf { state.driverHomeModeOn && state.driverAcceptedOrder == null },
             me = state.driverGpsPoint,
             locateTick = state.driverLocateTick,
+            locateZoom = locateZoom(locateTaps),
             driverPos = if (state.driverAcceptedOrder != null) state.driverPosition else null,
             creditBottom = if (waiting) FILTER_PEEK else if (state.driverAcceptedOrder != null) orderCardHeight else 0.dp,
             modifier = Modifier.fillMaxSize()
@@ -534,7 +537,7 @@ fun DriverLineMapCockpit(
                     }
                 }
                 // My location: finds the car by GPS and moves the map there.
-                DriverRoundHudButton(onClick = { onLocateMe(true) }, modifier = Modifier.size(54.dp).testTag("driver_locate_me")) {
+                DriverRoundHudButton(onClick = { locateTaps++; onLocateMe(true) }, modifier = Modifier.size(54.dp).testTag("driver_locate_me")) {
                     Icon(Icons.Default.MyLocation, contentDescription = t("Моё местоположение", "Менин жайгашкан жерим"), tint = UberBlue, modifier = Modifier.size(26.dp))
                 }
             }
@@ -1397,6 +1400,7 @@ private fun DriverNavigationMapSurface(
     home: GeoPoint? = null,
     me: GeoPoint? = null,
     locateTick: Int = 0,
+    locateZoom: Double = 16.0,
     modifier: Modifier = Modifier
 ) {
     val hasValidMapsKey = remember {
@@ -1472,7 +1476,8 @@ private fun DriverNavigationMapSurface(
             follow = driverPos,
             creditBottom = creditBottom,
             recenterTick = locateTick,
-            recenterTo = me
+            recenterTo = me,
+            recenterZoom = locateZoom
         )
     } else {
         // High-Craft Uber Driver / Yandex Pro Vector Navigation Map Canvas
