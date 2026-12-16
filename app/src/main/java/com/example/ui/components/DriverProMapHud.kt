@@ -578,6 +578,16 @@ fun DriverLineMapCockpit(
                             }
                         }
                         if (state.driverLastOrder) DriverLastOrderChip(on = true, onClick = onToggleLastOrder)
+                        else if (touchVisible && state.driverOrderStage == DriverOrderStage.IN_TRIP) Button(
+                            onClick = onToggleLastOrder,
+                            colors = ButtonDefaults.buttonColors(containerColor = UberRed, contentColor = Color.White),
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier.fillMaxWidth().height(56.dp).testTag("driver_last_order_big")
+                        ) {
+                            Icon(Icons.Default.FlagCircle, contentDescription = null)
+                            Spacer(Modifier.width(8.dp))
+                            Text(t("Последний заказ: уйти с линии после поездки", "Акыркы буйрутма: сапардан кийин линиядан чыгуу"), fontWeight = FontWeight.Bold, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                        }
                         if (com.example.FeatureFlags.REAL_RIDES && state.driverQueuedNextOrder == null) {
                             val near = nextOrdersNear(state, activeOrder)
                             if (near.isNotEmpty()) DriverRadarChip(t("Следующий рядом (${near.size})", "Жакынкы кийинки буйрутма (${near.size})")) { showRadar = true }
@@ -597,9 +607,6 @@ fun DriverLineMapCockpit(
                         onQuickMessage = { phrase -> sentPhrases = sentPhrases + phrase; onQuickMessage(phrase) },
                         onAdvanceStage = onAdvanceStage,
                         onCancelOrder = { showCancelReasons = true },
-                        lastOrderOn = state.driverLastOrder,
-                        showLastOrderButton = touchVisible,
-                        onToggleLastOrder = onToggleLastOrder,
                         onOpenChat = onOpenDriverPassengerChat,
                         onOpenElqr = onOpenElqrDialog,
                         onOpenMeetGreet = onOpenMeetGreetPlacard,
@@ -1012,9 +1019,6 @@ private fun DriverActiveOrderExecutionSheet(
     onQuickMessage: (String) -> Unit,
     onAdvanceStage: () -> Unit,
     onCancelOrder: () -> Unit,
-    lastOrderOn: Boolean = false,
-    showLastOrderButton: Boolean = false,
-    onToggleLastOrder: () -> Unit = {},
     onOpenChat: () -> Unit,
     onOpenElqr: () -> Unit,
     onOpenMeetGreet: () -> Unit,
@@ -1078,61 +1082,7 @@ private fun DriverActiveOrderExecutionSheet(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 if (stage == DriverOrderStage.IN_TRIP) {
-                    // On the way with the passenger: nothing but the choice of map, so the road stays visible.
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Icon(Icons.Default.Navigation, contentDescription = null, modifier = Modifier.size(20.dp))
-                        Text(t("Навигатор", "Навигатор"), fontWeight = FontWeight.SemiBold)
-                        Text(
-                            t("до: ${order.dropoffAddress.substringBefore(",")}", "чейин: ${order.dropoffAddress.substringBefore(",")}"),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                    if (lastOrderOn) {
-                        Surface(onClick = onToggleLastOrder, shape = RoundedCornerShape(14.dp), color = UberRed.copy(alpha = 0.14f), modifier = Modifier.fillMaxWidth().testTag("driver_last_order_on")) {
-                            Text(
-                                t("Вы уйдёте с линии после этой поездки · Отменить", "Бул сапардан кийин линиядан чыгасыз · Жокко чыгаруу"),
-                                color = UberRed, fontWeight = FontWeight.Bold, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                                modifier = Modifier.fillMaxWidth().padding(14.dp)
-                            )
-                        }
-                    } else if (showLastOrderButton) {
-                        Button(
-                            onClick = onToggleLastOrder,
-                            colors = ButtonDefaults.buttonColors(containerColor = UberRed, contentColor = Color.White),
-                            shape = RoundedCornerShape(14.dp),
-                            modifier = Modifier.fillMaxWidth().height(60.dp).testTag("driver_last_order_big")
-                        ) {
-                            Icon(Icons.Default.FlagCircle, contentDescription = null)
-                            Spacer(Modifier.width(8.dp))
-                            Text(t("Последний заказ: уйти с линии после поездки", "Акыркы буйрутма: сапардан кийин линиядан чыгуу"), fontWeight = FontWeight.Bold, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-                        }
-                    }
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        listOf("2GIS" to "2GIS", "YANDEX" to "Яндекс", "GOOGLE" to "Google").forEach { (prov, title) ->
-                            AssistChip(
-                                onClick = {
-                                    ExternalMapNavigator.openTurnByTurnNavigation(
-                                        context = context,
-                                        destination = order.dropoffPoint,
-                                        label = order.dropoffAddress,
-                                        preferredProvider = prov
-                                    )
-                                },
-                                label = { Text(title) },
-                                modifier = Modifier.testTag("driver_nav_${prov.lowercase()}")
-                            )
-                        }
-                        Spacer(Modifier.weight(1f))
-                        AssistChip(
-                            onClick = onCancelOrder,
-                            enabled = "cancel" !in com.example.util.Busy,
-                            label = { Text(if ("cancel" in com.example.util.Busy) t("Отменяем…", "Жокко чыгарылууда…") else t("Отмена", "Жокко чыгаруу"), color = UberRed) },
-                            modifier = Modifier.testTag("driver_cancel_order_button")
-                        )
-                    }
+                    // On the way with the passenger: nothing but the navigator, so the road stays visible.
                 } else if (!open) {
                     // Closed: only where the driver is going now.
                     if (toPickup) DriverPickupBlock(order.pickupAddress, pickupNote, sentPhrases, onQuickMessage)
@@ -1160,6 +1110,42 @@ private fun DriverActiveOrderExecutionSheet(
                     }
                 }
                 order.passengerWishes?.let { w -> DriverWishesNote(w) }
+
+                Surface(
+                    onClick = { showNavigators = !showNavigators },
+                    shape = RoundedCornerShape(14.dp),
+                    color = KgTurquoiseDark,
+                    contentColor = Color.White,
+                    modifier = Modifier.fillMaxWidth().testTag("driver_nav_row")
+                ) {
+                    Row(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Icon(Icons.Default.Navigation, contentDescription = null)
+                        Column(Modifier.weight(1f)) {
+                            Text(t("Навигатор", "Навигатор"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            Text(
+                                t("до: ${navAddress.substringBefore(",")}", "чейин: ${navAddress.substringBefore(",")}"),
+                                style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        Icon(if (showNavigators) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown, contentDescription = null)
+                    }
+                }
+                if (showNavigators) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf("2GIS" to "2GIS", "YANDEX" to "Яндекс", "GOOGLE" to "Google").forEach { (prov, title) ->
+                        OutlinedButton(
+                            onClick = {
+                                ExternalMapNavigator.openTurnByTurnNavigation(
+                                    context = context,
+                                    destination = navDestination,
+                                    label = navAddress,
+                                    preferredProvider = prov
+                                )
+                            },
+                            contentPadding = PaddingValues(horizontal = 4.dp),
+                            modifier = Modifier.weight(1f).testTag("driver_nav_${prov.lowercase()}")
+                        ) { Text(title, maxLines = 1) }
+                    }
+                }
 
             // Waiting Timer + Passenger 4-Digit PIN Verification during Stage 2
             if (stage == DriverOrderStage.WAITING_AT_PICKUP) {
@@ -1243,33 +1229,17 @@ private fun DriverActiveOrderExecutionSheet(
                                     }
                                 }
                             }
-                            DriverActionRow(Icons.Default.Navigation, t("Навигатор", "Навигатор"), tag = "driver_nav_row") { showNavigators = !showNavigators }
-                            if (showNavigators) Row(
-                                Modifier.fillMaxWidth().padding(horizontal = 12.dp),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                listOf("2GIS" to "2GIS", "YANDEX" to "Яндекс", "GOOGLE" to "Google").forEach { (prov, title) ->
-                                    AssistChip(
-                                        onClick = {
-                                            ExternalMapNavigator.openTurnByTurnNavigation(
-                                                context = context,
-                                                destination = navDestination,
-                                                label = navAddress,
-                                                preferredProvider = prov
-                                            )
-                                        },
-                                        label = { Text(title) },
-                                        modifier = Modifier.testTag("driver_nav_${prov.lowercase()}")
-                                    )
-                                }
-                            }
                             // ELQR payment needs online payments; passengers pay cash or by transfer now.
                             if (com.example.FeatureFlags.ONLINE_PAYMENTS) DriverActionRow(Icons.Default.QrCode2, "ELQR", tag = "driver_show_elqr_button", onClick = onOpenElqr)
                             if (!order.meetAndGreetSign.isNullOrBlank()) DriverActionRow(Icons.Default.Badge, t("Табличка", "Тактайча"), tag = "driver_meet_greet_button", onClick = onOpenMeetGreet)
-                            // While the passenger still has free waiting time, the order cannot be cancelled.
-                            // Once the trip has started only the driver can stop it (the passenger has no cancel button then).
-                            if (stage == DriverOrderStage.EN_ROUTE_TO_PICKUP || stage == DriverOrderStage.IN_TRIP || (stage == DriverOrderStage.WAITING_AT_PICKUP && waitingSeconds >= freeLimit)) {
-                                DriverActionRow(Icons.Default.Close, t("Отмена", "Жокко чыгаруу"), tag = "driver_cancel_order_button", color = UberRed, onClick = onCancelOrder)
+                            // The only "cancel": inside the pulled-up panel, under the call. While the passenger still has free
+                            // waiting time it is not offered; once the trip has started only the driver can stop it.
+                            if (stage != DriverOrderStage.WAITING_AT_PICKUP || waitingSeconds >= freeLimit) {
+                                DriverActionRow(
+                                    Icons.Default.Close,
+                                    if ("cancel" in com.example.util.Busy) t("Отменяем…", "Жокко чыгарылууда…") else t("Отменить заказ", "Буйрутманы жокко чыгаруу"),
+                                    tag = "driver_cancel_order_button", color = UberRed
+                                ) { if ("cancel" !in com.example.util.Busy) onCancelOrder() }
                             }
                         }
                     }
