@@ -1148,6 +1148,15 @@ private fun DriverProStatusTabContent(
             }
         }
 
+        // Level and priority as two squares; each opens the shared page on its own tab.
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            val rank = levelStatus(state)
+            RankTile(Icons.Default.WorkspacePremium, levelName(rank.level), t("${rank.points} из ${rank.needed}", "${rank.needed} ичинен ${rank.points}"),
+                true, Modifier.weight(1f).testTag("profile_level_tile")) { rankTab = "level" }
+            val points = driverPriorityPoints(viewModel)
+            RankTile(Icons.Default.Bolt, t("$points из ${com.example.util.DriverPriority.MAX}", "${com.example.util.DriverPriority.MAX} ичинен $points"), t("приоритет", "артыкчылык"),
+                true, Modifier.weight(1f).testTag("profile_priority")) { rankTab = "priority" }
+        }
         DriverQualityCard(state = state)
 
         var documentsCheck by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }

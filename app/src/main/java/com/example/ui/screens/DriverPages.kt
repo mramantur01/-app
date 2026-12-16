@@ -348,7 +348,7 @@ internal fun DriverRankPage(state: KgTaxiUiState, viewModel: KgTaxiViewModel, st
 }
 
 @Composable
-private fun RankTile(icon: ImageVector, value: String, label: String, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
+internal fun RankTile(icon: ImageVector, value: String, label: String, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
     Surface(
         onClick = onClick, shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceVariant,
         border = if (selected) BorderStroke(2.dp, OkGreen) else null, modifier = modifier.height(100.dp)
