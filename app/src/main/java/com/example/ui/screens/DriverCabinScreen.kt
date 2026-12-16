@@ -932,31 +932,28 @@ private fun DriverCarCard(state: KgTaxiUiState, viewModel: KgTaxiViewModel) {
         Math.floorDiv(it + com.example.ui.PHOTO_CHECK_DAYS * 24 * 3600_000L - System.currentTimeMillis(), 24 * 3600_000L).toInt()
     }
     Surface(shape = RoundedCornerShape(20.dp), color = DriverGreenDark, modifier = Modifier.fillMaxWidth().testTag("driver_car_card")) {
-        Column {
-            val image = photo
+        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            // A small square photo; a tap takes a new one.
             Box(
-                Modifier.fillMaxWidth().height(130.dp).background(Color.White.copy(alpha = 0.1f))
+                Modifier.size(96.dp).clip(RoundedCornerShape(14.dp)).background(Color.White.copy(alpha = 0.18f))
                     .clickable(enabled = !busy) { camera(com.example.data.firebase.RegPhoto.CAR_FRONT) }.testTag("driver_car_photo"),
                 contentAlignment = Alignment.Center
             ) {
-                if (image != null) androidx.compose.foundation.Image(
+                val image = photo
+                if (busy) CircularProgressIndicator(color = Color.White, modifier = Modifier.size(28.dp))
+                else if (image != null) androidx.compose.foundation.Image(
                     image, contentDescription = null, modifier = Modifier.fillMaxSize(),
-                    contentScale = androidx.compose.ui.layout.ContentScale.Fit
-                ) else Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Icon(Icons.Default.DirectionsCar, contentDescription = null, tint = Color.White, modifier = Modifier.size(48.dp))
-                    Text(t("Нажмите, чтобы загрузить фото машины", "Унаанын сүрөтүн жүктөө үчүн басыңыз"), color = Color.White.copy(alpha = 0.8f), style = MaterialTheme.typography.bodySmall)
-                }
-                if (busy || image != null) Surface(
-                    shape = RoundedCornerShape(12.dp), color = Color.Black.copy(alpha = 0.6f),
-                    modifier = Modifier.align(Alignment.BottomEnd).padding(10.dp)
+                    contentScale = androidx.compose.ui.layout.ContentScale.Crop
+                ) else Icon(Icons.Default.DirectionsCar, contentDescription = null, tint = Color.White, modifier = Modifier.size(44.dp))
+                Box(
+                    Modifier.align(Alignment.BottomEnd).padding(5.dp).size(30.dp)
+                        .background(Color.Black.copy(alpha = 0.65f), androidx.compose.foundation.shape.CircleShape),
+                    contentAlignment = Alignment.Center
                 ) {
-                    Row(Modifier.padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Icon(Icons.Default.PhotoCamera, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
-                        Text(if (busy) t("отправка…", "жөнөтүлүүдө…") else t("Заменить фото", "Сүрөттү алмаштыруу"), color = Color.White, style = MaterialTheme.typography.bodySmall)
-                    }
+                    Icon(Icons.Default.PhotoCamera, contentDescription = t("Заменить фото", "Сүрөттү алмаштыруу"), tint = Color.White, modifier = Modifier.size(18.dp))
                 }
             }
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(state.driverCar.ifBlank { t("Машина", "Унаа") }, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                 if (state.driverPlate.isNotBlank()) PlateBadge(state.driverPlate)
                 if (viewModel.photoCheckOverdue()) DriverBadge(t("Фотоконтроль просрочен", "Фотоконтролдун мөөнөтү өттү"), BadgeKind.BAD)
