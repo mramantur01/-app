@@ -354,8 +354,7 @@ fun DriverIntercityScreen(state: KgTaxiUiState, viewModel: KgTaxiViewModel, onDi
                 item {
                     val here = state.selectedCity.name
                     val routes = com.example.data.model.KgGeoCatalog.intercityRoutes.map { state.pricedRoute(it) }
-                        .sortedWith(compareByDescending<com.example.data.model.IntercityRoute> { it.fromCity == here || it.toCity == here }.thenBy { it.seatPriceSom })
-                        .take(8)
+                        .sortedWith(compareByDescending<com.example.data.model.IntercityRoute> { it.fromCity == here || it.toCity == here }.thenBy { it.fromCity }.thenBy { it.seatPriceSom })
                     com.example.ui.components.DriverCard(
                         title = t("Цены за место сейчас", "Учурдагы орундун баасы"),
                         subtitle = t("Можно поставить свою цену", "Өз бааңызды коюуга болот"),
