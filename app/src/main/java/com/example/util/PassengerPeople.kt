@@ -37,3 +37,13 @@ val ACCESSIBILITY_OPTIONS = listOf(
     "vision" to "Плохо вижу — помогите найти машину",
     "child" to "Еду с ребёнком"
 )
+
+/** What the chips show in Kyrgyz; the order keeps the Russian text the driver reads. */
+fun accessibilityKg(key: String): String = when (key) {
+    "wheelchair" -> "Майыптар арабасы"
+    "guide_dog" -> "Жол башчы ит"
+    "hearing" -> "Начар угам — чатка жазыңыз"
+    "vision" -> "Начар көрөм — унааны табууга жардам бериңиз"
+    "child" -> "Бала менен барам"
+    else -> key
+}

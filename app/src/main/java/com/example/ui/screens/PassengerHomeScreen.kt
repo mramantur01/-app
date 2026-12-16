@@ -1628,7 +1628,7 @@ private fun TripOptionsSheet(
                         FilterChip(
                             selected = key in state.passengerAccessibility,
                             onClick = { viewModel.togglePassengerAccessibility(key) },
-                            label = { Text(label.substringBefore(" —")) },
+                            label = { Text(t(label, com.example.util.accessibilityKg(key)).substringBefore(" —")) },
                             leadingIcon = if (key == "wheelchair") ({ Icon(Icons.Default.Accessible, contentDescription = null, modifier = Modifier.size(16.dp)) }) else null,
                             modifier = Modifier.testTag("access_$key")
                         )

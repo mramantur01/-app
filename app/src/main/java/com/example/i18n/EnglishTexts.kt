@@ -1292,6 +1292,11 @@ private fun english8() = arrayOf(
     "Айгуль (пример)", "Aigul (example)",
     "Пример поездки водителя", "Example driver trip",
     "Пример: {1}", "Example: {1}",
+    "Инвалидное кресло", "Wheelchair",
+    "Собака-поводырь", "Guide dog",
+    "Плохо слышу — пишите в чат", "Hard of hearing — write in chat",
+    "Плохо вижу — помогите найти машину", "Poor eyesight — help me find the car",
+    "Еду с ребёнком", "Travelling with a child",
 )
 
 internal val EnglishPairs: List<Array<String>> get() = listOf(english0(), english1(), english2(), english3(), english4(), english5(), english6(), english7(), english8())

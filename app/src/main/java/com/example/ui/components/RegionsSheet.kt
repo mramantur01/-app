@@ -71,19 +71,21 @@ fun RegionsSheet(currentCity: String, onDismiss: () -> Unit) {
                         it.name.contains(q, ignoreCase = true) || it.district.contains(q, ignoreCase = true) || it.region.contains(q, ignoreCase = true)
                     }
                     if (found.isEmpty()) item { Text(t("Ничего не найдено", "Эч нерсе табылган жок"), color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                    items(found) { s -> SettlementRow(s.name, typeLabel(s.type, s.districtCenter), "${s.region}${if (s.district.isNotBlank()) " • ${s.district}" else ""}", s.name == currentCity) }
+                    items(found) { s -> SettlementRow(s.name, typeLabel(s.type, s.districtCenter), "${com.example.i18n.regionShown(s.region)}${if (s.district.isNotBlank()) " • ${s.district}" else ""}", s.name == currentCity) }
                 } else {
                     // One flat list of all cities and villages, the current one first, then A to Я.
                     val flat = KgSettlements.all.sortedWith(compareBy({ it.name != currentCity }, { it.name }))
-                    items(flat) { s -> SettlementRow(s.name, typeLabel(s.type, s.districtCenter), s.region, s.name == currentCity) }
+                    items(flat) { s -> SettlementRow(s.name, typeLabel(s.type, s.districtCenter), com.example.i18n.regionShown(s.region), s.name == currentCity) }
                 }
             }
         }
     }
 }
 
-private fun typeLabel(t: SettlementType, dc: Boolean): String =
-    if (dc && t != SettlementType.DISTRICT_CENTER) t("${t.label}, районный центр", "${t.label}, район борбору") else t.label
+private fun typeLabel(t: SettlementType, dc: Boolean): String {
+    val type = com.example.i18n.settlementTypeShown(t.label)
+    return if (dc && t != SettlementType.DISTRICT_CENTER) t("$type, районный центр", "$type, район борбору") else type
+}
 
 @Composable
 private fun SettlementRow(name: String, type: String, place: String, current: Boolean) {
@@ -127,7 +129,7 @@ fun RegionsBrowser(currentCity: String) {
             .filter { q.isEmpty() || it.name.contains(q, ignoreCase = true) || it.district.contains(q, ignoreCase = true) || it.region.contains(q, ignoreCase = true) }
             .sortedWith(compareBy({ it.name != currentCity }, { it.name }))
         val shown = if (q.isEmpty() && !showAll) list.take(30) else list
-        shown.forEach { st -> SettlementRow(st.name, typeLabel(st.type, st.districtCenter), st.region, st.name == currentCity) }
+        shown.forEach { st -> SettlementRow(st.name, typeLabel(st.type, st.districtCenter), com.example.i18n.regionShown(st.region), st.name == currentCity) }
         if (q.isEmpty() && !showAll && list.size > shown.size) {
             TextButton(onClick = { showAll = true }) { Text(t("Показать все (${list.size})", "Баарын көрсөтүү (${list.size})")) }
         }
