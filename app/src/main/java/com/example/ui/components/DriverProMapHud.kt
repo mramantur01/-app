@@ -467,21 +467,49 @@ fun DriverLineMapCockpit(
 
         // Preorders: small calendar button on the right side of the map (not during an order or an offer).
         if (com.example.FeatureFlags.REAL_RIDES && state.driverAcceptedOrder == null && !(state.driverOnline && currentOffer != null)) {
+            var pickHomeOnMap by remember { mutableStateOf(false) }
+            var pickAreaOnMap by remember { mutableStateOf(false) }
+            val hudContext = LocalContext.current
+            val noHomeUses = t("Сегодня уже включали 2 раза. Попробуйте завтра.", "Бүгүн 2 жолу күйгүздүңүз. Эртең аракет кылыңыз.")
             Column(
                 modifier = Modifier.align(Alignment.CenterEnd).padding(end = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
+                DriverShortcutButton(Icons.Default.Home, t("Дом", "Үй"), on = false, tag = "hud_home") { pickHomeOnMap = true }
+                DriverShortcutButton(Icons.Default.CropFree, t("Мой район", "Менин районум"), on = state.driverArea != null, tag = "hud_area") { pickAreaOnMap = true }
                 DriverDemandFab(on = state.driverShowDemand, count = state.driverDemandPoints.size, onClick = onToggleDemand)
                 DriverPreordersFab(state = state, onClick = { showPreorders = true })
-                // The driver's own intercity trips: publish a route and sell seats.
-                DriverRoundHudButton(onClick = onOpenIntercityTrips, modifier = Modifier.size(54.dp).testTag("driver_intercity_button")) {
-                    Icon(Icons.Default.AirlineSeatReclineNormal, contentDescription = t("Мои межгород поездки", "Менин шаар аралык сапарларым"), tint = KgTurquoiseDark, modifier = Modifier.size(26.dp))
+                DriverShortcutButton(Icons.Default.NearMe, t("Еду домой", "Үйгө баратам"), on = state.driverHomeModeOn, tag = "hud_go_home") {
+                    when {
+                        state.driverHomePoint == null -> pickHomeOnMap = true
+                        !state.driverHomeModeOn && state.driverHomeUsesLeft <= 0 -> android.widget.Toast.makeText(hudContext, noHomeUses, android.widget.Toast.LENGTH_LONG).show()
+                        else -> onToggleHomeMode()
+                    }
                 }
+                DriverShortcutButton(Icons.Default.FlagCircle, t("Последний заказ", "Акыркы буйрутма"), on = state.driverLastOrder, tag = "hud_last_order", onClick = onToggleLastOrder)
                 // My location: finds the car by GPS and moves the map there.
                 DriverRoundHudButton(onClick = { onLocateMe(true) }, modifier = Modifier.size(54.dp).testTag("driver_locate_me")) {
                     Icon(Icons.Default.MyLocation, contentDescription = t("Моё местоположение", "Менин жайгашкан жерим"), tint = UberBlue, modifier = Modifier.size(26.dp))
                 }
+            }
+            if (pickHomeOnMap) {
+                MapPointPickerDialog(
+                    title = t("Где ваш дом?", "Үйүңүз кайда?"),
+                    start = state.driverHomePoint ?: state.selectedCity.center,
+                    pinColor = DriverGreen,
+                    onPicked = { p -> pickHomeOnMap = false; onSetHome(p) },
+                    onDismiss = { pickHomeOnMap = false }
+                )
+            }
+            if (pickAreaOnMap) {
+                DriverAreaDialog(
+                    area = state.driverArea,
+                    me = state.driverGpsPoint ?: state.pickupPoint,
+                    onSave = { p, km -> pickAreaOnMap = false; onSetArea(p, km) },
+                    onOff = { pickAreaOnMap = false; onSetArea(null, 0) },
+                    onDismiss = { pickAreaOnMap = false }
+                )
             }
         }
 
@@ -634,7 +662,6 @@ fun DriverLineMapCockpit(
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         if (state.driverRadarOrders.isNotEmpty()) DriverRadarChip(t("Все заказы (${state.driverRadarOrders.size})", "Бардык буйрутмалар (${state.driverRadarOrders.size})")) { showRadar = true }
-                        if (state.driverLastOrder) DriverLastOrderChip(on = true, onClick = onToggleLastOrder)
                         DriverSearchingPill(homeMode = state.driverHomeModeOn, onlineMinutes = state.driverOnlineMinutes24h, areaOn = state.driverArea != null, outsideArea = state.driverArea != null && state.driverOutsideArea)
                         DriverFilterPanel(state, onSetRadius, onSetMinTripKm, onSetMinRating)
                     }
@@ -707,6 +734,7 @@ fun DriverLineMapCockpit(
             onSetArea = onSetArea,
             onToggleHomeMode = onToggleHomeMode,
             onToggleLastOrder = onToggleLastOrder,
+            onOpenIntercity = { showLineSettings = false; onOpenIntercityTrips() },
             // While waiting on the line these filters are in the panel under the map.
             showFilters = !waiting,
             onDismiss = { showLineSettings = false }
@@ -1536,6 +1564,15 @@ private fun DriverNavigationMapSurface(
 /** Driver is on the line and waiting: nothing else on screen, so it is easy to use while driving. */
 /** Round white button for the top bar. */
 @Composable
+private fun DriverShortcutButton(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, on: Boolean, tag: String, onClick: () -> Unit) {
+    Surface(onClick = onClick, shape = CircleShape, color = if (on) DriverGreen else Color.White, shadowElevation = 6.dp, modifier = Modifier.size(50.dp).testTag(tag)) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(icon, contentDescription = label, tint = if (on) Color.White else KgTurquoiseDark, modifier = Modifier.size(26.dp))
+        }
+    }
+}
+
+@Composable
 private fun DriverRoundHudButton(onClick: () -> Unit, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     Surface(onClick = onClick, shape = CircleShape, color = Color.White, shadowElevation = 6.dp, modifier = modifier.size(46.dp)) {
         Box(contentAlignment = Alignment.Center) { content() }
@@ -1958,6 +1995,7 @@ internal fun DriverLineSettingsSheet(
     onSetArea: (GeoPoint?, Int) -> Unit = { _, _ -> },
     onToggleHomeMode: () -> Unit = {},
     onToggleLastOrder: () -> Unit = {},
+    onOpenIntercity: (() -> Unit)? = null,
     showFilters: Boolean = true,
     onDismiss: () -> Unit
 ) {
@@ -2027,6 +2065,15 @@ internal fun DriverLineSettingsSheet(
             }
 
             if (showFilters) DriverOrderFilterCard(state, onSetRadius, onSetMinTripKm, onSetMinRating)
+
+            if (onOpenIntercity != null && com.example.FeatureFlags.REAL_RIDES) DriverCard(gap = 0.dp) {
+                DriverMenuRow(
+                    Icons.Default.Route, t("Мои межгород поездки", "Менин шаар аралык сапарларым"),
+                    note = t("Опубликуйте маршрут и продавайте места", "Маршрут жарыялап, орундарды сатыңыз"),
+                    modifier = Modifier.testTag("driver_intercity_button"),
+                    onClick = onOpenIntercity
+                )
+            }
 
             DriverCard {
                 if (state.isCourier) {
