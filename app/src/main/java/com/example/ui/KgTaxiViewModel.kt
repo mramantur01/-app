@@ -2972,8 +2972,7 @@ class KgTaxiViewModel(
     fun cycleLanguage() {
         val next = when (_uiState.value.language) {
             AppLanguage.RU -> AppLanguage.KG
-            // The driver screens have no English text.
-            AppLanguage.KG -> if (AppKind.isDriver) AppLanguage.RU else AppLanguage.EN
+            AppLanguage.KG -> AppLanguage.EN
             AppLanguage.EN -> AppLanguage.RU
         }
         updateProfile { it.copy(language = next.code) }

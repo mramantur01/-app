@@ -200,7 +200,7 @@ fun DriverBackToBackBanner(
                     )
                 }
                 Text(
-                    text = "+${nextOffer.shownSom} с",
+                    text = com.example.i18n.t("+${nextOffer.shownSom} с", "+${nextOffer.shownSom} с"),
                     fontFamily = JetBrainsMono,
                     fontWeight = FontWeight.Black,
                     color = UberGreen,
@@ -305,7 +305,7 @@ fun DriverShiftPassCard(
                                 )
                             }
                             Text(
-                                text = if (pass.costSom == 0) "14%" else "${pass.costSom} с",
+                                text = if (pass.costSom == 0) "14%" else com.example.i18n.t("${pass.costSom} с", "${pass.costSom} с"),
                                 fontFamily = JetBrainsMono,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = if (selected) UberGreen else UberBlue
@@ -477,7 +477,7 @@ fun DriverFatigueAndCoffeeBreakCard(
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 listOf(
-                    Triple("АЗС Газпром / Red", Icons.Default.LocalGasStation, GeoPoint(city.center.lat + 0.008, city.center.lng - 0.005)),
+                    Triple(t("АЗС Газпром / Red", "АЗС Газпром / Red"), Icons.Default.LocalGasStation, GeoPoint(city.center.lat + 0.008, city.center.lng - 0.005)),
                     Triple(t("Зарядка EV (60 кВт)", "EV кубаттоо (60 кВт)"), Icons.Default.EvStation, GeoPoint(city.center.lat - 0.006, city.center.lng + 0.009)),
                     Triple(t("Кофейня 24/7", "Кофейня 24/7"), Icons.Default.Coffee, GeoPoint(city.center.lat + 0.004, city.center.lng + 0.006))
                 ).forEach { (label, icon, pt) ->

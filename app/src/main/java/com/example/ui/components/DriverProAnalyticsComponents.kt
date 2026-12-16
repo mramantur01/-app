@@ -113,7 +113,7 @@ fun DriverRatingsTipsAndPayoutSection(
                         Text(t("Мгновенный вывод средств", "Акчаны дароо чыгаруу"), fontWeight = FontWeight.Bold)
                     }
                     Text(
-                        text = "$availableBalanceSom сом",
+                        text = com.example.i18n.t("$availableBalanceSom сом", "$availableBalanceSom сом"),
                         fontFamily = JetBrainsMono,
                         fontWeight = FontWeight.ExtraBold,
                         color = UberGreen
@@ -164,7 +164,7 @@ fun DriverRatingsTipsAndPayoutSection(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Text("${p.bankName} (${p.targetAccount}) • ${p.timeLabel}", style = MaterialTheme.typography.labelSmall)
-                        Text("-${p.amountSom} с", fontFamily = JetBrainsMono, style = MaterialTheme.typography.labelSmall, color = UberBlue, fontWeight = FontWeight.Bold)
+                        Text(t("-${p.amountSom} с", "-${p.amountSom} с"), fontFamily = JetBrainsMono, style = MaterialTheme.typography.labelSmall, color = UberBlue, fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -221,7 +221,7 @@ fun DriverRatingsTipsAndPayoutSection(
                         }
                         Surface(shape = RoundedCornerShape(8.dp), color = UberGreen.copy(alpha = 0.14f)) {
                             Text(
-                                text = "+${tip.amountSom} с",
+                                text = com.example.i18n.t("+${tip.amountSom} с", "+${tip.amountSom} с"),
                                 fontFamily = JetBrainsMono,
                                 color = UberGreen,
                                 fontWeight = FontWeight.Bold,

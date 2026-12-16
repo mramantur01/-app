@@ -276,7 +276,7 @@ fun DriverLineMapCockpit(
                     if (showEarnings) {
                         Surface(shape = RoundedCornerShape(16.dp), color = Color.White, shadowElevation = 4.dp) {
                             Text(
-                                "${state.driverTodayEarningsSom} сом",
+                                com.example.i18n.t("${state.driverTodayEarningsSom} сом", "${state.driverTodayEarningsSom} сом"),
                                 color = com.example.ui.theme.KgTurquoiseDark,
                                 fontSize = 17.sp,
                                 fontWeight = FontWeight.Black,
@@ -933,7 +933,7 @@ private fun DriverIncomingOfferSheet(
                 Column {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
-                            text = "+${order.shownSom} сом",
+                            text = com.example.i18n.t("+${order.shownSom} сом", "+${order.shownSom} сом"),
                             fontFamily = JetBrainsMono,
                             fontSize = 28.sp,
                             fontWeight = FontWeight.Black,
@@ -1114,11 +1114,11 @@ private fun DriverActiveOrderExecutionSheet(
                 } else if (!open) {
                     // Closed: only where the driver is going now.
                     if (toPickup) DriverPickupBlock(order.pickupAddress, pickupNote, sentPhrases, onQuickMessage)
-                    else DriverPointRow("Б", order.dropoffAddress, dropoffNote)
+                    else DriverPointRow(t("Б", "Б"), order.dropoffAddress, dropoffNote)
                 } else {
                     if (toPickup) DriverPickupBlock(order.pickupAddress, pickupNote, sentPhrases, onQuickMessage)
-                    else DriverPointRow("А", order.pickupAddress, pickupNote)
-                    DriverPointRow("Б", order.dropoffAddress, dropoffNote)
+                    else DriverPointRow(t("А", "А"), order.pickupAddress, pickupNote)
+                    DriverPointRow(t("Б", "Б"), order.dropoffAddress, dropoffNote)
                     DriverInfoRow(
                         Icons.Default.Payments,
                         when (order.paymentMethodLabel) {
@@ -1134,7 +1134,7 @@ private fun DriverActiveOrderExecutionSheet(
                             Text(order.tariffName, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = KgTurquoiseDark, modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
                         }
                         Spacer(Modifier.weight(1f))
-                        Text(t("+${order.shownSom} сом", "+${order.shownSom} сом"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold, color = UberGreen)
+                        Text(t(com.example.i18n.t("+${order.shownSom} сом", "+${order.shownSom} сом"), com.example.i18n.t("+${order.shownSom} сом", "+${order.shownSom} сом")), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold, color = UberGreen)
                     }
                 }
                 order.passengerWishes?.let { w -> DriverWishesNote(w) }
@@ -1197,7 +1197,7 @@ private fun DriverActiveOrderExecutionSheet(
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
-                                text = if (paidMin > 0) "+${paidMin * 8} сом" else String.format(Locale.US, "%02d:%02d", left / 60, left % 60),
+                                text = if (paidMin > 0) com.example.i18n.t("+${paidMin * 8} сом", "+${paidMin * 8} сом") else String.format(Locale.US, "%02d:%02d", left / 60, left % 60),
                                 fontFamily = JetBrainsMono,
                                 fontSize = 18.sp,
                                 fontWeight = FontWeight.Black,
@@ -1840,7 +1840,7 @@ private fun PreorderRow(r: com.example.data.firebase.SharedRide, actions: @Compo
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.weight(1f)
             )
-            Text("${r.priceSom} сом", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = DriverGreenDark)
+            Text(t("${r.priceSom} сом", "${r.priceSom} сом"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = DriverGreenDark)
         }
         Text("${r.pickupAddress} → ${r.dropoffAddress}", style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
         Text(
@@ -2272,7 +2272,7 @@ private fun DriverRouteRequestDialog(req: RouteRequest, oldPrice: Int?, onAnswer
                 Text(req.dropoffAddress, fontWeight = FontWeight.SemiBold)
                 Text(t("Новая цена", "Жаңы баа"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(
-                    (if (oldPrice != null) "$oldPrice → " else "") + "${req.priceSom} сом",
+                    (if (oldPrice != null) "$oldPrice → " else "") + com.example.i18n.t("${req.priceSom} сом", "${req.priceSom} сом"),
                     fontSize = 22.sp, fontWeight = FontWeight.Black, color = KgTurquoiseDark
                 )
             }
@@ -2374,7 +2374,7 @@ private fun DriverRadarSheet(state: KgTaxiUiState, onTake: (DriverIncomingOrder)
                 Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("+${o.shownSom} сом", fontWeight = FontWeight.Black, color = UberGreen, modifier = Modifier.weight(1f))
+                            Text(t("+${o.shownSom} сом", "+${o.shownSom} сом"), fontWeight = FontWeight.Black, color = UberGreen, modifier = Modifier.weight(1f))
                             Text(o.tariffName, style = MaterialTheme.typography.labelMedium)
                         }
                         Text(t("Подача ${o.pickupDistanceKm} км • ${o.passengerName} ${ratingLabel(o.passengerRating, o.passengerTrips)}", "Жетүү ${o.pickupDistanceKm} км • ${o.passengerName} ${ratingLabel(o.passengerRating, o.passengerTrips)}"), style = MaterialTheme.typography.bodySmall)

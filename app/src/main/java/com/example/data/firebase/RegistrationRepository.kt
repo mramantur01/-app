@@ -18,22 +18,24 @@ import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 
 /** Photo slots of the registration. */
-enum class RegPhoto(val id: String, val title: String) {
-    PASSPORT("passport", "Паспорт (ID-карта) — лицевая сторона"),
-    PASSPORT_BACK("passport_back", "Паспорт (ID-карта) — обратная сторона"),
-    SELFIE_DOC("selfie_passport", "Селфи с паспортом в руке: видно лицо и паспорт"),
-    DRIVER_FACE("driver_face", "Ваше фото (лицо) — его увидят пассажиры"),
-    LICENSE("license", "Водительское удостоверение — лицевая сторона"),
-    LICENSE_BACK("license_back", "Водительское удостоверение — обратная сторона"),
-    TECH_PASSPORT("tech_passport", "Техпаспорт авто (свидетельство о регистрации)"),
-    INSURANCE("insurance", "Полис ОСАГО (страховка авто)"),
-    TAXI_LICENSE("taxi_license", "Лицензия такси (если есть)"),
-    NO_CRIMINAL("no_criminal", "Справка о несудимости (МВД / Тундук)"),
-    CAR_FRONT("car_front", "Авто спереди (виден номер)"),
-    CAR_BACK("car_back", "Авто сзади (виден номер)"),
-    CAR_LEFT("car_left", "Авто слева"),
-    CAR_RIGHT("car_right", "Авто справа"),
-    CAR_INTERIOR("car_interior", "Салон");
+enum class RegPhoto(val id: String, private val ru: String, private val kg: String) {
+    PASSPORT("passport", "Паспорт (ID-карта) — лицевая сторона", "Паспорт, алдыңкы бети"),
+    PASSPORT_BACK("passport_back", "Паспорт (ID-карта) — обратная сторона", "Паспорт, арткы бети"),
+    SELFIE_DOC("selfie_passport", "Селфи с паспортом в руке: видно лицо и паспорт", "Паспорт менен селфи"),
+    DRIVER_FACE("driver_face", "Ваше фото (лицо) — его увидят пассажиры", "Сүрөтүңүз (жүз) — жүргүнчүлөр көрөт"),
+    LICENSE("license", "Водительское удостоверение — лицевая сторона", "Айдоочулук күбөлүк, алдыңкы"),
+    LICENSE_BACK("license_back", "Водительское удостоверение — обратная сторона", "Айдоочулук күбөлүк, арткы"),
+    TECH_PASSPORT("tech_passport", "Техпаспорт авто (свидетельство о регистрации)", "Унаанын техпаспорту"),
+    INSURANCE("insurance", "Полис ОСАГО (страховка авто)", "ОСАГО полиси (унаа камсыздандыруу)"),
+    TAXI_LICENSE("taxi_license", "Лицензия такси (если есть)", "Такси лицензиясы (бар болсо)"),
+    NO_CRIMINAL("no_criminal", "Справка о несудимости (МВД / Тундук)", "Соттолбогондугу тууралуу справка"),
+    CAR_FRONT("car_front", "Авто спереди (виден номер)", "Унаа алдынан (номер көрүнсүн)"),
+    CAR_BACK("car_back", "Авто сзади (виден номер)", "Унаа артынан (номер көрүнсүн)"),
+    CAR_LEFT("car_left", "Авто слева", "Унаа сол жагынан"),
+    CAR_RIGHT("car_right", "Авто справа", "Унаа оң жагынан"),
+    CAR_INTERIOR("car_interior", "Салон", "Салон");
+
+    val title: String get() = com.example.i18n.t(ru, kg)
 
     companion object {
         val PASSENGER = listOf(PASSPORT, PASSPORT_BACK, SELFIE_DOC)

@@ -343,7 +343,7 @@ fun DriverCabinScreen(
     if (showDriverQrDialog && state.driverAcceptedOrder != null) {
         val ord = state.driverAcceptedOrder
         ElqrPaymentDialog(
-            title = "Приём оплаты ELQR (Водитель)",
+            title = t("Приём оплаты ELQR (Водитель)", "ELQR төлөмүн кабыл алуу (Айдоочу)"),
             amountSom = ord.grossFareSom,
             referenceCode = ord.id.takeLast(6),
             onConfirmPaid = {
@@ -1101,7 +1101,7 @@ private fun DriverFuelCalculatorCard(strings: KgStrings, state: KgTaxiUiState, v
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(t("Чистыми", "Таза"), fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                 Column(horizontalAlignment = Alignment.End) {
-                    Text("$netShiftProfit сом", fontWeight = FontWeight.Bold, color = com.example.ui.components.driverAccent())
+                    Text(t("$netShiftProfit сом", "$netShiftProfit сом"), fontWeight = FontWeight.Bold, color = com.example.ui.components.driverAccent())
                     if (netPerHour > 0) Text(t("~$netPerHour сом/час", "~$netPerHour сом/саат"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
@@ -1237,6 +1237,8 @@ private fun DriverProStatusTabContent(
                             onClick = { viewModel.setLanguage(com.example.i18n.AppLanguage.RU) })
                         DriverChoiceChip("Кыргызча", state.language == com.example.i18n.AppLanguage.KG,
                             onClick = { viewModel.setLanguage(com.example.i18n.AppLanguage.KG) })
+                        DriverChoiceChip("English", state.language == com.example.i18n.AppLanguage.EN,
+                            onClick = { viewModel.setLanguage(com.example.i18n.AppLanguage.EN) })
                     }
                     DriverCaption(t("Тема", "Тема"))
                     @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
@@ -1375,7 +1377,7 @@ private fun DriverBalanceCard(state: KgTaxiUiState, onSupport: (String) -> Unit)
                 if (debt == 0) Text(t("Долга нет — всё оплачено", "Карыз жок — баары төлөндү"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (debt != 0) Text(
-                "${kotlin.math.abs(debt)} сом",
+                com.example.i18n.t("${kotlin.math.abs(debt)} сом", "${kotlin.math.abs(debt)} сом"),
                 fontSize = 22.sp, fontWeight = FontWeight.Bold,
                 color = if (debt > 0) com.example.ui.components.driverDanger() else com.example.ui.components.driverAccent()
             )
@@ -1473,7 +1475,7 @@ private fun DriverAccountCard(
             Column(Modifier.weight(1f)) {
                 Text(t("Остаток на счёте", "Эсептеги калдык"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(
-                    "$account сом",
+                    com.example.i18n.t("$account сом", "$account сом"),
                     fontSize = 28.sp, fontWeight = FontWeight.Bold,
                     color = if (account <= 0) com.example.ui.components.driverDanger() else com.example.ui.components.driverAccent()
                 )
