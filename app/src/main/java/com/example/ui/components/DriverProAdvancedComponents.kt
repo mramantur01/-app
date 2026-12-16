@@ -191,7 +191,7 @@ fun DriverBackToBackBanner(
                     )
                 }
                 Text(
-                    text = "+${nextOffer.upfrontNetEarningsSom} с",
+                    text = "+${nextOffer.shownSom} с",
                     fontFamily = JetBrainsMono,
                     fontWeight = FontWeight.Black,
                     color = UberGreen,

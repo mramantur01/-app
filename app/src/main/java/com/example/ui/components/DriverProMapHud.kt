@@ -509,7 +509,7 @@ fun DriverLineMapCockpit(
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Text(
-                                    text = t("Следующий заказ в цепочке: ${state.driverQueuedNextOrder.pickupAddress} (+${state.driverQueuedNextOrder.upfrontNetEarningsSom} с)", "Чынжырдагы кийинки буйрутма: ${state.driverQueuedNextOrder.pickupAddress} (+${state.driverQueuedNextOrder.upfrontNetEarningsSom} с)"),
+                                    text = t("Следующий заказ в цепочке: ${state.driverQueuedNextOrder.pickupAddress} (+${state.driverQueuedNextOrder.shownSom} с)", "Чынжырдагы кийинки буйрутма: ${state.driverQueuedNextOrder.pickupAddress} (+${state.driverQueuedNextOrder.shownSom} с)"),
                                     color = Color.White,
                                     style = MaterialTheme.typography.labelMedium,
                                     fontWeight = FontWeight.Bold,
@@ -834,7 +834,7 @@ private fun DriverIncomingOfferSheet(
                 Column {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
-                            text = "+${order.upfrontNetEarningsSom} сом",
+                            text = "+${order.shownSom} сом",
                             fontFamily = JetBrainsMono,
                             fontSize = 28.sp,
                             fontWeight = FontWeight.Black,
@@ -1024,7 +1024,7 @@ private fun DriverActiveOrderExecutionSheet(
                             Text(order.tariffName, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = KgTurquoiseDark, modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
                         }
                         Spacer(Modifier.weight(1f))
-                        Text(t("+${order.upfrontNetEarningsSom} сом", "+${order.upfrontNetEarningsSom} сом"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold, color = UberGreen)
+                        Text(t("+${order.shownSom} сом", "+${order.shownSom} сом"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold, color = UberGreen)
                     }
                 }
                 order.passengerWishes?.let { w -> DriverWishesNote(w) }
@@ -1146,7 +1146,7 @@ private fun DriverActiveOrderExecutionSheet(
             val (ctaText, ctaColor) = when (stage) {
                 DriverOrderStage.EN_ROUTE_TO_PICKUP -> t("На месте", "Жеттим") to UberBlue
                 DriverOrderStage.WAITING_AT_PICKUP -> t("Поехали", "Кеттик") to UberGreen
-                DriverOrderStage.IN_TRIP -> t("Завершить (+${order.upfrontNetEarningsSom} с)", "Аяктоо (+${order.upfrontNetEarningsSom} с)") to com.example.ui.theme.KgTurquoiseDark
+                DriverOrderStage.IN_TRIP -> t("Завершить (+${order.shownSom} с)", "Аяктоо (+${order.shownSom} с)") to com.example.ui.theme.KgTurquoiseDark
             }
             SwipeToConfirmSlider(
                 text = ctaText,
@@ -2236,7 +2236,7 @@ private fun DriverRadarSheet(state: KgTaxiUiState, onTake: (DriverIncomingOrder)
                 Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("+${o.upfrontNetEarningsSom} сом", fontWeight = FontWeight.Black, color = UberGreen, modifier = Modifier.weight(1f))
+                            Text("+${o.shownSom} сом", fontWeight = FontWeight.Black, color = UberGreen, modifier = Modifier.weight(1f))
                             Text(o.tariffName, style = MaterialTheme.typography.labelMedium)
                         }
                         Text(t("Подача ${o.pickupDistanceKm} км • ${o.passengerName} ${ratingLabel(o.passengerRating, o.passengerTrips)}", "Жетүү ${o.pickupDistanceKm} км • ${o.passengerName} ${ratingLabel(o.passengerRating, o.passengerTrips)}"), style = MaterialTheme.typography.bodySmall)

@@ -337,7 +337,13 @@ data class DriverIncomingOrder(
     val passengerTrips: Int = 0,
     /** Passenger's wishes and special needs (from the order comment). */
     val passengerWishes: String? = null
-)
+) {
+    /**
+     * What the driver sees as the order sum. Cash: the same full price the passenger pays
+     * (the commission is taken from the driver's account). Card: the service holds the money, so the driver sees what is left after the commission.
+     */
+    val shownSom: Int get() = if (paidToService || paymentMethodLabel.contains("карте")) upfrontNetEarningsSom else grossFareSom
+}
 
 data class FoodCartEntry(
     val venueId: String,

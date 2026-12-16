@@ -5045,7 +5045,7 @@ class KgTaxiViewModel(
                 driverOrderStage = DriverOrderStage.EN_ROUTE_TO_PICKUP,
                 driverOrderWaitingSeconds = 0,
                 driverDrivingMinutesToday = (it.driverDrivingMinutesToday + order.durationMin).coerceAtMost(12 * 60),
-                driverPendingPassengerRating = order.copy(upfrontNetEarningsSom = earned),
+                driverPendingPassengerRating = order.copy(upfrontNetEarningsSom = if (order.paidToService || order.paymentMethodLabel.contains("карте")) earned else order.grossFareSom + waitBonus + questBonus),
                 driverTodayEarningsSom = it.driverTodayEarningsSom + earned,
                 driverWeeklyEarnings = updatedWeek,
                 driverQuestTripsDone = newDone,
@@ -5080,7 +5080,7 @@ class KgTaxiViewModel(
                 driverQueuedNextOrder = offer,
                 driverBackToBackOffer = null,
                 driverActivityScore = (it.driverActivityScore + 2).coerceAtMost(100),
-                statusBanner = t("Заказ по цепочке (+${offer.upfrontNetEarningsSom} с) принят! Начнётся после высадки", "Кезектеги буйрутма (+${offer.upfrontNetEarningsSom} с) кабыл алынды! Түшүргөндөн кийин башталат")
+                statusBanner = t("Заказ по цепочке (+${offer.shownSom} с) принят! Начнётся после высадки", "Кезектеги буйрутма (+${offer.shownSom} с) кабыл алынды! Түшүргөндөн кийин башталат")
             )
         }
     }
