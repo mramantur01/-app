@@ -476,7 +476,6 @@ fun DriverLineMapCockpit(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                DriverShortcutButton(Icons.Default.Home, t("Дом", "Үй"), on = false, tag = "hud_home") { pickHomeOnMap = true }
                 DriverShortcutButton(Icons.Default.CropFree, t("Мой район", "Менин районум"), on = state.driverArea != null, tag = "hud_area") { pickAreaOnMap = true }
                 DriverDemandFab(on = state.driverShowDemand, count = state.driverDemandPoints.size, onClick = onToggleDemand)
                 DriverPreordersFab(state = state, onClick = { showPreorders = true })
