@@ -1154,11 +1154,11 @@ private fun DriverProStatusTabContent(
         LaunchedEffect(Unit) { viewModel.loadDriverDocPhotos() }
         DriverCard(gap = 0.dp) {
             DriverMenuRow(
-                Icons.Default.WorkspacePremium, t("Уровень", "Деңгээл"),
-                note = t("Баллы за поездки и что они дают", "Сапарлар үчүн балл жана анын пайдасы"),
-                trailing = { DriverBadge(levelName(levelStatus(state).level), BadgeKind.OK) },
+                Icons.Default.WorkspacePremium, t("Уровень и приоритет", "Деңгээл жана артыкчылык"),
+                note = t("Чем больше баллов, тем раньше приходит заказ", "Балл канчалык көп болсо, буйрутма ошончолук эрте келет"),
+                trailing = { DriverBadge("${levelName(levelStatus(state).level)} · ${driverPriorityPoints(viewModel)}", BadgeKind.OK) },
                 modifier = Modifier.testTag("driver_level"),
-                onClick = { rankTab = "level" }
+                onClick = { rankTab = "priority" }
             )
             HorizontalDivider()
             val problems = driverProblemCount(viewModel)
@@ -1168,14 +1168,6 @@ private fun DriverProStatusTabContent(
                 trailing = { DriverBadge(if (problems == 0) t("всё хорошо", "баары жакшы") else "$problems", if (problems == 0) BadgeKind.OK else BadgeKind.BAD) },
                 modifier = Modifier.testTag("driver_diagnostics"),
                 onClick = { diagnosticsOpen = true }
-            )
-            HorizontalDivider()
-            DriverMenuRow(
-                Icons.Default.Bolt, t("Приоритет на заказы", "Буйрутмага артыкчылык"),
-                note = t("Чем больше баллов, тем раньше приходит заказ", "Балл канчалык көп болсо, буйрутма ошончолук эрте келет"),
-                trailing = { DriverBadge("${driverPriorityPoints(viewModel)} / ${com.example.util.DriverPriority.MAX}", BadgeKind.OK) },
-                modifier = Modifier.testTag("profile_priority"),
-                onClick = { rankTab = "priority" }
             )
             HorizontalDivider()
             val sent = com.example.data.firebase.RegPhoto.PHOTO_CHECK
