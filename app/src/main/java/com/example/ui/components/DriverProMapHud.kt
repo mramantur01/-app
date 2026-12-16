@@ -2078,14 +2078,6 @@ internal fun DriverLineSettingsSheet(
                 }
                 HorizontalDivider()
                 DriverMenuRow(
-                    Icons.Default.Home,
-                    t("Дом", "Үй"),
-                    note = state.driverHomeAddress.ifBlank { t("Укажите — и берите заказы по пути домой", "Көрсөтүңүз — үйгө кетчү жолдогу буйрутмаларды алыңыз") },
-                    modifier = Modifier.testTag("line_set_home"),
-                    onClick = { pickHome = true }
-                )
-                HorizontalDivider()
-                DriverMenuRow(
                     Icons.Default.MyLocation,
                     t("Мой район", "Менин районум"),
                     note = state.driverArea?.let { t("${it.km} км вокруг: ${it.address}", "${it.km} км айланасы: ${it.address}") } ?: t("Весь город", "Бүт шаар"),
@@ -2093,13 +2085,20 @@ internal fun DriverLineSettingsSheet(
                     onClick = { pickArea = true }
                 )
                 HorizontalDivider()
+                // One row for home: tap it to set the address, the switch takes only orders on the way there.
                 DriverMenuRow(
                     Icons.Default.NearMe, t("Еду домой", "Үйгө баратам"),
-                    note = if (!state.driverHomeModeOn && state.driverHomeUsesLeft <= 0) t("Сегодня уже включали 2 раза. Попробуйте завтра.", "Бүгүн 2 жолу күйгүздүңүз. Эртең аракет кылыңыз.")
-                    else t("Только заказы по пути домой. Осталось раз: ${state.driverHomeUsesLeft}", "Үйгө кетчү жолдогу буйрутмалар гана. Калганы: ${state.driverHomeUsesLeft}"),
+                    note = when {
+                        state.driverHomePoint == null -> t("Нажмите и укажите адрес дома", "Басып, үйдүн дарегин көрсөтүңүз")
+                        !state.driverHomeModeOn && state.driverHomeUsesLeft <= 0 -> t("${state.driverHomeAddress}. Сегодня уже включали 2 раза.", "${state.driverHomeAddress}. Бүгүн 2 жолу күйгүздүңүз.")
+                        else -> t("${state.driverHomeAddress}. Осталось раз: ${state.driverHomeUsesLeft}", "${state.driverHomeAddress}. Калганы: ${state.driverHomeUsesLeft}")
+                    },
+                    modifier = Modifier.testTag("line_set_home"),
+                    onClick = { pickHome = true },
                     // Without a home address the switch asks for it, instead of silently staying off.
                     trailing = { Switch(checked = state.driverHomeModeOn, enabled = state.driverHomeModeOn || state.driverHomeUsesLeft > 0, onCheckedChange = { if (state.driverHomePoint == null) pickHome = true else onToggleHomeMode() }, modifier = Modifier.testTag("driver_home_mode")) }
                 )
+                HorizontalDivider()
                 DriverMenuRow(
                     Icons.Default.FlagCircle, t("Последний заказ", "Акыркы буйрутма"),
                     note = t("После него уйдёте с линии", "Андан кийин линиядан чыгасыз"),
