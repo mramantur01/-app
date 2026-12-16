@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+
 package com.example.ui.components
 
 import com.example.i18n.t
@@ -945,7 +947,7 @@ fun PostTripReceiptDialog(
                     horizontalArrangement = Arrangement.Center
                 ) {
                     (1..5).forEach { star ->
-                        IconButton(onClick = { rating = star }) {
+                        IconButton(onClick = { rating = star; tags = emptySet() }) {
                             Icon(
                                 imageVector = Icons.Default.Star,
                                 contentDescription = "Star $star",
@@ -956,10 +958,10 @@ fun PostTripReceiptDialog(
                     }
                 }
 
-                // Compliments (4-5 stars) or what went wrong (1-3 stars)
-                val tagOptions = if (rating >= 4) DRIVER_COMPLIMENTS else DRIVER_COMPLAINTS
-                Text(if (rating >= 4) t("Что понравилось?", "Эмнеси жакты?") else t("Что пошло не так?", "Эмнеси жаккан жок?"), style = MaterialTheme.typography.titleSmall)
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                // Five stars: nothing to add. Every lower mark has its own list of what went wrong.
+                val tagOptions = driverComplaintsFor(rating)
+                if (tagOptions.isNotEmpty()) Text(t("Что пошло не так?", "Эмнеси жаккан жок?"), style = MaterialTheme.typography.titleSmall)
+                androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     tagOptions.forEach { t ->
                         FilterChip(
                             selected = t in tags,
@@ -1173,6 +1175,15 @@ private fun RouteChangeDialog(
 val DRIVER_COMPLIMENTS = listOf("Вежливый", "Аккуратное вождение", "Чистый салон", "Знает город", "Помог с багажом", "Приятная музыка")
 val DRIVER_COMPLAINTS = listOf("Опоздал", "Грубил", "Опасно ехал", "Грязно в машине", "Не тот маршрут", "Говорил по телефону")
 
+/** What can be ticked for each mark; five stars have no list. */
+fun driverComplaintsFor(stars: Int): List<String> = when (stars) {
+    1 -> listOf("Опасно ехал", "Грубил", "Нетрезвый водитель", "Не довёз", "Другое")
+    2 -> listOf("Грубил", "Грязно в машине", "Не тот маршрут", "Говорил по телефону", "Другое")
+    3 -> listOf("Опоздал", "Не тот маршрут", "Говорил по телефону", "Громкая музыка", "Другое")
+    4 -> listOf("Немного опоздал", "Не очень чисто", "Громкая музыка", "Другое")
+    else -> emptyList()
+}
+
 /** Tags are stored in Russian; this is only what the screen shows. */
 fun rateTagLabel(tag: String): String = t(
     tag,
@@ -1189,6 +1200,12 @@ fun rateTagLabel(tag: String): String = t(
         "Грязно в машине" -> "Унаа кир"
         "Не тот маршрут" -> "Башка жол менен жүрдү"
         "Говорил по телефону" -> "Телефондо сүйлөштү"
+        "Нетрезвый водитель" -> "Айдоочу мас"
+        "Не довёз" -> "Жеткирген жок"
+        "Громкая музыка" -> "Музыка катуу"
+        "Немного опоздал" -> "Бир аз кечикти"
+        "Не очень чисто" -> "Анча таза эмес"
+        "Другое" -> "Башка"
         else -> tag
     }
 )
