@@ -1774,4 +1774,26 @@ private fun english12() = arrayOf(
     "{1} с", "{1} som",
 )
 
-internal val EnglishPairs: List<Array<String>> get() = listOf(english0(), english1(), english2(), english3(), english4(), english5(), english6(), english7(), english8(), english9(), english10(), english11(), english12())
+private fun english13() = arrayOf(
+    "{1} поездка", "{1} trip",
+    "{1} поездки", "{1} trips",
+    "{1} поездок", "{1} trips",
+    "Поместите лицо в овал", "Place your face inside the oval",
+    "Лицо в овале, паспорт в рамке под ним", "Face in the oval, passport in the frame below",
+    "Поместите документ целиком в рамку", "Fit the whole document inside the frame",
+    "Машина целиком внутри контура", "Fit the whole car inside the outline",
+    "Откройте переднюю дверь и снимите сиденья чуть спереди, под углом 30°", "Open the front door and photograph the seats from slightly in front, at 30°",
+    "Откройте заднюю дверь и снимите сиденье чуть спереди, под углом 30°", "Open the rear door and photograph the seat from slightly in front, at 30°",
+    "Откройте багажник и поместите его в контур", "Open the boot and fit it inside the outline",
+    "Разрешите камеру, чтобы сделать фото.", "Allow the camera to take the photo.",
+    "Сфотографируйте себя", "Take a photo of yourself",
+    "Вспышка", "Flash",
+    "Сменить камеру", "Switch camera",
+    "Не получилось снять. Попробуйте ещё раз.", "Could not take the photo. Try again.",
+    "Только ваше лицо: смотрите прямо, без тёмных очков, маски и головного убора, на светлом месте.", "Only your face: look straight, no dark glasses, mask or hat, in a well-lit place.",
+    "Салон: передние сиденья", "Interior: front seats",
+    "Салон: задние сиденья", "Interior: back seats",
+    "Багажник", "Boot",
+)
+
+internal val EnglishPairs: List<Array<String>> get() = listOf(english0(), english1(), english2(), english3(), english4(), english5(), english6(), english7(), english8(), english9(), english10(), english11(), english12(), english13())

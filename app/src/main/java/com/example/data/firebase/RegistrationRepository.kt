@@ -33,7 +33,9 @@ enum class RegPhoto(val id: String, private val ru: String, private val kg: Stri
     CAR_BACK("car_back", "Авто сзади (виден номер)", "Унаа артынан (номер көрүнсүн)"),
     CAR_LEFT("car_left", "Авто слева", "Унаа сол жагынан"),
     CAR_RIGHT("car_right", "Авто справа", "Унаа оң жагынан"),
-    CAR_INTERIOR("car_interior", "Салон", "Салон");
+    CAR_INTERIOR("car_interior", "Салон: передние сиденья", "Салон: алдыңкы отургучтар"),
+    CAR_BACK_SEATS("car_back_seats", "Салон: задние сиденья", "Салон: арткы отургучтар"),
+    CAR_TRUNK("car_trunk", "Багажник", "Жүк салгыч");
 
     val title: String get() = com.example.i18n.t(ru, kg)
 
@@ -41,10 +43,13 @@ enum class RegPhoto(val id: String, private val ru: String, private val kg: Stri
         val PASSENGER = listOf(PASSPORT, PASSPORT_BACK, SELFIE_DOC)
         val DRIVER_DOCS = listOf(DRIVER_FACE, PASSPORT, PASSPORT_BACK, SELFIE_DOC, LICENSE, LICENSE_BACK, TECH_PASSPORT, INSURANCE, NO_CRIMINAL)
         /** Photo check, one step after another: passport, licence, the driver's face, then the car. */
-        val PHOTO_CHECK = listOf(PASSPORT, PASSPORT_BACK, LICENSE, LICENSE_BACK, NO_CRIMINAL, DRIVER_FACE, CAR_FRONT, CAR_BACK, CAR_LEFT, CAR_RIGHT, CAR_INTERIOR)
+        val PHOTO_CHECK = listOf(PASSPORT, PASSPORT_BACK, SELFIE_DOC, LICENSE, LICENSE_BACK, NO_CRIMINAL, DRIVER_FACE, CAR_FRONT, CAR_BACK, CAR_LEFT, CAR_RIGHT, CAR_INTERIOR, CAR_BACK_SEATS, CAR_TRUNK)
         /** Steps the driver may skip. */
         val PHOTO_CHECK_OPTIONAL = setOf(NO_CRIMINAL)
-        val CAR = listOf(CAR_FRONT, CAR_BACK, CAR_LEFT, CAR_RIGHT, CAR_INTERIOR)
+        val CAR = listOf(CAR_FRONT, CAR_BACK, CAR_LEFT, CAR_RIGHT, CAR_INTERIOR, CAR_BACK_SEATS, CAR_TRUNK)
+        /** Added later: rules published before them refuse these, which must not stop the rest. */
+        private val NEWER = setOf(CAR_BACK_SEATS, CAR_TRUNK)
+        fun optionalOnServer(kind: RegPhoto) = kind in NEWER
     }
 }
 
@@ -158,9 +163,13 @@ class RegistrationRepository(
 
     private suspend fun savePhotos(id: String, photos: Map<RegPhoto, String>) {
         photos.forEach { (kind, data) ->
-            db.collection("registrations").document(id).collection("photos").document(kind.id).set(
-                mapOf("kind" to kind.id, "data" to data, "createdAt" to FieldValue.serverTimestamp())
-            ).await()
+            try {
+                db.collection("registrations").document(id).collection("photos").document(kind.id).set(
+                    mapOf("kind" to kind.id, "data" to data, "createdAt" to FieldValue.serverTimestamp())
+                ).await()
+            } catch (e: com.google.firebase.firestore.FirebaseFirestoreException) {
+                if (e.code != com.google.firebase.firestore.FirebaseFirestoreException.Code.PERMISSION_DENIED || !RegPhoto.optionalOnServer(kind)) throw e
+            }
         }
     }
 

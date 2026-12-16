@@ -643,12 +643,7 @@ private fun CameraOnlyNote() {
 @Composable
 internal fun PhotoSlot(kind: RegPhoto, uri: Uri?, onPicked: (Uri) -> Unit) {
     val context = LocalContext.current
-    // Saved: the phone may restart the screen while the camera is open.
-    var pendingUri by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<Uri?>(null) }
-    val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
-        val u = pendingUri
-        if (ok && u != null) onPicked(u)
-    }
+    val camera = com.example.ui.components.rememberFrameCamera(onPicked)
     var preview by remember(uri) { mutableStateOf<ImageBitmap?>(null) }
     LaunchedEffect(uri) {
         preview = uri?.let { u ->
@@ -690,13 +685,7 @@ internal fun PhotoSlot(kind: RegPhoto, uri: Uri?, onPicked: (Uri) -> Unit) {
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilledTonalButton(
-                        onClick = {
-                            val dir = File(context.cacheDir, "reg_photos").apply { mkdirs() }
-                            val file = File(dir, "${kind.id}_${System.currentTimeMillis()}.jpg")
-                            val u = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
-                            pendingUri = u
-                            runCatching { camera.launch(u) }
-                        },
+                        onClick = { camera(kind) },
                         colors = ButtonDefaults.filledTonalButtonColors(containerColor = KgTurquoiseLight, contentColor = KgInk),
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
                     ) {

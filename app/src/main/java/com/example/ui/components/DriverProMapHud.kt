@@ -517,7 +517,8 @@ fun DriverLineMapCockpit(
             val hudContext = LocalContext.current
             val noHomeUses = t("Сегодня уже включали 2 раза. Попробуйте завтра.", "Бүгүн 2 жолу күйгүздүңүз. Эртең аракет кылыңыз.")
             Column(
-                modifier = Modifier.align(Alignment.CenterEnd).padding(end = 12.dp),
+                // A little above the middle, so the buttons clear the GO button and are easy to reach.
+                modifier = Modifier.align(androidx.compose.ui.BiasAlignment(1f, -0.4f)).padding(end = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {

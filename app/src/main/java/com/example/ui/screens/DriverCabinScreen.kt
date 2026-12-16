@@ -620,7 +620,7 @@ private fun DriverEarningsHero(state: KgTaxiUiState) {
             }
             Text(
                 selected?.let { buckets[it].let { (l, v) -> (if (period == EarningsPeriod.DATE) "$l:00" else l) + " — $v " + t("сом", "сом") } }
-                    ?: if (bestIdx >= 0) t("Лучшее: ", "Эң жакшысы: ") + buckets[bestIdx].first + (if (period == EarningsPeriod.DATE) ":00" else "") + " — ${buckets[bestIdx].second} " + t("сом", "сом")
+                    ?: if (bestIdx >= 0) t("Лучшее: ", "Эң жакшысы: ") + buckets[bestIdx].first.let { d -> t(d, WEEK_DAYS_KG[d] ?: d) } + (if (period == EarningsPeriod.DATE) ":00" else "") + " — ${buckets[bestIdx].second} " + t("сом", "сом")
                     else t("Пока нет поездок за этот период", "Бул мезгилде сапар жок"),
                 style = MaterialTheme.typography.bodySmall, color = onHero.copy(alpha = 0.85f)
             )
@@ -1038,12 +1038,7 @@ private fun DriverDocsCard(state: KgTaxiUiState, viewModel: KgTaxiViewModel, onO
 /** One document: the driver takes a photo with the camera; the taxi park checks it. */
 @Composable
 private fun DriverDocPhotoRow(kind: com.example.data.firebase.RegPhoto, title: String, state: KgTaxiUiState, viewModel: KgTaxiViewModel) {
-    val context = androidx.compose.ui.platform.LocalContext.current
-    var pending by remember { mutableStateOf<android.net.Uri?>(null) }
-    val camera = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.TakePicture()) { ok ->
-        val u = pending
-        if (ok && u != null) viewModel.uploadDriverDocPhoto(kind, u)
-    }
+    val camera = com.example.ui.components.rememberFrameCamera { viewModel.uploadDriverDocPhoto(kind, it) }
     val sent = kind.id in state.driverDocPhotos
     val busy = state.driverDocSending == kind.id
     DriverMenuRow(
@@ -1052,13 +1047,7 @@ private fun DriverDocPhotoRow(kind: com.example.data.firebase.RegPhoto, title: S
             else if (sent) t("Отправлено. Нажмите, чтобы переснять", "Жөнөтүлдү. Кайра тартуу үчүн басыңыз") else t("Нажмите, чтобы снять камерой", "Камера менен тартуу үчүн басыңыз"),
         trailing = { DriverBadge(if (busy) t("отправка…", "жөнөтүлүүдө…") else if (sent) t("добавлен", "кошулду") else t("добавить", "кошуу"), if (sent) BadgeKind.OK else BadgeKind.WARN) },
         modifier = Modifier.testTag("doc_photo_${kind.id}"),
-        onClick = {
-            val dir = java.io.File(context.cacheDir, "reg_photos").apply { mkdirs() }
-            val file = java.io.File(dir, "${kind.id}_${System.currentTimeMillis()}.jpg")
-            val u = androidx.core.content.FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
-            pending = u
-            runCatching { camera.launch(u) }
-        }
+        onClick = { camera(kind) }
     )
 }
 

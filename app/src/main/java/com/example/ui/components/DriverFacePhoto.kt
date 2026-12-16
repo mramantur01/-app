@@ -2,8 +2,6 @@ package com.example.ui.components
 
 import android.graphics.BitmapFactory
 import android.util.Base64
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -26,13 +24,11 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.content.FileProvider
 import com.example.data.firebase.RegPhoto
 import com.example.data.firebase.RegistrationRepository
 import com.example.i18n.t
 import com.example.util.FaceResult
 import com.example.util.checkFacePhoto
-import java.io.File
 import kotlinx.coroutines.launch
 
 private fun decodeFace(data: String): ImageBitmap? = runCatching {
@@ -54,13 +50,11 @@ fun DriverFaceAvatar(initial: String) {
     var open by rememberSaveable { mutableStateOf(false) }
     var checking by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
-    var shot by rememberSaveable { mutableStateOf<String?>(null) }
 
     LaunchedEffect(repo) { repo?.fetchOwnFace()?.let { face = decodeFace(it) } }
 
-    val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
-        val uri = shot?.let(android.net.Uri::parse)
-        if (!ok || uri == null || repo == null) return@rememberLauncherForActivityResult
+    val camera = rememberFrameCamera { uri ->
+        if (repo == null) return@rememberFrameCamera
         checking = true
         message = null
         scope.launch {
@@ -97,7 +91,7 @@ fun DriverFaceAvatar(initial: String) {
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp), horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
                 face?.let { Image(it, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.size(140.dp).clip(CircleShape)) }
-                Text(t("Только ваше лицо: смотрите прямо, без тёмных очков, маски и головного убора, на светлом месте. Переключите камеру на переднюю.", "Жүзүңүз гана: түз караңыз, кара көз айнексиз, маскасыз жана баш кийимсиз, жарык жерде. Алдыңкы камераны тандаңыз."), style = MaterialTheme.typography.bodyMedium)
+                Text(t("Только ваше лицо: смотрите прямо, без тёмных очков, маски и головного убора, на светлом месте.", "Жүзүңүз гана: түз караңыз, кара көз айнексиз, маскасыз жана баш кийимсиз, жарык жерде."), style = MaterialTheme.typography.bodyMedium)
                 if (checking) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
                     Text(t("Проверяем фото…", "Сүрөт текшерилүүдө…"))
@@ -106,13 +100,7 @@ fun DriverFaceAvatar(initial: String) {
             }
         },
         confirmButton = {
-            Button(enabled = !checking, onClick = {
-                val dir = File(context.cacheDir, "reg_photos").apply { mkdirs() }
-                val file = File(dir, "face_${System.currentTimeMillis()}.jpg")
-                val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
-                shot = uri.toString()
-                runCatching { camera.launch(uri) }
-            }) { Text(t("Снять", "Тартуу")) }
+            Button(enabled = !checking, onClick = { camera(RegPhoto.DRIVER_FACE) }) { Text(t("Снять", "Тартуу")) }
         },
         dismissButton = { TextButton(enabled = !checking, onClick = { open = false }) { Text(t("Закрыть", "Жабуу")) } }
     )
