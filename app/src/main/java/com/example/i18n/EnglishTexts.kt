@@ -1886,6 +1886,7 @@ private fun english17() = arrayOf(
 )
 
 private fun english18() = arrayOf(
+    "Фотоконтроль плитками, приоритет на 100 баллов, уровни водителя, диагностика, новые настройки.", "Photo check as tiles, priority out of 100 points, driver levels, diagnostics, new settings.",
     "Сам отмечать «На месте»", "Mark «Arrived» by itself",
     "Когда вы у точки подачи", "When you are at the pickup point",
     "Сам отмечать «Поехали»", "Mark «Start trip» by itself",
