@@ -60,6 +60,9 @@ private val COURIER_TRANSPORT = listOf("Пешком", "Велосипед", "С
 private fun choiceLabel(value: String) = when (value) {
     "Пешком" -> t(value, "Жөө")
     "Авто" -> t(value, "Унаа")
+    "Велосипед" -> t(value, "Велосипед")
+    "Самокат" -> t(value, "Самокат")
+    "Мотоцикл" -> t(value, "Мотоцикл")
     "Самозанятый" -> t(value, "Өз алдынча")
     "ИП" -> t(value, "ЖИ")
     "Через таксопарк" -> t(value, "Таксопарк аркылуу")
@@ -194,7 +197,7 @@ fun RegistrationScreen(
                             color = KgInk.copy(alpha = 0.75f)
                         )
                         RegField(fullName, { fullName = it }, t("ФИО", "Аты-жөнү"), "reg_full_name")
-                        RegField(phone, { phone = it.filter { c -> c.isDigit() || c == '+' } }, "Телефон", "reg_phone", KeyboardType.Phone)
+                        RegField(phone, { phone = it.filter { c -> c.isDigit() || c == '+' } }, t("Телефон", "Телефон"), "reg_phone", KeyboardType.Phone)
                         RegField(passport, { passport = it.uppercase().take(20) }, t("Номер паспорта (ID-карты)", "Паспорттун (ID-картанын) номери"), "reg_passport")
                         CameraOnlyNote()
                         RegPhoto.PASSENGER.forEach { k -> PhotoSlot(k, photos[k]) { photos[k] = it } }
@@ -206,7 +209,7 @@ fun RegistrationScreen(
                             color = KgInk.copy(alpha = 0.75f)
                         )
                         RegField(fullName, { fullName = it }, t("ФИО (как в паспорте)", "Аты-жөнү (паспорттогудай)"), "reg_full_name")
-                        RegField(phone, { phone = it.filter { c -> c.isDigit() || c == '+' } }, "Телефон", "reg_phone", KeyboardType.Phone)
+                        RegField(phone, { phone = it.filter { c -> c.isDigit() || c == '+' } }, t("Телефон", "Телефон"), "reg_phone", KeyboardType.Phone)
                         RegField(birthDate, { birthDate = formatRuDateInput(it) }, t("Дата рождения (ДД.ММ.ГГГГ)", "Туулган күнү (КК.АА.ЖЖЖЖ)"), "reg_birth", KeyboardType.Number)
                         val cAge = ageFromRuDate(birthDate)
                         if (birthDate.length == 10 && (cAge == null || cAge < MIN_COURIER_AGE)) {
@@ -228,7 +231,7 @@ fun RegistrationScreen(
                             color = KgInk.copy(alpha = 0.75f)
                         )
                         RegField(fullName, { fullName = it }, t("ФИО (как в паспорте)", "Аты-жөнү (паспорттогудай)"), "reg_full_name")
-                        RegField(phone, { phone = it.filter { c -> c.isDigit() || c == '+' } }, "Телефон", "reg_phone", KeyboardType.Phone)
+                        RegField(phone, { phone = it.filter { c -> c.isDigit() || c == '+' } }, t("Телефон", "Телефон"), "reg_phone", KeyboardType.Phone)
                         RegField(birthDate, { birthDate = formatRuDateInput(it) }, t("Дата рождения (ДД.ММ.ГГГГ)", "Туулган күнү (КК.АА.ЖЖЖЖ)"), "reg_birth", KeyboardType.Number)
                         val age = ageFromRuDate(birthDate)
                         if (birthDate.length == 10 && (age == null || age < MIN_DRIVER_AGE)) {

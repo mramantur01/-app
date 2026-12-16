@@ -54,7 +54,13 @@ private val TARIFF_SUBTITLES_KG = mapOf(
     "inva" to "Майыптар арабасындагы жүргүнчү үчүн",
     "courier" to "20 кг чейинки документ жана посылка",
     "sober_driver" to "Сизди өз унааңыз менен жеткиребиз",
-    "wedding" to "Бизнес жана Премиум, 3 сааттан"
+    "wedding" to "Бизнес жана Премиум, 3 сааттан",
+    "tow" to "Бузулган же кырсыктаган унааны ташуу",
+    "cargo_15" to "Портер, ГАЗель: көчүү, эмерек",
+    "cargo_35" to "Isuzu Elf, Canter: курулуш материалдары",
+    "cargo_5" to "HD78, ГАЗон: чоң жүктөр",
+    "cargo_10" to "КамАЗ, MAN: оор жүктөр",
+    "cargo_loaders" to "Жүк ташуучу унаа + 2 жүкчү"
 )
 
 data class TaxiTariff(

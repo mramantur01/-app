@@ -133,11 +133,11 @@ fun FoodOrderScreen(state: KgTaxiUiState, viewModel: KgTaxiViewModel, onDismiss:
                     Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = hidden + 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(Modifier.fillMaxWidth()) {
                             Text(t("Доставка", "Жеткирүү"), modifier = Modifier.weight(1f))
-                            Text("$FOOD_DELIVERY_FEE_SOM сом", fontWeight = FontWeight.Bold)
+                            Text("$FOOD_DELIVERY_FEE_SOM ${t("сом", "сом")}", fontWeight = FontWeight.Bold)
                         }
                         if (goodsSom > 0) Row(Modifier.fillMaxWidth()) {
                             Text(t("Покупки примерно", "Сатып алуу болжол менен"), modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text("≈ $goodsSom сом", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("≈ $goodsSom ${t("сом", "сом")}", color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         Button(
                             onClick = {

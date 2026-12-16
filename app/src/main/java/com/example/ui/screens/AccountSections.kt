@@ -132,7 +132,7 @@ private fun RideRow(ride: SharedRide, onRepeat: () -> Unit, onComplain: () -> Un
         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(date, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
-                Text("${ride.priceSom} сом", fontWeight = FontWeight.Bold)
+                Text("${ride.priceSom} ${t("сом", "сом")}", fontWeight = FontWeight.Bold)
             }
             Text(
                 "${ride.pickupAddress} → ${ride.dropoffAddress}",

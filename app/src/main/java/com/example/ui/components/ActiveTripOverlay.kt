@@ -177,7 +177,7 @@ fun ActiveTripCard(
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        text = "${ride.tariffName} • ${displayCurrency.formatSom(ride.totalPriceSom)}" +
+                        text = "${com.example.i18n.tariffShown(ride.tariffName)} • ${displayCurrency.formatSom(ride.totalPriceSom)}" +
                             if (ride.splitCount > 1) " (÷${ride.splitCount})" else "",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -699,7 +699,7 @@ fun ActiveTripCard(
                             if (ride.driverCar.isNotBlank()) append(t("Водитель: ${ride.driverName} • ${ride.driverCar}\n", "Айдоочу: ${ride.driverName} • ${ride.driverCar}\n"))
                             val live = trackingLink?.invoke()
                             if (live != null) append(t("Следить за поездкой онлайн: $live\n", "Сапарды онлайн көрүү: $live\n"))
-                            else append("Маршрут: $routeLink\n")
+                            else append(t("Маршрут: $routeLink\n", "Маршрут: $routeLink\n"))
                             append(t("Если что-то не так — звоните 112.", "Бир нерсе туура эмес болсо — 112ге чалыңыз."))
                         }
                         val send = Intent(Intent.ACTION_SEND).apply {
@@ -724,7 +724,7 @@ fun ActiveTripCard(
                         val text = t("Я еду на KG Taxi: ${ride.pickupAddress} → ${ride.dropoffAddress}. ", "KG Taxi менен баратам: ${ride.pickupAddress} → ${ride.dropoffAddress}.") +
                             (if (ride.driverCar.isNotBlank()) t("Водитель ${ride.driverName}, ${ride.driverCar}. ", "Айдоочу ${ride.driverName}, ${ride.driverCar}.") else "") +
                             (trackingLink?.invoke()?.let { t("Следить онлайн: $it", "Онлайн көрүү: $it") }
-                                ?: "Маршрут: https://www.google.com/maps/dir/?api=1&destination=${ride.dropoffPoint.lat},${ride.dropoffPoint.lng}")
+                                ?: t("Маршрут: https://www.google.com/maps/dir/?api=1&destination=${ride.dropoffPoint.lat},${ride.dropoffPoint.lng}", "Маршрут: https://www.google.com/maps/dir/?api=1&destination=${ride.dropoffPoint.lat},${ride.dropoffPoint.lng}"))
                         val sms = Intent(Intent.ACTION_SENDTO, android.net.Uri.parse("smsto:" + closePhones.joinToString(";"))).apply {
                             putExtra("sms_body", text)
                         }
@@ -822,7 +822,7 @@ fun ActiveTripCard(
                                 onCancelRide(r)
                             },
                             modifier = Modifier.fillMaxWidth().testTag("cancel_reason_${reasons.indexOf(r)}")
-                        ) { Text(r) }
+                        ) { Text(t(r, cancelReasonKg(r))) }
                     }
                 }
             },
@@ -935,7 +935,7 @@ fun PostTripReceiptDialog(
                         modifier = Modifier.padding(12.dp),
                         verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        Text("${trip.tariffName} • ${trip.city}", fontWeight = FontWeight.Bold)
+                        Text("${com.example.i18n.tariffShown(trip.tariffName)} • ${trip.city}", fontWeight = FontWeight.Bold)
                         Text(t("Откуда: ${trip.pickupAddress}", "Кайдан: ${trip.pickupAddress}"), style = MaterialTheme.typography.bodySmall)
                         Text(t("Куда: ${trip.dropoffAddress}", "Кайда: ${trip.dropoffAddress}"), style = MaterialTheme.typography.bodySmall)
                         Text(t("Водитель: ${trip.driverName} (${trip.driverCar})", "Айдоочу: ${trip.driverName} (${trip.driverCar})"), style = MaterialTheme.typography.bodySmall)
@@ -1043,10 +1043,10 @@ fun PostTripReceiptDialog(
                             val b2bText = buildString {
                                 appendLine(t("КВИТАНЦИЯ / АКТ KG TAXI", "KG TAXI КВИТАНЦИЯСЫ / АКТЫСЫ"))
                                 if (trip.businessTrip) {
-                                    appendLine("Компания: $companyName (ИНН: $companyInn)")
+                                    appendLine(t("Компания: $companyName (ИНН: $companyInn)", "Компания: $companyName (ИСН: $companyInn)"))
                                 }
-                                appendLine("Чек #${trip.id.takeLast(8)} • ${trip.city}")
-                                appendLine("Маршрут: ${trip.pickupAddress} → ${trip.dropoffAddress}")
+                                appendLine(t("Чек #${trip.id.takeLast(8)} • ${trip.city}", "Чек #${trip.id.takeLast(8)} • ${trip.city}"))
+                                appendLine(t("Маршрут: ${trip.pickupAddress} → ${trip.dropoffAddress}", "Маршрут: ${trip.pickupAddress} → ${trip.dropoffAddress}"))
                                 appendLine(t("Тариф: ${trip.tariffName} • Водитель: ${trip.driverName} (${trip.driverCar})", "Тариф: ${trip.tariffName} • Айдоочу: ${trip.driverName} (${trip.driverCar})"))
                                 appendLine(t("Итого: $totalWithTip сом (${displayCurrency.formatShort(totalWithTip)}) • Оплата: ${paymentLabelRu(trip.paymentMethod)}", "Жалпы: $totalWithTip сом (${displayCurrency.formatShort(totalWithTip)}) • Төлөм: ${paymentLabelRu(trip.paymentMethod)}"))
                             }
@@ -1217,3 +1217,13 @@ fun rateTagLabel(tag: String): String = t(
         else -> tag
     }
 )
+
+/** The reason is stored in Russian; this is only what the button shows. */
+private fun cancelReasonKg(reason: String) = when (reason) {
+    "Долго ждать" -> "Күтүү узакка созулду"
+    "Водитель попросил отменить" -> "Айдоочу жокко чыгарууну өтүндү"
+    "Изменились планы" -> "Пландар өзгөрдү"
+    "Заказал по ошибке" -> "Жаңылышып буйрутма бердим"
+    "Другая причина" -> "Башка себеп"
+    else -> reason
+}

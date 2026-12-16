@@ -290,6 +290,7 @@ fun KgTaxiAppRoot() {
 
     // Newer screens read the language from here (RU / KG).
     com.example.i18n.Lang.kg = state.language == com.example.i18n.AppLanguage.KG
+    com.example.i18n.Lang.en = state.language == com.example.i18n.AppLanguage.EN
     KgTaxiTheme(darkTheme = effectiveDarkTheme, textScale = state.textScale) {
         if (!state.prefsLoaded) {
             // Same color as the splash screen: the first real screen (onboarding or home) appears right after.

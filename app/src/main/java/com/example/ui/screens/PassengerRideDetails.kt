@@ -97,12 +97,12 @@ fun PassengerRideDetails(ride: SharedRide, onRepeat: (() -> Unit)?, onComplain: 
                     }
                 )
                 ride.driverRating?.let { line(t("Ваша оценка", "Сиздин баа"), "★".repeat(it) + "☆".repeat((5 - it).coerceAtLeast(0))) }
-                if (ride.waitingFeeSom > 0) line(t("В том числе ожидание", "Анын ичинде күтүү"), "${ride.waitingFeeSom} сом")
-                if (ride.tipSom > 0) line(t("Чаевые", "Чайпул"), "${ride.tipSom} сом")
+                if (ride.waitingFeeSom > 0) line(t("В том числе ожидание", "Анын ичинде күтүү"), "${ride.waitingFeeSom} ${t("сом", "сом")}")
+                if (ride.tipSom > 0) line(t("Чаевые", "Чайпул"), "${ride.tipSom} ${t("сом", "сом")}")
                 line(t("Номер заказа", "Буйрутма номери"), ride.id.take(8))
                 Row(Modifier.fillMaxWidth()) {
                     Text(t("Итого", "Жалпы"), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                    Text("${ride.priceSom} сом", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                    Text("${ride.priceSom} ${t("сом", "сом")}", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
                 }
                 marks?.invoke()
                 if (demo) {

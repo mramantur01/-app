@@ -10,7 +10,12 @@ import androidx.compose.runtime.setValue
  */
 object Lang {
     var kg by mutableStateOf(false)
+    var en by mutableStateOf(false)
 }
 
-/** Russian or Kyrgyz text depending on the chosen language. */
-fun t(ru: String, kg: String): String = if (Lang.kg) kg else ru
+/** Russian, Kyrgyz or English text depending on the chosen language. */
+fun t(ru: String, kg: String): String = when {
+    Lang.kg -> kg
+    Lang.en -> En.of(ru)
+    else -> ru
+}

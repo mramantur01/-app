@@ -1,5 +1,6 @@
 package com.example.ui.components
 
+import com.example.i18n.t
 import android.graphics.BitmapFactory
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -327,7 +328,7 @@ fun IntercitySeatPickerPanel(
     onRequestTourGuide: (String) -> Unit
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("Направление межгород", style = MaterialTheme.typography.titleSmall)
+        Text(t("Направление межгород", "Шаар аралык багыт"), style = MaterialTheme.typography.titleSmall)
         Row(
             modifier = Modifier.horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -337,7 +338,7 @@ fun IntercitySeatPickerPanel(
                 FilterChip(
                     selected = selected,
                     onClick = { onSelectRoute(route) },
-                    label = { Text("${route.fromCity} → ${route.toCity} • ${state.pricedRoute(route).seatPriceSom}с") }
+                    label = { Text("${route.fromCity} → ${route.toCity} • ${state.pricedRoute(route).seatPriceSom} ${strings.currencySom}") }
                 )
             }
         }
@@ -348,7 +349,7 @@ fun IntercitySeatPickerPanel(
         )
 
         // Seat picker: how many seats and which ones.
-        Text("Выберите места (${state.selectedIntercitySeats.size})", style = MaterialTheme.typography.titleSmall)
+        Text(t("Выберите места (${state.selectedIntercitySeats.size})", "Орундарды тандаңыз (${state.selectedIntercitySeats.size})"), style = MaterialTheme.typography.titleSmall)
         Surface(
             shape = RoundedCornerShape(20.dp),
             color = MaterialTheme.colorScheme.surfaceVariant,
@@ -362,7 +363,7 @@ fun IntercitySeatPickerPanel(
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Text(
-                    text = "ПЕРЕДНЯЯ ЧАСТЬ САЛОНА",
+                    text = t("ПЕРЕДНЯЯ ЧАСТЬ САЛОНА", "САЛОНДУН АЛДЫҢКЫ БӨЛҮГҮ"),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -381,12 +382,12 @@ fun IntercitySeatPickerPanel(
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                             Icon(Icons.Default.DirectionsCar, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Text("Водитель", style = MaterialTheme.typography.labelMedium)
+                            Text(t("Водитель", "Айдоочу"), style = MaterialTheme.typography.labelMedium)
                         }
                     }
                     SeatBox(
                         seatNumber = 1,
-                        label = "1 (Переднее +${state.selectedIntercityRoute.frontSeatExtraSom}с)",
+                        label = t("1 (Переднее +${state.selectedIntercityRoute.frontSeatExtraSom}с)", "1 (Алдыңкы +${state.selectedIntercityRoute.frontSeatExtraSom}с)"),
                         occupied = 1 in state.occupiedIntercitySeats,
                         selected = 1 in state.selectedIntercitySeats,
                         onClick = { onToggleSeat(1) },
@@ -402,7 +403,7 @@ fun IntercitySeatPickerPanel(
                     listOf(2, 3, 4).forEach { seat ->
                         SeatBox(
                             seatNumber = seat,
-                            label = "Место $seat",
+                            label = t("Место $seat", "Орун $seat"),
                             occupied = seat in state.occupiedIntercitySeats,
                             selected = seat in state.selectedIntercitySeats,
                             onClick = { onToggleSeat(seat) },
@@ -419,7 +420,7 @@ fun IntercitySeatPickerPanel(
                     listOf(5, 6).forEach { seat ->
                         SeatBox(
                             seatNumber = seat,
-                            label = "Место $seat",
+                            label = t("Место $seat", "Орун $seat"),
                             occupied = seat in state.occupiedIntercitySeats,
                             selected = seat in state.selectedIntercitySeats,
                             onClick = { onToggleSeat(seat) },
@@ -430,9 +431,9 @@ fun IntercitySeatPickerPanel(
 
                 // Legend
                 Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    LegendDot(UberBlue, "Выбрано")
-                    LegendDot(MaterialTheme.colorScheme.surface, "Свободно")
-                    LegendDot(MaterialTheme.colorScheme.outline, "Занято")
+                    LegendDot(UberBlue, t("Выбрано", "Тандалды"))
+                    LegendDot(MaterialTheme.colorScheme.surface, t("Свободно", "Бош"))
+                    LegendDot(MaterialTheme.colorScheme.outline, t("Занято", "Бош эмес"))
                 }
             }
         }
@@ -460,7 +461,7 @@ private fun IntercityDeparturePicker(
     onSetDeparture: (Long?) -> Unit
 ) {
     val now = System.currentTimeMillis()
-    val dayNames = listOf("Сегодня", "Завтра", "Послезавтра")
+    val dayNames = listOf(t("Сегодня", "Бүгүн"), t("Завтра", "Эртең"), t("Послезавтра", "Бүрсүгүнү"))
     // Which day is selected: -1 = now.
     val selectedDay = departureMillis?.let { d ->
         (0..2).firstOrNull { day ->
@@ -476,7 +477,7 @@ private fun IntercityDeparturePicker(
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("Когда ехать", style = MaterialTheme.typography.titleSmall)
+        Text(t("Когда ехать", "Качан жөнөйбүз"), style = MaterialTheme.typography.titleSmall)
         Row(
             modifier = Modifier.horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -484,7 +485,7 @@ private fun IntercityDeparturePicker(
             FilterChip(
                 selected = selectedDay == -1,
                 onClick = { onSetDeparture(null) },
-                label = { Text("Сейчас") },
+                label = { Text(t("Сейчас", "Азыр")) },
                 modifier = Modifier.testTag("intercity_when_now")
             )
             dayNames.forEachIndexed { day, name ->
@@ -515,14 +516,13 @@ private fun IntercityDeparturePicker(
                 }
             }
             Text(
-                "Предзаказ на ${departureMillis?.let { com.example.util.formatDeparture(it) }.orEmpty()}. " +
-                    "Водители увидят его заранее, вы получите уведомление, когда кто-то возьмёт заказ.",
+                t("Предзаказ на ${departureMillis?.let { com.example.util.formatDeparture(it) }.orEmpty()}. Водители увидят его заранее, вы получите уведомление, когда кто-то возьмёт заказ.", "Алдын ала буйрутма: ${departureMillis?.let { com.example.util.formatDeparture(it) }.orEmpty()}. Айдоочулар аны алдын ала көрөт, кимдир бирөө алганда билдирүү келет."),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         } else {
             Text(
-                "Ищем водителя прямо сейчас.",
+                t("Ищем водителя прямо сейчас.", "Айдоочуну азыр эле издейбиз."),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

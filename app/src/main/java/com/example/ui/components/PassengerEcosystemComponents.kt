@@ -1,5 +1,6 @@
 package com.example.ui.components
 
+import com.example.i18n.t
 import android.speech.tts.TextToSpeech
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -185,7 +186,7 @@ fun AiTourGuideCard(
                     ) {
                         Icon(
                             if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
-                            contentDescription = if (expanded) "Скрыть места" else "Показать места",
+                            contentDescription = if (expanded) t("Скрыть места", "Жерлерди жашыруу") else t("Показать места", "Жерлерди көрсөтүү"),
                             tint = UberBlue
                         )
                     }
@@ -207,7 +208,7 @@ fun AiTourGuideCard(
                             isSpeaking = false
                             onRequestStory(topic)
                         },
-                        label = { Text(topic, style = MaterialTheme.typography.labelSmall) },
+                        label = { Text(t(topic, placeKg(topic)), style = MaterialTheme.typography.labelSmall) },
                         modifier = Modifier.testTag("tour_guide_${topic.hashCode()}")
                     )
                 }
@@ -216,7 +217,7 @@ fun AiTourGuideCard(
             if (isLoading) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
-                    Text("AI-гид готовит рассказ...", style = MaterialTheme.typography.bodySmall)
+                    Text(t("AI-гид готовит рассказ...", "AI-гид аңгеме даярдап жатат..."), style = MaterialTheme.typography.bodySmall)
                 }
             } else if (!storyText.isNullOrBlank()) {
                 Text(
@@ -248,7 +249,7 @@ fun AiTourGuideCard(
                             modifier = Modifier.size(16.dp)
                         )
                         Spacer(Modifier.width(6.dp))
-                        Text(if (isSpeaking) "Стоп аудио" else "Озвучить гид")
+                        Text(if (isSpeaking) t("Стоп аудио", "Аудиону токтотуу") else t("Озвучить гид", "Үн менен окуу"))
                     }
                 }
             }
@@ -275,17 +276,17 @@ fun ThemeAndMapAppearanceCard(
         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Icon(Icons.Default.Palette, contentDescription = null, tint = UberBlue)
-                Text("Оформление и слой карты", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                Text(t("Оформление и слой карты", "Көрүнүшү жана карта катмары"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
             }
 
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("Тема приложения", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(t("Тема приложения", "Колдонмонун темасы"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     AppThemeMode.entries.forEach { mode ->
                         FilterChip(
                             selected = themeMode == mode,
                             onClick = { onSelectThemeMode(mode) },
-                            label = { Text(mode.label, style = MaterialTheme.typography.labelSmall) },
+                            label = { Text(t(mode.label, lookKg(mode.label)), style = MaterialTheme.typography.labelSmall) },
                             modifier = Modifier.testTag("theme_mode_${mode.name.lowercase()}")
                         )
                     }
@@ -293,13 +294,13 @@ fun ThemeAndMapAppearanceCard(
             }
 
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("Стиль карты", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(t("Стиль карты", "Картанын стили"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     MapLayerStyle.entries.forEach { style ->
                         FilterChip(
                             selected = mapLayerStyle == style,
                             onClick = { onSelectMapLayerStyle(style) },
-                            label = { Text(style.label, style = MaterialTheme.typography.labelSmall) },
+                            label = { Text(t(style.label, lookKg(style.label)), style = MaterialTheme.typography.labelSmall) },
                             modifier = Modifier.testTag("map_layer_${style.name.lowercase()}")
                         )
                     }
@@ -405,4 +406,36 @@ fun FamilyLiveTrackingCard(
             }
         }
     }
+}
+
+private fun placeKg(place: String) = when (place) {
+    "Озеро Иссык-Куль" -> "Ысык-Көл"
+    "Озеро Сон-Куль" -> "Соң-Көл"
+    "Каньон Сказка" -> "Жомок капчыгайы"
+    "Джети-Огуз" -> "Жети-Өгүз"
+    "Ущелье Ала-Арча" -> "Ала-Арча капчыгайы"
+    "Боомское ущелье" -> "Боом капчыгайы"
+    "Башня Бурана" -> "Бурана мунарасы"
+    "Перевал Тоо-Ашуу" -> "Төө-Ашуу ашуусу"
+    "Сулайман-Тоо" -> "Сулайман-Тоо"
+    "Арсланбоб" -> "Арстанбап"
+    "Сары-Челек" -> "Сары-Челек"
+    "Таш-Рабат" -> "Таш-Рабат"
+    "Озеро Ала-Куль" -> "Ала-Көл"
+    "Алтын-Арашан" -> "Алтын-Арашан"
+    "Барскоон" -> "Барскоон"
+    "Чолпон-Ата: петроглифы" -> "Чолпон-Ата: петроглифтер"
+    "Чон-Кемин" -> "Чоң-Кемин"
+    "Озеро Кель-Суу" -> "Көл-Суу"
+    else -> place
+}
+
+private fun lookKg(label: String) = when (label) {
+    "По солнцу" -> "Күн боюнча"
+    "Светлая" -> "Жарык"
+    "Тёмная" -> "Караңгы"
+    "Как в телефоне" -> "Телефондогудай"
+    "Схема" -> "Схема"
+    "Спутник" -> "Спутник"
+    else -> label
 }

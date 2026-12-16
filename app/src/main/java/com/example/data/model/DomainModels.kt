@@ -205,7 +205,7 @@ enum class DisplayCurrency(val code: String, val symbol: String, val somPerUnit:
     EUR("EUR", "€", 95.0);
 
     fun formatSom(amountSom: Int): String {
-        if (this == KGS) return "$amountSom сом"
+        if (this == KGS) return "$amountSom ${if (com.example.i18n.Lang.en) "som" else "сом"}"
         val converted = amountSom / somPerUnit
         val formatted = if (this == KZT || this == RUB) {
             "${converted.toInt()}$symbol"
@@ -216,7 +216,7 @@ enum class DisplayCurrency(val code: String, val symbol: String, val somPerUnit:
     }
 
     fun formatShort(amountSom: Int): String {
-        if (this == KGS) return "$amountSom с"
+        if (this == KGS) return "$amountSom ${if (com.example.i18n.Lang.en) "som" else "с"}"
         val converted = amountSom / somPerUnit
         return if (this == KZT || this == RUB) {
             "${converted.toInt()}$symbol"

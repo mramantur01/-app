@@ -51,7 +51,7 @@ private fun tripTime(millis: Long): String {
     return when {
         t.get(Calendar.YEAR) == now.get(Calendar.YEAR) && days == 0 -> t("сегодня $time", "бүгүн $time")
         t.get(Calendar.YEAR) == now.get(Calendar.YEAR) && days == 1 -> t("завтра $time", "эртең $time")
-        else -> SimpleDateFormat("EE, d MMMM", Locale("ru")).format(millis) + " $time"
+        else -> SimpleDateFormat("EE, d MMMM", com.example.i18n.dateLocale).format(millis) + " $time"
     }
 }
 
@@ -200,7 +200,7 @@ fun IntercityTripsScreen(state: KgTaxiUiState, onDismiss: () -> Unit, onOrderCar
                                     val h = r.durationMin / 60
                                     val m = r.durationMin % 60
                                     Text(
-                                        t("${r.distanceKm.toInt()} км • ~${h} ч${if (m > 0) " $m мин" else ""} • впереди +${r.frontSeatExtraSom} сом",
+                                        t("${r.distanceKm.toInt()} км • ~${h} ч${if (m > 0) t(" $m мин", " $m мүн") else ""} • впереди +${r.frontSeatExtraSom} сом",
                                             "${r.distanceKm.toInt()} км • ~${h} с${if (m > 0) " $m мүн" else ""} • алдыңкы орун +${r.frontSeatExtraSom} сом"),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -479,7 +479,7 @@ private fun NewTripScreen(
             CityField(t("Куда", "Кайда"), to, t("не выбрано", "тандала элек"), "new_trip_to") { to = it }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = ::pickDate, shape = RoundedCornerShape(12.dp), modifier = Modifier.weight(1f).height(50.dp).testTag("trip_date")) {
-                    Text(SimpleDateFormat("EE, d MMM", Locale("ru")).format(departure))
+                    Text(SimpleDateFormat("EE, d MMM", com.example.i18n.dateLocale).format(departure))
                 }
                 OutlinedButton(onClick = ::pickTime, shape = RoundedCornerShape(12.dp), modifier = Modifier.weight(1f).height(50.dp).testTag("trip_time")) {
                     Text(SimpleDateFormat("HH:mm", Locale.US).format(departure))

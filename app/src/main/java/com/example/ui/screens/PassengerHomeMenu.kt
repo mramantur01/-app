@@ -540,7 +540,7 @@ private fun RideHistoryRow(ride: com.example.data.firebase.SharedRide, onRepeat:
         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row {
                 Text(date, style = MaterialTheme.typography.labelMedium, color = ink.copy(alpha = 0.6f), modifier = Modifier.weight(1f))
-                Text("${ride.priceSom} сом", fontWeight = FontWeight.Bold, color = ink)
+                Text("${ride.priceSom} ${t("сом", "сом")}", fontWeight = FontWeight.Bold, color = ink)
             }
             Text("${ride.pickupAddress} → ${ride.dropoffAddress}", color = ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(

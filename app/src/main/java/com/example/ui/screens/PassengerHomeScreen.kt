@@ -1698,7 +1698,7 @@ private fun TripOptionsSheet(
                         if (pb.speedDeltaSom != 0) PriceRow(t("Скорость подачи", "Жетүү ылдамдыгы"), "${if (pb.speedDeltaSom > 0) "+" else ""}${pb.speedDeltaSom} ${strings.currencySom}")
                         if (pb.carpoolDiscountSom > 0) PriceRow(t("Попутчик «Вместе» (-30%)", "«Бирге» жолдош (-30%)"), "-${pb.carpoolDiscountSom} ${strings.currencySom}", UberGreen)
                         if (pb.kgOneDiscountSom > 0) PriceRow(t("Подписка KG Plus (-7% + защита спроса)", "KG Plus жазылуусу (-7% + суроо-талаптан коргоо)"), "-${pb.kgOneDiscountSom} ${strings.currencySom}", UberGreen)
-                        if (pb.promoDiscountSom > 0) PriceRow("Промокод (-${state.appliedPromoPercent}%)", "-${pb.promoDiscountSom} ${strings.currencySom}", UberGreen)
+                        if (pb.promoDiscountSom > 0) PriceRow(t("Промокод (-${state.appliedPromoPercent}%)", "Промокод (-${state.appliedPromoPercent}%)"), "-${pb.promoDiscountSom} ${strings.currencySom}", UberGreen)
                         if (pb.bonusUsedSom > 0) PriceRow(t("Списано бонусов", "Бонустар колдонулду"), "-${pb.bonusUsedSom} ${strings.currencySom}", UberGreen)
                         if (FeatureFlags.WALLET && pb.kgPlusCashbackSom > 0) PriceRow(if (state.profile.kgOneActive) t("Кэшбэк KG Plus (10%)", "KG Plus кэшбэги (10%)") else t("Кэшбэк баллами (5%)", "Упай менен кэшбэк (5%)"), t("+${pb.kgPlusCashbackSom} б.", "+${pb.kgPlusCashbackSom} уп."), UberBlue)
                         if (pb.splitCount > 1) PriceRow("Split Fare (÷${pb.splitCount})", t("${pb.perPersonSom} ${strings.currencySom}/чел", "${pb.perPersonSom} ${strings.currencySom}/киши"), UberBlue)
@@ -1711,7 +1711,7 @@ private fun TripOptionsSheet(
                             OutlinedTextField(
                                 value = state.promoCodeInput,
                                 onValueChange = viewModel::setPromoInput,
-                                placeholder = { Text("Промокод") },
+                                placeholder = { Text(t("Промокод", "Промокод")) },
                                 singleLine = true,
                                 modifier = Modifier.weight(1f)
                             )

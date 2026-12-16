@@ -1,5 +1,6 @@
 package com.example.ui.components
 
+import com.example.i18n.t
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -32,13 +33,13 @@ fun LostFoundTicketDialog(
         title = {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Icon(Icons.Default.WorkOutline, contentDescription = null, tint = UberBlue)
-                Text("Бюро находок (Lost & Found)", fontWeight = FontWeight.Bold)
+                Text(t("Бюро находок (Lost & Found)", "Унутулган буюмдар"), fontWeight = FontWeight.Bold)
             }
         },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
-                    text = "Поездка с водителем ${trip.driverName} (${trip.driverCar})",
+                    text = t("Поездка с водителем ${trip.driverName} (${trip.driverCar})", "Айдоочу менен сапар: ${trip.driverName} (${trip.driverCar})"),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -50,15 +51,15 @@ fun LostFoundTicketDialog(
                         FilterChip(
                             selected = selectedCategory == cat,
                             onClick = { selectedCategory = cat },
-                            label = { Text(cat, style = MaterialTheme.typography.labelSmall) }
+                            label = { Text(t(cat, lostKg(cat)), style = MaterialTheme.typography.labelSmall) }
                         )
                     }
                 }
                 OutlinedTextField(
                     value = note,
                     onValueChange = { note = it },
-                    label = { Text("Описание вещи (цвет, где лежала)") },
-                    placeholder = { Text("Например: чёрный iPhone на заднем сиденье") },
+                    label = { Text(t("Описание вещи (цвет, где лежала)", "Буюмдун сүрөттөлүшү (түсү, кайда жаткан)")) },
+                    placeholder = { Text(t("Например: чёрный iPhone на заднем сиденье", "Мисалы: арткы отургучта кара iPhone")) },
                     modifier = Modifier.fillMaxWidth().testTag("lost_found_note_input")
                 )
             }
@@ -71,11 +72,11 @@ fun LostFoundTicketDialog(
                 },
                 modifier = Modifier.testTag("submit_lost_found_ticket_button")
             ) {
-                Text("Отправить водителю")
+                Text(t("Отправить водителю", "Айдоочуга жөнөтүү"))
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Отмена") }
+            TextButton(onClick = onDismiss) { Text(t("Отмена", "Жокко чыгаруу")) }
         }
     )
 }
@@ -99,7 +100,7 @@ fun LostFoundAndFavoriteDriversSection(
             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Icon(Icons.Default.Favorite, contentDescription = null, tint = UberGreen, modifier = Modifier.size(18.dp))
-                    Text("Избранные и заблокированные водители", fontWeight = FontWeight.Bold)
+                    Text(t("Избранные и заблокированные водители", "Тандалган жана бөгөттөлгөн айдоочулар"), fontWeight = FontWeight.Bold)
                 }
                 if (favoriteDrivers.isEmpty() && blockedDrivers.isEmpty()) {
                     Text(
@@ -123,7 +124,7 @@ fun LostFoundAndFavoriteDriversSection(
                     }
                 }
                 if (blockedDrivers.isNotEmpty()) {
-                    Text("Не назначать:", style = MaterialTheme.typography.labelSmall, color = UberRed)
+                    Text(t("Не назначать:", "Дайындабоо:"), style = MaterialTheme.typography.labelSmall, color = UberRed)
                     Row(
                         modifier = Modifier.horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -151,9 +152,9 @@ fun LostFoundAndFavoriteDriversSection(
                 Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Icon(Icons.Default.SupportAgent, contentDescription = null, tint = UberBlue, modifier = Modifier.size(18.dp))
-                        Text("Заявки Бюро находок (${tickets.size})", fontWeight = FontWeight.Bold, color = UberBlue)
+                        Text(t("Заявки Бюро находок (${tickets.size})", "Унутулган буюмдар боюнча арыздар (${tickets.size})"), fontWeight = FontWeight.Bold, color = UberBlue)
                     }
-                    tickets.forEach { t ->
+                    tickets.forEach { ticket ->
                         Surface(shape = RoundedCornerShape(10.dp), color = MaterialTheme.colorScheme.surface) {
                             Row(
                                 modifier = Modifier.fillMaxWidth().padding(10.dp),
@@ -161,12 +162,12 @@ fun LostFoundAndFavoriteDriversSection(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text("${t.itemCategory} • ${t.driverName}", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
-                                    Text(t.note, style = MaterialTheme.typography.bodySmall, maxLines = 2)
+                                    Text(t(ticket.itemCategory, lostKg(ticket.itemCategory)) + " • ${ticket.driverName}", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                                    Text(ticket.note, style = MaterialTheme.typography.bodySmall, maxLines = 2)
                                 }
                                 Surface(shape = RoundedCornerShape(8.dp), color = UberGreen.copy(alpha = 0.16f)) {
                                     Text(
-                                        text = t.status,
+                                        text = ticket.status,
                                         style = MaterialTheme.typography.labelSmall,
                                         color = UberGreen,
                                         fontWeight = FontWeight.Bold,
@@ -180,4 +181,14 @@ fun LostFoundAndFavoriteDriversSection(
             }
         }
     }
+}
+
+private fun lostKg(category: String) = when (category) {
+    "Телефон" -> "Телефон"
+    "Ключи" -> "Ачкычтар"
+    "Сумка / Рюкзак" -> "Сумка / Рюкзак"
+    "Документы" -> "Документтер"
+    "Наушники" -> "Кулакчын"
+    "Другое" -> "Башка"
+    else -> category
 }

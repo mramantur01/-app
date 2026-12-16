@@ -1,5 +1,6 @@
 package com.example.data.model
 
+import com.example.i18n.t
 import com.example.data.firebase.IntercityTrip
 import com.example.data.firebase.RideStatus
 import com.example.data.firebase.SharedRide
@@ -28,18 +29,18 @@ object DemoExamples {
 
     fun intercityTrips(now: Long = System.currentTimeMillis()): List<IntercityTrip> = if (!ON) emptyList() else listOf(
         IntercityTrip(
-            id = "demo-trip", driverId = "demo-driver", driverName = "Азамат (пример)", driverCar = "Toyota Camry",
+            id = "demo-trip", driverId = "demo-driver", driverName = t("Азамат (пример)", "Азамат (мисал)"), driverCar = "Toyota Camry",
             driverPlate = "01KG123ABC", fromCity = "Бишкек", toCity = "Чолпон-Ата", departureMillis = now + 5 * 3_600_000L,
-            seatsTotal = 4, seatsLeft = 2, pricePerSeat = 500, comment = "Пример поездки водителя",
+            seatsTotal = 4, seatsLeft = 2, pricePerSeat = 500, comment = t("Пример поездки водителя", "Айдоочунун сапарынын мисалы"),
             status = IntercityTrip.OPEN, bookedIds = emptyList()
         )
     )
 
     private fun ride(n: Int, from: String, to: String, price: Int, at: Long, status: String = RideStatus.COMPLETED) = SharedRide(
-        id = "demo-$n", passengerId = "demo-passenger", passengerName = "Айгуль (пример)", status = status,
-        driverId = "demo-driver", driverName = "Азамат (пример)", driverCar = "Honda Fit", driverPlate = "08KG456ABC",
+        id = "demo-$n", passengerId = "demo-passenger", passengerName = t("Айгуль (пример)", "Айгүл (мисал)"), status = status,
+        driverId = "demo-driver", driverName = t("Азамат (пример)", "Азамат (мисал)"), driverCar = "Honda Fit", driverPlate = "08KG456ABC",
         driverPayPhone = null, serviceType = ServiceType.TAXI.name, city = "Бишкек",
-        pickupAddress = "Пример: $from", dropoffAddress = to, pickupLat = 0.0, pickupLng = 0.0, dropoffLat = 0.0, dropoffLng = 0.0,
+        pickupAddress = t("Пример: $from", "Мисал: $from"), dropoffAddress = to, pickupLat = 0.0, pickupLng = 0.0, dropoffLat = 0.0, dropoffLng = 0.0,
         priceSom = price, comment = null, driverLat = null, driverLng = null, createdAtMillis = at
     )
 }

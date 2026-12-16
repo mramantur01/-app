@@ -488,10 +488,10 @@ fun ProfileWalletOverlay(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text("${trip.tariffName} • ${trip.city}" + if (trip.businessTrip) " (B2B)" else "", fontWeight = FontWeight.Bold)
+                                    Text("${com.example.i18n.tariffShown(trip.tariffName)} • ${trip.city}" + if (trip.businessTrip) " (B2B)" else "", fontWeight = FontWeight.Bold)
                                     Text("${trip.pickupAddress} → ${trip.dropoffAddress}", style = MaterialTheme.typography.bodySmall, maxLines = 1)
                                     Text(
-                                        "${state.displayCurrency.formatSom(trip.totalPriceSom)} • ${trip.paymentMethod}",
+                                        "${state.displayCurrency.formatSom(trip.totalPriceSom)} • ${com.example.i18n.paymentShown(trip.paymentMethod)}",
                                         fontFamily = JetBrainsMono,
                                         style = MaterialTheme.typography.labelMedium,
                                         color = UberBlue
@@ -971,7 +971,7 @@ private fun ticketStatus(status: String): Pair<String, Boolean> = when (status) 
 }
 
 private fun fmtWhen(ms: Long): String =
-    java.text.SimpleDateFormat("d MMM, HH:mm", java.util.Locale("ru")).format(java.util.Date(ms))
+    java.text.SimpleDateFormat("d MMM, HH:mm", com.example.i18n.dateLocale).format(java.util.Date(ms))
 
 /** Message to support: topic, a list of my messages with their state, and the conversation. */
 @Composable
@@ -1144,7 +1144,7 @@ private fun GeneralSettingsSection(state: KgTaxiUiState, viewModel: KgTaxiViewMo
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(t("Язык", "Тил"), fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                TextButton(onClick = viewModel::cycleLanguage) { Text(if (com.example.i18n.Lang.kg) "Кыргызча" else "Русский") }
+                TextButton(onClick = viewModel::cycleLanguage) { Text(if (com.example.i18n.Lang.kg) "Кыргызча" else if (com.example.i18n.Lang.en) "English" else "Русский") }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(t("Звуки в приложении", "Тиркемедеги үндөр"), modifier = Modifier.weight(1f))
@@ -1485,7 +1485,7 @@ private fun BusinessSection(
             c.add(java.util.Calendar.MONTH, 1)
             start to c.timeInMillis
         }
-        val monthTitle = remember(monthStart) { java.text.SimpleDateFormat("LLLL yyyy", java.util.Locale("ru")).format(java.util.Date(monthStart)).replaceFirstChar { it.uppercase() } }
+        val monthTitle = remember(monthStart, com.example.i18n.Lang.en) { java.text.SimpleDateFormat("LLLL yyyy", com.example.i18n.dateLocale).format(java.util.Date(monthStart)).replaceFirstChar { it.uppercase() } }
         val work = state.trips.filter { it.businessTrip && it.createdAtMillis in monthStart until monthEnd && it.status.equals("COMPLETED", ignoreCase = true) }
             .sortedBy { it.createdAtMillis }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -1517,7 +1517,7 @@ private fun BusinessSection(
                                 Text(rowFmt.format(java.util.Date(tr.createdAtMillis)), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 Text("${tr.pickupAddress} → ${tr.dropoffAddress}", style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                             }
-                            Text("${tr.totalPriceSom} сом", fontWeight = FontWeight.Medium, style = MaterialTheme.typography.bodyMedium)
+                            Text("${tr.totalPriceSom} ${t("сом", "сом")}", fontWeight = FontWeight.Medium, style = MaterialTheme.typography.bodyMedium)
                         }
                     }
                 }
@@ -1529,11 +1529,11 @@ private fun BusinessSection(
                 fun csv(v: String) = "\"" + v.replace("\"", "\"\"") + "\""
                 val table = buildString {
                     append('\uFEFF')
-                    appendLine(listOf("Дата и время", "Откуда", "Куда", "Водитель", "Машина", "Сумма, сом", "Заказ №").joinToString(";"))
+                    appendLine(listOf(t("Дата и время", "Күнү жана убактысы"), t("Откуда", "Кайдан"), t("Куда", "Кайда"), t("Водитель", "Айдоочу"), t("Машина", "Унаа"), t("Сумма, сом", "Суммасы, сом"), t("Заказ №", "Буйрутма №")).joinToString(";"))
                     work.forEach {
                         appendLine(listOf(fmt.format(java.util.Date(it.createdAtMillis)), it.pickupAddress, it.dropoffAddress, it.driverName, it.driverCar, it.totalPriceSom.toString(), it.id.takeLast(8)).joinToString(";") { v -> csv(v) })
                     }
-                    appendLine(listOf("", "", "", "", "ИТОГО", work.sumOf { it.totalPriceSom }.toString(), "").joinToString(";") { v -> csv(v) })
+                    appendLine(listOf("", "", "", "", t("ИТОГО", "ЖАЛПЫ"), work.sumOf { it.totalPriceSom }.toString(), "").joinToString(";") { v -> csv(v) })
                 }
                 val body = buildString {
                     append(t("Рабочие поездки: ", "Жумуш сапарлары: ")).append(monthTitle).append('\n')
