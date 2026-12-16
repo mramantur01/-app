@@ -2,6 +2,7 @@
 
 package com.example.ui.screens
 
+import kotlinx.coroutines.launch
 import com.example.i18n.tripsWordRu
 import com.example.i18n.t
 import com.example.ui.components.DriverGreen
@@ -91,7 +92,6 @@ fun DriverCabinScreen(
             onProfileOpened()
         }
     }
-    var showAddMaintDialog by remember { mutableStateOf(false) }
     var showDriverQrDialog by remember { mutableStateOf(false) }
     var showMeetGreetPlacard by remember { mutableStateOf(false) }
     var showDriverPassengerChat by remember { mutableStateOf(false) }
@@ -171,8 +171,7 @@ fun DriverCabinScreen(
                 DriverCabinTab.VEHICLE -> DriverVehicleAndDocsTabContent(
                     strings = strings,
                     state = state,
-                    viewModel = viewModel,
-                    onOpenAddMaintenance = { showAddMaintDialog = true }
+                    viewModel = viewModel
                 )
 
                 DriverCabinTab.PRO -> DriverProStatusTabContent(
@@ -337,40 +336,6 @@ fun DriverCabinScreen(
                 ) {
                     Text(t("Оценить и уйти с линии", "Баалап, линиядан чыгуу"), color = com.example.ui.theme.UberRed)
                 }
-            }
-        )
-    }
-
-    if (showAddMaintDialog) {
-        var vehicle by remember { mutableStateOf(state.driverCar) }
-        var service by remember { mutableStateOf("") }
-        var dueKm by remember { mutableStateOf("") }
-        var currKm by remember { mutableStateOf("") }
-        AlertDialog(
-            onDismissRequest = { showAddMaintDialog = false },
-            title = { Text(t("Новое напоминание ТО", "Жаңы техтейлөө эскертмеси")) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(value = vehicle, onValueChange = { vehicle = it }, label = { Text(t("Автомобиль", "Унаа")) })
-                    OutlinedTextField(value = service, onValueChange = { service = it }, label = { Text(t("Что сделать", "Эмне кылуу керек")) }, placeholder = { Text(t("Например: замена масла", "Мисалы: май алмаштыруу")) })
-                    OutlinedTextField(value = currKm, onValueChange = { currKm = it.filter(Char::isDigit) }, label = { Text(t("Текущий пробег (км)", "Учурдагы жүрүш (км)")) })
-                    OutlinedTextField(value = dueKm, onValueChange = { dueKm = it.filter(Char::isDigit) }, label = { Text(t("Сделать при пробеге (км)", "Кайсы жүрүштө жасоо (км)")) })
-                }
-            },
-            confirmButton = {
-                Button(enabled = service.isNotBlank() && dueKm.toIntOrNull() != null && currKm.toIntOrNull() != null, onClick = {
-                    viewModel.addMaintenanceLog(
-                        vehicle = vehicle,
-                        service = service,
-                        dueKm = dueKm.toIntOrNull() ?: 0,
-                        currentKm = currKm.toIntOrNull() ?: 0,
-                        liters = state.fuelConsumptionPer100.toDoubleOrNull() ?: 8.5
-                    )
-                    showAddMaintDialog = false
-                }) { Text(strings.save) }
-            },
-            dismissButton = {
-                TextButton(onClick = { showAddMaintDialog = false }) { Text(strings.cancel) }
             }
         )
     }
@@ -909,13 +874,12 @@ private fun DriverHistorySection(state: KgTaxiUiState, onReport: (String, String
     }
 }
 
-/** Авто: documents first (what can stop you working), then maintenance, then the fuel calculator folded. */
+/** Авто: documents first (what can stop you working), then the fuel calculator folded. */
 @Composable
 private fun DriverVehicleAndDocsTabContent(
     strings: KgStrings,
     state: KgTaxiUiState,
     viewModel: KgTaxiViewModel,
-    onOpenAddMaintenance: () -> Unit
 ) {
     com.example.ui.components.DriverPageTheme(darkCards = true) {
     var photoCheckOpen by remember { mutableStateOf(false) }
@@ -959,38 +923,6 @@ private fun DriverVehicleAndDocsTabContent(
             }
         }
         DriverDocsCard(state = state, viewModel = viewModel, onOpenPhotoCheck = { photoCheckOpen = true })
-
-        // Maintenance reminders
-        DriverCard(
-            title = strings.maintenance,
-            action = {
-                TextButton(onClick = onOpenAddMaintenance, modifier = Modifier.testTag("add_maintenance_button")) {
-                    Icon(Icons.Default.Add, contentDescription = null, tint = com.example.ui.components.driverAccent(), modifier = Modifier.size(18.dp))
-                    Text(t("ТО", "ТТ"), color = com.example.ui.components.driverAccent())
-                }
-            }
-        ) {
-            if (state.maintenanceLogs.isEmpty()) {
-                Text(t("Добавьте замену масла, колодок и другое — напомним по пробегу.", "Май, колодка алмаштырууну кошуңуз — жүрүш боюнча эскертебиз."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            state.maintenanceLogs.forEachIndexed { i, item ->
-                if (i > 0) HorizontalDivider()
-                val leftKm = item.dueMileageKm - item.currentMileageKm
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(item.serviceTitle, style = MaterialTheme.typography.bodyMedium)
-                        Text(item.vehicleName, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    when {
-                        item.completed -> DriverBadge(t("сделано", "аткарылды"), BadgeKind.OK)
-                        leftKm <= 0 -> DriverBadge(t("пора", "убагы келди"), BadgeKind.BAD)
-                        leftKm <= 1500 -> DriverBadge(t("через $leftKm км", "$leftKm кмден кийин"), BadgeKind.WARN)
-                        else -> DriverBadge(t("через $leftKm км", "$leftKm кмден кийин"), BadgeKind.NONE)
-                    }
-                    Checkbox(checked = item.completed, onCheckedChange = { viewModel.toggleMaintenanceComplete(item) })
-                }
-            }
-        }
 
         DriverFuelCalculatorCard(strings = strings, state = state, viewModel = viewModel)
     }
@@ -1066,15 +998,22 @@ private fun DriverDocsCard(state: KgTaxiUiState, viewModel: KgTaxiViewModel, onO
             }
             DriverMenuRow(
                 Icons.Default.PhotoCamera, t("Фотоконтроль", "Фотоконтроль"),
-                note = t("Машина, салон и ваше лицо", "Унаа, салон жана жүзүңүз"),
+                note = t("Паспорт, права, лицо и машина", "Паспорт, күбөлүк, жүз жана унаа"),
                 trailing = { DriverBadge(photoText, photoKind) },
                 onClick = onOpenPhotoCheck
             )
         }
+        HorizontalDivider()
+        val priority = com.example.util.DriverPriority.level(state.driverDocPhotos)
+        Text(
+            t("Приоритет на заказы: $priority из 2. Чем выше, тем раньше приходит заказ.", "Буйрутмага артыкчылык: 2ден $priority. Канчалык жогору болсо, буйрутма ошончолук эрте келет."),
+            style = MaterialTheme.typography.bodySmall, color = com.example.ui.components.driverAccent(),
+            modifier = Modifier.padding(vertical = 8.dp).testTag("driver_priority")
+        )
         listOf(
             com.example.data.firebase.RegPhoto.TECH_PASSPORT to t("Техпаспорт авто", "Унаанын техпаспорту"),
             com.example.data.firebase.RegPhoto.INSURANCE to t("Полис ОСАГО (фото)", "ОСАГО полиси (сүрөт)"),
-            com.example.data.firebase.RegPhoto.TAXI_LICENSE to t("Лицензия такси (если есть)", "Такси лицензиясы (бар болсо)")
+            com.example.data.firebase.RegPhoto.TAXI_LICENSE to t("Лицензия такси", "Такси лицензиясы")
         ).forEach { (kind, title) ->
             HorizontalDivider()
             DriverDocPhotoRow(kind, title, state, viewModel)
@@ -1109,7 +1048,8 @@ private fun DriverDocPhotoRow(kind: com.example.data.firebase.RegPhoto, title: S
     val busy = state.driverDocSending == kind.id
     DriverMenuRow(
         Icons.Default.Description, title,
-        note = if (sent) t("Отправлено. Нажмите, чтобы переснять", "Жөнөтүлдү. Кайра тартуу үчүн басыңыз") else t("Нажмите, чтобы снять камерой", "Камера менен тартуу үчүн басыңыз"),
+        note = if (kind.id in com.example.util.DriverPriority.DOCS && !sent) t("По желанию: +1 к приоритету", "Каалооңуз боюнча: артыкчылыкка +1")
+            else if (sent) t("Отправлено. Нажмите, чтобы переснять", "Жөнөтүлдү. Кайра тартуу үчүн басыңыз") else t("Нажмите, чтобы снять камерой", "Камера менен тартуу үчүн басыңыз"),
         trailing = { DriverBadge(if (busy) t("отправка…", "жөнөтүлүүдө…") else if (sent) t("добавлен", "кошулду") else t("добавить", "кошуу"), if (sent) BadgeKind.OK else BadgeKind.WARN) },
         modifier = Modifier.testTag("doc_photo_${kind.id}"),
         onClick = {
@@ -1237,23 +1177,21 @@ private fun DriverProStatusTabContent(
 
         DriverQualityCard(state = state)
 
+        var documentsCheck by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
         LaunchedEffect(Unit) { viewModel.loadDriverDocPhotos() }
-        DriverCard(
-            title = t("Мои документы", "Менин документтерим"),
-            subtitle = t("Таксопарк проверит их", "Таксопарк текшерет"),
-            gap = 0.dp
-        ) {
-            listOf(
-                com.example.data.firebase.RegPhoto.PASSPORT to t("Паспорт (ID-карта), лицо", "Паспорт (ID-карта), алдыңкы"),
-                com.example.data.firebase.RegPhoto.PASSPORT_BACK to t("Паспорт (ID-карта), оборот", "Паспорт (ID-карта), арткы"),
-                com.example.data.firebase.RegPhoto.LICENSE to t("Права (ВУ), лицо", "Күбөлүк, алдыңкы"),
-                com.example.data.firebase.RegPhoto.LICENSE_BACK to t("Права (ВУ), оборот", "Күбөлүк, арткы"),
-                com.example.data.firebase.RegPhoto.NO_CRIMINAL to t("Справка о несудимости", "Соттолбогондугу тууралуу справка")
-            ).forEachIndexed { i, (kind, title) ->
-                if (i > 0) HorizontalDivider()
-                DriverDocPhotoRow(kind, title, state, viewModel)
-            }
+        DriverCard(gap = 0.dp) {
+            val sent = com.example.data.firebase.RegPhoto.PHOTO_CHECK
+                .filterNot { it in com.example.data.firebase.RegPhoto.PHOTO_CHECK_OPTIONAL }
+                .all { it.id in state.driverDocPhotos }
+            DriverMenuRow(
+                Icons.Default.PhotoCamera, t("Фотоконтроль", "Фотоконтроль"),
+                note = t("Паспорт, права, лицо и машина по шагам", "Паспорт, күбөлүк, жүз жана унаа кадам менен"),
+                trailing = { DriverBadge(if (state.driverPhotoCheckSending) t("отправка…", "жөнөтүлүүдө…") else if (sent) t("отправлен", "жөнөтүлдү") else t("пройти", "өтүү"), if (sent) BadgeKind.OK else BadgeKind.WARN) },
+                modifier = Modifier.testTag("driver_documents_check"),
+                onClick = { documentsCheck = true }
+            )
         }
+        if (documentsCheck) DriverPhotoCheckDialog(state = state, viewModel = viewModel, onClose = { documentsCheck = false })
 
         DriverCard(gap = 0.dp) {
             DriverMenuRow(Icons.Default.Tune, t("Настройки заказов", "Буйрутма жөндөөлөрү"),
@@ -1265,12 +1203,12 @@ private fun DriverProStatusTabContent(
             DriverMenuRow(Icons.Default.FlightLand, t("Табличка в аэропорту", "Аэропорттогу тактайча"),
                 modifier = Modifier.testTag("driver_open_vip_placard_button"), onClick = onOpenMeetGreetPlacard)
             HorizontalDivider()
-            DriverMenuRow(Icons.Default.PersonAdd, t("Пригласить водителя", "Айдоочуну чакыруу"), onClick = {
+            DriverMenuRow(Icons.Default.PersonAdd, t("Пригласить друга", "Досту чакыруу"), onClick = {
                 val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
                     type = "text/plain"
-                    putExtra(android.content.Intent.EXTRA_TEXT, t("Работай водителем в KG Taxi: регистрация прямо в приложении, тариф подбирается сам. Скачать: https://mramantur-site.vercel.app/", "KG Taxi айдоочусу бол: каттоо тиркемеде, тариф өзү тандалат. Жүктөө: https://mramantur-site.vercel.app/"))
+                    putExtra(android.content.Intent.EXTRA_TEXT, t("KG Taxi: заказывай такси или работай водителем — регистрация прямо в приложении. Скачать: https://mramantur-site.vercel.app/", "KG Taxi: такси чакыр же айдоочу бол — каттоо түз эле тиркемеде. Жүктөө: https://mramantur-site.vercel.app/"))
                 }
-                ctx.startActivity(android.content.Intent.createChooser(send, t("Пригласить водителя", "Айдоочуну чакыруу")))
+                ctx.startActivity(android.content.Intent.createChooser(send, t("Пригласить друга", "Досту чакыруу")))
             })
             HorizontalDivider()
             DriverMenuRow(Icons.Default.HelpOutline, t("Помощь и поддержка", "Жардам жана колдоо"),
@@ -1796,7 +1734,47 @@ private fun DriverHelpCard(sending: Boolean, onSend: (String) -> Unit) {
 /** Photo check every 30 days: the car from all sides, the interior and the driver's face. */
 @Composable
 private fun DriverPhotoCheckDialog(state: KgTaxiUiState, viewModel: KgTaxiViewModel, onClose: () -> Unit) {
-    val photos = remember { mutableStateMapOf<com.example.data.firebase.RegPhoto, android.net.Uri>() }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val steps = com.example.data.firebase.RegPhoto.PHOTO_CHECK
+    // Saved, so that steps already taken survive if the phone restarts the screen for the camera.
+    val photos = androidx.compose.runtime.saveable.rememberSaveable(
+        saver = androidx.compose.runtime.saveable.listSaver<androidx.compose.runtime.snapshots.SnapshotStateMap<com.example.data.firebase.RegPhoto, android.net.Uri>, String>(
+            save = { map -> map.map { "${it.key.name}|${it.value}" } },
+            restore = { list ->
+                mutableStateMapOf<com.example.data.firebase.RegPhoto, android.net.Uri>().apply {
+                    list.forEach { put(com.example.data.firebase.RegPhoto.valueOf(it.substringBefore('|')), android.net.Uri.parse(it.substringAfter('|'))) }
+                }
+            }
+        )
+    ) { mutableStateMapOf<com.example.data.firebase.RegPhoto, android.net.Uri>() }
+    var step by androidx.compose.runtime.saveable.rememberSaveable { mutableIntStateOf(0) }
+    var faceData by remember { mutableStateOf<String?>(null) }
+    var faceProblem by remember { mutableStateOf<String?>(null) }
+    var checking by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val kind = steps[step]
+    val face = com.example.data.firebase.RegPhoto.DRIVER_FACE
+    val optional = kind in com.example.data.firebase.RegPhoto.PHOTO_CHECK_OPTIONAL
+    val done = if (kind == face) faceData != null else kind in photos
+    val complete = faceData != null && steps.all { it in photos || it in com.example.data.firebase.RegPhoto.PHOTO_CHECK_OPTIONAL }
+    fun checkFace(uri: android.net.Uri) {
+        faceData = null
+        faceProblem = null
+        checking = true
+        scope.launch {
+            when (val result = com.example.util.checkFacePhoto(context.applicationContext, uri)) {
+                is com.example.util.FaceResult.Ok -> faceData = result.data
+                is com.example.util.FaceResult.Bad -> faceProblem = result.reason
+            }
+            checking = false
+        }
+    }
+    fun taken(k: com.example.data.firebase.RegPhoto, uri: android.net.Uri) {
+        photos[k] = uri
+        if (k == face) checkFace(uri) else if (step < steps.lastIndex) step++
+    }
+    // After a restart the face photo is still there, but its check has to be run again.
+    LaunchedEffect(Unit) { photos[face]?.let { if (faceData == null && !checking) checkFace(it) } }
     androidx.compose.ui.window.Dialog(
         onDismissRequest = { if (!state.driverPhotoCheckSending) onClose() },
         properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
@@ -1805,26 +1783,51 @@ private fun DriverPhotoCheckDialog(state: KgTaxiUiState, viewModel: KgTaxiViewMo
             Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
                 Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     IconButton(onClick = onClose, enabled = !state.driverPhotoCheckSending) { Icon(Icons.Default.Close, contentDescription = t("Закрыть", "Жабуу")) }
-                    Text(t("Фотоконтроль", "Фотоконтроль"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text(t("Фотоконтроль", "Фотоконтроль"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                    Text(t("Шаг ${step + 1} из ${steps.size}", "${steps.size} кадамдын ${step + 1}-кадамы"), modifier = Modifier.padding(end = 12.dp).testTag("photo_check_step"))
                 }
+                LinearProgressIndicator(progress = { (step + 1f) / steps.size }, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp), color = DriverGreen)
                 Column(
-                    Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+                    Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Text(t("Снимите камерой прямо сейчас: номер должен быть виден спереди и сзади.", "Азыр камера менен тартыңыз: номер алдынан жана артынан көрүнүшү керек."), style = MaterialTheme.typography.bodySmall)
-                    com.example.data.firebase.RegPhoto.PHOTO_CHECK.forEach { k ->
-                        PhotoSlot(k, photos[k]) { photos[k] = it }
+                    Text(
+                        when {
+                            kind == face -> t("Только ваше лицо: прямо в камеру, без очков и головного убора, на светлом месте.", "Жүзүңүз гана: камерага түз, көз айнексиз жана баш кийимсиз, жарык жерде.")
+                            kind in com.example.data.firebase.RegPhoto.CAR -> t("Снимите машину прямо сейчас: номер должен быть виден спереди и сзади.", "Унааны азыр тартыңыз: номер алдынан жана артынан көрүнүшү керек.")
+                            optional -> t("Снимите документ целиком. Этот шаг можно пропустить.", "Документти толук тартыңыз. Бул кадамды өткөрүп жиберсе болот.")
+                            else -> t("Снимите документ целиком: все буквы должны читаться.", "Документти толук тартыңыз: бардык тамгалар окулушу керек.")
+                        },
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                    androidx.compose.runtime.key(kind) { PhotoSlot(kind, photos[kind]) { taken(kind, it) } }
+                    if (kind == face) {
+                        if (checking) Text(t("Проверяем фото…", "Сүрөт текшерилүүдө…"), fontWeight = FontWeight.SemiBold)
+                        faceProblem?.let { Text(it, color = UberRed, fontWeight = FontWeight.SemiBold) }
+                        if (faceData != null) Text(t("Проверка пройдена.", "Текшерүүдөн өттү."), color = DriverGreen, fontWeight = FontWeight.SemiBold)
                     }
                 }
-                Button(
-                    onClick = {
-                        viewModel.submitDriverPhotoCheck(photos.toMap())
-                        onClose()
-                    },
-                    enabled = !state.driverPhotoCheckSending && com.example.data.firebase.RegPhoto.PHOTO_CHECK.all { photos[it] != null },
-                    colors = ButtonDefaults.buttonColors(containerColor = DriverGreen),
-                    modifier = Modifier.fillMaxWidth().padding(16.dp).height(52.dp).testTag("driver_photo_check_send")
-                ) { Text(t("Отправить на проверку", "Текшерүүгө жөнөтүү"), fontWeight = FontWeight.Bold) }
+                Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (step > 0) OutlinedButton(onClick = { step-- }, enabled = !checking, modifier = Modifier.height(52.dp)) { Text(t("Назад", "Артка")) }
+                    val last = step == steps.lastIndex
+                    Button(
+                        onClick = {
+                            if (!last) step++
+                            else {
+                                viewModel.submitDriverPhotoCheck(photos.toMap(), faceData)
+                                onClose()
+                            }
+                        },
+                        enabled = !state.driverPhotoCheckSending && !checking && if (last) complete else done || optional,
+                        colors = ButtonDefaults.buttonColors(containerColor = DriverGreen),
+                        modifier = Modifier.weight(1f).height(52.dp).testTag("driver_photo_check_send")
+                    ) {
+                        Text(
+                            if (last) t("Отправить на проверку", "Текшерүүгө жөнөтүү") else if (!done && optional) t("Пропустить", "Өткөрүп жиберүү") else t("Далее", "Кийинки"),
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
             }
         }
     }

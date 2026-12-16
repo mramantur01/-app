@@ -38,8 +38,10 @@ enum class RegPhoto(val id: String, val title: String) {
     companion object {
         val PASSENGER = listOf(PASSPORT, PASSPORT_BACK, SELFIE_DOC)
         val DRIVER_DOCS = listOf(DRIVER_FACE, PASSPORT, PASSPORT_BACK, SELFIE_DOC, LICENSE, LICENSE_BACK, TECH_PASSPORT, INSURANCE, NO_CRIMINAL)
-        /** Monthly photo check: the car from all sides and the driver's face. */
-        val PHOTO_CHECK = listOf(DRIVER_FACE, CAR_FRONT, CAR_BACK, CAR_LEFT, CAR_RIGHT, CAR_INTERIOR)
+        /** Photo check, one step after another: passport, licence, the driver's face, then the car. */
+        val PHOTO_CHECK = listOf(PASSPORT, PASSPORT_BACK, LICENSE, LICENSE_BACK, NO_CRIMINAL, DRIVER_FACE, CAR_FRONT, CAR_BACK, CAR_LEFT, CAR_RIGHT, CAR_INTERIOR)
+        /** Steps the driver may skip. */
+        val PHOTO_CHECK_OPTIONAL = setOf(NO_CRIMINAL)
         val CAR = listOf(CAR_FRONT, CAR_BACK, CAR_LEFT, CAR_RIGHT, CAR_INTERIOR)
     }
 }
@@ -259,8 +261,9 @@ class RegistrationRepository(
         val id = uid ?: return Result.failure(IllegalStateException("Войдите в аккаунт"))
         return runCatchingFs("registrations/$id") {
             savePhotos(id, photos)
-            db.collection("registrations").document(id)
-                .update(mapOf("photoCheckAt" to FieldValue.serverTimestamp())).await()
+            // A driver added by the taxi park has no registration form: the photos are enough then.
+            val form = db.collection("registrations").document(id)
+            if (form.get().await().exists()) form.update(mapOf("photoCheckAt" to FieldValue.serverTimestamp())).await()
         }
     }
 

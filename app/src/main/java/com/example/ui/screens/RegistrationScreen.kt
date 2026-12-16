@@ -643,7 +643,8 @@ private fun CameraOnlyNote() {
 @Composable
 internal fun PhotoSlot(kind: RegPhoto, uri: Uri?, onPicked: (Uri) -> Unit) {
     val context = LocalContext.current
-    var pendingUri by remember { mutableStateOf<Uri?>(null) }
+    // Saved: the phone may restart the screen while the camera is open.
+    var pendingUri by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<Uri?>(null) }
     val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
         val u = pendingUri
         if (ok && u != null) onPicked(u)

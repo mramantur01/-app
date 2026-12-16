@@ -1779,12 +1779,13 @@ class KgTaxiViewModel(
         }
     }
 
-    fun submitDriverPhotoCheck(photos: Map<com.example.data.firebase.RegPhoto, android.net.Uri>) {
+    fun submitDriverPhotoCheck(photos: Map<com.example.data.firebase.RegPhoto, android.net.Uri>, checkedFace: String? = null) {
         _uiState.update { it.copy(driverPhotoCheckSending = true) }
         viewModelScope.launch {
             val encoded = mutableMapOf<com.example.data.firebase.RegPhoto, String>()
             for ((kind, uri) in photos) {
-                val data = registrationRepo.encodePhoto(uri)
+                // The face goes as the portrait that passed the automatic check.
+                val data = if (kind == com.example.data.firebase.RegPhoto.DRIVER_FACE && checkedFace != null) checkedFace else registrationRepo.encodePhoto(uri)
                 if (data == null) {
                     _uiState.update { it.copy(driverPhotoCheckSending = false, statusBanner = t("Не удалось прочитать фото «${kind.title}». Снимите ещё раз.", "«${kind.title}» сүрөтү окулбай калды. Кайра тартыңыз.")) }
                     return@launch
@@ -1792,9 +1793,11 @@ class KgTaxiViewModel(
                 encoded[kind] = data
             }
             val res = registrationRepo.submitPhotoCheck(encoded)
+            if (res.isSuccess && checkedFace != null) registrationRepo.saveOwnAvatar(checkedFace)
             _uiState.update {
                 it.copy(
                     driverPhotoCheckSending = false,
+                    driverDocPhotos = if (res.isSuccess) it.driverDocPhotos + encoded.keys.map { k -> k.id } else it.driverDocPhotos,
                     registration = if (res.isSuccess) it.registration?.copy(photoCheckAt = System.currentTimeMillis()) else it.registration,
                     statusBanner = if (res.isSuccess) t("Фотоконтроль пройден. Следующий — через $PHOTO_CHECK_DAYS дней.", "Фотоконтролдон өттүңүз. Кийинкиси — $PHOTO_CHECK_DAYS күндөн кийин.") else t("Не удалось отправить фото. Проверьте интернет.", "Сүрөт жөнөтүлбөй калды. Интернетти текшериңиз.")
                 )
@@ -4568,14 +4571,20 @@ class KgTaxiViewModel(
     private fun startDriverOrderFeed(city: KgCity) {
         driverOpenRidesJob?.cancel()
         var knownIds = emptySet<String>()
+        // When this phone first saw each order: priority is counted from here, not from the server clock.
+        val firstSeen = mutableMapOf<String, Long>()
+        loadDriverDocPhotos()
         driverOpenRidesJob = viewModelScope.launch {
             rides.loadDriverMarks()?.let { (blocked, favorites) -> DriverWorkPrefs.mergeMarks(appContext, blocked, favorites) }
             startDriverPreorders(city.name)
-            // Re-checks every 10 seconds, so orders held back for a while appear on time.
+            // Re-checks every 5 seconds, so orders held back for a while appear on time.
             kotlinx.coroutines.flow.combine(
                 rides.observeOpenRides(city.name),
-                kotlinx.coroutines.flow.flow { while (true) { emit(Unit); delay(10_000) } }
+                kotlinx.coroutines.flow.flow { while (true) { emit(Unit); delay(5_000) } }
             ) { list, _ -> list }.collect { all ->
+                val now = android.os.SystemClock.elapsedRealtime()
+                all.forEach { firstSeen.getOrPut(it.id) { now } }
+                val waitMs = com.example.util.DriverPriority.delayMs(com.example.util.DriverPriority.level(_uiState.value.driverDocPhotos))
                 val myTariffs = _uiState.value.driverEnabledTariffs
                 val blockedPassengers = DriverWorkPrefs.blockedPassengers(appContext)
                 val open = all.filterNot { it.isFuturePreorder }.filter { it.passengerId !in blockedPassengers }
@@ -4598,6 +4607,8 @@ class KgTaxiViewModel(
                     .filter { o -> area == null || o.serviceType == ServiceType.INTERCITY || (!outsideArea && KgGeoCatalog.haversineKm(o.pickupPoint, area.center) <= area.km) }
                     // A courier without a car (only the "Курьер" tariff) sees only deliveries.
                     .filter { o -> st.driverAllowedTariffs != setOf("courier") || o.serviceType == ServiceType.FOOD }
+                    // Without the optional documents a new order shows up a few seconds later.
+                    .filter { o -> now - (firstSeen[o.id] ?: now) >= waitMs }
                     .filter { o -> queueAllows(o, open.firstOrNull { it.id == o.id }?.createdAtMillis ?: 0L) }
                     .filter { o ->
                         // "Подождать": cheaper order, shown to drivers 3 minutes later.
