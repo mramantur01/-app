@@ -2,6 +2,7 @@
 
 package com.example.ui.screens
 
+import com.example.i18n.tripsWordRu
 import com.example.i18n.t
 import com.example.ui.components.DriverGreen
 import com.example.ui.components.DriverGreenDark
@@ -555,7 +556,7 @@ private fun DriverEarningsHero(state: KgTaxiUiState) {
                 Text("$net ${t("сом", "сом")}", fontSize = 34.sp, fontWeight = FontWeight.Bold, color = onHero)
                 Text(
                     buildList {
-                        add(t("${trips.size} поездок", "${trips.size} сапар"))
+                        add(t("${trips.size} ${tripsWordRu(trips.size)}", "${trips.size} сапар"))
                         if (period == EarningsPeriod.DAY && state.driverShiftHours > 0) add(t("${state.driverShiftHours} ч на линии", "${state.driverShiftHours} с линияда"))
                         if (gross > net) add(t("комиссия ${gross - net} сом", "комиссия ${gross - net} сом"))
                         if (period == EarningsPeriod.MONTH) {
@@ -857,7 +858,7 @@ private fun DriverHistorySection(state: KgTaxiUiState, onReport: (String, String
                 Modifier.weight(1f)
             )
             Text(
-                (if (dayNet > 0) "+$dayNet сом • " else "") + t("${rides.size} поездок", "${rides.size} сапар"),
+                (if (dayNet > 0) "+$dayNet сом • " else "") + t("${rides.size} ${tripsWordRu(rides.size)}", "${rides.size} сапар"),
                 style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Icon(if (dayOpen) androidx.compose.material.icons.Icons.Default.ExpandLess else androidx.compose.material.icons.Icons.Default.ExpandMore, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -1405,7 +1406,7 @@ private fun DriverGoalCard(state: KgTaxiUiState) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Default.EmojiEvents, contentDescription = null, tint = Color(0xFFF9A825))
                 Spacer(Modifier.width(8.dp))
-                Text(t("Цель дня: $goal поездок → +$bonus сом", "Күндүк максат: $goal сапар → +$bonus сом"), fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                Text(t("Цель дня: $goal ${tripsWordRu(goal)} → +$bonus сом", "Күндүк максат: $goal сапар → +$bonus сом"), fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
             }
             LinearProgressIndicator(
                 progress = { (done.toFloat() / goal).coerceIn(0f, 1f) },
@@ -1846,7 +1847,7 @@ private fun DriverQualityCard(state: KgTaxiUiState) {
     val rate = state.driverCancelRatePercent
     Column(Modifier.fillMaxWidth().testTag("driver_quality_card"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            QualityTile(t("поездок", "сапар"), "$trips", Modifier.weight(1f))
+            QualityTile(t(tripsWordRu(trips), "сапар"), "$trips", Modifier.weight(1f))
             QualityTile(t("отмен", "жокко чыгаруу"), "$rate%", Modifier.weight(1f), if (rate > 10) UberRed else null)
             QualityTile(t("принято", "кабыл алынды"), state.driverAcceptancePercent?.let { "$it%" } ?: "—", Modifier.weight(1f))
         }

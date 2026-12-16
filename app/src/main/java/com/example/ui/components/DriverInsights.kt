@@ -1,5 +1,6 @@
 package com.example.ui.components
 
+import com.example.i18n.tripsWordRu
 import android.content.Context
 import android.content.Intent
 import androidx.compose.foundation.horizontalScroll
@@ -76,8 +77,9 @@ fun DriverSummaryCard(state: KgTaxiUiState) {
     val avg = if (trips.isEmpty()) 0 else net / trips.size
     val title = when (period) { 1 -> t("Итоги недели", "Жумалык жыйынтык"); 2 -> t("Итоги месяца", "Айлык жыйынтык"); else -> t("Итоги дня", "Күндүк жыйынтык") }
     DriverCard(modifier = Modifier.testTag("driver_summary_card")) {
+        // The title has its own line: next to the three chips it was cut off on narrow phones.
+        Text(title, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(title, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium, maxLines = 1, softWrap = false, modifier = Modifier.weight(1f))
             DriverChoiceChip(t("День", "Күн"), period == 0, { period = 0 })
             DriverChoiceChip(t("Неделя", "Жума"), period == 1, { period = 1 })
             DriverChoiceChip(t("Месяц", "Ай"), period == 2, { period = 2 })
@@ -86,10 +88,10 @@ fun DriverSummaryCard(state: KgTaxiUiState) {
             Text(t("Пока нет выполненных поездок.", "Азырынча аткарылган сапар жок."), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         } else {
             Text(
-                t("${trips.size} поездок • всего $gross сом • комиссия ${gross - net} сом", "${trips.size} сапар • жалпы $gross сом • комиссия ${gross - net} сом"),
+                t("${trips.size} ${tripsWordRu(trips.size)} • всего $gross сом • комиссия ${gross - net} сом", "${trips.size} сапар • жалпы $gross сом • комиссия ${gross - net} сом"),
                 style = MaterialTheme.typography.bodyMedium
             )
-            Text(t("На руки: $net сом (в среднем $avg за поездку)", "Колго: $net сом (орточо $avg сапарга)"), fontWeight = FontWeight.Bold, color = driverAccent())
+            Text(t("На руки: $net сом (в среднем $avg за поездку)", "Колго: $net сом (орточо $avg сапарга)"), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
             OutlinedButton(
                 onClick = {
                     val text = "KG Taxi • $title\n" +
@@ -129,8 +131,8 @@ fun DriverBestTimesCard(state: KgTaxiUiState) {
             .filterKeys { it.isNotBlank() }
             .entries.sortedByDescending { it.value.size }.take(3)
         if (places.isNotEmpty()) {
-            DriverCaption(t("Чаще всего сажаете", "Көбүнчө отургузган жерлер"))
-            places.forEach { (p, v) -> Text("$p • ${v.size} " + t("поездок", "сапар"), style = MaterialTheme.typography.bodyMedium) }
+            DriverCaption(t("Где чаще садятся пассажиры", "Жүргүнчүлөр көп отурган жерлер"))
+            places.forEach { (p, v) -> Text("$p • ${v.size} " + t(tripsWordRu(v.size), "сапар"), style = MaterialTheme.typography.bodyMedium) }
         }
     }
 }
