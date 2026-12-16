@@ -1886,6 +1886,7 @@ private fun english17() = arrayOf(
 )
 
 private fun english18() = arrayOf(
+    "Зелёные страницы водителя, уровень и приоритет на одной странице, новая карточка машины с фото из галереи, раздел «Обучение».", "Green driver pages, level and priority on one page, a new car card with a photo from the gallery, a Training section.",
     "Как выйти на линию", "How to go online",
     "Откройте вкладку «Заказы» и нажмите «GO». Выйти не получится, если на лицевом счёте пусто или долг по комиссии больше лимита, если просрочен фотоконтроль, а после 12 часов на линии нужен отдых 6 часов. Что мешает, покажет «Профиль» → «Диагностика».", "Open the Orders tab and press GO. You cannot go online if your account is empty or the commission debt is over the limit, or if the photo check is overdue; after 12 hours on line you need 6 hours of rest. Profile → Diagnostics shows what is in the way.",
     "Как принять и выполнить заказ", "How to take and complete an order",
