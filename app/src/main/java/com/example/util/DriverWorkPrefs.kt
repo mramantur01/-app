@@ -28,6 +28,16 @@ object DriverWorkPrefs {
         incomeState(c).value = on
     }
 
+    /** Off by default: once "Поехали" is on, the passenger can no longer cancel. */
+    fun autoArrive(c: Context): Boolean = p(c).getBoolean("auto_arrive", false)
+    fun setAutoArrive(c: Context, on: Boolean) = p(c).edit().putBoolean("auto_arrive", on).apply()
+    fun autoStart(c: Context): Boolean = p(c).getBoolean("auto_start", false)
+    fun setAutoStart(c: Context, on: Boolean) = p(c).edit().putBoolean("auto_start", on).apply()
+
+    /** "2GIS", "YANDEX", "GOOGLE", or empty to choose every time. */
+    fun navigator(c: Context): String = p(c).getString("navigator", "").orEmpty()
+    fun setNavigator(c: Context, id: String) = p(c).edit().putString("navigator", id).apply()
+
     fun radiusKm(c: Context): Int = p(c).getInt("radius", 0)
     fun setRadiusKm(c: Context, km: Int) = p(c).edit().putInt("radius", km).apply()
 

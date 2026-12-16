@@ -156,45 +156,101 @@ internal fun DriverPhotoControlPage(state: KgTaxiUiState, viewModel: KgTaxiViewM
     }
 }
 
-// ---------- Рейтинг ----------
+// ---------- Диагностика ----------
+
+/** How many things the driver has to fix before orders can arrive. */
+@Composable
+internal fun driverProblemCount(viewModel: KgTaxiViewModel): Int =
+    viewModel.driverLineBlocks().size + com.example.ui.components.rememberPhoneChecks().count { !it.ok }
 
 @Composable
-private fun WordCounts(title: String, list: List<String>, color: Color) {
-    if (list.isEmpty()) return
-    SectionTitle(title)
-    list.groupingBy { it }.eachCount().toList().sortedByDescending { it.second }.take(6).forEach { (word, count) ->
-        LineCard {
-            Text(word, Modifier.weight(1f))
-            Text("$count", color = color, fontWeight = FontWeight.Bold)
+private fun ProblemCard(tag: String, title: String, text: String?, color: Color, action: String? = null, onAction: () -> Unit = {}) {
+    LineCard(Modifier.testTag(tag)) {
+        Icon(if (color == OkGreen) Icons.Default.CheckCircle else Icons.Default.Warning, contentDescription = null, tint = color)
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, fontWeight = FontWeight.SemiBold)
+            if (text != null) Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
+        if (action != null) TextButton(onClick = onAction) { Text(action, color = color) }
     }
 }
 
-/** One screen: the average, how many of each star, what is praised and what to fix. */
+/** One list of everything that keeps the driver off the line or away from orders. */
 @Composable
-internal fun DriverRatingPage(stars: List<Int>, praise: List<String>, notes: List<String>, onClose: () -> Unit) {
+internal fun DriverDiagnosticsPage(state: KgTaxiUiState, viewModel: KgTaxiViewModel, onClose: () -> Unit) {
+    val context = LocalContext.current
+    var photo by rememberSaveable { mutableStateOf(false) }
+    val blocks = viewModel.driverLineBlocks()
+    val phone = com.example.ui.components.rememberPhoneChecks()
+    val now = System.currentTimeMillis()
+    val expired = listOfNotNull(
+        state.osagoUntilMillis?.takeIf { it < now }?.let { t("ОСАГО", "ОСАГО") },
+        state.inspectionUntilMillis?.takeIf { it < now }?.let { t("Техосмотр", "Техкароо") }
+    )
+    val bad = Color(0xFFE5484D)
+    DriverFullPage(t("Диагностика", "Диагностика"), onClose) {
+        if (blocks.isEmpty() && expired.isEmpty() && phone.all { it.ok }) Text(
+            t("Всё в порядке, можно выходить на линию.", "Баары жайында, линияга чыгууга болот."),
+            color = OkGreen, fontWeight = FontWeight.SemiBold
+        )
+        if (blocks.isNotEmpty()) SectionTitle(t("Не даёт выйти на линию", "Линияга чыгарбайт"))
+        blocks.forEach { block ->
+            ProblemCard("diag_${block.id}", block.title, block.text, bad,
+                action = if (block.id == "photo") t("Пройти", "Өтүү") else null, onAction = { photo = true })
+        }
+        if (expired.isNotEmpty() || phone.any { !it.ok }) SectionTitle(t("Мешает работе", "Иштөөгө тоскоол"))
+        expired.forEach { name ->
+            ProblemCard("diag_doc", name, t("Срок закончился. Обновите дату во вкладке «Авто».", "Мөөнөтү бүттү. «Унаа» бөлүмүнөн күнүн жаңыртыңыз."), TodoOrange)
+        }
+        phone.filterNot { it.ok }.forEach { check ->
+            ProblemCard("diag_phone", check.title, check.problem, TodoOrange,
+                action = t("Исправить", "Оңдоо"), onAction = { runCatching { context.startActivity(check.fix) } })
+        }
+        if (phone.any { it.ok }) SectionTitle(t("В порядке", "Жайында"))
+        phone.filter { it.ok }.forEach { ProblemCard("diag_ok", it.title, null, OkGreen) }
+    }
+    if (photo) DriverPhotoControlPage(state = state, viewModel = viewModel, onClose = { photo = false })
+}
+
+// ---------- Рейтинг ----------
+
+/**
+ * One screen: the average, then each star with how many times it was given and, right under it,
+ * what passengers ticked with that mark.
+ */
+@Composable
+internal fun DriverRatingPage(marks: List<Pair<Int, List<String>>>, onClose: () -> Unit) {
     DriverFullPage(t("Мой рейтинг", "Менин рейтингим"), onClose) {
-        if (stars.isEmpty()) {
+        if (marks.isEmpty()) {
             Text(t("Оценок пока нет. Они появятся после первых поездок.", "Баалар азырынча жок. Алар алгачкы сапарлардан кийин пайда болот."))
         } else {
-            val average = stars.average()
+            val average = marks.map { it.first }.average()
             Text(String.format(Locale.US, "%.2f", average), fontSize = 52.sp, fontWeight = FontWeight.Black, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
             Text(
-                com.example.ui.components.ratingLevelName(average) + " · " + t("всего оценок: ${stars.size}", "бардык баалар: ${stars.size}"),
+                com.example.ui.components.ratingLevelName(average) + " · " + t("всего оценок: ${marks.size}", "бардык баалар: ${marks.size}"),
                 color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth()
             )
             for (mark in 5 downTo 1) {
-                val count = stars.count { it == mark }
-                LineCard(Modifier.testTag("rating_stars_$mark")) {
-                    Text("★".repeat(mark), color = StarYellow, modifier = Modifier.width(78.dp))
-                    Box(Modifier.weight(1f).height(8.dp).clip(RoundedCornerShape(4.dp)).background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f))) {
-                        if (count > 0) Box(Modifier.fillMaxHeight().fillMaxWidth((count.toFloat() / stars.size).coerceAtLeast(0.04f)).background(if (mark >= 4) OkGreen else TodoOrange))
+                val given = marks.filter { it.first == mark }
+                val words = given.flatMap { it.second }.groupingBy { it }.eachCount().toList().sortedByDescending { it.second }.take(6)
+                Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.fillMaxWidth().testTag("rating_stars_$mark")) {
+                    Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("★".repeat(mark), color = StarYellow)
+                            Text("★".repeat(5 - mark), color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.15f))
+                            Spacer(Modifier.weight(1f))
+                            Text("${given.size}", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                        }
+                        words.forEach { (word, count) ->
+                            Row {
+                                Text(word, Modifier.weight(1f))
+                                Text("$count", color = if (mark >= 4) OkGreen else TodoOrange)
+                            }
+                        }
                     }
-                    Text("$count", Modifier.widthIn(min = 34.dp), textAlign = TextAlign.End)
                 }
             }
-            WordCounts(t("Вас хвалят", "Сизди макташат"), praise, OkGreen)
-            WordCounts(t("Что исправить", "Эмнени оңдоо керек"), notes, TodoOrange)
         }
     }
 }
@@ -202,9 +258,15 @@ internal fun DriverRatingPage(stars: List<Int>, praise: List<String>, notes: Lis
 // ---------- Приоритет ----------
 
 private fun priorityName(item: String): String = when (item) {
+    DriverPriority.PHOTO_CHECK -> t("Фотоконтроль пройден", "Фотоконтролдон өттүңүз")
     DriverPriority.INSURANCE -> t("Страховой полис (фото)", "Камсыздандыруу полиси (сүрөт)")
     DriverPriority.TAXI_LICENSE -> t("Лицензия такси", "Такси лицензиясы")
+    DriverPriority.NEW_CAR -> t("Машина не старше ${DriverPriority.MAX_CAR_AGE} лет", "Унаа ${DriverPriority.MAX_CAR_AGE} жылдан эски эмес")
+    DriverPriority.NO_CRIMINAL -> t("Справка о несудимости", "Соттолбогондугу тууралуу справка")
+    DriverPriority.TECH_PASSPORT -> t("Техпаспорт (фото)", "Техпаспорт (сүрөт)")
     DriverPriority.ACCEPTANCE -> t("Принимаете от ${DriverPriority.MIN_ACCEPTANCE}% заказов", "Буйрутмалардын ${DriverPriority.MIN_ACCEPTANCE}%дан көбүн кабыл аласыз")
+    DriverPriority.FEW_CANCELS -> t("Отмен не больше ${DriverPriority.MAX_CANCEL_PERCENT}% (после ${DriverPriority.MIN_TRIPS_FOR_CANCELS} поездок)", "Жокко чыгаруу ${DriverPriority.MAX_CANCEL_PERCENT}%дан аз (${DriverPriority.MIN_TRIPS_FOR_CANCELS} сапардан кийин)")
+    DriverPriority.TRIPS -> t("Выполнено поездок: ${DriverPriority.MIN_TRIPS} и больше", "Аткарылган сапар: ${DriverPriority.MIN_TRIPS} жана андан көп")
     else -> t("Рейтинг от 4,9 (минимум ${DriverPriority.MIN_RATINGS} оценок)", "Рейтинг 4,9дан жогору (кеминде ${DriverPriority.MIN_RATINGS} баа)")
 }
 
@@ -212,8 +274,9 @@ private fun priorityName(item: String): String = when (item) {
 @Composable
 internal fun DriverPriorityPage(state: KgTaxiUiState, viewModel: KgTaxiViewModel, onClose: () -> Unit) {
     var document by rememberSaveable { mutableStateOf("") }
+    var photo by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(Unit) { viewModel.loadDriverDocPhotos() }
-    val earned = DriverPriority.earned(state.driverDocPhotos, state.driverAcceptancePercent, state.driverHistory.mapNotNull { it.driverRating })
+    val earned = viewModel.driverPriorityEarned()
     val points = DriverPriority.points(earned)
     val camera = com.example.ui.components.rememberFrameCamera { uri ->
         RegPhoto.values().firstOrNull { it.id == document }?.let { viewModel.uploadDriverDocPhoto(it, uri) }
@@ -244,8 +307,11 @@ internal fun DriverPriorityPage(state: KgTaxiUiState, viewModel: KgTaxiViewModel
             val press = if (isDoc) Modifier.clickable {
                 document = item
                 RegPhoto.values().firstOrNull { it.id == item }?.let(camera)
-            } else Modifier
+            } else if (item == DriverPriority.PHOTO_CHECK) Modifier.clickable { photo = true }
+            else Modifier
             LineCard(press.testTag("priority_$item")) {
+                Icon(Icons.Default.Lock, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
+                Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text(priorityName(item))
                     if (isDoc) Text(
@@ -254,16 +320,20 @@ internal fun DriverPriorityPage(state: KgTaxiUiState, viewModel: KgTaxiViewModel
                     )
                 }
                 Text("+${DriverPriority.POINTS[item]}", fontWeight = FontWeight.Bold)
+                if (isDoc || item == DriverPriority.PHOTO_CHECK) Icon(Icons.Default.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         if (got.isNotEmpty()) SectionTitle(t("Получено", "Алынды"))
         got.forEach { item ->
             LineCard(Modifier.testTag("priority_$item")) {
+                Icon(Icons.Default.CheckCircle, contentDescription = null, tint = OkGreen, modifier = Modifier.size(20.dp))
+                Spacer(Modifier.width(12.dp))
                 Text(priorityName(item), Modifier.weight(1f))
                 Text("+${DriverPriority.POINTS[item]}", color = OkGreen, fontWeight = FontWeight.Bold)
             }
         }
     }
+    if (photo) DriverPhotoControlPage(state = state, viewModel = viewModel, onClose = { photo = false })
 }
 
 // ---------- Настройки ----------
@@ -295,6 +365,18 @@ private fun SettingTile(icon: ImageVector, value: String, label: String, open: B
     }
 }
 
+@Composable
+private fun SwitchLine(title: String, note: String, checked: Boolean, tag: String, onChange: (Boolean) -> Unit) {
+    LineCard {
+        Column(Modifier.weight(1f)) {
+            Text(title)
+            Text(note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Spacer(Modifier.width(8.dp))
+        Switch(checked = checked, onCheckedChange = onChange, modifier = Modifier.testTag(tag))
+    }
+}
+
 /** Language and theme as big tiles, then the switches and the pages about the app. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -303,6 +385,11 @@ internal fun DriverSettingsPage(state: KgTaxiUiState, viewModel: KgTaxiViewModel
     var choosing by rememberSaveable { mutableStateOf("") }
     var versions by rememberSaveable { mutableStateOf(false) }
     var vibration by remember { mutableStateOf(DriverWorkPrefs.orderVibration(context)) }
+    var autoArrive by remember { mutableStateOf(DriverWorkPrefs.autoArrive(context)) }
+    var autoStart by remember { mutableStateOf(DriverWorkPrefs.autoStart(context)) }
+    var navigator by remember { mutableStateOf(DriverWorkPrefs.navigator(context)) }
+    fun open(intent: android.content.Intent) { runCatching { context.startActivity(intent) } }
+    fun page(url: String) = open(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url)))
     val hidden = DriverWorkPrefs.hideIncome(context)
     DriverFullPage(t("Настройки", "Жөндөөлөр"), onClose) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -331,6 +418,15 @@ internal fun DriverSettingsPage(state: KgTaxiUiState, viewModel: KgTaxiViewModel
             }
             Switch(checked = hidden, onCheckedChange = { DriverWorkPrefs.setHideIncome(context, it) }, modifier = Modifier.testTag("setting_hide_income"))
         }
+        SwitchLine(
+            t("Сам отмечать «На месте»", "«Жеттим» өзү белгиленсин"), t("Когда вы у точки подачи", "Алуу чекитине келгенде"),
+            autoArrive, "setting_auto_arrive"
+        ) { autoArrive = it; DriverWorkPrefs.setAutoArrive(context, it) }
+        SwitchLine(
+            t("Сам отмечать «Поехали»", "«Кеттик» өзү белгиленсин"),
+            t("Когда отъехали от точки подачи. После этого пассажир не может отменить заказ.", "Алуу чекитинен алыстаганда. Андан кийин жүргүнчү буйрутманы жокко чыгара албайт."),
+            autoStart, "setting_auto_start"
+        ) { autoStart = it; DriverWorkPrefs.setAutoStart(context, it) }
         LineCard {
             Text(t("Вибрация нового заказа", "Жаңы буйрутмада дирилдөө"), Modifier.weight(1f))
             Switch(checked = vibration, onCheckedChange = { vibration = it; DriverWorkPrefs.setOrderVibration(context, it) }, modifier = Modifier.testTag("setting_vibration"))
@@ -339,13 +435,20 @@ internal fun DriverSettingsPage(state: KgTaxiUiState, viewModel: KgTaxiViewModel
             Text(t("Звук уведомлений", "Билдирүү үнү"), Modifier.weight(1f))
             Switch(checked = state.soundEnabled, onCheckedChange = { viewModel.toggleSound() }, modifier = Modifier.testTag("setting_sound"))
         }
+        SectionTitle(t("Навигация", "Навигация"))
+        Text(t("Навигатор во время заказа", "Буйрутма учурундагы навигатор"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf("" to t("Спрашивать", "Сурасын"), "2GIS" to "2GIS", "YANDEX" to "Яндекс", "GOOGLE" to "Google").forEach { (id, name) ->
+                DriverChoiceChip(name, navigator == id, onClick = { navigator = id; DriverWorkPrefs.setNavigator(context, id) })
+            }
+        }
         SectionTitle(t("О приложении", "Тиркеме жөнүндө"))
         DriverMenuRow(Icons.Default.Info, t("Версии приложения", "Тиркеменин версиялары"), note = BuildConfig.VERSION_NAME,
             modifier = Modifier.testTag("setting_versions"), onClick = { versions = true })
-        DriverMenuRow(Icons.Default.Policy, t("Политика конфиденциальности", "Купуялык саясаты"), onClick = {
-            runCatching {
-                context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://mramantur-site.vercel.app/privacy.html")))
-            }
+        DriverMenuRow(Icons.Default.Policy, t("Политика конфиденциальности", "Купуялык саясаты"), onClick = { page("https://mramantur-site.vercel.app/privacy.html") })
+        DriverMenuRow(Icons.Default.Description, t("Публичная оферта", "Ачык оферта"), onClick = { page("https://mramantur-site.vercel.app/offer.html") })
+        DriverMenuRow(Icons.Default.Security, t("Доступы для приложения", "Тиркеменин уруксаттары"), modifier = Modifier.testTag("setting_permissions"), onClick = {
+            open(android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:${context.packageName}")))
         })
     }
     if (versions) DriverVersionsPage(onClose = { versions = false })

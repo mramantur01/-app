@@ -940,9 +940,7 @@ private fun PlateBadge(plate: String) {
     }
 }
 
-private fun driverPriorityPoints(state: KgTaxiUiState): Int = com.example.util.DriverPriority.points(
-    com.example.util.DriverPriority.earned(state.driverDocPhotos, state.driverAcceptancePercent, state.driverHistory.mapNotNull { it.driverRating })
-)
+private fun driverPriorityPoints(viewModel: KgTaxiViewModel): Int = com.example.util.DriverPriority.points(viewModel.driverPriorityEarned())
 
 private fun docBadge(until: Long?): Pair<String, BadgeKind> {
     if (until == null) return t("указать", "көрсөтүү") to BadgeKind.NONE
@@ -1013,7 +1011,7 @@ private fun DriverDocsCard(state: KgTaxiUiState, viewModel: KgTaxiViewModel, onO
         DriverMenuRow(
             Icons.Default.Bolt, t("Приоритет на заказы", "Буйрутмага артыкчылык"),
             note = t("Чем больше баллов, тем раньше приходит заказ", "Балл канчалык көп болсо, буйрутма ошончолук эрте келет"),
-            trailing = { DriverBadge("${driverPriorityPoints(state)} / ${com.example.util.DriverPriority.MAX}", BadgeKind.OK) },
+            trailing = { DriverBadge("${driverPriorityPoints(viewModel)} / ${com.example.util.DriverPriority.MAX}", BadgeKind.OK) },
             modifier = Modifier.testTag("driver_priority"),
             onClick = onOpenPriority
         )
@@ -1050,7 +1048,7 @@ private fun DriverDocPhotoRow(kind: com.example.data.firebase.RegPhoto, title: S
     val busy = state.driverDocSending == kind.id
     DriverMenuRow(
         Icons.Default.Description, title,
-        note = if (kind.id in com.example.util.DriverPriority.DOCS && !sent) t("По желанию: +15 баллов приоритета", "Каалооңуз боюнча: артыкчылыкка +15 балл")
+        note = if (kind.id in com.example.util.DriverPriority.DOCS && !sent) t("По желанию: +${com.example.util.DriverPriority.POINTS[kind.id]} баллов приоритета", "Каалооңуз боюнча: артыкчылыкка +${com.example.util.DriverPriority.POINTS[kind.id]} балл")
             else if (sent) t("Отправлено. Нажмите, чтобы переснять", "Жөнөтүлдү. Кайра тартуу үчүн басыңыз") else t("Нажмите, чтобы снять камерой", "Камера менен тартуу үчүн басыңыз"),
         trailing = { DriverBadge(if (busy) t("отправка…", "жөнөтүлүүдө…") else if (sent) t("добавлен", "кошулду") else t("добавить", "кошуу"), if (sent) BadgeKind.OK else BadgeKind.WARN) },
         modifier = Modifier.testTag("doc_photo_${kind.id}"),
@@ -1119,6 +1117,8 @@ private fun DriverProStatusTabContent(
     var helpOpen by remember { mutableStateOf(false) }
     var appOpen by remember { mutableStateOf(false) }
     var ratingOpen by remember { mutableStateOf(false) }
+    var levelOpen by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    var diagnosticsOpen by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     var priorityOpen by remember { mutableStateOf(false) }
     val ctx = androidx.compose.ui.platform.LocalContext.current
     Column(
@@ -1179,6 +1179,23 @@ private fun DriverProStatusTabContent(
         var documentsCheck by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
         LaunchedEffect(Unit) { viewModel.loadDriverDocPhotos() }
         DriverCard(gap = 0.dp) {
+            DriverMenuRow(
+                Icons.Default.WorkspacePremium, t("Уровень", "Деңгээл"),
+                note = t("Баллы за поездки и что они дают", "Сапарлар үчүн балл жана анын пайдасы"),
+                trailing = { DriverBadge(levelName(com.example.util.DriverLevels.level(driverTrips(state), System.currentTimeMillis())), BadgeKind.OK) },
+                modifier = Modifier.testTag("driver_level"),
+                onClick = { levelOpen = true }
+            )
+            HorizontalDivider()
+            val problems = driverProblemCount(viewModel)
+            DriverMenuRow(
+                Icons.Default.Troubleshoot, t("Диагностика", "Диагностика"),
+                note = t("Что мешает выйти на линию", "Линияга чыгууга эмне тоскоол"),
+                trailing = { DriverBadge(if (problems == 0) t("всё хорошо", "баары жакшы") else "$problems", if (problems == 0) BadgeKind.OK else BadgeKind.BAD) },
+                modifier = Modifier.testTag("driver_diagnostics"),
+                onClick = { diagnosticsOpen = true }
+            )
+            HorizontalDivider()
             val sent = com.example.data.firebase.RegPhoto.PHOTO_CHECK
                 .filterNot { it in com.example.data.firebase.RegPhoto.PHOTO_CHECK_OPTIONAL }
                 .all { it.id in state.driverDocPhotos } && !viewModel.photoCheckOverdue()
@@ -1192,7 +1209,7 @@ private fun DriverProStatusTabContent(
             HorizontalDivider()
             DriverMenuRow(
                 Icons.Default.Bolt, t("Приоритет на заказы", "Буйрутмага артыкчылык"),
-                trailing = { DriverBadge("${driverPriorityPoints(state)} / ${com.example.util.DriverPriority.MAX}", BadgeKind.OK) },
+                trailing = { DriverBadge("${driverPriorityPoints(viewModel)} / ${com.example.util.DriverPriority.MAX}", BadgeKind.OK) },
                 modifier = Modifier.testTag("profile_priority"),
                 onClick = { priorityOpen = true }
             )
@@ -1225,21 +1242,16 @@ private fun DriverProStatusTabContent(
                 modifier = Modifier.testTag("profile_app_settings"), onClick = { appOpen = true })
         }
 
-        com.example.ui.components.PhoneCheckCard()
-
         if (state.isSignedIn) DriverAccountExit(state, viewModel, onSignOut)
     }
 
+    if (diagnosticsOpen) DriverDiagnosticsPage(state = state, viewModel = viewModel, onClose = { diagnosticsOpen = false })
+    if (levelOpen) DriverLevelPage(state = state, onClose = { levelOpen = false })
     if (appOpen) DriverSettingsPage(state = state, viewModel = viewModel, onClose = { appOpen = false })
-    if (ratingOpen) {
-        val tags = state.driverHistory.flatMap { it.driverTags }
-        DriverRatingPage(
-            stars = state.driverHistory.mapNotNull { it.driverRating },
-            praise = tags.filter { it in com.example.ui.components.DRIVER_COMPLIMENTS }.map { com.example.ui.components.rateTagLabel(it) },
-            notes = tags.filterNot { it in com.example.ui.components.DRIVER_COMPLIMENTS }.map { com.example.ui.components.rateTagLabel(it) },
-            onClose = { ratingOpen = false }
-        )
-    }
+    if (ratingOpen) DriverRatingPage(
+        marks = state.driverHistory.mapNotNull { ride -> ride.driverRating?.let { it to ride.driverTags.map { tag -> com.example.ui.components.rateTagLabel(tag) } } },
+        onClose = { ratingOpen = false }
+    )
     if (priorityOpen) DriverPriorityPage(state = state, viewModel = viewModel, onClose = { priorityOpen = false })
     if (settingsOpen) {
         com.example.ui.components.DriverLineSettingsSheet(

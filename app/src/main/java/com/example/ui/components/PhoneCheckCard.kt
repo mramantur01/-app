@@ -9,24 +9,9 @@ import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.Uri
 import android.provider.Settings
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.PhoneAndroid
-import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
-import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
@@ -34,7 +19,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import com.example.i18n.t
 
 /** One thing the phone must allow so that orders reach the driver. */
-private class PhoneCheck(val title: String, val problem: String, val ok: Boolean, val fix: Intent)
+internal class PhoneCheck(val title: String, val problem: String, val ok: Boolean, val fix: Intent)
 
 private fun phoneChecks(context: Context): List<PhoneCheck> {
     val app = Uri.parse("package:${context.packageName}")
@@ -79,14 +64,12 @@ private fun phoneChecks(context: Context): List<PhoneCheck> {
     )
 }
 
-/** "Проверка телефона" in the driver profile: what is switched off and a button to the right settings. */
+/** The phone checks, run again every time the driver comes back from the phone settings. */
 @Composable
-fun PhoneCheckCard() {
+internal fun rememberPhoneChecks(): List<PhoneCheck> {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    // Checked again every time the driver comes back from the phone settings.
     var checks by remember { mutableStateOf(phoneChecks(context)) }
-    var open by remember { mutableStateOf(false) }
     DisposableEffect(lifecycle) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) checks = phoneChecks(context)
@@ -94,54 +77,5 @@ fun PhoneCheckCard() {
         lifecycle.addObserver(observer)
         onDispose { lifecycle.removeObserver(observer) }
     }
-    val problems = checks.count { !it.ok }
-    val warn = Color(0xFFC62828)
-    val good = Color(0xFF05944F)
-    // Dark green like the other cards of the profile.
-    val dark = LocalDarkCards.current
-    val cardWarn = if (dark) Color(0xFFFFB4AB) else warn
-    val cardGood = if (dark) Color(0xFF9FE1CB) else good
-
-    Surface(
-        onClick = { checks = phoneChecks(context); open = true },
-        shape = RoundedCornerShape(18.dp),
-        color = if (dark) DriverGreenDark else MaterialTheme.colorScheme.surfaceVariant,
-        contentColor = if (dark) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.fillMaxWidth().testTag("phone_check_card")
-    ) {
-        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Default.PhoneAndroid, contentDescription = null, tint = if (dark) Color.White else MaterialTheme.colorScheme.primary)
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text(t("Проверка телефона", "Телефонду текшерүү"), fontWeight = FontWeight.Bold)
-                Text(
-                    if (problems == 0) t("Всё включено", "Баары күйүк") else t("Нужно исправить: $problems", "Оңдоо керек: $problems"),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = if (problems == 0) cardGood else cardWarn
-                )
-            }
-            Icon(if (problems == 0) Icons.Default.CheckCircle else Icons.Default.Warning, contentDescription = null, tint = if (problems == 0) cardGood else cardWarn)
-        }
-    }
-
-    if (open) AlertDialog(
-        onDismissRequest = { open = false },
-        title = { Text(t("Проверка телефона", "Телефонду текшерүү")) },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState()).testTag("phone_check_list"), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                checks.forEach { check ->
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(if (check.ok) Icons.Default.CheckCircle else Icons.Default.Warning, contentDescription = null, tint = if (check.ok) good else warn)
-                        Spacer(Modifier.width(10.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(check.title, fontWeight = FontWeight.SemiBold)
-                            if (!check.ok) Text(check.problem, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        if (!check.ok) TextButton(onClick = { runCatching { context.startActivity(check.fix) } }) { Text(t("Исправить", "Оңдоо")) }
-                    }
-                }
-            }
-        },
-        confirmButton = { TextButton(onClick = { open = false }) { Text(t("Закрыть", "Жабуу")) } }
-    )
+    return checks
 }

@@ -1822,7 +1822,7 @@ private fun english14() = arrayOf(
     "Чем больше баллов, тем раньше приходит заказ", "The more points, the sooner orders arrive",
     "Можно получить", "You can get",
     "Получено", "Earned",
-    "По желанию: +15 баллов приоритета", "Optional: +15 priority points",
+    "По желанию: +20 баллов приоритета", "Optional: +20 priority points",
     "Селфи, паспорт, права и машина", "Selfie, passport, licence and car",
     "язык", "language",
     "тема", "theme",
@@ -1839,4 +1839,61 @@ private fun english14() = arrayOf(
     "Чат с переводом, оценки с причинами, «Последний заказ», новый лицевой счёт.", "Chat with translation, ratings with reasons, Last order, new account page.",
 )
 
-internal val EnglishPairs: List<Array<String>> get() = listOf(english0(), english1(), english2(), english3(), english4(), english5(), english6(), english7(), english8(), english9(), english10(), english11(), english12(), english13(), english14())
+private fun english15() = arrayOf(
+    "Нужен отдых", "You need a rest",
+    "Пройдите фотоконтроль заново.", "Pass the photo check again.",
+    "На счету нет денег", "No money on the account",
+    "На счету {1} сом. Пополните его во вкладке «Деньги».", "The account has {1} som. Top it up in the Money tab.",
+    "Долг {1} сом. Оплатите его во вкладке «Деньги».", "You owe {1} som. Pay it in the Money tab.",
+    "Диагностика", "Diagnostics",
+    "Всё в порядке, можно выходить на линию.", "All good, you can go online.",
+    "Не даёт выйти на линию", "Keeps you off the line",
+    "Пройти", "Start",
+    "Мешает работе", "Gets in the way",
+    "Срок закончился. Обновите дату во вкладке «Авто».", "It has expired. Update the date in the Car tab.",
+    "В порядке", "All good",
+    "Что мешает выйти на линию", "What keeps you off the line",
+    "всё хорошо", "all good",
+)
+
+private fun english16() = arrayOf(
+    "Машина не старше {1} лет", "Car no older than {1} years",
+    "Фотоконтроль пройден", "Photo check passed",
+    "Справка о несудимости", "Certificate of no criminal record",
+    "Техпаспорт (фото)", "Car registration (photo)",
+    "Отмен не больше {1}% (после {2} поездок)", "Cancellations {1}% or less (after {2} trips)",
+    "Выполнено поездок: {1} и больше", "Trips completed: {1} or more",
+    "По желанию: +{1} баллов приоритета", "Optional: +{1} priority points",
+)
+
+private fun english17() = arrayOf(
+    "Мастер", "Master",
+    "Профи", "Pro",
+    "Эксперт", "Expert",
+    "Новичок", "Newcomer",
+    "Уровень", "Level",
+    "Ваш уровень", "Your level",
+    "Сохраните уровень «{1}»", "Keep the {1} level",
+    "Следующий уровень: «{1}»", "Next level: {1}",
+    "Это самый высокий уровень", "This is the highest level",
+    "Наберите {1} баллов до {2}", "Collect {1} points by {2}",
+    "Поездка: +{1} баллов. Оценка 5 звёзд: ещё +{2}.", "A trip: +{1} points. A 5-star rating: +{2} more.",
+    "Что даёт уровень", "What a level gives",
+    "заказ на {1} с раньше", "orders {1} s earlier",
+    "История баллов", "Points history",
+    "Поездок пока нет.", "No trips yet.",
+    "Баллы за поездки и что они дают", "Trip points and what they give",
+)
+
+private fun english18() = arrayOf(
+    "Сам отмечать «На месте»", "Mark «Arrived» by itself",
+    "Когда вы у точки подачи", "When you are at the pickup point",
+    "Сам отмечать «Поехали»", "Mark «Start trip» by itself",
+    "Когда отъехали от точки подачи. После этого пассажир не может отменить заказ.", "When you drive away from the pickup point. After that the passenger cannot cancel.",
+    "Навигация", "Navigation",
+    "Навигатор во время заказа", "Navigator during an order",
+    "Спрашивать", "Ask",
+    "Доступы для приложения", "App permissions",
+)
+
+internal val EnglishPairs: List<Array<String>> get() = listOf(english0(), english1(), english2(), english3(), english4(), english5(), english6(), english7(), english8(), english9(), english10(), english11(), english12(), english13(), english14(), english15(), english16(), english17(), english18())

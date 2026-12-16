@@ -1142,7 +1142,10 @@ private fun DriverActiveOrderExecutionSheet(
                 order.passengerWishes?.let { w -> DriverWishesNote(w) }
 
                 Surface(
-                    onClick = { showNavigators = !showNavigators },
+                    onClick = { com.example.util.DriverWorkPrefs.navigator(context).let { chosen ->
+                            if (chosen.isEmpty()) showNavigators = !showNavigators
+                            else ExternalMapNavigator.openTurnByTurnNavigation(context = context, destination = navDestination, label = navAddress, preferredProvider = chosen)
+                        } },
                     shape = RoundedCornerShape(14.dp),
                     color = KgTurquoiseDark,
                     contentColor = Color.White,

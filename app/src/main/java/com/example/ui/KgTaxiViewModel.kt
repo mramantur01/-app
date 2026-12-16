@@ -50,6 +50,9 @@ import kotlin.math.max
 import kotlin.math.roundToInt
 import kotlin.random.Random
 
+/** One thing that keeps a driver off the line. */
+data class DriverLineBlock(val id: String, val title: String, val text: String)
+
 data class KgTaxiUiState(
     val role: AppRole = AppRole.PASSENGER,
     /** Roles this account may open. Comes from roles/{uid} in Firestore; everyone is a passenger. */
@@ -1506,6 +1509,7 @@ class KgTaxiViewModel(
                 if (!gps.fromRealGps) continue
                 driverFix = gps.point
                 _uiState.update { it.copy(driverGpsPoint = gps.point) }
+                autoAdvanceTrip(gps.point)
                 // Keep the road home starting at the car.
                 if (s.driverHomeModeOn && s.driverAcceptedOrder == null && homeLineFrom?.let { KgGeoCatalog.haversineKm(it, gps.point) > 0.3 } == true) buildHomeLine()
                 if (s.driverOnline && s.driverAcceptedOrder == null) updateDriverQueue(com.example.data.firebase.QueueSpots.at(gps.point))
@@ -4448,6 +4452,34 @@ class KgTaxiViewModel(
 
     // --- DRIVER CABIN, FUEL CALCULATOR & MAINTENANCE ---
 
+    /** Why GO would refuse right now: the same checks, in the same words, as toggleDriverOnline. */
+    fun driverLineBlocks(): List<DriverLineBlock> = buildList {
+        DriverWorkPrefs.restUntil(appContext)?.let { rest ->
+            val until = java.text.SimpleDateFormat("HH:mm", java.util.Locale.US).format(java.util.Date(rest))
+            add(DriverLineBlock("rest", t("Нужен отдых", "Эс алуу керек"), t("Вы были на линии 12 часов. Отдых до $until.", "Сиз 12 саат линияда болдуңуз. $until чейин эс алыңыз.")))
+        }
+        if (FeatureFlags.REAL_RIDES && photoCheckOverdue()) add(DriverLineBlock("photo", t("Фотоконтроль просрочен", "Фотоконтролдун мөөнөтү өттү"), t("Пройдите фотоконтроль заново.", "Фотоконтролдон кайра өтүңүз.")))
+        if (!(prepaidOn() && !(driverPaidLoaded && driverHistoryLoaded))) {
+            val balance = _uiState.value.driverBalance
+            val limit = _uiState.value.appConfig.debtLimitSom
+            if (accountEmpty()) add(DriverLineBlock("account", t("На счету нет денег", "Эсепте акча жок"), t("На счету ${balance.accountSom} сом. Пополните его во вкладке «Деньги».", "Эсепте ${balance.accountSom} сом. «Акча» бөлүмүнөн толуктаңыз.")))
+            else if (FeatureFlags.REAL_RIDES && !prepaidOn() && limit > 0 && balance.debtSom > limit) add(DriverLineBlock("account", t("Долг сервису", "Кызматка карыз"), t("Долг ${balance.debtSom} сом. Оплатите его во вкладке «Деньги».", "Карыз ${balance.debtSom} сом. «Акча» бөлүмүнөн төлөңүз.")))
+        }
+    }
+
+    /** The priority items this driver has, from what is known right now. */
+    fun driverPriorityEarned(): Set<String> {
+        val s = _uiState.value
+        val checkPassed = !photoCheckOverdue() && com.example.data.firebase.RegPhoto.PHOTO_CHECK
+            .filterNot { it in com.example.data.firebase.RegPhoto.PHOTO_CHECK_OPTIONAL }
+            .all { it.id in s.driverDocPhotos }
+        return com.example.util.DriverPriority.earned(
+            s.driverDocPhotos, s.driverAcceptancePercent, s.driverHistory.mapNotNull { it.driverRating },
+            checkPassed, s.driverHistory.count { it.status == com.example.data.firebase.RideStatus.COMPLETED }, s.driverCancelRatePercent,
+            com.example.util.DriverPriority.carYear(s.driverCar), java.util.Calendar.getInstance().get(java.util.Calendar.YEAR)
+        )
+    }
+
     fun toggleDriverOnline() {
         val goingOnline = !_uiState.value.driverOnline
         if (goingOnline) detectCityByGps()
@@ -4583,10 +4615,11 @@ class KgTaxiViewModel(
             ) { list, _ -> list }.collect { all ->
                 val now = android.os.SystemClock.elapsedRealtime()
                 all.forEach { firstSeen.getOrPut(it.id) { now } }
-                val waitMs = _uiState.value.let { s ->
-                    val earned = com.example.util.DriverPriority.earned(s.driverDocPhotos, s.driverAcceptancePercent, s.driverHistory.mapNotNull { it.driverRating })
-                    com.example.util.DriverPriority.delayMs(com.example.util.DriverPriority.points(earned))
-                }
+                val trips = _uiState.value.driverHistory.filter { it.status == com.example.data.firebase.RideStatus.COMPLETED }
+                    .map { com.example.util.DriverLevels.Trip(it.completedAtMillis ?: it.createdAtMillis, it.driverRating) }
+                // Priority points set the wait; the month's level shortens it.
+                val waitMs = (com.example.util.DriverPriority.delayMs(com.example.util.DriverPriority.points(driverPriorityEarned())) -
+                    com.example.util.DriverLevels.headStartMs(com.example.util.DriverLevels.level(trips, System.currentTimeMillis()))).coerceAtLeast(0L)
                 val myTariffs = _uiState.value.driverEnabledTariffs
                 val blockedPassengers = DriverWorkPrefs.blockedPassengers(appContext)
                 val open = all.filterNot { it.isFuturePreorder }.filter { it.passengerId !in blockedPassengers }
@@ -4905,6 +4938,23 @@ class KgTaxiViewModel(
         if (_uiState.value.driverIncomingOrders.isEmpty()) {
             generateDriverIncomingOrders(_uiState.value.selectedCity)
         }
+    }
+
+    private val autoTrip = com.example.util.AutoTripStatus()
+
+    /** Moves the trip to "На месте" or "Поехали" by the car's position, if the driver switched that on. */
+    private fun autoAdvanceTrip(point: com.example.data.model.GeoPoint) {
+        val order = _uiState.value.driverAcceptedOrder
+        val stage = _uiState.value.driverOrderStage
+        if (!FeatureFlags.REAL_RIDES || driverRideId == null || order == null || stage == DriverOrderStage.IN_TRIP) {
+            autoTrip.reset()
+            return
+        }
+        val step = autoTrip.onFix(
+            KgGeoCatalog.haversineKm(point, order.pickupPoint), stage == DriverOrderStage.WAITING_AT_PICKUP,
+            DriverWorkPrefs.autoArrive(appContext), DriverWorkPrefs.autoStart(appContext)
+        )
+        if (step != com.example.util.AutoTripStatus.Step.NONE && "stage" !in com.example.util.Busy) advanceDriverOrderStage()
     }
 
     fun advanceDriverOrderStage() {
