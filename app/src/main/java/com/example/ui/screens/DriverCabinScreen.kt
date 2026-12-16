@@ -1511,15 +1511,28 @@ private fun DriverAccountCard(
         val doneTrips = state.driverHistory.count { it.status == com.example.data.firebase.RideStatus.COMPLETED }
         val avgCommission = if (doneTrips >= 3 && b.commissionSom > 0) b.commissionSom / doneTrips else 0
         val context = androidx.compose.ui.platform.LocalContext.current
+        val number = state.driverAccountNo
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(t("Лицевой счёт", "Жеке эсеп"), fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-            if (account > 0 && avgCommission > 0) Text(
-                t("по вашим поездкам хватит на ~${account / avgCommission}", "сапарлар боюнча ~${account / avgCommission} жетет"),
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
+            var copied by remember { mutableStateOf(false) }
+            Text(t("Лицевой счёт", "Жеке эсеп"), fontWeight = FontWeight.Bold)
+            Spacer(Modifier.width(8.dp))
+            if (number.isNotEmpty()) {
+                Text(number.chunked(3).joinToString(" "), fontWeight = FontWeight.Bold, letterSpacing = 1.sp, color = com.example.ui.components.driverAccent(), modifier = Modifier.testTag("driver_account_number"))
+                Spacer(Modifier.weight(1f))
+                TextButton(onClick = { clipboard.setText(androidx.compose.ui.text.AnnotatedString(number)); copied = true }, modifier = Modifier.testTag("copy_account_number")) {
+                    Text(if (copied) t("Скопировано", "Көчүрүлдү") else t("Скопировать", "Көчүрүү"), color = com.example.ui.components.driverAccent())
+                }
+            } else {
+                LaunchedEffect(Unit) { onLoadAccountNo() }
+                Text(t("загружается…", "жүктөлүүдө…"), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                Spacer(Modifier.weight(1f))
+                TextButton(onClick = onLoadAccountNo, modifier = Modifier.testTag("reload_account_number")) { Text(t("Обновить", "Жаңыртуу"), color = com.example.ui.components.driverAccent()) }
+            }
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Column(Modifier.weight(1f)) {
+                Text(t("Остаток на счёте", "Эсептеги калдык"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(
                     "$account сом",
                     fontSize = 28.sp, fontWeight = FontWeight.Bold,
@@ -1529,8 +1542,8 @@ private fun DriverAccountCard(
                 Text(
                     when {
                         prepaidMode && account <= 0 -> t("Заказы не приходят. Пополните, чтобы нажать GO", "Буйрутма келбейт. GO басуу үчүн толуктаңыз")
-                        !prepaidMode && account < 0 -> t("Долг сервису ${-account} сом. Пополните счёт", "Кызматка ${-account} сом карыз. Эсепти толуктаңыз")
-                        else -> t("Заказы идут", "Буйрутмалар келүүдө")
+                        !prepaidMode && account < 0 -> t("Пополните счёт, чтобы получать заказы", "Буйрутма алуу үчүн эсепти толуктаңыз")
+                        else -> if (avgCommission > 0 && account > 0) t("Хватит примерно на ${account / avgCommission} поездок", "Болжол менен ${account / avgCommission} сапарга жетет") else t("Заказы идут", "Буйрутмалар келүүдө")
                     },
                     style = MaterialTheme.typography.bodySmall,
                     color = if (account <= 0 && (prepaidMode || account < 0)) com.example.ui.components.driverDanger() else MaterialTheme.colorScheme.onSurfaceVariant
@@ -1552,36 +1565,11 @@ private fun DriverAccountCard(
                 }
             }
         }
-        val number = state.driverAccountNo
-        if (number.isEmpty()) {
-            // The number is fetched once at start; if the phone was offline then, ask again whenever the card is on screen.
-            LaunchedEffect(Unit) { onLoadAccountNo() }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(t("Номер счёта", "Эсеп номери"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(t("Загружается…", "Жүктөлүүдө…"), fontSize = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                TextButton(onClick = onLoadAccountNo, modifier = Modifier.testTag("reload_account_number")) { Text(t("Обновить", "Жаңыртуу"), color = com.example.ui.components.driverAccent()) }
-            }
-        }
-        if (number.isNotEmpty()) {
-            val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
-            var copied by remember { mutableStateOf(false) }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(t("Номер счёта", "Эсеп номери"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(number.chunked(3).joinToString(" "), fontSize = 22.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp, modifier = Modifier.testTag("driver_account_number"))
-                }
-                TextButton(onClick = { clipboard.setText(androidx.compose.ui.text.AnnotatedString(number)); copied = true }, modifier = Modifier.testTag("copy_account_number")) {
-                    Text(if (copied) t("Скопировано", "Көчүрүлдү") else t("Скопировать", "Көчүрүү"), color = com.example.ui.components.driverAccent())
-                }
-            }
-            if (!state.qrTopupOn) Text(
-                t("Пишите этот номер в комментарии к переводу.", "Которууда комментарийге ушул номерди жазыңыз."),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
+        if (state.driverAccountNo.isNotEmpty() && !state.qrTopupOn) Text(
+            t("Пишите номер счёта в комментарии к переводу.", "Которууда комментарийге эсеп номерин жазыңыз."),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
         run {
             LinearProgressIndicator(
                 progress = { (account.coerceAtLeast(0).coerceAtMost(1000) / 1000f).coerceAtLeast(0.03f) },
