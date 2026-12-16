@@ -5276,7 +5276,7 @@ class KgTaxiViewModel(
         _uiState.update {
             it.copy(
                 driverPendingPassengerRating = null,
-                statusBanner = if (rated != null) t("Оценка $stars★ для ${rated.passengerName} отправлена", "${rated.passengerName} үчүн $stars★ баа жөнөтүлдү") else null
+                statusBanner = if (rated != null) t("Оценка $stars★ учтена в рейтинге: ${rated.passengerName}", "$stars★ баа рейтингге эсепке алынды: ${rated.passengerName}") else null
             )
         }
     }

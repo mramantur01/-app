@@ -247,6 +247,7 @@ fun DriverCabinScreen(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(t("Оцените пассажира: ${rateOrder.passengerName}", "Жүргүнчүнү баалаңыз: ${rateOrder.passengerName}"), style = MaterialTheme.typography.bodyMedium)
+                    Text(t("Оценка влияет только на рейтинг пассажира. Ему она не показывается.", "Баа жүргүнчүнүн рейтингине гана таасир этет. Ага көрсөтүлбөйт."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Row(horizontalArrangement = Arrangement.Center) {
                         (1..5).forEach { s ->
                             IconButton(onClick = { passengerStars = s }) {
