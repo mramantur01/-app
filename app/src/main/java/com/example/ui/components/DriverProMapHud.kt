@@ -2033,8 +2033,8 @@ internal fun DriverLineSettingsSheet(
     val courierOn = state.isCourier || state.driverTakesDelivery
     // Passenger-car extras make no sense for a truck or a courier on foot.
     val carDriver = allowed.isEmpty() || (allowed != setOf("courier") && !allowed.all { it.startsWith("cargo") || it == "tow" })
-    val openIds = myTariffs.map { it.id } +
-        listOfNotNull("hourly".takeIf { carDriver && myTariffs.none { it.id == "hourly" } }, "courier".takeIf { carDriver && myTariffs.none { it.id == "courier" } })
+    // Courier is not in this list: the «Беру доставку» switch above is that choice.
+    val openIds = (myTariffs.map { it.id } + listOfNotNull("hourly".takeIf { carDriver && myTariffs.none { it.id == "hourly" } })) - "courier"
     val closed = if (!carDriver) emptyList() else listOf(
         "sober_driver" to t("стаж от 5 лет и одобрение владельца", "5 жылдан ашык стаж жана ээсинин уруксаты"),
         "lady" to t("если водитель — женщина", "айдоочу аял болсо"),
@@ -2054,14 +2054,6 @@ internal fun DriverLineSettingsSheet(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             DriverPageTitle(t("Настройки заказов", "Буйрутма жөндөөлөрү"))
-
-            if (carDriver) DriverCard(gap = 0.dp) {
-                DriverMenuRow(
-                    Icons.Default.Pets, t("Беру с животными", "Жаныбар менен алам"),
-                    note = t("Собаки и кошки в салоне", "Салондо ит жана мышык"),
-                    trailing = { Switch(checked = state.driverTakesPets, onCheckedChange = onSetTakesPets, modifier = Modifier.testTag("line_takes_pets")) }
-                )
-            }
 
             if (showFilters) DriverOrderFilterCard(state, onSetRadius, onSetMinTripKm, onSetMinRating)
 
@@ -2155,13 +2147,7 @@ internal fun DriverLineSettingsSheet(
                     HorizontalDivider()
                     Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(driverTariffName(id), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-                        Switch(
-                            checked = if (id == "courier") courierOn else id in state.driverEnabledTariffs,
-                            // An approved courier always takes deliveries.
-                            enabled = id != "courier" || !state.isCourier,
-                            onCheckedChange = { if (id != "courier") onToggleTariff(id) else onSetTakesDelivery(!state.driverTakesDelivery) },
-                            modifier = Modifier.testTag("line_tariff_$id")
-                        )
+                        Switch(checked = id in state.driverEnabledTariffs, onCheckedChange = { onToggleTariff(id) }, modifier = Modifier.testTag("line_tariff_$id"))
                     }
                 }
                 if (!courierOn && openIds.none { it in state.driverEnabledTariffs }) Text(
@@ -2183,6 +2169,14 @@ internal fun DriverLineSettingsSheet(
                         }
                     }
                 }
+            }
+
+            if (carDriver) DriverCard(gap = 0.dp) {
+                DriverMenuRow(
+                    Icons.Default.Pets, t("Беру с животными", "Жаныбар менен алам"),
+                    note = t("Собаки и кошки в салоне", "Салондо ит жана мышык"),
+                    trailing = { Switch(checked = state.driverTakesPets, onCheckedChange = onSetTakesPets, modifier = Modifier.testTag("line_takes_pets")) }
+                )
             }
 
             Button(

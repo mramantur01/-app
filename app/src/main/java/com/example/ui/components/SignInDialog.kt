@@ -95,6 +95,7 @@ fun SignInDialog(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val driver = com.example.util.AppKind.isDriver
     var phoneInput by remember { mutableStateOf("") }
     var codeInput by remember { mutableStateOf("") }
     var verificationId by remember { mutableStateOf<String?>(null) }
@@ -279,10 +280,15 @@ fun SignInDialog(
 
     AlertDialog(
         onDismissRequest = { if (!busy) onDismiss() },
-        title = { Text(if (verificationId != null) t("Код из SMS", "SMSтеги код") else if (orderWaiting) t("Войдите, чтобы заказать", "Буйрутма үчүн кириңиз") else t("Вход в KG Taxi", "KG Taxi'ге кирүү")) },
+        title = { Text(if (verificationId != null) t("Код из SMS", "SMSтеги код") else if (orderWaiting) t("Войдите, чтобы заказать", "Буйрутма үчүн кириңиз") else if (driver) t("Вход для водителя", "Айдоочу үчүн кирүү") else t("Вход в KG Taxi", "KG Taxi'ге кирүү")) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (verificationId == null && mode == "choice") {
+                    // Drivers sign in with an account; registering by phone number alone is for passengers.
+                    if (driver) Text(
+                        t("Войдите своим аккаунтом, чтобы принимать заказы.", "Буйрутма алуу үчүн аккаунтуңуз менен кириңиз."),
+                        style = MaterialTheme.typography.bodyMedium
+                    ) else {
                     Text(
                         if (orderWaiting) t("Ваш заказ сохранён: после входа мы сразу ищем машину. Так вы и водитель знаете друг друга, а чек и история поездок сохранятся.", "Буйрутмаңыз сакталды: киргенден кийин дароо унаа издейбиз. Чек жана сапарлар тарыхы сакталат.")
                         else t("Номер нужен, чтобы водитель мог вам позвонить. Так сохранятся ваши поездки, адреса и чеки.", "Айдоочу сизге чалышы үчүн номер керек. Сапарлар, даректер жана чектер сакталат."),
@@ -312,6 +318,7 @@ fun SignInDialog(
                         modifier = Modifier.fillMaxWidth(),
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center
                     )
+                    }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                         OutlinedButton(
                             onClick = { onDismiss(); onSignInWithGoogle() },
