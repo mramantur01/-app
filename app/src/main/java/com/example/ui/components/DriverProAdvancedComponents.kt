@@ -53,7 +53,8 @@ fun SwipeToConfirmSlider(
     text: String,
     containerColor: Color,
     onConfirmed: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    busy: Boolean = false
 ) {
     val density = LocalDensity.current
     val thumbSizeDp = 48.dp
@@ -63,6 +64,14 @@ fun SwipeToConfirmSlider(
     var trackWidthPx by remember { mutableFloatStateOf(0f) }
     var dragOffsetPx by remember(text) { mutableFloatStateOf(0f) }
     var triggered by remember(text) { mutableStateOf(false) }
+    // If the step did not go through (no connection), the slider goes back and can be used again.
+    LaunchedEffect(triggered, busy) {
+        if (triggered && !busy) {
+            kotlinx.coroutines.delay(1200)
+            triggered = false
+            dragOffsetPx = 0f
+        }
+    }
 
     val maxDragPx = (trackWidthPx - thumbSizePx - padPx * 2).coerceAtLeast(1f)
     val animatedOffset by animateFloatAsState(
@@ -95,7 +104,7 @@ fun SwipeToConfirmSlider(
 
         // Centered label
         Text(
-            text = "» $text",
+            text = if (busy) t("Отправляем…", "Жөнөтүлүүдө…") else "» $text",
             color = Color.White,
             style = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.Black,

@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import com.example.i18n.t
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.Image
@@ -228,13 +230,25 @@ private fun PassengerControlSheet(
     var panelUp by remember { mutableStateOf(false) }
     val panelMaxHeight = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * 0.5f).dp
 
+    // The panel is easy to put away: back, a touch on the map, or a swipe down anywhere on it.
+    androidx.activity.compose.BackHandler(enabled = showMap && panelUp) { panelUp = false }
+    val pullPanel = com.example.ui.components.rememberPullPanel { if (showMap) panelUp = it }
+
     Column(modifier = modifier.navigationBarsPadding()) {
-    if (showMap) OrderRouteMap(state, onBack = viewModel::backToPassengerHome, onLocate = { viewModel.locateMyGps() }, modifier = (if (panelUp) Modifier.height(130.dp) else Modifier.weight(1f)).fillMaxWidth())
+    if (showMap) OrderRouteMap(state, onBack = viewModel::backToPassengerHome, onLocate = { viewModel.locateMyGps() }, modifier = (if (panelUp) Modifier.height(130.dp) else Modifier.weight(1f)).fillMaxWidth().pointerInput(Unit) {
+        awaitPointerEventScope {
+            while (true) {
+                val event = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+                if (event.type == androidx.compose.ui.input.pointer.PointerEventType.Press) panelUp = false
+            }
+        }
+    })
     if (showMap) PanelHandle(up = panelUp, onChange = { panelUp = it })
     Column(
         // Pulled up it takes what is left, so the order button below keeps its size.
         modifier = (if (showMap && !panelUp) Modifier.heightIn(max = panelMaxHeight) else Modifier.weight(1f))
             .fillMaxWidth()
+            .nestedScroll(pullPanel)
             .verticalScroll(scrollState)
             .padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 8.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)

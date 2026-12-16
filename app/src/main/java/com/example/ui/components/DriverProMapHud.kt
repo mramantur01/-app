@@ -1,9 +1,6 @@
 package com.example.ui.components
 
-import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.input.nestedscroll.NestedScrollSource
-import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
@@ -161,7 +158,7 @@ fun DriverLineMapCockpit(
             offerSecondsLeft = 15
             while (offerSecondsLeft > 0) {
                 delay(1000)
-                offerSecondsLeft -= 1
+                if ("accept" !in com.example.util.Busy) offerSecondsLeft -= 1
             }
             onSkipOrder(currentOffer)
         }
@@ -981,12 +978,16 @@ private fun DriverIncomingOfferSheet(
                 }
                 Button(
                     onClick = onAccept,
-                    enabled = needSom == null,
+                    enabled = needSom == null && "accept" !in com.example.util.Busy,
                     colors = ButtonDefaults.buttonColors(containerColor = UberBlue, contentColor = Color.White),
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.weight(1f).height(54.dp).testTag("driver_accept_${order.id}")
                 ) {
-                    Text(
+                    if ("accept" in com.example.util.Busy) {
+                        CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                        Spacer(Modifier.width(10.dp))
+                        Text(t("ПРИНИМАЕМ…", "КАБЫЛ АЛУУДА…"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Black)
+                    } else Text(
                         text = if (needSom == null) t("ПРИНЯТЬ ЗАКАЗ", "БУЙРУТМАНЫ АЛУУ") else t("НУЖНО $needSom СОМ НА СЧЁТУ", "ЭСЕПТЕ $needSom СОМ КЕРЕК"),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Black,
@@ -1127,7 +1128,8 @@ private fun DriverActiveOrderExecutionSheet(
                         Spacer(Modifier.weight(1f))
                         AssistChip(
                             onClick = onCancelOrder,
-                            label = { Text(t("Отмена", "Жокко чыгаруу"), color = UberRed) },
+                            enabled = "cancel" !in com.example.util.Busy,
+                            label = { Text(if ("cancel" in com.example.util.Busy) t("Отменяем…", "Жокко чыгарылууда…") else t("Отмена", "Жокко чыгаруу"), color = UberRed) },
                             modifier = Modifier.testTag("driver_cancel_order_button")
                         )
                     }
@@ -1283,6 +1285,7 @@ private fun DriverActiveOrderExecutionSheet(
                 text = ctaText,
                 containerColor = ctaColor,
                 onConfirmed = onAdvanceStage,
+                busy = "stage" in com.example.util.Busy,
                 modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 12.dp).testTag("driver_complete_order_button")
             )
         }
@@ -1765,7 +1768,7 @@ private fun DriverPreordersSidePanel(
                         state.driverOpenPreorders.forEach { r ->
                             PreorderRow(r) {
                                 Button(
-                                    onClick = { onBook(r.id) },
+                                    onClick = { onBook(r.id) }, enabled = "preorder:${r.id}" !in com.example.util.Busy,
                                     colors = ButtonDefaults.buttonColors(containerColor = DriverGreen),
                                     shape = RoundedCornerShape(12.dp),
                                     modifier = Modifier.weight(1f).testTag("preorder_book_${r.id}")
@@ -1785,7 +1788,7 @@ private fun DriverPreordersSidePanel(
                         state.driverBookedPreorders.forEach { r ->
                             PreorderRow(r) {
                                 Button(
-                                    onClick = { onStart(r) },
+                                    onClick = { onStart(r) }, enabled = "preorder:${r.id}" !in com.example.util.Busy,
                                     colors = ButtonDefaults.buttonColors(containerColor = DriverGreen),
                                     shape = RoundedCornerShape(12.dp),
                                     modifier = Modifier.weight(1f).testTag("preorder_start_${r.id}")
@@ -1795,7 +1798,7 @@ private fun DriverPreordersSidePanel(
                                         runCatching { context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:${r.passengerPhone}"))) }
                                     }) { Icon(Icons.Default.Call, contentDescription = t("Позвонить пассажиру", "Жүргүнчүгө чалуу")) }
                                 }
-                                TextButton(onClick = { onRelease(r.id) }) { Text(t("Отказаться", "Баш тартуу"), color = UberRed) }
+                                TextButton(enabled = "preorder:${r.id}" !in com.example.util.Busy, onClick = { onRelease(r.id) }) { Text(t("Отказаться", "Баш тартуу"), color = UberRed) }
                             }
                         }
                     }
@@ -1894,29 +1897,6 @@ private fun DriverOrderFilterCard(
 /** Height of the closed panel: just the handle. */
 private val FILTER_PEEK = 48.dp
 
-/** Swiping anywhere on a bottom panel (not only on the small handle): down closes it, up opens it. */
-@Composable
-private fun rememberPullPanel(onOpen: (Boolean) -> Unit): NestedScrollConnection {
-    val setOpen by rememberUpdatedState(onOpen)
-    val threshold = with(androidx.compose.ui.platform.LocalDensity.current) { 24.dp.toPx() }
-    return remember(threshold) {
-        object : NestedScrollConnection {
-            var pulled = 0f
-            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
-                // Only the part of the swipe the list itself could not scroll counts.
-                if (source != NestedScrollSource.UserInput || consumed.y != 0f) return Offset.Zero
-                pulled += available.y
-                if (pulled > threshold) { pulled = 0f; setOpen(false) } else if (pulled < -threshold) { pulled = 0f; setOpen(true) }
-                return Offset.Zero
-            }
-
-            override suspend fun onPreFling(available: Velocity): Velocity {
-                pulled = 0f
-                return Velocity.Zero
-            }
-        }
-    }
-}
 
 /** Panel under "Ищем заказы": pull the handle up (or tap it) to choose which orders to take. */
 @OptIn(ExperimentalMaterial3Api::class)

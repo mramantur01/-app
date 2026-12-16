@@ -47,13 +47,13 @@ fun PanelHandle(up: Boolean, onChange: (Boolean) -> Unit) {
         contentAlignment = Alignment.Center,
         modifier = Modifier
             .fillMaxWidth()
-            .height(24.dp)
+            .height(40.dp)
             .testTag("order_panel_handle")
             .clickable(onClickLabel = if (up) t("Свернуть", "Жыйноо") else t("Показать больше", "Көбүрөөк көрсөтүү")) { onChange(!up) }
             .pointerInput(Unit) {
                 detectVerticalDragGestures(
                     onDragStart = { dragged = 0f },
-                    onDragEnd = { if (dragged < -30f) onChange(true) else if (dragged > 30f) onChange(false) }
+                    onDragEnd = { if (dragged < -6f) onChange(true) else if (dragged > 6f) onChange(false) }
                 ) { change, amount -> change.consume(); dragged += amount }
             }
     ) {

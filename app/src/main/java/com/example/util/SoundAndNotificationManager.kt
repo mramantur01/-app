@@ -108,10 +108,12 @@ object SoundAndNotificationManager {
         }
     }
 
+    private var tone: ToneGenerator? = null
+
     fun playCue(cue: SoundCue, soundEnabled: Boolean) {
         if (!soundEnabled) return
         try {
-            val toneGen = ToneGenerator(AudioManager.STREAM_NOTIFICATION, 85)
+            val toneGen = tone ?: ToneGenerator(AudioManager.STREAM_NOTIFICATION, 85).also { tone = it }
             when (cue) {
                 SoundCue.DRIVER_ASSIGNED -> toneGen.startTone(ToneGenerator.TONE_PROP_ACK, 260)
                 SoundCue.DRIVER_ARRIVED -> toneGen.startTone(ToneGenerator.TONE_PROP_BEEP2, 420)

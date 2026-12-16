@@ -521,7 +521,7 @@ fun ActiveTripCard(
                     Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Default.HearingDisabled, contentDescription = null, tint = Color(0xFFF9A825))
                         Spacer(Modifier.width(8.dp))
-                        Text(t("Водитель плохо слышит — пишите ему в чат, а не звоните.", "Айдоочу начар угат — чалбай, чатка жазыңыз."), style = MaterialTheme.typography.bodySmall)
+                        Text(t("Водитель плохо слышит — пишите ему в чат, а не звоните.", "Айдоочу начар угат — чалбай, чатка жазыңыз."), style = MaterialTheme.typography.bodySmall, color = Color(0xFF4E3B00))
                     }
                 }
             }

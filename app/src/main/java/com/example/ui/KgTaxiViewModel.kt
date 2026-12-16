@@ -2040,7 +2040,7 @@ class KgTaxiViewModel(
                 return
             }
         }
-        viewModelScope.launch {
+        com.example.util.Busy.launch(viewModelScope, "preorder:$rideId") {
             val res = rides.bookPreorder(
                 rideId = rideId,
                 driverName = _uiState.value.profile.displayName,
@@ -2062,7 +2062,7 @@ class KgTaxiViewModel(
     }
 
     fun releaseDriverPreorder(rideId: String) {
-        viewModelScope.launch {
+        com.example.util.Busy.launch(viewModelScope, "preorder:$rideId") {
             val res = rides.releasePreorder(rideId)
             _uiState.update {
                 it.copy(statusBanner = if (res.isSuccess) t("Вы отказались от предзаказа. Он снова доступен другим водителям.", "Алдын ала буйрутмадан баш тарттыңыз. Ал башка айдоочуларга кайра ачык.") else t("Не удалось. Проверьте интернет.", "Ишке ашкан жок. Интернетти текшериңиз."))
@@ -2076,7 +2076,7 @@ class KgTaxiViewModel(
             _uiState.update { it.copy(statusBanner = t("Сначала завершите текущий заказ.", "Адегенде учурдагы буйрутманы бүтүрүңүз.")) }
             return
         }
-        viewModelScope.launch {
+        com.example.util.Busy.launch(viewModelScope, "preorder:${ride.id}") {
             val res = rides.setStatusAsDriver(ride.id, RideStatus.ASSIGNED)
             res.onSuccess {
                 if (!_uiState.value.driverOnline) toggleDriverOnline()
@@ -4816,7 +4816,7 @@ class KgTaxiViewModel(
         }
         if (driverRideId != null) return
         if (!canAfford(order)) return
-        viewModelScope.launch {
+        com.example.util.Busy.launch(viewModelScope, "accept") {
             val res = rides.acceptAsDriver(
                 rideId = order.id,
                 driverName = _uiState.value.profile.displayName,
@@ -4902,13 +4902,15 @@ class KgTaxiViewModel(
             return
         }
         val id = driverRideId ?: return
-        viewModelScope.launch {
+        com.example.util.Busy.launch(viewModelScope, "stage") {
             var added = 0
-            val ok = if (stage == DriverOrderStage.EN_ROUTE_TO_PICKUP) {
-                rides.setArrived(id).isSuccess
-            } else {
-                rides.startTripWithWaiting(id, paidWaitingFeeSom()).onSuccess { added = it }.isSuccess
-            }
+            val ok = kotlinx.coroutines.withTimeoutOrNull(15_000L) {
+                if (stage == DriverOrderStage.EN_ROUTE_TO_PICKUP) {
+                    rides.setArrived(id).isSuccess
+                } else {
+                    rides.startTripWithWaiting(id, paidWaitingFeeSom()).onSuccess { added = it }.isSuccess
+                }
+            } == true
             if (!ok) {
                 _uiState.update { it.copy(statusBanner = t("Нет связи с сервером. Попробуйте ещё раз.", "Сервер менен байланыш жок. Кайра аракет кылыңыз.")) }
                 return@launch
@@ -5016,7 +5018,7 @@ class KgTaxiViewModel(
 
     fun cancelDriverAcceptedOrderWithReason(reason: String?) {
         if (driverRideId != null) {
-            viewModelScope.launch {
+            com.example.util.Busy.launch(viewModelScope, "cancel") {
                 if (pushDriverStatus(RideStatus.CANCELLED, reason)) {
                     finishDriverRealRide()
                     applyDriverCancel()

@@ -246,22 +246,18 @@ fun PassengerHomeMenu(
                 modifier = Modifier.fillMaxWidth().testTag("home_repeat_last_ride")
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Icon(Icons.Default.Replay, contentDescription = null, tint = KgTurquoise, modifier = Modifier.size(18.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            t("Повторить: ${lastRide.dropoffAddress}", "Кайталоо: ${lastRide.dropoffAddress}"),
-                            fontWeight = FontWeight.Bold, fontSize = 13.sp, color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            t("из: ${lastRide.pickupAddress} • в прошлый раз ${lastRide.priceSom} сом", "кайдан: ${lastRide.pickupAddress} • мурда ${lastRide.priceSom} сом"),
-                            fontSize = 11.sp, color = ink.copy(alpha = 0.7f), maxLines = 1, overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                    Icon(Icons.Default.ChevronRight, contentDescription = null, tint = KgTurquoise, modifier = Modifier.size(18.dp))
+                    Icon(Icons.Default.Replay, contentDescription = null, tint = KgTurquoise, modifier = Modifier.size(15.dp))
+                    Text(
+                        t("Повторить: ${lastRide.dropoffAddress}", "Кайталоо: ${lastRide.dropoffAddress}"),
+                        modifier = Modifier.weight(1f),
+                        fontWeight = FontWeight.SemiBold, fontSize = 12.sp, color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis
+                    )
+                    Text(t("${lastRide.priceSom} сом", "${lastRide.priceSom} сом"), fontSize = 11.sp, color = ink.copy(alpha = 0.7f))
+                    Icon(Icons.Default.ChevronRight, contentDescription = null, tint = KgTurquoise, modifier = Modifier.size(15.dp))
                 }
             }
         }
