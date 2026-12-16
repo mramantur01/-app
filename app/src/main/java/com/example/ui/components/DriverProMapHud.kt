@@ -316,13 +316,13 @@ fun DriverLineMapCockpit(
             // Turn-by-turn: the next manoeuvre, distance to it, and what is left to the target.
             val nav = state.driverNav
             if (state.driverAcceptedOrder != null && nav != null) DriverNavBanner(nav, state.driverOrderStage)
-            if (state.driverAcceptedOrder != null) Row(
+            if (state.driverAcceptedOrder != null) Column(
                 Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
-                verticalAlignment = Alignment.CenterVertically
+                horizontalAlignment = Alignment.End,
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 val last = state.driverLastOrder
-                // "Going home" next to the flag: the same switch as on the waiting map.
+                // "Going home" under the flag: the same switch as on the waiting map.
                 var pickHome by remember { mutableStateOf(false) }
                 val homeContext = LocalContext.current
                 val noUses = t("Сегодня уже включали 2 раза. Попробуйте завтра.", "Бүгүн 2 жолу күйгүздүңүз. Эртең аракет кылыңыз.")
@@ -333,8 +333,21 @@ fun DriverLineMapCockpit(
                     onPicked = { p -> pickHome = false; onSetHome(p) },
                     onDismiss = { pickHome = false }
                 )
-                if (last) Surface(shape = RoundedCornerShape(12.dp), color = Color.White, shadowElevation = 4.dp) {
-                    Text(t("Последний заказ", "Акыркы буйрутма"), color = UberRed, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (last) Surface(shape = RoundedCornerShape(12.dp), color = Color.White, shadowElevation = 4.dp) {
+                        Text(t("Последний заказ", "Акыркы буйрутма"), color = UberRed, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp))
+                    }
+                    Surface(
+                        onClick = onToggleLastOrder,
+                        shape = CircleShape,
+                        color = if (last) UberRed else Color.White,
+                        shadowElevation = 6.dp,
+                        modifier = Modifier.size(48.dp).testTag("driver_last_order")
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(Icons.Default.Flag, contentDescription = t("Последний заказ", "Акыркы буйрутма"), tint = if (last) Color.White else UberRed)
+                        }
+                    }
                 }
                 Surface(
                     onClick = {
@@ -350,18 +363,7 @@ fun DriverLineMapCockpit(
                     modifier = Modifier.size(48.dp).testTag("driver_order_go_home")
                 ) {
                     Box(contentAlignment = Alignment.Center) {
-                        Icon(Icons.Default.NearMe, contentDescription = t("Еду домой", "Үйгө баратам"), tint = if (state.driverHomeModeOn) Color.White else KgTurquoiseDark)
-                    }
-                }
-                Surface(
-                    onClick = onToggleLastOrder,
-                    shape = CircleShape,
-                    color = if (last) UberRed else Color.White,
-                    shadowElevation = 6.dp,
-                    modifier = Modifier.size(48.dp).testTag("driver_last_order")
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(Icons.Default.Flag, contentDescription = t("Последний заказ", "Акыркы буйрутма"), tint = if (last) Color.White else UberRed)
+                        Icon(Icons.Default.Home, contentDescription = t("Еду домой", "Үйгө баратам"), tint = if (state.driverHomeModeOn) Color.White else KgTurquoiseDark)
                     }
                 }
             }
@@ -523,7 +525,7 @@ fun DriverLineMapCockpit(
                 DriverDemandFab(on = state.driverShowDemand, count = state.driverDemandPoints.size, onClick = onToggleDemand)
                 DriverShortcutButton(Icons.Default.FlagCircle, t("Последний заказ", "Акыркы буйрутма"), on = state.driverLastOrder, tag = "hud_last_order", onClick = onToggleLastOrder)
                 DriverShortcutButton(Icons.Default.CropFree, t("Мой район", "Менин районум"), on = state.driverArea != null, tag = "hud_area") { pickAreaOnMap = true }
-                DriverShortcutButton(Icons.Default.NearMe, t("Еду домой", "Үйгө баратам"), on = state.driverHomeModeOn, tag = "hud_go_home") {
+                DriverShortcutButton(Icons.Default.Home, t("Еду домой", "Үйгө баратам"), on = state.driverHomeModeOn, tag = "hud_go_home") {
                     when {
                         state.driverHomePoint == null -> pickHomeOnMap = true
                         !state.driverHomeModeOn && state.driverHomeUsesLeft <= 0 -> android.widget.Toast.makeText(hudContext, noHomeUses, android.widget.Toast.LENGTH_LONG).show()
@@ -2105,7 +2107,7 @@ internal fun DriverLineSettingsSheet(
                 HorizontalDivider()
                 // One row for home: tap it to set the address, the switch takes only orders on the way there.
                 DriverMenuRow(
-                    Icons.Default.NearMe, t("Еду домой", "Үйгө баратам"),
+                    Icons.Default.Home, t("Еду домой", "Үйгө баратам"),
                     note = when {
                         state.driverHomePoint == null -> t("Нажмите и укажите адрес дома", "Басып, үйдүн дарегин көрсөтүңүз")
                         !state.driverHomeModeOn && state.driverHomeUsesLeft <= 0 -> t("${state.driverHomeAddress}. Сегодня уже включали 2 раза.", "${state.driverHomeAddress}. Бүгүн 2 жолу күйгүздүңүз.")
