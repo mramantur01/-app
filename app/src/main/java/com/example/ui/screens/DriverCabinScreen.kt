@@ -1148,11 +1148,11 @@ private fun DriverProStatusTabContent(
         // Level and priority as two squares; each opens the shared page on its own tab.
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             val rank = levelStatus(state)
-            RankTile(Icons.Default.WorkspacePremium, levelName(rank.level), t("${rank.points} из ${rank.needed}", "${rank.needed} ичинен ${rank.points}"),
-                true, Modifier.weight(1f).testTag("profile_level_tile")) { rankTab = "level" }
+            ProfileRankCard(Icons.Default.WorkspacePremium, levelName(rank.level), t("${rank.points} из ${rank.needed}", "${rank.needed} ичинен ${rank.points}"),
+                Modifier.weight(1f).testTag("profile_level_tile")) { rankTab = "level" }
             val points = driverPriorityPoints(viewModel)
-            RankTile(Icons.Default.Bolt, t("$points из ${com.example.util.DriverPriority.MAX}", "${com.example.util.DriverPriority.MAX} ичинен $points"), t("приоритет", "артыкчылык"),
-                true, Modifier.weight(1f).testTag("profile_priority")) { rankTab = "priority" }
+            ProfileRankCard(Icons.Default.Bolt, t("$points из ${com.example.util.DriverPriority.MAX}", "${com.example.util.DriverPriority.MAX} ичинен $points"), t("приоритет", "артыкчылык"),
+                Modifier.weight(1f).testTag("profile_priority")) { rankTab = "priority" }
         }
         DriverQualityCard(state = state)
 
@@ -1804,6 +1804,18 @@ internal fun DriverPhotoCheckDialog(
     }
 }
 
+
+/** Level or priority on the profile, in the same green card as the trip tiles under it. */
+@Composable
+private fun ProfileRankCard(icon: androidx.compose.ui.graphics.vector.ImageVector, value: String, label: String, modifier: Modifier, onClick: () -> Unit) {
+    com.example.ui.components.DriverCard(modifier = modifier.clip(RoundedCornerShape(18.dp)).clickable(onClick = onClick), gap = 2.dp) {
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+            Icon(icon, contentDescription = null, modifier = Modifier.size(28.dp))
+            Text(value, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
 
 /** Trips, cancellations and acceptance (last 100 orders) as three tiles. */
 @Composable
