@@ -322,8 +322,36 @@ fun DriverLineMapCockpit(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 val last = state.driverLastOrder
+                // "Going home" next to the flag: the same switch as on the waiting map.
+                var pickHome by remember { mutableStateOf(false) }
+                val homeContext = LocalContext.current
+                val noUses = t("Сегодня уже включали 2 раза. Попробуйте завтра.", "Бүгүн 2 жолу күйгүздүңүз. Эртең аракет кылыңыз.")
+                if (pickHome) MapPointPickerDialog(
+                    title = t("Где ваш дом?", "Үйүңүз кайда?"),
+                    start = state.driverHomePoint ?: state.selectedCity.center,
+                    pinColor = DriverGreen,
+                    onPicked = { p -> pickHome = false; onSetHome(p) },
+                    onDismiss = { pickHome = false }
+                )
                 if (last) Surface(shape = RoundedCornerShape(12.dp), color = Color.White, shadowElevation = 4.dp) {
                     Text(t("Последний заказ", "Акыркы буйрутма"), color = UberRed, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp))
+                }
+                Surface(
+                    onClick = {
+                        when {
+                            state.driverHomePoint == null -> pickHome = true
+                            !state.driverHomeModeOn && state.driverHomeUsesLeft <= 0 -> android.widget.Toast.makeText(homeContext, noUses, android.widget.Toast.LENGTH_LONG).show()
+                            else -> onToggleHomeMode()
+                        }
+                    },
+                    shape = CircleShape,
+                    color = if (state.driverHomeModeOn) DriverGreen else Color.White,
+                    shadowElevation = 6.dp,
+                    modifier = Modifier.size(48.dp).testTag("driver_order_go_home")
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(Icons.Default.NearMe, contentDescription = t("Еду домой", "Үйгө баратам"), tint = if (state.driverHomeModeOn) Color.White else KgTurquoiseDark)
+                    }
                 }
                 Surface(
                     onClick = onToggleLastOrder,
