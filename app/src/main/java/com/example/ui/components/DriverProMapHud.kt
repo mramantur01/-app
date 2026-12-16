@@ -523,7 +523,6 @@ fun DriverLineMapCockpit(
             ) {
                 DriverPreordersFab(state = state, onClick = { showPreorders = true })
                 DriverDemandFab(on = state.driverShowDemand, count = state.driverDemandPoints.size, onClick = onToggleDemand)
-                DriverShortcutButton(Icons.Default.FlagCircle, t("Последний заказ", "Акыркы буйрутма"), on = state.driverLastOrder, tag = "hud_last_order", onClick = onToggleLastOrder)
                 DriverShortcutButton(Icons.Default.CropFree, t("Мой район", "Менин районум"), on = state.driverArea != null, tag = "hud_area") { pickAreaOnMap = true }
                 DriverShortcutButton(Icons.Default.Home, t("Еду домой", "Үйгө баратам"), on = state.driverHomeModeOn, tag = "hud_go_home") {
                     when {
