@@ -1758,7 +1758,17 @@ class KgTaxiViewModel(
         val uid = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid ?: return
         val got = docPhotoPrefs().getStringSet("sent_$uid", emptySet()).orEmpty()
         _uiState.update { it.copy(driverDocPhotos = got) }
+        // The phone forgets after a reinstall or on a new phone, the server does not: ask it once.
+        if (docPhotoPrefs().getBoolean("synced_$uid", false) || docSyncJob?.isActive == true) return
+        docSyncJob = viewModelScope.launch {
+            val onServer = registrationRepo.fetchOwnPhotoKinds() ?: return@launch
+            val all = docPhotoPrefs().getStringSet("sent_$uid", emptySet()).orEmpty() + onServer
+            docPhotoPrefs().edit().putStringSet("sent_$uid", all).putBoolean("synced_$uid", true).apply()
+            _uiState.update { it.copy(driverDocPhotos = all) }
+        }
     }
+
+    private var docSyncJob: kotlinx.coroutines.Job? = null
 
     /** One document photo from the profile or car page: shrink, send, remember. */
     fun uploadDriverDocPhoto(kind: com.example.data.firebase.RegPhoto, uri: android.net.Uri) {

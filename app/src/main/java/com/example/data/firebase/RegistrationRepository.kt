@@ -173,6 +173,19 @@ class RegistrationRepository(
         }
     }
 
+    /** Which of the driver's photos are on the server, or null when they cannot be read now. */
+    suspend fun fetchOwnPhotoKinds(): Set<String>? {
+        val id = uid ?: return null
+        return try {
+            db.collection("registrations").document(id).collection("photos")
+                .get(com.google.firebase.firestore.Source.SERVER).await().documents.map { it.id }.toSet()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            null
+        }
+    }
+
     /** The front photo of the driver's own car, or null when it was never sent. */
     suspend fun fetchOwnCarPhoto(): String? {
         val id = uid ?: return null
