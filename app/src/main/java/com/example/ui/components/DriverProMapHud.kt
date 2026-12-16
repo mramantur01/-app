@@ -1,5 +1,9 @@
 package com.example.ui.components
 
+import androidx.compose.ui.unit.Velocity
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
@@ -177,12 +181,17 @@ fun DriverLineMapCockpit(
             touchVisible = false
         }
     }
+    // A touch on the map above the bottom panel closes the panel.
+    var panelHeightPx by remember { mutableStateOf(0) }
+    var mapTouches by remember { mutableStateOf(0) }
     Box(
         modifier = modifier.fillMaxSize().pointerInput(Unit) {
             awaitPointerEventScope {
                 while (true) {
-                    awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+                    val event = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
                     lastTouchAt = System.currentTimeMillis()
+                    val y = event.changes.firstOrNull()?.position?.y
+                    if (event.type == androidx.compose.ui.input.pointer.PointerEventType.Press && y != null && y < size.height - panelHeightPx) mapTouches++
                 }
             }
         }
@@ -597,7 +606,9 @@ fun DriverLineMapCockpit(
                         onOpenChat = onOpenDriverPassengerChat,
                         onOpenElqr = onOpenElqrDialog,
                         onOpenMeetGreet = onOpenMeetGreetPlacard,
-                        onHeight = { orderCardHeight = it }
+                        onHeight = { orderCardHeight = it },
+                        mapTouches = mapTouches,
+                        onHeightPx = { panelHeightPx = it }
                     )
                 }
 
@@ -661,7 +672,7 @@ fun DriverLineMapCockpit(
                     ) {
                         if (state.driverRadarOrders.isNotEmpty()) DriverRadarChip(t("Все заказы (${state.driverRadarOrders.size})", "Бардык буйрутмалар (${state.driverRadarOrders.size})")) { showRadar = true }
                         DriverSearchingPill(homeMode = state.driverHomeModeOn, onlineMinutes = state.driverOnlineMinutes24h, areaOn = state.driverArea != null, outsideArea = state.driverArea != null && state.driverOutsideArea)
-                        DriverFilterPanel(state, onSetRadius, onSetMinTripKm, onSetMinRating)
+                        DriverFilterPanel(state, onSetRadius, onSetMinTripKm, onSetMinRating, mapTouches) { panelHeightPx = it }
                     }
                 }
 
@@ -1006,12 +1017,16 @@ private fun DriverActiveOrderExecutionSheet(
     onOpenChat: () -> Unit,
     onOpenElqr: () -> Unit,
     onOpenMeetGreet: () -> Unit,
-    onHeight: (androidx.compose.ui.unit.Dp) -> Unit
+    onHeight: (androidx.compose.ui.unit.Dp) -> Unit,
+    mapTouches: Int = 0,
+    onHeightPx: (Int) -> Unit = {}
 ) {
     val context = LocalContext.current
     val density = androidx.compose.ui.platform.LocalDensity.current
     var open by rememberSaveable(order.id, stage) { mutableStateOf(true) }
     var dragged by remember { mutableStateOf(0f) }
+    val touchesAtStart = remember(order.id, stage) { mapTouches }
+    LaunchedEffect(mapTouches) { if (mapTouches != touchesAtStart) open = false }
     var showNavigators by remember(order.id, stage) { mutableStateOf(false) }
     var showPhrases by remember(order.id, stage) { mutableStateOf(false) }
     val toPickup = stage != DriverOrderStage.IN_TRIP
@@ -1031,7 +1046,7 @@ private fun DriverActiveOrderExecutionSheet(
         shadowElevation = 14.dp,
         modifier = Modifier
             .fillMaxWidth()
-            .onSizeChanged { onHeight(with(density) { it.height.toDp() }) }
+            .onSizeChanged { onHeight(with(density) { it.height.toDp() }); onHeightPx(it.height) }
             .testTag("driver_active_execution_card")
     ) {
         Column(Modifier.animateContentSize().padding(bottom = 20.dp)) {
@@ -1039,12 +1054,12 @@ private fun DriverActiveOrderExecutionSheet(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(28.dp)
+                    .height(40.dp)
                     .draggable(
                         orientation = Orientation.Vertical,
                         state = rememberDraggableState { dragged += it },
                         onDragStarted = { dragged = 0f },
-                        onDragStopped = { if (dragged < -20f) open = true else if (dragged > 20f) open = false }
+                        onDragStopped = { if (dragged < -6f) open = true else if (dragged > 6f) open = false }
                     )
                     .clickable { open = !open }
                     .testTag("driver_order_handle")
@@ -1056,6 +1071,7 @@ private fun DriverActiveOrderExecutionSheet(
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(max = (LocalConfiguration.current.screenHeightDp * 0.46f).dp)
+                    .nestedScroll(rememberPullPanel { open = it })
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -1876,7 +1892,31 @@ private fun DriverOrderFilterCard(
 }
 
 /** Height of the closed panel: just the handle. */
-private val FILTER_PEEK = 40.dp
+private val FILTER_PEEK = 48.dp
+
+/** Swiping anywhere on a bottom panel (not only on the small handle): down closes it, up opens it. */
+@Composable
+private fun rememberPullPanel(onOpen: (Boolean) -> Unit): NestedScrollConnection {
+    val setOpen by rememberUpdatedState(onOpen)
+    val threshold = with(androidx.compose.ui.platform.LocalDensity.current) { 24.dp.toPx() }
+    return remember(threshold) {
+        object : NestedScrollConnection {
+            var pulled = 0f
+            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+                // Only the part of the swipe the list itself could not scroll counts.
+                if (source != NestedScrollSource.UserInput || consumed.y != 0f) return Offset.Zero
+                pulled += available.y
+                if (pulled > threshold) { pulled = 0f; setOpen(false) } else if (pulled < -threshold) { pulled = 0f; setOpen(true) }
+                return Offset.Zero
+            }
+
+            override suspend fun onPreFling(available: Velocity): Velocity {
+                pulled = 0f
+                return Velocity.Zero
+            }
+        }
+    }
+}
 
 /** Panel under "Ищем заказы": pull the handle up (or tap it) to choose which orders to take. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -1885,9 +1925,12 @@ private fun DriverFilterPanel(
     state: KgTaxiUiState,
     onSetRadius: (Int) -> Unit,
     onSetMinTripKm: (Int) -> Unit,
-    onSetMinRating: (Double) -> Unit
+    onSetMinRating: (Double) -> Unit,
+    mapTouches: Int = 0,
+    onHeightPx: (Int) -> Unit = {}
 ) {
     var open by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(mapTouches) { open = false }
     var dragged by remember { mutableStateOf(0f) }
     androidx.activity.compose.BackHandler(enabled = open) { open = false }
     DriverPageTheme {
@@ -1895,7 +1938,7 @@ private fun DriverFilterPanel(
             shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
             color = BottomSheetDefaults.ContainerColor,
             shadowElevation = 12.dp,
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth().onSizeChanged { onHeightPx(it.height) }
         ) {
             Column(Modifier.animateContentSize()) {
                 Box(
@@ -1907,7 +1950,7 @@ private fun DriverFilterPanel(
                             orientation = Orientation.Vertical,
                             state = rememberDraggableState { dragged += it },
                             onDragStarted = { dragged = 0f },
-                            onDragStopped = { if (dragged < -20f) open = true else if (dragged > 20f) open = false }
+                            onDragStopped = { if (dragged < -6f) open = true else if (dragged > 6f) open = false }
                         )
                         .clickable(onClickLabel = t("Какие заказы брать", "Кайсы буйрутмаларды алуу")) { open = !open }
                         .testTag("driver_filter_handle")
@@ -1917,6 +1960,7 @@ private fun DriverFilterPanel(
                 if (open) Column(
                     Modifier
                         .heightIn(max = (LocalConfiguration.current.screenHeightDp * 0.55f).dp)
+                        .nestedScroll(rememberPullPanel { open = it })
                         .verticalScroll(rememberScrollState())
                         .padding(horizontal = 16.dp)
                         .padding(bottom = 12.dp)
