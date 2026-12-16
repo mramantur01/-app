@@ -1021,8 +1021,9 @@ service cloud.firestore {
       match /messages/{msgId} {
         allow read: if isRideParticipant(rideId) || isDispatcher();
         allow create: if isRideParticipant(rideId) &&
-                         incoming().keys().hasOnly(['senderId', 'text', 'createdAt']) &&
+                         incoming().keys().hasOnly(['senderId', 'text', 'createdAt', 'role']) &&
                          incoming().senderId == request.auth.uid &&
+                         (!('role' in incoming()) || incoming().role in ['driver', 'passenger']) &&
                          incoming().text is string &&
                          incoming().text.size() >= 1 && incoming().text.size() <= 500 &&
                          isValidTimestamp(incoming().createdAt);

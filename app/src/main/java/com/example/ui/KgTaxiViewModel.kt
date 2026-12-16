@@ -4220,8 +4220,12 @@ class KgTaxiViewModel(
         }
     }
 
+    private fun RideRepository.ChatMessage.isMine(passengerSide: Boolean): Boolean =
+        if (role != null) role == (if (passengerSide) "passenger" else "driver") else senderId == rides.currentUid
+
     private fun RideRepository.ChatMessage.toUi(passengerSide: Boolean): DriverChatMessage {
-        val mine = senderId == rides.currentUid
+        // The role written with the message wins: one account can be both the passenger and the driver.
+        val mine = if (role != null) role == (if (passengerSide) "passenger" else "driver") else senderId == rides.currentUid
         return DriverChatMessage(
             id = id,
             fromPassenger = if (passengerSide) mine else !mine,
@@ -4237,7 +4241,7 @@ class KgTaxiViewModel(
         passengerChatJob = viewModelScope.launch {
             rides.observeMessages(rideId).collect { list ->
                 val ui = list.map { it.toUi(passengerSide = true) }
-                if (seen >= 0 && list.size > seen && list.last().senderId != rides.currentUid) {
+                if (seen >= 0 && list.size > seen && !list.last().isMine(passengerSide = true)) {
                     SoundAndNotificationManager.postNotification(appContext, t("Сообщение от водителя", "Айдоочудан билдирүү"), list.last().text)
                 }
                 seen = list.size
@@ -4253,7 +4257,7 @@ class KgTaxiViewModel(
         driverChatJob = viewModelScope.launch {
             rides.observeMessages(rideId).collect { list ->
                 val ui = list.map { it.toUi(passengerSide = false) }
-                if (seen >= 0 && list.size > seen && list.last().senderId != rides.currentUid) {
+                if (seen >= 0 && list.size > seen && !list.last().isMine(passengerSide = false)) {
                     SoundAndNotificationManager.postNotification(appContext, t("Сообщение от пассажира", "Жүргүнчүдөн билдирүү"), list.last().text)
                 }
                 seen = list.size
@@ -5143,7 +5147,7 @@ class KgTaxiViewModel(
         val realId = driverRideId
         if (FeatureFlags.REAL_RIDES && realId != null) {
             viewModelScope.launch {
-                if (rides.sendMessage(realId, clean).isFailure) {
+                if (rides.sendMessage(realId, clean, "driver").isFailure) {
                     _uiState.update { it.copy(statusBanner = t("Сообщение не отправлено: нет связи.", "Билдирүү жөнөтүлгөн жок: байланыш жок.")) }
                 }
             }
@@ -5179,13 +5183,14 @@ class KgTaxiViewModel(
         _uiState.update { it.copy(chatTranslating = true) }
         viewModelScope.launch {
             val translated = msgs.map { m ->
-                m.copy(translatedText = aiAssistant.translateChatMessage(m.originalText, target, offline))
+                m.copy(translatedText = aiAssistant.translateChatMessageOrNull(m.originalText, target, offline))
             }
+            val failed = translated.any { it.translatedText == null }
             _uiState.update {
                 it.copy(
                     driverActiveOrderMessages = translated,
                     chatTranslating = false,
-                    statusBanner = t("Чат с пассажиром переведён на $target", "Жүргүнчү менен чат $target тилине которулду")
+                    statusBanner = if (failed) t("Перевод не получился. Проверьте интернет.", "Которуу болгон жок. Интернетти текшериңиз.") else t("Чат переведён на $target", "Чат $target тилине которулду")
                 )
             }
         }
@@ -5660,7 +5665,7 @@ class KgTaxiViewModel(
                 return
             }
             viewModelScope.launch {
-                if (rides.sendMessage(realId, clean).isFailure) {
+                if (rides.sendMessage(realId, clean, "passenger").isFailure) {
                     _uiState.update { it.copy(statusBanner = t("Сообщение не отправлено: нет связи.", "Билдирүү жөнөтүлгөн жок: байланыш жок.")) }
                 }
             }
@@ -5699,14 +5704,15 @@ class KgTaxiViewModel(
         _uiState.update { it.copy(chatTranslating = true) }
         viewModelScope.launch {
             val translated = msgs.map { m ->
-                val tr = aiAssistant.translateChatMessage(m.originalText, target, offline)
+                val tr = aiAssistant.translateChatMessageOrNull(m.originalText, target, offline)
                 m.copy(translatedText = tr)
             }
+            val failed = translated.any { it.translatedText == null }
             _uiState.update {
                 it.copy(
                     driverChatMessages = translated,
                     chatTranslating = false,
-                    statusBanner = t("Сообщения переведены на $target", "Билдирүүлөр $target тилине которулду")
+                    statusBanner = if (failed) t("Перевод не получился. Проверьте интернет.", "Которуу болгон жок. Интернетти текшериңиз.") else t("Чат переведён на $target", "Чат $target тилине которулду")
                 )
             }
         }

@@ -607,7 +607,7 @@ class RideRepository(
 
     // --- Chat between the passenger and the driver of one ride: rides/{rideId}/messages ---
 
-    data class ChatMessage(val id: String, val senderId: String, val text: String, val createdAtMillis: Long)
+    data class ChatMessage(val id: String, val senderId: String, val text: String, val createdAtMillis: Long, val role: String? = null)
 
     fun observeMessages(rideId: String): Flow<List<ChatMessage>> =
         rides.document(rideId).collection("messages")
@@ -620,7 +620,8 @@ class RideRepository(
                         id = d.id,
                         senderId = d.getString("senderId") ?: return@mapNotNull null,
                         text = d.getString("text") ?: return@mapNotNull null,
-                        createdAtMillis = d.getTimestamp("createdAt")?.toDate()?.time ?: System.currentTimeMillis()
+                        createdAtMillis = d.getTimestamp("createdAt")?.toDate()?.time ?: System.currentTimeMillis(),
+                        role = d.getString("role")
                     )
                 }
             }
@@ -630,7 +631,8 @@ class RideRepository(
                 emit(emptyList())
             }
 
-    suspend fun sendMessage(rideId: String, text: String): Result<Unit> {
+    /** [role] is "driver" or "passenger": the same account can sit in both apps, so the sender id alone cannot tell who wrote. */
+    suspend fun sendMessage(rideId: String, text: String, role: String): Result<Unit> {
         val uid = currentUid ?: return Result.failure(IllegalStateException("Войдите в аккаунт"))
         val clean = text.trim().take(500)
         if (clean.isEmpty()) return Result.success(Unit)
@@ -638,6 +640,7 @@ class RideRepository(
             rides.document(rideId).collection("messages").add(
                 mapOf(
                     "senderId" to uid,
+                    "role" to role,
                     "text" to clean,
                     "createdAt" to FieldValue.serverTimestamp()
                 )

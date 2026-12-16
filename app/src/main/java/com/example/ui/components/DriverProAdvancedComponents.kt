@@ -532,18 +532,16 @@ fun DriverSidePassengerChatOverlay(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.weight(1f)) {
                     IconButton(onClick = onDismiss, modifier = Modifier.testTag("close_driver_side_chat")) {
                         Icon(Icons.Default.Close, contentDescription = "Close", tint = MaterialTheme.colorScheme.onPrimary)
                     }
                     Column {
-                        Text(t("Чат с пассажиром: $passengerName", "Жүргүнчү менен чат: $passengerName"), color = MaterialTheme.colorScheme.onPrimary, fontWeight = FontWeight.Bold)
-                        Text(t("Быстрые шаблоны + AI перевод RU/KG/EN", "Даяр шаблондор + AI котормо RU/KG/EN"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.72f))
+                        Text(t("Чат с пассажиром", "Жүргүнчү менен чат"), color = MaterialTheme.colorScheme.onPrimary, fontWeight = FontWeight.Bold)
+                        Text(passengerName, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.8f))
                     }
                 }
-                FilledTonalButton(onClick = onTranslateAll, enabled = !isTranslating) {
-                    Text(if (isTranslating) "..." else "AI → $translateTargetLang", style = MaterialTheme.typography.labelSmall)
-                }
+                if (isTranslating) androidx.compose.material3.CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimary)
             }
 
             Row(
@@ -554,11 +552,11 @@ fun DriverSidePassengerChatOverlay(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                Text(t("Перевод:", "Котормо:"), style = MaterialTheme.typography.labelSmall)
+                Text(t("Перевести на:", "Которуу:"), style = MaterialTheme.typography.labelSmall)
                 listOf("RU", "KG", "EN").forEach { code ->
                     FilterChip(
                         selected = translateTargetLang == code,
-                        onClick = { onSelectTranslateLang(code) },
+                        onClick = { onSelectTranslateLang(code); onTranslateAll() },
                         label = { Text(code, style = MaterialTheme.typography.labelSmall) }
                     )
                 }
@@ -580,6 +578,12 @@ fun DriverSidePassengerChatOverlay(
                             modifier = Modifier.widthIn(max = 290.dp)
                         ) {
                             Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(
+                                    text = if (isMeDriver) t("Вы", "Сиз") else passengerName,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (isMeDriver) Color.White.copy(alpha = 0.8f) else UberBlue
+                                )
                                 Text(
                                     text = msg.originalText,
                                     color = if (isMeDriver) Color.White else MaterialTheme.colorScheme.onSurface

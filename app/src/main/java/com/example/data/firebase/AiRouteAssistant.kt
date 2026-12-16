@@ -74,6 +74,43 @@ class AiRouteAssistant {
      * Translates short passenger/driver chat messages seamlessly between RU, KG, and EN
      * using Firebase AI Logic (Gemini 3.8 Flash), with an instant phrase fallback when offline.
      */
+    /**
+     * A real translation or null: Gemini first, then the free MyMemory service (only the short message text is sent).
+     * Never invents a translation (the phrase table below stays for old callers only).
+     */
+    suspend fun translateChatMessageOrNull(text: String, targetLangCode: String, offlineMode: Boolean): String? {
+        if (offlineMode) return null
+        val target = targetLangCode.uppercase()
+        val langName = when (target) { "KG" -> "Кыргызча (Kyrgyz)"; "EN" -> "English"; else -> "Русский (Russian)" }
+        try {
+            val prompt = "Переведи это короткое сообщение из чата такси на язык $langName. Верни ТОЛЬКО перевод без кавычек и пояснений:\n$text"
+            val out = withTimeout(12_000L) { model.generateContent(prompt) }.text?.trim()
+            if (!out.isNullOrBlank()) return out
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(AI_TAG, "Gemini translation failed: ${e.message}")
+        }
+        return kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            try {
+                val kyrgyzLetters = text.any { it in "өүңӨҮҢ" }
+                val cyrillic = text.any { it in 'А'..'я' || it == 'ё' || it == 'Ё' }
+                val source = when { kyrgyzLetters -> "ky"; cyrillic -> "ru"; else -> "en" }
+                val to = when (target) { "KG" -> "ky"; "EN" -> "en"; else -> "ru" }
+                if (source == to) return@withContext text
+                val q = java.net.URLEncoder.encode(text, "UTF-8")
+                val conn = java.net.URL("https://api.mymemory.translated.net/get?q=$q&langpair=$source|$to").openConnection() as java.net.HttpURLConnection
+                conn.connectTimeout = 8_000; conn.readTimeout = 8_000
+                val body = conn.inputStream.bufferedReader().readText()
+                val json = org.json.JSONObject(body)
+                json.getJSONObject("responseData").getString("translatedText").takeIf { it.isNotBlank() && !it.contains("MYMEMORY WARNING", true) }
+            } catch (e: Exception) {
+                Log.w(AI_TAG, "Fallback translation failed: ${e.message}")
+                null
+            }
+        }
+    }
+
     suspend fun translateChatMessage(
         text: String,
         targetLangCode: String,

@@ -116,7 +116,7 @@ fun DriverChatOverlay(
                 listOf("RU", "KG", "EN").forEach { code ->
                     FilterChip(
                         selected = translateTargetLang == code,
-                        onClick = { onSelectTranslateLang(code) },
+                        onClick = { onSelectTranslateLang(code); onTranslateAll() },
                         label = { Text(code) },
                         modifier = Modifier.testTag("chat_lang_$code")
                     )
@@ -167,6 +167,12 @@ fun DriverChatOverlay(
                                 .padding(12.dp),
                             verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
+                            Text(
+                                text = if (msg.fromPassenger) t("Вы", "Сиз") else driverName,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = if (msg.fromPassenger) MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.8f) else MaterialTheme.colorScheme.primary
+                            )
                             Text(
                                 text = msg.originalText,
                                 color = if (msg.fromPassenger) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
