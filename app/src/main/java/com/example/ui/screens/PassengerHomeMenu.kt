@@ -3,6 +3,7 @@ package com.example.ui.screens
 import com.example.i18n.t
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -240,27 +241,27 @@ fun PassengerHomeMenu(
         if (lastRide != null) {
             Surface(
                 onClick = { viewModel.repeatRide(lastRide) },
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(12.dp),
                 color = tealLight,
                 modifier = Modifier.fillMaxWidth().testTag("home_repeat_last_ride")
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Icon(Icons.Default.Replay, contentDescription = null, tint = KgTurquoise)
+                    Icon(Icons.Default.Replay, contentDescription = null, tint = KgTurquoise, modifier = Modifier.size(18.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             t("Повторить: ${lastRide.dropoffAddress}", "Кайталоо: ${lastRide.dropoffAddress}"),
-                            fontWeight = FontWeight.Bold, color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis
+                            fontWeight = FontWeight.Bold, fontSize = 13.sp, color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis
                         )
                         Text(
                             t("из: ${lastRide.pickupAddress} • в прошлый раз ${lastRide.priceSom} сом", "кайдан: ${lastRide.pickupAddress} • мурда ${lastRide.priceSom} сом"),
-                            style = MaterialTheme.typography.bodySmall, color = ink.copy(alpha = 0.7f), maxLines = 1, overflow = TextOverflow.Ellipsis
+                            fontSize = 11.sp, color = ink.copy(alpha = 0.7f), maxLines = 1, overflow = TextOverflow.Ellipsis
                         )
                     }
-                    Icon(Icons.Default.ChevronRight, contentDescription = null, tint = KgTurquoise)
+                    Icon(Icons.Default.ChevronRight, contentDescription = null, tint = KgTurquoise, modifier = Modifier.size(18.dp))
                 }
             }
         }
