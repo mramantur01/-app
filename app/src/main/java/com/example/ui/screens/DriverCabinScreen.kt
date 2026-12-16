@@ -477,7 +477,7 @@ private fun DriverEarningsTabContent(
         // Passengers pay the driver directly (cash / transfer), so there is nothing to withdraw yet.
         if (com.example.FeatureFlags.ONLINE_PAYMENTS) DriverRatingsTipsAndPayoutSection(
             availableBalanceSom = state.driverTodayEarningsSom,
-            tips = state.driverTips,
+            tips = emptyList(),
             payouts = state.driverPayouts,
             onWithdrawEarnings = onWithdrawEarnings
         )

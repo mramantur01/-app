@@ -66,7 +66,6 @@ data class KgTaxiUiState(
     val driverHistory: List<SharedRide> = emptyList(),
     /** Average of passengers' stars for this driver; null until the first rating. */
     val driverRatingAvg: Double? = null,
-    val driverRatingCount: Int = 0,
     val profile: LocalProfileEntity = LocalProfileEntity(),
     val language: AppLanguage = AppLanguage.RU,
     val darkTheme: Boolean = false,
@@ -74,7 +73,6 @@ data class KgTaxiUiState(
     val offlineMode: Boolean = false,
     val isSignedIn: Boolean = false,
     val signedInUid: String? = null,
-    val cloudSyncError: String? = null,
     val statusBanner: String? = null,
     // Map & Geo
     val selectedCity: KgCity = KgGeoCatalog.cities.first(),
@@ -304,7 +302,6 @@ data class KgTaxiUiState(
     ),
     val driverDocuments: List<DriverDocumentItem> = emptyList(),
     val driverQuestTripsDone: Int = 0,
-    val driverQuestTarget: Int = 12,
     val driverIncomingOrders: List<DriverIncomingOrder> = emptyList(),
     val driverAcceptedOrder: DriverIncomingOrder? = null,
     val dispatcherActiveOrders: List<DriverIncomingOrder> = emptyList(),
@@ -354,12 +351,9 @@ data class KgTaxiUiState(
     val driverOrderStage: DriverOrderStage = DriverOrderStage.EN_ROUTE_TO_PICKUP,
     val driverOrderWaitingSeconds: Int = 0,
     val driverActivityScore: Int = 100,
-    val driverPriorityPoints: Int = 0,
     val driverAutoAccept: Boolean = false,
     val driverEnabledTariffs: Set<String> = setOf("econom", "comfort", "comfort_plus", "business", "minivan"),
     val driverPendingPassengerRating: DriverIncomingOrder? = null,
-    val driverPhotoControlVerified: Boolean = true,
-    val driverTips: List<DriverTipEntry> = emptyList(),
     val driverPayouts: List<DriverPayoutRecord> = emptyList(),
     // 12-Feature Ecosystem Upgrade State
     val themeMode: AppThemeMode = AppThemeMode.SUN,
@@ -373,12 +367,10 @@ data class KgTaxiUiState(
     val driverQueueSize: Int = 0,
     val driverShiftPass: DriverShiftPass = DriverShiftPass.NONE,
     val driverCoffeeBreakActive: Boolean = false,
-    val driverDrivingMinutesToday: Int = 0,
     val driverActiveOrderMessages: List<DriverChatMessage> = emptyList(),
     /** How many messages of the ride chat were already seen, for the "new messages" badge. */
     val passengerChatSeen: Int = 0,
     val driverChatSeen: Int = 0,
-    val selectedIntercityTripId: String? = "ic1_dep2",
     val tourGuideTopic: String? = null,
     val tourGuideText: String? = null,
     val tourGuideLoading: Boolean = false,
@@ -750,7 +742,7 @@ class KgTaxiViewModel(
         runCatching { com.google.firebase.crashlytics.FirebaseCrashlytics.getInstance().setUserId(uid) }
 
         _uiState.update {
-            it.copy(isSignedIn = true, signedInUid = uid, cloudSyncError = null, statusBanner = t("Вы вошли в аккаунт", "Аккаунтка кирдиңиз"))
+            it.copy(isSignedIn = true, signedInUid = uid, statusBanner = t("Вы вошли в аккаунт", "Аккаунтка кирдиңиз"))
         }
         refreshAllowedRoles()
         syncPushToken()
@@ -800,7 +792,6 @@ class KgTaxiViewModel(
                         .filterIsInstance<FirebaseFirestoreException>()
                         .firstOrNull()
                     if (fsErr == null && error is CancellationException) throw error
-                    _uiState.update { it.copy(cloudSyncError = (fsErr ?: error).message) }
                 }
                 .collect { remote ->
                     if (remote != null) {
@@ -1105,7 +1096,6 @@ class KgTaxiViewModel(
                 _uiState.update {
                     it.copy(
                         driverRatingAvg = if (rated.isEmpty()) null else rated.average(),
-                        driverRatingCount = rated.size,
                         driverHistory = list,
                         driverBookedPreorders = list.filter { r -> r.status == RideStatus.BOOKED }
                             .sortedBy { r -> r.scheduledAtMillis ?: 0L },
@@ -3501,7 +3491,6 @@ class KgTaxiViewModel(
         _uiState.update {
             it.copy(
                 selectedIntercityRoute = route,
-                selectedIntercityTripId = null,
                 occupiedIntercitySeats = emptySet(),
                 selectedIntercitySeats = it.selectedIntercitySeats.ifEmpty { setOf(2) }
             )
@@ -3512,7 +3501,6 @@ class KgTaxiViewModel(
         val firstFree = (1..6).firstOrNull { it !in trip.occupiedSeats } ?: 2
         _uiState.update {
             it.copy(
-                selectedIntercityTripId = trip.id,
                 occupiedIntercitySeats = trip.occupiedSeats,
                 selectedIntercitySeats = setOf(firstFree),
                 statusBanner = t("Выбран рейс ${trip.departureTime} • ${trip.driverName} (${trip.carModel})", "Рейс тандалды ${trip.departureTime} • ${trip.driverName} (${trip.carModel})")
@@ -5083,7 +5071,7 @@ class KgTaxiViewModel(
         val waitBonus = if (FeatureFlags.REAL_RIDES) 0 else extraWaitMin * 8
         val newDone = _uiState.value.driverQuestTripsDone + 1
         // The made-up quest is for the demo; the real daily goal is set by the owner and counted in the balance.
-        val questBonus = if (!FeatureFlags.REAL_RIDES && newDone == _uiState.value.driverQuestTarget) 800 else 0
+        val questBonus = if (!FeatureFlags.REAL_RIDES && newDone == 12) 800 else 0
         val config = _uiState.value.appConfig
         val goalBonus = if (FeatureFlags.REAL_RIDES && newDone == config.goalTrips) config.goalBonusSom else 0
         val shiftFree = _uiState.value.driverShiftPass != DriverShiftPass.NONE
@@ -5104,7 +5092,6 @@ class KgTaxiViewModel(
                 driverBackToBackOffer = null,
                 driverOrderStage = DriverOrderStage.EN_ROUTE_TO_PICKUP,
                 driverOrderWaitingSeconds = 0,
-                driverDrivingMinutesToday = (it.driverDrivingMinutesToday + order.durationMin).coerceAtMost(12 * 60),
                 driverPendingPassengerRating = order.copy(upfrontNetEarningsSom = if (order.paidToService || order.paymentMethodLabel.contains("карте")) earned else order.grossFareSom + waitBonus + questBonus),
                 driverTodayEarningsSom = it.driverTodayEarningsSom + earned,
                 driverWeeklyEarnings = updatedWeek,
@@ -5329,8 +5316,6 @@ class KgTaxiViewModel(
     fun passDriverPhotoControl() {
         _uiState.update {
             it.copy(
-                driverPhotoControlVerified = true,
-                driverPriorityPoints = (it.driverPriorityPoints + 2).coerceAtMost(20),
                 statusBanner = t("Фотоконтроль авто пройден • +2 к приоритету Яндекс/KG Pro", "Унаанын фотоконтролу өттү • артыкчылыкка +2")
             )
         }
