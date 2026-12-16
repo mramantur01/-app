@@ -231,6 +231,7 @@ fun DriverCabinScreen(
         var passengerStars by remember(rateOrder.id) { mutableIntStateOf(5) }
         val reasons = remember(rateOrder.id) { mutableStateListOf<String>() }
         var blockChosen by remember(rateOrder.id) { mutableStateOf(false) }
+        var favoriteChosen by remember(rateOrder.id) { mutableStateOf(false) }
         var blockButtonVisible by remember(rateOrder.id) { mutableStateOf(false) }
         // After a low mark the "never again" button shows for four seconds.
         LaunchedEffect(passengerStars) {
@@ -282,6 +283,15 @@ fun DriverCabinScreen(
                             }
                         }
                     }
+                    if (passengerStars == 5) {
+                        if (favoriteChosen) {
+                            Text(t("★ Пассажир в любимых: его заказы будут первыми", "★ Жүргүнчү сүйүктүүлөрдө: анын буйрутмалары биринчи"), color = UberGreen, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodySmall)
+                        } else {
+                            OutlinedButton(onClick = { favoriteChosen = true }, modifier = Modifier.fillMaxWidth().testTag("driver_favorite_passenger")) {
+                                Text(t("☆ В любимые пассажиры", "☆ Сүйүктүү жүргүнчүлөргө"))
+                            }
+                        }
+                    }
                     if (passengerStars < 5) {
                         Text(t("Что не так? Можно выбрать несколько:", "Эмне болду? Бир нечечесин тандасаңыз болот:"), style = MaterialTheme.typography.bodySmall)
                         androidx.compose.foundation.layout.FlowRow(
@@ -311,7 +321,7 @@ fun DriverCabinScreen(
             },
             confirmButton = {
                 Button(
-                    onClick = { viewModel.submitDriverPassengerRating(passengerStars, reasons.toList(), blockChosen) },
+                    onClick = { viewModel.submitDriverPassengerRating(passengerStars, reasons.toList(), blockChosen, favoriteChosen && passengerStars == 5) },
                     modifier = Modifier.fillMaxWidth().testTag("driver_rate_passenger_submit")
                 ) {
                     Text(t("Оценить и продолжить работу", "Баалап, иштей берүү"), fontWeight = FontWeight.Bold)
@@ -320,7 +330,7 @@ fun DriverCabinScreen(
             dismissButton = {
                 TextButton(
                     onClick = {
-                        viewModel.submitDriverPassengerRating(passengerStars, reasons.toList(), blockChosen)
+                        viewModel.submitDriverPassengerRating(passengerStars, reasons.toList(), blockChosen, favoriteChosen && passengerStars == 5)
                         if (state.driverOnline) viewModel.toggleDriverOnline()
                     },
                     modifier = Modifier.fillMaxWidth().testTag("driver_rate_passenger_and_offline")

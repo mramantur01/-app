@@ -689,6 +689,17 @@ service cloud.firestore {
     }
 
     // The same for the driver app, kept apart so the two apps do not overwrite each other.
+    // The driver's own marks on passengers (never again, favorites). Nobody else can read them.
+    match /driver_marks/{uid} {
+      allow get: if isOwner(uid);
+      allow list: if false;
+      allow create, update: if isOwner(uid) &&
+                               incoming().keys().hasOnly(['blocked', 'favorites', 'updatedAt']) &&
+                               incoming().blocked is list && incoming().blocked.size() <= 200 &&
+                               incoming().favorites is list && incoming().favorites.size() <= 200;
+      allow delete: if isOwner(uid);
+    }
+
     match /driver_tokens/{uid} {
       allow get: if isOwner(uid);
       allow list: if false;

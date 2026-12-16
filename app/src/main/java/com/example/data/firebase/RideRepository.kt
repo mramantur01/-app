@@ -348,6 +348,25 @@ class RideRepository(
         }
 
     /** Driver rates the passenger once after a completed ride. */
+    /** The driver's own list of passengers: not wanted again, and favorites. Only the driver can read it. */
+    suspend fun loadDriverMarks(): Pair<List<String>, List<String>>? {
+        val uid = currentUid ?: return null
+        return runCatching {
+            val d = db.collection("driver_marks").document(uid).get().await()
+            fun list(k: String) = (d.get(k) as? List<*>).orEmpty().filterIsInstance<String>()
+            list("blocked") to list("favorites")
+        }.getOrNull()
+    }
+
+    suspend fun saveDriverMarks(blocked: Collection<String>, favorites: Collection<String>) {
+        val uid = currentUid ?: return
+        runCatching {
+            db.collection("driver_marks").document(uid).set(
+                mapOf("blocked" to blocked.toList().takeLast(200), "favorites" to favorites.toList().takeLast(200), "updatedAt" to FieldValue.serverTimestamp())
+            ).await()
+        }
+    }
+
     suspend fun ratePassenger(rideId: String, stars: Int, reasons: List<String> = emptyList()): Result<Unit> =
         runWrite(OperationType.UPDATE, "rides/$rideId") {
             val data = mutableMapOf<String, Any>("passengerRating" to stars.coerceIn(1, 5), "updatedAt" to FieldValue.serverTimestamp())

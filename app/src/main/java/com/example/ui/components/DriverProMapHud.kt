@@ -2072,6 +2072,17 @@ internal fun DriverLineSettingsSheet(
             }
 
             DriverCard(title = t("Звук и экран", "Үн жана экран")) {
+                val soundContext = LocalContext.current
+                var orderVibration by remember { mutableStateOf(com.example.util.DriverWorkPrefs.orderVibration(soundContext)) }
+                DriverMenuRow(
+                    Icons.Default.MusicNote, t("Мелодия нового заказа", "Жаңы буйрутманын обону"),
+                    note = t("Выбрать мелодию и громкость в настройках телефона", "Обон жана үндү телефондун жөндөөлөрүнөн тандаңыз"),
+                    onClick = { com.example.util.SoundAndNotificationManager.openNewOrderSoundSettings(soundContext) }
+                )
+                DriverMenuRow(
+                    Icons.Default.Vibration, t("Вибрация нового заказа", "Жаңы буйрутмада дирилдөө"),
+                    trailing = { Switch(checked = orderVibration, onCheckedChange = { orderVibration = it; com.example.util.DriverWorkPrefs.setOrderVibration(soundContext, it) }, modifier = Modifier.testTag("line_order_vibration")) }
+                )
                 DriverMenuRow(
                     Icons.Default.RecordVoiceOver, t("Голосовые подсказки", "Үн менен эскертүү"),
                     note = t("«Новый заказ, подача 5 минут, 250 сом»", "«Жаңы буйрутма, жетүү 5 мүнөт, 250 сом»"),

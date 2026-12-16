@@ -74,6 +74,17 @@ object SoundAndNotificationManager {
         }
     }
 
+    /** The phone's own screen for this notification channel: melody, volume, vibration. */
+    fun openNewOrderSoundSettings(context: Context) {
+        ensureChannels(context)
+        val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
+            Intent(android.provider.Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+                .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, context.packageName)
+                .putExtra(android.provider.Settings.EXTRA_CHANNEL_ID, CHANNEL_NEW_ORDER)
+        else Intent(android.provider.Settings.ACTION_SOUND_SETTINGS)
+        runCatching { context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+    }
+
     /** Strong vibration for a new order, felt even when the phone is on silent. */
     fun vibrateNewOrder(context: Context) {
         try {

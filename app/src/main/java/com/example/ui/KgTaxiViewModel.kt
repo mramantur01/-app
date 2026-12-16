@@ -1131,7 +1131,7 @@ class KgTaxiViewModel(
         }
         val fromDispatcher = active.assignedByDispatcher && active.status == RideStatus.ASSIGNED
         if (fromDispatcher) {
-            SoundAndNotificationManager.vibrateNewOrder(appContext)
+            if (DriverWorkPrefs.orderVibration(appContext)) SoundAndNotificationManager.vibrateNewOrder(appContext)
             SoundAndNotificationManager.postNotification(appContext, t("Диспетчер назначил вам заказ", "Диспетчер сизге буйрутма берди"), "${active.pickupAddress} → ${active.dropoffAddress}")
             if (voiceOn()) VoiceAnnouncer.speak(appContext, "Диспетчер назначил вам заказ")
         }
@@ -4575,6 +4575,7 @@ class KgTaxiViewModel(
         driverOpenRidesJob?.cancel()
         var knownIds = emptySet<String>()
         driverOpenRidesJob = viewModelScope.launch {
+            rides.loadDriverMarks()?.let { (blocked, favorites) -> DriverWorkPrefs.mergeMarks(appContext, blocked, favorites) }
             startDriverPreorders(city.name)
             // Re-checks every 10 seconds, so orders held back for a while appear on time.
             kotlinx.coroutines.flow.combine(
@@ -4591,7 +4592,9 @@ class KgTaxiViewModel(
                 val area = st.driverArea
                 val outsideArea = area != null && KgGeoCatalog.haversineKm(myPoint, area.center) > area.km
                 if (outsideArea != st.driverOutsideArea) _uiState.update { it.copy(driverOutsideArea = outsideArea) }
+                val favoritePassengers = DriverWorkPrefs.favoritePassengers(appContext)
                 val orders = open.map { it.toDriverOrder(myPoint) }
+                    .map { o -> if (o.passengerId in favoritePassengers) o.copy(favorite = true, passengerName = "★ ${o.passengerName}") else o }
                     .filter { o -> st.driverPickupRadiusKm <= 0 || o.serviceType == ServiceType.INTERCITY || o.pickupDistanceKm <= st.driverPickupRadiusKm }
                     .filter { o -> st.driverMinPassengerRating <= 0.0 || o.passengerTrips <= 0 || o.passengerRating <= 0.0 || o.passengerRating >= st.driverMinPassengerRating }
                     .filter { o -> st.driverMinTripKm <= 0 || o.serviceType == ServiceType.INTERCITY || o.serviceType == ServiceType.FOOD || o.distanceKm >= st.driverMinTripKm }
@@ -4613,6 +4616,7 @@ class KgTaxiViewModel(
                         r == null || !com.example.data.model.DriverMarks.heldBack(r.favoriteDrivers, rides.currentUid, r.createdAtMillis, System.currentTimeMillis())
                     }
                     .sortedByDescending { o -> open.firstOrNull { it.id == o.id }?.comment?.contains(PRIORITY_MARK) == true }
+                    .sortedByDescending { it.favorite }
                     .filter { o ->
                         // "По пути": the passenger waits near the road home and rides towards home.
                         !st.driverHomeModeOn || home == null ||
@@ -4624,7 +4628,7 @@ class KgTaxiViewModel(
                 _uiState.update { it.copy(driverIncomingOrders = orders.filterNot { o -> o.id == queuedRideId }, driverRadarOrders = orders.filterNot { o -> o.id == queuedRideId }) }
                 if (fresh.isNotEmpty() && _uiState.value.driverAcceptedOrder == null) {
                     SoundAndNotificationManager.playCue(SoundCue.DRIVER_ASSIGNED, _uiState.value.soundEnabled)
-                    SoundAndNotificationManager.vibrateNewOrder(appContext)
+                    if (DriverWorkPrefs.orderVibration(appContext)) SoundAndNotificationManager.vibrateNewOrder(appContext)
                     val first = orders.firstOrNull { it.id in fresh }
                     if (voiceOn() && first != null) {
                         VoiceAnnouncer.speak(appContext, "Новый заказ. Подача ${first.pickupEtaMin} минут. ${first.grossFareSom} сом.")
@@ -4737,7 +4741,7 @@ class KgTaxiViewModel(
             rides.observeRide(rideId).collect { shared ->
                 val req = shared?.routeRequest?.takeIf { it.status == "pending" }
                 if (req != null && _uiState.value.driverRouteRequest != req) {
-                    SoundAndNotificationManager.vibrateNewOrder(appContext)
+                    if (DriverWorkPrefs.orderVibration(appContext)) SoundAndNotificationManager.vibrateNewOrder(appContext)
                     SoundAndNotificationManager.postNotification(appContext, t("Пассажир хочет изменить маршрут", "Жүргүнчү маршрутту өзгөрткүсү келет"), t("${req.dropoffAddress} • ${req.priceSom} сом", "${req.dropoffAddress} • ${req.priceSom} сом"))
                     if (voiceOn()) VoiceAnnouncer.speak(appContext, "Пассажир хочет изменить маршрут")
                 }
@@ -4751,7 +4755,7 @@ class KgTaxiViewModel(
                     val address = shared.stopAddress?.takeIf { it.isNotBlank() }?.let { "$it → ${shared.dropoffAddress}" } ?: shared.dropoffAddress
                     val split = OwnerPayoutGatewayClient.calculateOrderSplit(shared.priceSom, _uiState.value.ownerBankConfig.commissionPercent)
                     val text = t("Пассажир изменил адрес. Новая цена ${shared.priceSom} сом", "Жүргүнчү даректи өзгөрттү. Жаңы баа ${shared.priceSom} сом")
-                    SoundAndNotificationManager.vibrateNewOrder(appContext)
+                    if (DriverWorkPrefs.orderVibration(appContext)) SoundAndNotificationManager.vibrateNewOrder(appContext)
                     SoundAndNotificationManager.postNotification(appContext, text, address)
                     if (voiceOn()) VoiceAnnouncer.speak(appContext, "Пассажир изменил адрес")
                     _uiState.update {
@@ -5274,11 +5278,15 @@ class KgTaxiViewModel(
         }
     }
 
-    fun submitDriverPassengerRating(stars: Int, reasons: List<String> = emptyList(), blockPassenger: Boolean = false) {
+    fun submitDriverPassengerRating(stars: Int, reasons: List<String> = emptyList(), blockPassenger: Boolean = false, favoritePassenger: Boolean = false) {
         val rated = _uiState.value.driverPendingPassengerRating
         if (FeatureFlags.REAL_RIDES && rated != null && stars in 1..5) {
             viewModelScope.launch { rides.ratePassenger(rated.id, stars, reasons) }
-            if (blockPassenger && rated.passengerId.isNotBlank()) DriverWorkPrefs.blockPassenger(appContext, rated.passengerId)
+            if ((blockPassenger || favoritePassenger) && rated.passengerId.isNotBlank()) {
+                if (blockPassenger) DriverWorkPrefs.blockPassenger(appContext, rated.passengerId)
+                else DriverWorkPrefs.favoritePassenger(appContext, rated.passengerId)
+                viewModelScope.launch { rides.saveDriverMarks(DriverWorkPrefs.blockedPassengers(appContext), DriverWorkPrefs.favoritePassengers(appContext)) }
+            }
         }
         _uiState.update {
             it.copy(

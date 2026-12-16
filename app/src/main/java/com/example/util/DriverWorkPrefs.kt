@@ -28,6 +28,21 @@ object DriverWorkPrefs {
         p(c).edit().putStringSet("blocked_passengers", blockedPassengers(c) + passengerId).apply()
     }
 
+    fun favoritePassengers(c: Context): Set<String> = p(c).getStringSet("favorite_passengers", emptySet()) ?: emptySet()
+
+    /** Adds what the account already has on the server, so the marks follow the driver to a new phone. */
+    fun mergeMarks(c: Context, blocked: Collection<String>, favorites: Collection<String>) {
+        p(c).edit().putStringSet("blocked_passengers", blockedPassengers(c) + blocked)
+            .putStringSet("favorite_passengers", favoritePassengers(c) + favorites).apply()
+    }
+    fun favoritePassenger(c: Context, passengerId: String) {
+        if (passengerId.isBlank()) return
+        p(c).edit().putStringSet("favorite_passengers", favoritePassengers(c) + passengerId).apply()
+    }
+
+    fun orderVibration(c: Context): Boolean = p(c).getBoolean("order_vibration", true)
+    fun setOrderVibration(c: Context, on: Boolean) = p(c).edit().putBoolean("order_vibration", on).apply()
+
     /** Minimal passenger rating (0 = any). New passengers without trips always pass. */
     fun minRating(c: Context): Double = p(c).getFloat("min_rating", 0f).toDouble()
     fun setMinRating(c: Context, v: Double) = p(c).edit().putFloat("min_rating", v.toFloat()).apply()

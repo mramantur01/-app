@@ -163,6 +163,14 @@ fun ActiveTripCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f)) {
+                    // How long until the car is here, readable at a glance.
+                    if (ride.status == TripStatus.ASSIGNED && ride.driverEtaMin > 0) Text(
+                        text = "${ride.driverEtaMin} ${strings.minUnit}",
+                        style = MaterialTheme.typography.displaySmall,
+                        fontWeight = FontWeight.Black,
+                        color = KgTurquoise,
+                        modifier = Modifier.testTag("big_driver_eta")
+                    )
                     Text(
                         text = statusText,
                         style = MaterialTheme.typography.titleMedium,
