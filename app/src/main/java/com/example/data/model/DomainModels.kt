@@ -167,8 +167,7 @@ enum class AppThemeMode(val label: String) {
 
 enum class MapLayerStyle(val label: String) {
     STANDARD("Схема"),
-    SATELLITE("Спутник"),
-    NIGHT("Ночная")
+    SATELLITE("Спутник")
 }
 
 enum class DriverShiftPass(val id: String, val title: String, val subtitle: String, val hours: Int, val costSom: Int) {

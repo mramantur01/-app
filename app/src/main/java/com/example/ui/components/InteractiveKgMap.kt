@@ -133,7 +133,7 @@ fun InteractiveKgMap(
                 pins = pins,
                 route = route,
                 routeColor = 0xFF0097A7.toInt(),
-                darkTheme = mapLayerStyle == MapLayerStyle.NIGHT,
+                darkTheme = darkTheme && mapLayerStyle != MapLayerStyle.SATELLITE,
                 fitTo = remember(pickupPoint, dropoffPoint, activeRide?.driverPoint, activeRide?.status) {
                     // With a live car: show the car and the next stop (the passenger before pickup, the destination in the trip).
                     val car = activeRide?.driverPoint
@@ -156,7 +156,7 @@ fun InteractiveKgMap(
                 activeRide = activeRide,
                 showSurgeHeatmap = showSurgeHeatmap,
                 showTrafficOverlay = showTrafficOverlay,
-                darkTheme = mapLayerStyle == MapLayerStyle.NIGHT,
+                darkTheme = darkTheme && mapLayerStyle != MapLayerStyle.SATELLITE,
                 satelliteMode = mapLayerStyle == MapLayerStyle.SATELLITE,
                 onTapMapPoint = onTapMapPoint
             )

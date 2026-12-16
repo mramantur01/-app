@@ -198,7 +198,6 @@ data class KgTaxiUiState(
     val driverPickupRadiusKm: Int = 0,
     val driverVoiceAnnounce: Boolean = true,
     /** Dark map from 20:00 to 6:00. */
-    val driverNightMapAuto: Boolean = false,
     /** "Мой район": orders only inside this circle, and only while the driver is inside it. */
     val driverArea: DriverWorkPrefs.Area? = null,
     val driverOutsideArea: Boolean = false,
@@ -1703,7 +1702,6 @@ class KgTaxiViewModel(
                 driverDeafMode = DriverWorkPrefs.deaf(c),
                 driverAcceptancePercent = DriverWorkPrefs.acceptanceRate(c),
                 driverVoiceAnnounce = DriverWorkPrefs.voice(c),
-                driverNightMapAuto = DriverWorkPrefs.nightMap(c),
                 driverArea = DriverWorkPrefs.area(c),
                 driverHomePoint = home?.first,
                 driverHomeAddress = home?.second.orEmpty(),
@@ -1823,13 +1821,10 @@ class KgTaxiViewModel(
 
     fun setDriverVoice(on: Boolean) {
         DriverWorkPrefs.setVoice(appContext, on)
+        // Voice hints need the app sound, so turning them on also turns the speaker button on.
+        if (on && !_uiState.value.soundEnabled) toggleSound()
         _uiState.update { it.copy(driverVoiceAnnounce = on) }
         if (on) VoiceAnnouncer.speak(appContext, "Голосовые подсказки включены")
-    }
-
-    fun setDriverNightMap(on: Boolean) {
-        DriverWorkPrefs.setNightMap(appContext, on)
-        _uiState.update { it.copy(driverNightMapAuto = on) }
     }
 
     fun toggleDriverDemandMap() {
@@ -2996,21 +2991,17 @@ class KgTaxiViewModel(
             AppThemeMode.SYSTEM -> cur.darkTheme
         }
         val nextDark = !currentlyDark
-        // Choosing day must light the driver's map too, even if the "night map" switch was left on.
-        if (!nextDark && cur.driverNightMapAuto) setDriverNightMap(false)
         saveThemeMode(if (nextDark) AppThemeMode.DARK else AppThemeMode.LIGHT)
         _uiState.update {
             it.copy(
                 darkTheme = nextDark,
                 themeMode = if (nextDark) AppThemeMode.DARK else AppThemeMode.LIGHT,
-                mapLayerStyle = if (nextDark && it.mapLayerStyle == MapLayerStyle.STANDARD) MapLayerStyle.NIGHT else if (!nextDark && it.mapLayerStyle == MapLayerStyle.NIGHT) MapLayerStyle.STANDARD else it.mapLayerStyle
             )
         }
         updateProfile { it.copy(darkTheme = nextDark) }
     }
 
     fun setThemeMode(mode: AppThemeMode) {
-        if (mode == AppThemeMode.LIGHT && _uiState.value.driverNightMapAuto) setDriverNightMap(false)
         saveThemeMode(mode)
         _uiState.update {
             it.copy(

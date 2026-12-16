@@ -93,7 +93,6 @@ fun DriverLineMapCockpit(
     onAnswerRouteChange: (Boolean) -> Unit = {},
     onSetRadius: (Int) -> Unit = {},
     onSetVoice: (Boolean) -> Unit = {},
-    onSetNightMap: (Boolean) -> Unit = {},
     onSetHome: (GeoPoint) -> Unit = {},
     onSetMinRating: (Double) -> Unit = {},
     onSetMinTripKm: (Int) -> Unit = {},
@@ -195,7 +194,7 @@ fun DriverLineMapCockpit(
             orderStage = state.driverOrderStage,
             currentOffer = if (state.driverOnline && state.driverAcceptedOrder == null) currentOffer else null,
             showSurgeHeatmap = com.example.FeatureFlags.SURGE_PRICING && (state.showSurgeHeatmap || state.driverOnline),
-            darkTheme = com.example.ui.theme.isAppDark() || state.driverNightMapAuto,
+            darkTheme = com.example.ui.theme.isAppDark(),
             offlineMode = state.offlineMode,
             heat = if (state.driverShowDemand && state.driverAcceptedOrder == null) state.driverDemandPoints else emptyList(),
             navLine = state.driverNavLine.ifEmpty { if (state.driverTripLineOrderId == state.driverAcceptedOrder?.id) state.driverTripLine else emptyList() },
@@ -723,7 +722,6 @@ fun DriverLineMapCockpit(
             onSelectCity = onSelectCity,
             onSetRadius = onSetRadius,
             onSetVoice = onSetVoice,
-            onSetNightMap = onSetNightMap,
             onSetHome = onSetHome,
             onSetMinRating = onSetMinRating,
             onSetMinTripKm = onSetMinTripKm,
@@ -1984,7 +1982,6 @@ internal fun DriverLineSettingsSheet(
     onSelectCity: (KgCity) -> Unit,
     onSetRadius: (Int) -> Unit = {},
     onSetVoice: (Boolean) -> Unit = {},
-    onSetNightMap: (Boolean) -> Unit = {},
     onSetHome: (GeoPoint) -> Unit = {},
     onSetMinRating: (Double) -> Unit = {},
     onSetMinTripKm: (Int) -> Unit = {},
@@ -2123,17 +2120,12 @@ internal fun DriverLineSettingsSheet(
                 DriverMenuRow(
                     Icons.Default.RecordVoiceOver, t("Голосовые подсказки", "Үн менен эскертүү"),
                     note = t("«Новый заказ, подача 5 минут, 250 сом»", "«Жаңы буйрутма, жетүү 5 мүнөт, 250 сом»"),
-                    trailing = { Switch(checked = state.driverVoiceAnnounce, onCheckedChange = onSetVoice, modifier = Modifier.testTag("line_voice")) }
+                    trailing = { Switch(checked = state.driverVoiceAnnounce && state.soundEnabled, onCheckedChange = onSetVoice, modifier = Modifier.testTag("line_voice")) }
                 )
                 DriverMenuRow(
                     Icons.Default.Hearing, t("Я плохо слышу", "Мен начар угам"),
                     note = t("Заказ мигает экраном, пассажиры пишут в чат", "Буйрутмада экран бүлбүлдөйт, жүргүнчүлөр чатка жазышат"),
                     trailing = { Switch(checked = state.driverDeafMode, onCheckedChange = onSetDeaf, modifier = Modifier.testTag("line_deaf")) }
-                )
-                DriverMenuRow(
-                    Icons.Default.DarkMode, t("Ночная карта", "Түнкү карта"),
-                    note = t("Карта сразу становится тёмной", "Карта дароо караңгы болот"),
-                    trailing = { Switch(checked = state.driverNightMapAuto, onCheckedChange = onSetNightMap, modifier = Modifier.testTag("line_night_map")) }
                 )
             }
 
