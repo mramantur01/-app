@@ -268,13 +268,13 @@ class RegistrationRepository(
     }
 
     /** Monthly photo check: new photos of the car and the driver, and the date of the check. */
-    suspend fun submitPhotoCheck(photos: Map<RegPhoto, String>): Result<Unit> {
+    suspend fun submitPhotoCheck(photos: Map<RegPhoto, String>, markChecked: Boolean = true): Result<Unit> {
         val id = uid ?: return Result.failure(IllegalStateException("Войдите в аккаунт"))
         return runCatchingFs("registrations/$id") {
             savePhotos(id, photos)
             // A driver added by the taxi park has no registration form: the photos are enough then.
             val form = db.collection("registrations").document(id)
-            if (form.get().await().exists()) form.update(mapOf("photoCheckAt" to FieldValue.serverTimestamp())).await()
+            if (markChecked && form.get().await().exists()) form.update(mapOf("photoCheckAt" to FieldValue.serverTimestamp())).await()
         }
     }
 

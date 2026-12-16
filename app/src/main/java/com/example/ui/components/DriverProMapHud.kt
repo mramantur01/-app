@@ -276,7 +276,8 @@ fun DriverLineMapCockpit(
                     if (showEarnings) {
                         Surface(shape = RoundedCornerShape(16.dp), color = Color.White, shadowElevation = 4.dp) {
                             Text(
-                                com.example.i18n.t("${state.driverTodayEarningsSom} сом", "${state.driverTodayEarningsSom} сом"),
+                                if (com.example.util.DriverWorkPrefs.hideIncome(androidx.compose.ui.platform.LocalContext.current)) "••• сом"
+                                else com.example.i18n.t("${state.driverTodayEarningsSom} сом", "${state.driverTodayEarningsSom} сом"),
                                 color = com.example.ui.theme.KgTurquoiseDark,
                                 fontSize = 17.sp,
                                 fontWeight = FontWeight.Black,

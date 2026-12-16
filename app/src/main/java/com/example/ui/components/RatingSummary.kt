@@ -74,13 +74,15 @@ fun RatingBadge(
     notes: List<String>,
     modifier: Modifier = Modifier,
     background: Color = Color.White,
-    ink: Color = Color(0xFF1F5E46)
+    ink: Color = Color(0xFF1F5E46),
+    /** The driver opens his own full page instead of the small window. */
+    onOpen: (() -> Unit)? = null
 ) {
     var open by remember { mutableStateOf(false) }
     val average = if (stars.isEmpty()) null else stars.average()
     Surface(shape = RoundedCornerShape(14.dp), color = background, modifier = modifier.fillMaxWidth()) {
         Row(
-            Modifier.clickable(enabled = average != null) { open = true }.padding(horizontal = 14.dp, vertical = 10.dp),
+            Modifier.clickable(enabled = average != null || onOpen != null) { if (onOpen != null) onOpen() else open = true }.padding(horizontal = 14.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(Icons.Default.Star, contentDescription = null, tint = Color(0xFFF5A623))

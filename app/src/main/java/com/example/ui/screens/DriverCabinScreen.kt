@@ -883,6 +883,7 @@ private fun DriverVehicleAndDocsTabContent(
 ) {
     com.example.ui.components.DriverPageTheme(darkCards = true) {
     var photoCheckOpen by remember { mutableStateOf(false) }
+    var priorityOpen by remember { mutableStateOf(false) }
     val overdue = state.registration?.type == "driver" && viewModel.photoCheckOverdue()
     Column(
         modifier = Modifier
@@ -922,11 +923,12 @@ private fun DriverVehicleAndDocsTabContent(
                 ) { Text(t("Пройти фотоконтроль", "Фотоконтролдон өтүү"), fontWeight = FontWeight.Bold) }
             }
         }
-        DriverDocsCard(state = state, viewModel = viewModel, onOpenPhotoCheck = { photoCheckOpen = true })
+        DriverDocsCard(state = state, viewModel = viewModel, onOpenPhotoCheck = { photoCheckOpen = true }, onOpenPriority = { priorityOpen = true })
 
         DriverFuelCalculatorCard(strings = strings, state = state, viewModel = viewModel)
     }
-    if (photoCheckOpen) DriverPhotoCheckDialog(state = state, viewModel = viewModel, onClose = { photoCheckOpen = false })
+    if (photoCheckOpen) DriverPhotoControlPage(state = state, viewModel = viewModel, onClose = { photoCheckOpen = false })
+    if (priorityOpen) DriverPriorityPage(state = state, viewModel = viewModel, onClose = { priorityOpen = false })
     }
 }
 
@@ -937,6 +939,10 @@ private fun PlateBadge(plate: String) {
         Text(plate, fontWeight = FontWeight.Bold, color = Color.Black, modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp))
     }
 }
+
+private fun driverPriorityPoints(state: KgTaxiUiState): Int = com.example.util.DriverPriority.points(
+    com.example.util.DriverPriority.earned(state.driverDocPhotos, state.driverAcceptancePercent, state.driverHistory.mapNotNull { it.driverRating })
+)
 
 private fun docBadge(until: Long?): Pair<String, BadgeKind> {
     if (until == null) return t("указать", "көрсөтүү") to BadgeKind.NONE
@@ -951,7 +957,7 @@ private fun docBadge(until: Long?): Pair<String, BadgeKind> {
 
 /** ОСАГО, техосмотр and photo check in one list with coloured status pills. Tap a row to change it. */
 @Composable
-private fun DriverDocsCard(state: KgTaxiUiState, viewModel: KgTaxiViewModel, onOpenPhotoCheck: () -> Unit) {
+private fun DriverDocsCard(state: KgTaxiUiState, viewModel: KgTaxiViewModel, onOpenPhotoCheck: () -> Unit, onOpenPriority: () -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
     fun pick(kind: String, current: Long?) {
         val cal = java.util.Calendar.getInstance().apply { if (current != null) timeInMillis = current }
@@ -1004,11 +1010,12 @@ private fun DriverDocsCard(state: KgTaxiUiState, viewModel: KgTaxiViewModel, onO
             )
         }
         HorizontalDivider()
-        val priority = com.example.util.DriverPriority.level(state.driverDocPhotos)
-        Text(
-            t("Приоритет на заказы: $priority из 2. Чем выше, тем раньше приходит заказ.", "Буйрутмага артыкчылык: 2ден $priority. Канчалык жогору болсо, буйрутма ошончолук эрте келет."),
-            style = MaterialTheme.typography.bodySmall, color = com.example.ui.components.driverAccent(),
-            modifier = Modifier.padding(vertical = 8.dp).testTag("driver_priority")
+        DriverMenuRow(
+            Icons.Default.Bolt, t("Приоритет на заказы", "Буйрутмага артыкчылык"),
+            note = t("Чем больше баллов, тем раньше приходит заказ", "Балл канчалык көп болсо, буйрутма ошончолук эрте келет"),
+            trailing = { DriverBadge("${driverPriorityPoints(state)} / ${com.example.util.DriverPriority.MAX}", BadgeKind.OK) },
+            modifier = Modifier.testTag("driver_priority"),
+            onClick = onOpenPriority
         )
         listOf(
             com.example.data.firebase.RegPhoto.TECH_PASSPORT to t("Техпаспорт авто", "Унаанын техпаспорту"),
@@ -1043,7 +1050,7 @@ private fun DriverDocPhotoRow(kind: com.example.data.firebase.RegPhoto, title: S
     val busy = state.driverDocSending == kind.id
     DriverMenuRow(
         Icons.Default.Description, title,
-        note = if (kind.id in com.example.util.DriverPriority.DOCS && !sent) t("По желанию: +1 к приоритету", "Каалооңуз боюнча: артыкчылыкка +1")
+        note = if (kind.id in com.example.util.DriverPriority.DOCS && !sent) t("По желанию: +15 баллов приоритета", "Каалооңуз боюнча: артыкчылыкка +15 балл")
             else if (sent) t("Отправлено. Нажмите, чтобы переснять", "Жөнөтүлдү. Кайра тартуу үчүн басыңыз") else t("Нажмите, чтобы снять камерой", "Камера менен тартуу үчүн басыңыз"),
         trailing = { DriverBadge(if (busy) t("отправка…", "жөнөтүлүүдө…") else if (sent) t("добавлен", "кошулду") else t("добавить", "кошуу"), if (sent) BadgeKind.OK else BadgeKind.WARN) },
         modifier = Modifier.testTag("doc_photo_${kind.id}"),
@@ -1111,6 +1118,8 @@ private fun DriverProStatusTabContent(
     var settingsOpen by remember { mutableStateOf(false) }
     var helpOpen by remember { mutableStateOf(false) }
     var appOpen by remember { mutableStateOf(false) }
+    var ratingOpen by remember { mutableStateOf(false) }
+    var priorityOpen by remember { mutableStateOf(false) }
     val ctx = androidx.compose.ui.platform.LocalContext.current
     Column(
         modifier = Modifier
@@ -1157,9 +1166,10 @@ private fun DriverProStatusTabContent(
                 }
                 com.example.ui.components.RatingBadge(
                     stars = state.driverHistory.mapNotNull { it.driverRating },
-                    praise = state.driverHistory.flatMap { it.driverTags }.filter { it in com.example.ui.components.DRIVER_COMPLIMENTS }.map { com.example.ui.components.rateTagLabel(it) },
-                    notes = state.driverHistory.flatMap { it.driverTags }.filterNot { it in com.example.ui.components.DRIVER_COMPLIMENTS }.map { com.example.ui.components.rateTagLabel(it) },
-                    modifier = Modifier.testTag("driver_rating_badge")
+                    praise = emptyList(),
+                    notes = emptyList(),
+                    modifier = Modifier.testTag("driver_rating_badge"),
+                    onOpen = { ratingOpen = true }
                 )
             }
         }
@@ -1171,16 +1181,23 @@ private fun DriverProStatusTabContent(
         DriverCard(gap = 0.dp) {
             val sent = com.example.data.firebase.RegPhoto.PHOTO_CHECK
                 .filterNot { it in com.example.data.firebase.RegPhoto.PHOTO_CHECK_OPTIONAL }
-                .all { it.id in state.driverDocPhotos }
+                .all { it.id in state.driverDocPhotos } && !viewModel.photoCheckOverdue()
             DriverMenuRow(
                 Icons.Default.PhotoCamera, t("Фотоконтроль", "Фотоконтроль"),
-                note = t("Паспорт, права, лицо и машина по шагам", "Паспорт, күбөлүк, жүз жана унаа кадам менен"),
+                note = t("Селфи, паспорт, права и машина", "Селфи, паспорт, күбөлүк жана унаа"),
                 trailing = { DriverBadge(if (state.driverPhotoCheckSending) t("отправка…", "жөнөтүлүүдө…") else if (sent) t("отправлен", "жөнөтүлдү") else t("пройти", "өтүү"), if (sent) BadgeKind.OK else BadgeKind.WARN) },
                 modifier = Modifier.testTag("driver_documents_check"),
                 onClick = { documentsCheck = true }
             )
+            HorizontalDivider()
+            DriverMenuRow(
+                Icons.Default.Bolt, t("Приоритет на заказы", "Буйрутмага артыкчылык"),
+                trailing = { DriverBadge("${driverPriorityPoints(state)} / ${com.example.util.DriverPriority.MAX}", BadgeKind.OK) },
+                modifier = Modifier.testTag("profile_priority"),
+                onClick = { priorityOpen = true }
+            )
         }
-        if (documentsCheck) DriverPhotoCheckDialog(state = state, viewModel = viewModel, onClose = { documentsCheck = false })
+        if (documentsCheck) DriverPhotoControlPage(state = state, viewModel = viewModel, onClose = { documentsCheck = false })
 
         DriverCard(gap = 0.dp) {
             DriverMenuRow(Icons.Default.Tune, t("Настройки заказов", "Буйрутма жөндөөлөрү"),
@@ -1203,8 +1220,8 @@ private fun DriverProStatusTabContent(
             DriverMenuRow(Icons.Default.HelpOutline, t("Помощь и поддержка", "Жардам жана колдоо"),
                 modifier = Modifier.testTag("profile_open_help"), onClick = { helpOpen = true })
             HorizontalDivider()
-            // Language, sound and theme moved here from the top bar.
-            DriverMenuRow(Icons.Default.Translate, t("Язык, звук, тема", "Тил, үн, тема"),
+            // Language, theme, sound and the pages about the app.
+            DriverMenuRow(Icons.Default.Settings, t("Настройки", "Жөндөөлөр"),
                 modifier = Modifier.testTag("profile_app_settings"), onClick = { appOpen = true })
         }
 
@@ -1213,44 +1230,17 @@ private fun DriverProStatusTabContent(
         if (state.isSignedIn) DriverAccountExit(state, viewModel, onSignOut)
     }
 
-    if (appOpen) {
-        AlertDialog(
-            onDismissRequest = { appOpen = false },
-            confirmButton = { TextButton(onClick = { appOpen = false }) { Text(t("Готово", "Даяр"), color = DriverGreenDark) } },
-            title = { Text(t("Язык, звук, тема", "Тил, үн, тема")) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    DriverCaption(t("Язык", "Тил"))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        DriverChoiceChip("Русский", state.language == com.example.i18n.AppLanguage.RU,
-                            onClick = { viewModel.setLanguage(com.example.i18n.AppLanguage.RU) })
-                        DriverChoiceChip("Кыргызча", state.language == com.example.i18n.AppLanguage.KG,
-                            onClick = { viewModel.setLanguage(com.example.i18n.AppLanguage.KG) })
-                        DriverChoiceChip("English", state.language == com.example.i18n.AppLanguage.EN,
-                            onClick = { viewModel.setLanguage(com.example.i18n.AppLanguage.EN) })
-                    }
-                    DriverCaption(t("Тема", "Тема"))
-                    @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-                    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        val mode = state.themeMode
-                        DriverChoiceChip(t("Светлая", "Жарык"), mode == com.example.data.model.AppThemeMode.LIGHT,
-                            onClick = { viewModel.setThemeMode(com.example.data.model.AppThemeMode.LIGHT) })
-                        DriverChoiceChip(t("Тёмная", "Караңгы"), mode == com.example.data.model.AppThemeMode.DARK,
-                            onClick = { viewModel.setThemeMode(com.example.data.model.AppThemeMode.DARK) })
-                        DriverChoiceChip(t("Как в телефоне", "Телефондогудай"), mode == com.example.data.model.AppThemeMode.SYSTEM,
-                            onClick = { viewModel.setThemeMode(com.example.data.model.AppThemeMode.SYSTEM) })
-                    }
-                    HorizontalDivider()
-                    DriverMenuRow(
-                        if (state.soundEnabled) Icons.Default.NotificationsActive else Icons.Default.NotificationsOff,
-                        t("Звук уведомлений", "Билдирүү үнү"),
-                        trailing = { Switch(checked = state.soundEnabled, onCheckedChange = { viewModel.toggleSound() }) },
-                        onClick = { viewModel.toggleSound() }
-                    )
-                }
-            }
+    if (appOpen) DriverSettingsPage(state = state, viewModel = viewModel, onClose = { appOpen = false })
+    if (ratingOpen) {
+        val tags = state.driverHistory.flatMap { it.driverTags }
+        DriverRatingPage(
+            stars = state.driverHistory.mapNotNull { it.driverRating },
+            praise = tags.filter { it in com.example.ui.components.DRIVER_COMPLIMENTS }.map { com.example.ui.components.rateTagLabel(it) },
+            notes = tags.filterNot { it in com.example.ui.components.DRIVER_COMPLIMENTS }.map { com.example.ui.components.rateTagLabel(it) },
+            onClose = { ratingOpen = false }
         )
     }
+    if (priorityOpen) DriverPriorityPage(state = state, viewModel = viewModel, onClose = { priorityOpen = false })
     if (settingsOpen) {
         com.example.ui.components.DriverLineSettingsSheet(
             state = state,
@@ -1724,9 +1714,13 @@ private fun DriverHelpCard(sending: Boolean, onSend: (String) -> Unit) {
 
 /** Photo check every 30 days: the car from all sides, the interior and the driver's face. */
 @Composable
-private fun DriverPhotoCheckDialog(state: KgTaxiUiState, viewModel: KgTaxiViewModel, onClose: () -> Unit) {
+internal fun DriverPhotoCheckDialog(
+    state: KgTaxiUiState,
+    viewModel: KgTaxiViewModel,
+    onClose: () -> Unit,
+    steps: List<com.example.data.firebase.RegPhoto> = com.example.data.firebase.RegPhoto.PHOTO_CHECK
+) {
     val context = androidx.compose.ui.platform.LocalContext.current
-    val steps = com.example.data.firebase.RegPhoto.PHOTO_CHECK
     // Saved, so that steps already taken survive if the phone restarts the screen for the camera.
     val photos = androidx.compose.runtime.saveable.rememberSaveable(
         saver = androidx.compose.runtime.saveable.listSaver<androidx.compose.runtime.snapshots.SnapshotStateMap<com.example.data.firebase.RegPhoto, android.net.Uri>, String>(
@@ -1747,7 +1741,7 @@ private fun DriverPhotoCheckDialog(state: KgTaxiUiState, viewModel: KgTaxiViewMo
     val face = com.example.data.firebase.RegPhoto.DRIVER_FACE
     val optional = kind in com.example.data.firebase.RegPhoto.PHOTO_CHECK_OPTIONAL
     val done = if (kind == face) faceData != null else kind in photos
-    val complete = faceData != null && steps.all { it in photos || it in com.example.data.firebase.RegPhoto.PHOTO_CHECK_OPTIONAL }
+    val complete = (face !in steps || faceData != null) && steps.all { it in photos || it in com.example.data.firebase.RegPhoto.PHOTO_CHECK_OPTIONAL }
     fun checkFace(uri: android.net.Uri) {
         faceData = null
         faceProblem = null
@@ -1805,7 +1799,7 @@ private fun DriverPhotoCheckDialog(state: KgTaxiUiState, viewModel: KgTaxiViewMo
                         onClick = {
                             if (!last) step++
                             else {
-                                viewModel.submitDriverPhotoCheck(photos.toMap(), faceData)
+                                viewModel.submitDriverPhotoCheck(photos.toMap(), faceData, full = steps == com.example.data.firebase.RegPhoto.PHOTO_CHECK)
                                 onClose()
                             }
                         },

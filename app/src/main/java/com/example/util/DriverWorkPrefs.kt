@@ -18,6 +18,16 @@ object DriverWorkPrefs {
     private const val PREFS = "driver_work"
     private fun p(c: Context) = c.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
+    private var hideIncomeState: androidx.compose.runtime.MutableState<Boolean>? = null
+    private fun incomeState(c: Context) = hideIncomeState
+        ?: androidx.compose.runtime.mutableStateOf(p(c).getBoolean("hide_income", false)).also { hideIncomeState = it }
+    /** "Скрывать доход": the day's earnings are not shown on the map. Screens redraw when it changes. */
+    fun hideIncome(c: Context): Boolean = incomeState(c).value
+    fun setHideIncome(c: Context, on: Boolean) {
+        p(c).edit().putBoolean("hide_income", on).apply()
+        incomeState(c).value = on
+    }
+
     fun radiusKm(c: Context): Int = p(c).getInt("radius", 0)
     fun setRadiusKm(c: Context, km: Int) = p(c).edit().putInt("radius", km).apply()
 

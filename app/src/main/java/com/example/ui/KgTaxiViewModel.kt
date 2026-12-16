@@ -1779,7 +1779,7 @@ class KgTaxiViewModel(
         }
     }
 
-    fun submitDriverPhotoCheck(photos: Map<com.example.data.firebase.RegPhoto, android.net.Uri>, checkedFace: String? = null) {
+    fun submitDriverPhotoCheck(photos: Map<com.example.data.firebase.RegPhoto, android.net.Uri>, checkedFace: String? = null, full: Boolean = true) {
         _uiState.update { it.copy(driverPhotoCheckSending = true) }
         viewModelScope.launch {
             val encoded = mutableMapOf<com.example.data.firebase.RegPhoto, String>()
@@ -1792,14 +1792,14 @@ class KgTaxiViewModel(
                 }
                 encoded[kind] = data
             }
-            val res = registrationRepo.submitPhotoCheck(encoded)
+            val res = registrationRepo.submitPhotoCheck(encoded, markChecked = full)
             if (res.isSuccess && checkedFace != null) registrationRepo.saveOwnAvatar(checkedFace)
             _uiState.update {
                 it.copy(
                     driverPhotoCheckSending = false,
                     driverDocPhotos = if (res.isSuccess) it.driverDocPhotos + encoded.keys.map { k -> k.id } else it.driverDocPhotos,
-                    registration = if (res.isSuccess) it.registration?.copy(photoCheckAt = System.currentTimeMillis()) else it.registration,
-                    statusBanner = if (res.isSuccess) t("Фотоконтроль пройден. Следующий — через $PHOTO_CHECK_DAYS дней.", "Фотоконтролдон өттүңүз. Кийинкиси — $PHOTO_CHECK_DAYS күндөн кийин.") else t("Не удалось отправить фото. Проверьте интернет.", "Сүрөт жөнөтүлбөй калды. Интернетти текшериңиз.")
+                    registration = if (res.isSuccess && full) it.registration?.copy(photoCheckAt = System.currentTimeMillis()) else it.registration,
+                    statusBanner = if (res.isSuccess && !full) t("Фото отправлены.", "Сүрөттөр жөнөтүлдү.") else if (res.isSuccess) t("Фотоконтроль пройден. Следующий — через $PHOTO_CHECK_DAYS дней.", "Фотоконтролдон өттүңүз. Кийинкиси — $PHOTO_CHECK_DAYS күндөн кийин.") else t("Не удалось отправить фото. Проверьте интернет.", "Сүрөт жөнөтүлбөй калды. Интернетти текшериңиз.")
                 )
             }
         }
@@ -4583,7 +4583,10 @@ class KgTaxiViewModel(
             ) { list, _ -> list }.collect { all ->
                 val now = android.os.SystemClock.elapsedRealtime()
                 all.forEach { firstSeen.getOrPut(it.id) { now } }
-                val waitMs = com.example.util.DriverPriority.delayMs(com.example.util.DriverPriority.level(_uiState.value.driverDocPhotos))
+                val waitMs = _uiState.value.let { s ->
+                    val earned = com.example.util.DriverPriority.earned(s.driverDocPhotos, s.driverAcceptancePercent, s.driverHistory.mapNotNull { it.driverRating })
+                    com.example.util.DriverPriority.delayMs(com.example.util.DriverPriority.points(earned))
+                }
                 val myTariffs = _uiState.value.driverEnabledTariffs
                 val blockedPassengers = DriverWorkPrefs.blockedPassengers(appContext)
                 val open = all.filterNot { it.isFuturePreorder }.filter { it.passengerId !in blockedPassengers }
