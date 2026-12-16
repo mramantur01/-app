@@ -266,7 +266,18 @@ fun DriverCabinScreen(
                     onClick = { viewModel.submitDriverPassengerRating(passengerStars) },
                     modifier = Modifier.fillMaxWidth().testTag("driver_rate_passenger_submit")
                 ) {
-                    Text(t("Отправить оценку и на линию", "Баа жөнөтүп, линияга кайтуу"), fontWeight = FontWeight.Bold)
+                    Text(t("Оценить и продолжить работу", "Баалап, иштей берүү"), fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        viewModel.submitDriverPassengerRating(passengerStars)
+                        if (state.driverOnline) viewModel.toggleDriverOnline()
+                    },
+                    modifier = Modifier.fillMaxWidth().testTag("driver_rate_passenger_and_offline")
+                ) {
+                    Text(t("Оценить и уйти с линии", "Баалап, линиядан чыгуу"), color = com.example.ui.theme.UberRed)
                 }
             }
         )
