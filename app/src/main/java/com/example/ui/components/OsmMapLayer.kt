@@ -181,7 +181,7 @@ fun OsmMapLayer(
                 if (mv.tileProvider.tileSource.name() != mapTiles(darkTheme).name()) mv.setTileSource(mapTiles(darkTheme))
                 mv.overlayManager.tilesOverlay.setColorFilter(null)
             } else {
-                mv.overlayManager.tilesOverlay.setColorFilter(if (darkTheme) TilesOverlay.INVERT_COLORS else null)
+                mv.overlayManager.tilesOverlay.setColorFilter(if (darkTheme) TilesOverlay.INVERT_COLORS else android.graphics.ColorMatrixColorFilter(android.graphics.ColorMatrix()))
             }
             heat.forEach { h ->
                 val circle = org.osmdroid.views.overlay.Polygon(mv).apply {
