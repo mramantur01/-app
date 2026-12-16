@@ -2105,15 +2105,15 @@ internal fun DriverLineSettingsSheet(
                 subtitle = t("Открытые можно включать и выключать", "Ачыктарын күйгүзүп-өчүрө аласыз"),
                 gap = 0.dp
             ) {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    openIds.forEach { id ->
-                        DriverChoiceChip(
-                            label = driverTariffName(id),
-                            selected = if (id == "courier") courierOn else id in state.driverEnabledTariffs,
-                            onClick = {
-                                // An approved courier always takes deliveries.
-                                if (id != "courier") onToggleTariff(id) else if (!state.isCourier) onSetTakesDelivery(!state.driverTakesDelivery)
-                            },
+                openIds.forEach { id ->
+                    HorizontalDivider()
+                    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(driverTariffName(id), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                        Switch(
+                            checked = if (id == "courier") courierOn else id in state.driverEnabledTariffs,
+                            // An approved courier always takes deliveries.
+                            enabled = id != "courier" || !state.isCourier,
+                            onCheckedChange = { if (id != "courier") onToggleTariff(id) else onSetTakesDelivery(!state.driverTakesDelivery) },
                             modifier = Modifier.testTag("line_tariff_$id")
                         )
                     }
@@ -2132,7 +2132,8 @@ internal fun DriverLineSettingsSheet(
                                 Text(driverTariffName(id), style = MaterialTheme.typography.bodyLarge)
                                 Text(why, style = MaterialTheme.typography.bodySmall)
                             }
-                            Icon(Icons.Default.Lock, contentDescription = null, modifier = Modifier.padding(end = 14.dp).size(20.dp).alpha(0.6f))
+                            // Closed until the condition above is met: the switch is off and cannot be moved.
+                            Switch(checked = false, onCheckedChange = null, enabled = false)
                         }
                     }
                 }
