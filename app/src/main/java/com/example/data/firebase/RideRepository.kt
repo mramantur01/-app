@@ -352,7 +352,13 @@ class RideRepository(
         runWrite(OperationType.UPDATE, "rides/$rideId") {
             val data = mutableMapOf<String, Any>("passengerRating" to stars.coerceIn(1, 5), "updatedAt" to FieldValue.serverTimestamp())
             if (reasons.isNotEmpty()) data["passengerRatingReasons"] = reasons.take(6).map { it.take(40) }
-            rides.document(rideId).update(data).await()
+            try {
+                rides.document(rideId).update(data).await()
+            } catch (e: com.google.firebase.firestore.FirebaseFirestoreException) {
+                // Old rules do not know the reasons: save at least the mark.
+                if (e.code != com.google.firebase.firestore.FirebaseFirestoreException.Code.PERMISSION_DENIED || "passengerRatingReasons" !in data) throw e
+                rides.document(rideId).update(data - "passengerRatingReasons").await()
+            }
         }
 
     /**
@@ -637,14 +643,15 @@ class RideRepository(
         val clean = text.trim().take(500)
         if (clean.isEmpty()) return Result.success(Unit)
         return runWrite(OperationType.CREATE, "rides/$rideId/messages") {
-            rides.document(rideId).collection("messages").add(
-                mapOf(
-                    "senderId" to uid,
-                    "role" to role,
-                    "text" to clean,
-                    "createdAt" to FieldValue.serverTimestamp()
-                )
-            ).await()
+            val col = rides.document(rideId).collection("messages")
+            val full = mapOf("senderId" to uid, "role" to role, "text" to clean, "createdAt" to FieldValue.serverTimestamp())
+            try {
+                col.add(full).await()
+            } catch (e: com.google.firebase.firestore.FirebaseFirestoreException) {
+                // Rules that do not know "role" yet: send without it, so the chat never breaks.
+                if (e.code != com.google.firebase.firestore.FirebaseFirestoreException.Code.PERMISSION_DENIED) throw e
+                col.add(full - "role").await()
+            }
             Unit
         }
     }
