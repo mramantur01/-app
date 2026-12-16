@@ -150,6 +150,7 @@ fun DriverCabinScreen(
                     onSetArea = viewModel::setDriverArea,
                     onOpenIntercityTrips = { showIntercityTrips = true },
                     onTakeOrder = viewModel::acceptNextDriverOrder,
+                    onLocateMe = viewModel::locateDriver,
                     onQuickMessage = viewModel::sendDriverSideChatMessage
                 )
 

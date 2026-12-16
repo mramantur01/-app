@@ -104,11 +104,14 @@ fun DriverLineMapCockpit(
     onOpenIntercityTrips: () -> Unit = {},
     /** Take an order from the list (or as the next one while on a trip). */
     onTakeOrder: (DriverIncomingOrder) -> Unit = onAcceptOrder,
+    onLocateMe: (Boolean) -> Unit = {},
     /** One-tap message to the passenger of the current order. */
     onQuickMessage: (String) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    // Find the car once when the screen opens, so the dot is there even before GO.
+    LaunchedEffect(Unit) { onLocateMe(false) }
     var showLineSettings by remember { mutableStateOf(false) }
     var showPreorders by remember { mutableStateOf(false) }
     var showEarnings by remember { mutableStateOf(false) }
@@ -198,7 +201,8 @@ fun DriverLineMapCockpit(
             navLine = state.driverNavLine.ifEmpty { if (state.driverTripLineOrderId == state.driverAcceptedOrder?.id) state.driverTripLine else emptyList() },
             homeLine = if (state.driverHomeModeOn && state.driverAcceptedOrder == null) state.driverHomeLine else emptyList(),
             home = state.driverHomePoint.takeIf { state.driverHomeModeOn && state.driverAcceptedOrder == null },
-            me = state.driverGpsPoint ?: state.pickupPoint,
+            me = state.driverGpsPoint,
+            locateTick = state.driverLocateTick,
             driverPos = if (state.driverAcceptedOrder != null) state.driverPosition else null,
             creditBottom = if (waiting) FILTER_PEEK else if (state.driverAcceptedOrder != null) orderCardHeight else 0.dp,
             modifier = Modifier.fillMaxSize()
@@ -473,6 +477,10 @@ fun DriverLineMapCockpit(
                 // The driver's own intercity trips: publish a route and sell seats.
                 DriverRoundHudButton(onClick = onOpenIntercityTrips, modifier = Modifier.size(54.dp).testTag("driver_intercity_button")) {
                     Icon(Icons.Default.AirlineSeatReclineNormal, contentDescription = t("Мои межгород поездки", "Менин шаар аралык сапарларым"), tint = KgTurquoiseDark, modifier = Modifier.size(26.dp))
+                }
+                // My location: finds the car by GPS and moves the map there.
+                DriverRoundHudButton(onClick = { onLocateMe(true) }, modifier = Modifier.size(54.dp).testTag("driver_locate_me")) {
+                    Icon(Icons.Default.MyLocation, contentDescription = t("Моё местоположение", "Менин жайгашкан жерим"), tint = UberBlue, modifier = Modifier.size(26.dp))
                 }
             }
         }
@@ -1341,6 +1349,7 @@ private fun DriverNavigationMapSurface(
     homeLine: List<GeoPoint> = emptyList(),
     home: GeoPoint? = null,
     me: GeoPoint? = null,
+    locateTick: Int = 0,
     modifier: Modifier = Modifier
 ) {
     val hasValidMapsKey = remember {
@@ -1394,8 +1403,9 @@ private fun DriverNavigationMapSurface(
             if (driverPos != null) add(OsmPin(driverPos, "", 0xFF2962FF.toInt(), t("Вы здесь", "Сиз бул жердесиз"), small = true))
             if (targetOrder == null && home != null) {
                 add(OsmPin(home, "Д", 0xFF2F7A5B.toInt(), t("Дом", "Үй")))
-                if (me != null) add(OsmPin(me, "", 0xFF2962FF.toInt(), t("Вы здесь", "Сиз бул жердесиз"), small = true))
             }
+            // The driver's own dot is always there once the phone has found where it is.
+            if (driverPos == null && me != null) add(OsmPin(me, "", 0xFF2962FF.toInt(), t("Вы здесь", "Сиз бул жердесиз"), small = true))
         }
         val showHome = targetOrder == null && homeLine.size >= 2
         OsmMapLayer(
@@ -1413,7 +1423,9 @@ private fun DriverNavigationMapSurface(
             modifier = modifier,
             heat = heat,
             follow = driverPos,
-            creditBottom = creditBottom
+            creditBottom = creditBottom,
+            recenterTick = locateTick,
+            recenterTo = me
         )
     } else {
         // High-Craft Uber Driver / Yandex Pro Vector Navigation Map Canvas

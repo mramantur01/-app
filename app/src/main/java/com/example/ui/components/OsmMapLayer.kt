@@ -63,7 +63,10 @@ fun OsmMapLayer(
     /** Space under the map credit line, so a panel at the bottom does not hide it. */
     creditBottom: androidx.compose.ui.unit.Dp = 0.dp,
     /** A circle of this radius that stays in the middle of the screen (0 = none). The map zooms to show it. */
-    centerRingKm: Int = 0
+    centerRingKm: Int = 0,
+    /** Each increase moves the map to [recenterTo] (the "my location" button). */
+    recenterTick: Int = 0,
+    recenterTo: GeoPoint? = null
 ) {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -132,6 +135,10 @@ fun OsmMapLayer(
     }
     LaunchedEffect(centerRingKm) {
         if (centerRingKm > 0) mapView.controller.zoomTo(ringZoom(centerRingKm), 400L)
+    }
+    LaunchedEffect(recenterTick) {
+        val p = recenterTo
+        if (recenterTick > 0 && p != null) mapView.controller.animateTo(org.osmdroid.util.GeoPoint(p.lat, p.lng), 16.0, 700L)
     }
     LaunchedEffect(follow) {
         val f = follow ?: return@LaunchedEffect

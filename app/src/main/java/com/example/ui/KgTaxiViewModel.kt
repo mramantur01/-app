@@ -206,6 +206,8 @@ data class KgTaxiUiState(
     val driverOutsideArea: Boolean = false,
     /** Last real GPS position of the driver on the line. */
     val driverGpsPoint: GeoPoint? = null,
+    /** Grows each time the driver taps "my location": the map moves to the car. */
+    val driverLocateTick: Int = 0,
     val driverHomePoint: GeoPoint? = null,
     val driverHomeAddress: String = "",
     /** "Домой": only orders that bring the driver closer to home. */
@@ -1911,6 +1913,21 @@ class KgTaxiViewModel(
             }
         }
         generateDriverIncomingOrders(_uiState.value.selectedCity)
+    }
+
+    /** "My location": finds the driver by GPS, shows the dot on the map and moves the map there. */
+    fun locateDriver(announce: Boolean = true) {
+        viewModelScope.launch {
+            val gps = withTimeoutOrNull(8_000) {
+                runCatching { LocationAndVoiceHelper.fetchCurrentLocation(appContext, _uiState.value.selectedCity) }.getOrNull()
+            }
+            if (gps == null || !gps.fromRealGps) {
+                if (announce) _uiState.update { it.copy(statusBanner = t("Не нашли, где вы. Включите геолокацию в телефоне.", "Сиз кайдасыз — таба алган жокпуз. Телефондо геолокацияны иштетиңиз.")) }
+                return@launch
+            }
+            driverFix = gps.point
+            _uiState.update { it.copy(driverGpsPoint = gps.point, driverLocateTick = it.driverLocateTick + 1) }
+        }
     }
 
     fun toggleDriverLastOrder() {
