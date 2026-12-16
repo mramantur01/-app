@@ -2996,6 +2996,8 @@ class KgTaxiViewModel(
             AppThemeMode.SYSTEM -> cur.darkTheme
         }
         val nextDark = !currentlyDark
+        // Choosing day must light the driver's map too, even if the "night map" switch was left on.
+        if (!nextDark && cur.driverNightMapAuto) setDriverNightMap(false)
         saveThemeMode(if (nextDark) AppThemeMode.DARK else AppThemeMode.LIGHT)
         _uiState.update {
             it.copy(
@@ -3008,6 +3010,7 @@ class KgTaxiViewModel(
     }
 
     fun setThemeMode(mode: AppThemeMode) {
+        if (mode == AppThemeMode.LIGHT && _uiState.value.driverNightMapAuto) setDriverNightMap(false)
         saveThemeMode(mode)
         _uiState.update {
             it.copy(
