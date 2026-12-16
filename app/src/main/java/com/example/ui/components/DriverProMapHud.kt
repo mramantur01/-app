@@ -168,16 +168,6 @@ fun DriverLineMapCockpit(
     // On the line with nothing to do: the pull-up panel sits at the very bottom.
     val waiting = state.driverOnline && !state.driverCoffeeBreakActive && state.driverAcceptedOrder == null && currentOffer == null
 
-    // Any touch shows the big "last order" button for six seconds, so a trip in progress can be the last one.
-    var lastTouchAt by remember { mutableStateOf(0L) }
-    var touchVisible by remember { mutableStateOf(false) }
-    LaunchedEffect(lastTouchAt) {
-        if (lastTouchAt > 0L) {
-            touchVisible = true
-            kotlinx.coroutines.delay(6_000)
-            touchVisible = false
-        }
-    }
     // A touch on the map above the bottom panel closes the panel.
     var panelHeightPx by remember { mutableStateOf(0) }
     var mapTouches by remember { mutableStateOf(0) }
@@ -186,7 +176,6 @@ fun DriverLineMapCockpit(
             awaitPointerEventScope {
                 while (true) {
                     val event = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
-                    lastTouchAt = System.currentTimeMillis()
                     val y = event.changes.firstOrNull()?.position?.y
                     if (event.type == androidx.compose.ui.input.pointer.PointerEventType.Press && y != null && y < size.height - panelHeightPx) mapTouches++
                 }
@@ -327,6 +316,27 @@ fun DriverLineMapCockpit(
             // Turn-by-turn: the next manoeuvre, distance to it, and what is left to the target.
             val nav = state.driverNav
             if (state.driverAcceptedOrder != null && nav != null) DriverNavBanner(nav, state.driverOrderStage)
+            if (state.driverAcceptedOrder != null) Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                val last = state.driverLastOrder
+                if (last) Surface(shape = RoundedCornerShape(12.dp), color = Color.White, shadowElevation = 4.dp) {
+                    Text(t("Последний заказ", "Акыркы буйрутма"), color = UberRed, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp))
+                }
+                Surface(
+                    onClick = onToggleLastOrder,
+                    shape = CircleShape,
+                    color = if (last) UberRed else Color.White,
+                    shadowElevation = 6.dp,
+                    modifier = Modifier.size(48.dp).testTag("driver_last_order")
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(Icons.Default.Flag, contentDescription = t("Последний заказ", "Акыркы буйрутма"), tint = if (last) Color.White else UberRed)
+                    }
+                }
+            }
 
             // Secondary HUD strip: city switch — only before going on the line.
             if (com.example.FeatureFlags.DEMO_EXTRAS && !state.driverOnline && state.driverAcceptedOrder == null) Row(
@@ -576,17 +586,6 @@ fun DriverLineMapCockpit(
                                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
                                 )
                             }
-                        }
-                        if (state.driverLastOrder) DriverLastOrderChip(on = true, onClick = onToggleLastOrder)
-                        else if (touchVisible && state.driverOrderStage == DriverOrderStage.IN_TRIP) Button(
-                            onClick = onToggleLastOrder,
-                            colors = ButtonDefaults.buttonColors(containerColor = UberRed, contentColor = Color.White),
-                            shape = RoundedCornerShape(14.dp),
-                            modifier = Modifier.fillMaxWidth().height(56.dp).testTag("driver_last_order_big")
-                        ) {
-                            Icon(Icons.Default.FlagCircle, contentDescription = null)
-                            Spacer(Modifier.width(8.dp))
-                            Text(t("Последний заказ: уйти с линии после поездки", "Акыркы буйрутма: сапардан кийин линиядан чыгуу"), fontWeight = FontWeight.Bold, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                         }
                         if (com.example.FeatureFlags.REAL_RIDES && state.driverQueuedNextOrder == null) {
                             val near = nextOrdersNear(state, activeOrder)
@@ -2203,27 +2202,6 @@ private fun DriverDemandFab(on: Boolean, count: Int, onClick: () -> Unit) {
                     Text("$count", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 }
             }
-        }
-    }
-}
-
-@Composable
-private fun DriverLastOrderChip(on: Boolean, onClick: () -> Unit) {
-    Surface(
-        onClick = onClick,
-        shape = RoundedCornerShape(18.dp),
-        color = if (on) UberRed else Color.White,
-        shadowElevation = 4.dp,
-        modifier = Modifier.testTag("driver_last_order")
-    ) {
-        Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Default.FlagCircle, contentDescription = null, tint = if (on) Color.White else UberRed, modifier = Modifier.size(16.dp))
-            Spacer(Modifier.width(4.dp))
-            Text(
-                if (on) t("Последний заказ ✓", "Акыркы буйрутма ✓") else t("Последний заказ", "Акыркы буйрутма"),
-                style = MaterialTheme.typography.labelLarge,
-                color = if (on) Color.White else Color(0xFF263238)
-            )
         }
     }
 }
