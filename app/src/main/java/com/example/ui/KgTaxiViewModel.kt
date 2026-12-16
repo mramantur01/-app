@@ -1735,10 +1735,10 @@ class KgTaxiViewModel(
         if (driverPaidJob == null) {
             driverPaidJob = viewModelScope.launch {
                 rides.observeMyPaidSom().collect { paid ->
-                    // The money has arrived: the QR is no longer needed.
-                    if (driverPaidLoaded && paid > driverPaidSom && _uiState.value.qrTopupLink != null) {
+                    // The money has arrived: tell the driver. The QR stays, it belongs to the account.
+                    if (driverPaidLoaded && paid > driverPaidSom) {
                         val text = t("Оплата получена: ${paid - driverPaidSom} сом", "Төлөм алынды: ${paid - driverPaidSom} сом")
-                        _uiState.update { it.copy(qrTopupLink = null, statusBanner = text) }
+                        _uiState.update { it.copy(statusBanner = text) }
                     }
                     driverPaidSom = paid
                     driverPaidLoaded = true

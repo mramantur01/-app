@@ -1560,7 +1560,7 @@ private fun DriverAccountCard(
                     when {
                         state.qrTopupBusy -> CircularProgressIndicator(modifier = Modifier.size(28.dp), color = Color(0xFF2E9E8F))
                         link != null -> androidx.compose.foundation.Image(remember(link) { topupQrBitmap(link) }, contentDescription = "QR", modifier = Modifier.fillMaxSize().padding(4.dp))
-                        else -> Text(if (state.qrTopupOn) t("Выберите сумму — тут появится QR", "Сумманы тандаңыз — QR ушул жерде") else t("QR появится после подключения оплаты", "QR төлөм кошулгандан кийин чыгат"), color = Color(0xFF444444), fontSize = 11.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.padding(6.dp))
+                        else -> Text(if (state.qrTopupOn) t("QR загружается…", "QR жүктөлүүдө…") else t("QR появится после подключения оплаты", "QR төлөм кошулгандан кийин чыгат"), color = Color(0xFF444444), fontSize = 11.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.padding(6.dp))
                     }
                 }
             }
@@ -1585,49 +1585,21 @@ private fun DriverAccountCard(
             color = if (account <= 0) com.example.ui.components.driverDanger() else MaterialTheme.colorScheme.onSurfaceVariant
         )
         run {
-            var picked by remember { mutableIntStateOf(0) }
-            var own by remember { mutableStateOf(false) }
-            // Until the bank QR is switched on, the buttons tell the driver how to pay by the account number.
-            val request: (Int) -> Unit = { sum ->
-                if (state.qrTopupOn) onTopupQr(sum)
-                else android.widget.Toast.makeText(context, t("Пополнение по QR пока не подключено. Переведите на номер, указанный выше, и напишите номер счёта ${state.driverAccountNo} в комментарии.", "QR менен толуктоо азырынча кошула элек. Жогорудагы номерге которуп, комментарийге эсеп номерин жазыңыз."), android.widget.Toast.LENGTH_LONG).show()
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                listOf(200, 500, 1000).forEach { sum ->
-                    DriverChoiceChip("$sum", picked == sum, { picked = sum; request(sum) }, modifier = Modifier.testTag("topup_qr_$sum"), enabled = !state.qrTopupBusy)
-                }
-                DriverChoiceChip(t("Своя", "Башка"), picked == -1, { own = true }, modifier = Modifier.testTag("topup_qr_own"), enabled = !state.qrTopupBusy)
-            }
-            if (own) {
-                var text by remember { mutableStateOf("") }
-                AlertDialog(
-                    onDismissRequest = { own = false },
-                    title = { Text(t("Сумма пополнения", "Толуктоо суммасы")) },
-                    text = {
-                        OutlinedTextField(
-                            value = text, onValueChange = { text = it.filter { c -> c.isDigit() }.take(5) },
-                            label = { Text(t("Сом, от 50 до 50000", "Сом, 50дөн 50000ге чейин")) }, singleLine = true,
-                            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number),
-                            modifier = Modifier.testTag("topup_own_sum")
-                        )
-                    },
-                    confirmButton = {
-                        TextButton(enabled = (text.toIntOrNull() ?: 0) in 50..50000, onClick = { own = false; picked = -1; request(text.toInt()) }) { Text(t("Показать QR", "QR көрсөтүү")) }
-                    },
-                    dismissButton = { TextButton(onClick = { own = false }) { Text(t("Отмена", "Жокко чыгаруу")) } }
-                )
+            // One permanent QR for the account number: no sums to pick. It appears by itself.
+            LaunchedEffect(state.qrTopupOn, state.driverAccountNo, state.qrTopupLink) {
+                if (state.qrTopupOn && state.driverAccountNo.isNotEmpty() && state.qrTopupLink == null && !state.qrTopupBusy) onTopupQr(0)
             }
             Button(
                 onClick = {
                     val link = state.qrTopupLink
                     if (link != null) runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(link))) }
-                    else { picked = 500; request(500) }
+                    else if (state.qrTopupOn) onTopupQr(0)
+                    else android.widget.Toast.makeText(context, t("QR пока не подключён. Переведите на номер счёта ${state.driverAccountNo} и напишите его в комментарии.", "QR азырынча кошула элек. Эсеп номерине которуп, комментарийге жазыңыз."), android.widget.Toast.LENGTH_LONG).show()
                 },
                 enabled = !state.qrTopupBusy,
                 shape = RoundedCornerShape(14.dp),
                 modifier = Modifier.fillMaxWidth().testTag("topup_open_bank")
-            ) { Text(if (state.qrTopupLink != null) t("Открыть в банке", "Банкта ачуу") else t("Пополнить по QR", "QR менен толуктоо")) }
-            if (state.qrTopupLink != null) TextButton(onClick = onCloseQr, modifier = Modifier.fillMaxWidth()) { Text(t("Скрыть QR", "QR жашыруу")) }
+            ) { Text(if (state.qrTopupLink != null) t("Открыть в банке", "Банкта ачуу") else t("Как пополнить", "Кантип толуктоо")) }
         }
         // Only money that came by card can be taken out, and part of the account stays for tomorrow.
         // The server makes the final count.

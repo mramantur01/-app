@@ -177,8 +177,10 @@ exports.paymentNotify = onRequest({ secrets: [PAYMENT_SECRET] }, async (req, res
 exports.createTopupQr = onCall({ secrets: [PAYMENT_SECRET] }, async (request) => {
   const uid = request.auth && request.auth.uid;
   if (!uid) throw new HttpsError("unauthenticated", "Войдите в аккаунт");
-  const amountSom = request.data && request.data.amountSom;
-  if (!Number.isInteger(amountSom) || amountSom < 50 || amountSom > 100000) {
+  // No sum = the permanent QR of the account: the driver pays any sum, the bank reports it with the account number.
+  const asked = request.data && request.data.amountSom;
+  const amountSom = asked == null ? null : asked;
+  if (amountSom !== null && (!Number.isInteger(amountSom) || amountSom < 50 || amountSom > 100000)) {
     throw new HttpsError("invalid-argument", "Сумма от 50 до 100000 сом");
   }
   const account = (await db.collection("driver_account_ids").doc(uid).get()).get("number");

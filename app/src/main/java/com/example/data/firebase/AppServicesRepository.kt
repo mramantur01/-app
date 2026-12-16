@@ -194,7 +194,7 @@ class PaymentRepository(context: Context) {
     suspend fun createTopupLink(amountSom: Int): Result<String> = try {
         val answer = com.google.firebase.functions.FirebaseFunctions.getInstance("asia-southeast1")
             .getHttpsCallable("createTopupQr")
-            .call(mapOf("amountSom" to amountSom))
+            .call(if (amountSom > 0) mapOf("amountSom" to amountSom) else emptyMap<String, Any>())
             .await()
         val link = (answer.getData() as? Map<*, *>)?.get("link") as? String
         // Only a web address is ever drawn or opened.
