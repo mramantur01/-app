@@ -96,7 +96,7 @@ internal fun ColumnScope.LevelDetails(state: KgTaxiUiState) {
         LevelCard {
             Text(t("Что даёт уровень", "Деңгээл эмне берет"), fontWeight = FontWeight.Bold)
             for (i in 1..DriverLevels.NEEDED.lastIndex) Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Default.Bolt, contentDescription = null, tint = if (level >= i) Color(0xFF2E9E5B) else MaterialTheme.colorScheme.onSurfaceVariant)
+                Icon(Icons.Default.Bolt, contentDescription = null, tint = if (level >= i) Color(0xFF6FE0A0) else MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.width(8.dp))
                 Text("${levelName(i)} · ${DriverLevels.NEEDED[i]}", Modifier.weight(1f))
                 val seconds = i * DriverLevels.SECONDS_PER_LEVEL

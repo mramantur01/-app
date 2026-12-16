@@ -49,25 +49,36 @@ private val OkGreen = Color(0xFF2E9E5B)
 private val TodoOrange = Color(0xFFE8703A)
 private val StarYellow = Color(0xFFF5A623)
 
+/** The dark green page of "Уровень и приоритет" and the light green that reads on it. */
+private val PageGreen = Color(0xFF21392F)
+private val BrightGreen = Color(0xFF6FE0A0)
+
 /** A full screen with a back arrow, used by the driver's own pages. */
 @Composable
-private fun DriverFullPage(title: String, onClose: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+private fun DriverFullPage(title: String, onClose: () -> Unit, green: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
     val hidden = com.example.ui.components.dialogHiddenBottom()
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         DriverPageTheme(darkCards = true) {
-            Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {
-                Column(Modifier.fillMaxSize().padding(bottom = hidden)) {
-                    Row(Modifier.padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                        IconButton(onClick = onClose, modifier = Modifier.testTag("driver_page_back")) {
-                            Icon(Icons.Default.ArrowBack, contentDescription = t("Назад", "Артка"))
+            val base = MaterialTheme.colorScheme
+            val colors = if (!green) base else base.copy(
+                background = PageGreen, onBackground = Color.White, surface = PageGreen, onSurface = Color.White,
+                surfaceVariant = com.example.ui.components.DriverGreenDark, onSurfaceVariant = Color.White.copy(alpha = 0.82f)
+            )
+            MaterialTheme(colorScheme = colors, typography = MaterialTheme.typography, shapes = MaterialTheme.shapes) {
+                Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {
+                    Column(Modifier.fillMaxSize().padding(bottom = hidden)) {
+                        Row(Modifier.padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                            IconButton(onClick = onClose, modifier = Modifier.testTag("driver_page_back")) {
+                                Icon(Icons.Default.ArrowBack, contentDescription = t("Назад", "Артка"))
+                            }
+                            Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                         }
-                        Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                        Column(
+                            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                            content = content
+                        )
                     }
-                    Column(
-                        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                        content = content
-                    )
                 }
             }
         }
@@ -295,7 +306,7 @@ internal fun DriverRankPage(state: KgTaxiUiState, viewModel: KgTaxiViewModel, st
     }
     var onPriority by rememberSaveable { mutableStateOf(startOnPriority) }
     val status = levelStatus(state)
-    DriverFullPage(t("Уровень и приоритет", "Деңгээл жана артыкчылык"), onClose) {
+    DriverFullPage(t("Уровень и приоритет", "Деңгээл жана артыкчылык"), onClose, green = true) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             RankTile(Icons.Default.WorkspacePremium, levelName(status.level), t("${status.points} из ${status.needed}", "${status.needed} ичинен ${status.points}"),
                 !onPriority, Modifier.weight(1f).testTag("rank_level")) { onPriority = false }
@@ -337,10 +348,10 @@ internal fun DriverRankPage(state: KgTaxiUiState, viewModel: KgTaxiViewModel, st
         if (got.isNotEmpty()) SectionTitle(t("Получено", "Алынды"))
         got.forEach { item ->
             LineCard(Modifier.testTag("priority_$item")) {
-                Icon(Icons.Default.CheckCircle, contentDescription = null, tint = OkGreen, modifier = Modifier.size(20.dp))
+                Icon(Icons.Default.CheckCircle, contentDescription = null, tint = BrightGreen, modifier = Modifier.size(20.dp))
                 Spacer(Modifier.width(12.dp))
                 Text(priorityName(item), Modifier.weight(1f))
-                Text("+${DriverPriority.POINTS[item]}", color = OkGreen, fontWeight = FontWeight.Bold)
+                Text("+${DriverPriority.POINTS[item]}", color = BrightGreen, fontWeight = FontWeight.Bold)
             }
         }
     }
@@ -350,8 +361,10 @@ internal fun DriverRankPage(state: KgTaxiUiState, viewModel: KgTaxiViewModel, st
 @Composable
 private fun RankTile(icon: ImageVector, value: String, label: String, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
     Surface(
-        onClick = onClick, shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceVariant,
-        border = if (selected) BorderStroke(2.dp, OkGreen) else null, modifier = modifier.height(100.dp)
+        onClick = onClick, shape = RoundedCornerShape(16.dp),
+        color = if (selected) Color.White else MaterialTheme.colorScheme.surfaceVariant,
+        contentColor = if (selected) PageGreen else MaterialTheme.colorScheme.onSurface,
+        modifier = modifier.height(100.dp)
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
             Icon(icon, contentDescription = null, modifier = Modifier.size(28.dp))
@@ -364,13 +377,13 @@ private fun RankTile(icon: ImageVector, value: String, label: String, selected: 
 @Composable
 private fun ScoreRing(value: Int, of: Int) {
     Box(Modifier.fillMaxWidth().height(170.dp), contentAlignment = Alignment.Center) {
-        val track = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
+        val track = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.16f)
         Canvas(Modifier.size(150.dp)) {
             val width = 14.dp.toPx()
             val at = Offset(width / 2, width / 2)
             val box = Size(size.width - width, size.height - width)
             drawArc(track, 0f, 360f, false, at, box, style = Stroke(width))
-            if (value > 0) drawArc(OkGreen, -90f, 360f * (value.toFloat() / of).coerceAtMost(1f), false, at, box, style = Stroke(width, cap = StrokeCap.Round))
+            if (value > 0) drawArc(BrightGreen, -90f, 360f * (value.toFloat() / of).coerceAtMost(1f), false, at, box, style = Stroke(width, cap = StrokeCap.Round))
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text("$value", fontSize = 40.sp, fontWeight = FontWeight.Black, modifier = Modifier.testTag("priority_points"))
