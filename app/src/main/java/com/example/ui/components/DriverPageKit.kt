@@ -37,13 +37,18 @@ val LocalDarkCards = androidx.compose.runtime.staticCompositionLocalOf { false }
 /** True inside a dark green card: text and icons there are white. */
 val LocalOnGreenCard = androidx.compose.runtime.staticCompositionLocalOf { false }
 
-/** Green for icons and links; white when they sit on a dark green card. */
+/** Green for icons and links; white on a dark green card, bright green in the night theme. */
 @Composable
-fun driverAccent(): Color = if (LocalOnGreenCard.current) Color.White else DriverGreenDark
+fun driverAccent(): Color = when {
+    LocalOnGreenCard.current -> Color.White
+    MaterialTheme.colorScheme.background.luminance() < 0.5f -> DriverGreenBright
+    else -> DriverGreenDark
+}
 
-/** Red for debts and cancellations, lighter on a dark green card. */
+/** Red for debts and cancellations, lighter on dark backgrounds. */
 @Composable
-fun driverDanger(): Color = if (LocalOnGreenCard.current) Color(0xFFFFB4AB) else Color(0xFFE11900)
+fun driverDanger(): Color =
+    if (LocalOnGreenCard.current || MaterialTheme.colorScheme.background.luminance() < 0.5f) Color(0xFFFFB4AB) else Color(0xFFE11900)
 
 /** White text, icons, lines and buttons for everything on a dark green card. */
 @Composable

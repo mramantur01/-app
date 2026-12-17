@@ -1886,6 +1886,7 @@ private fun english17() = arrayOf(
 )
 
 private fun english18() = arrayOf(
+    "QR пока недоступен", "QR is not available yet",
     "Следующий заказ предлагается за 10 минут до конца поездки, на ответ 7 секунд. Время в пути учитывает пробки.", "The next order is offered 10 minutes before the trip ends, 7 seconds to answer. Travel time includes traffic.",
     "7 секунд на ответ на заказ. При заказе другому человеку звонок идёт получателю. Маршруты надёжнее, меньше расход связи.", "7 seconds to answer an order. An order for someone else calls the recipient. More reliable routes, less mobile data.",
     "Кнопка-стрелка на карте водителя: карта поворачивается по направлению движения. Кнопки поездки не закрываются панелью.", "An arrow button on the driver map turns the map the way you are heading. Trip buttons are no longer hidden by the panel.",
