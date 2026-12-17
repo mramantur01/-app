@@ -1886,6 +1886,11 @@ private fun english17() = arrayOf(
 )
 
 private fun english18() = arrayOf(
+    "около {1} мин", "about {1} min",
+    "{1} мин · {2} км · к {3}", "{1} min · {2} km · by {3}",
+    "потом {1} мин · {2} км", "then {1} min · {2} km",
+    "Поездка {1} мин • {2} км", "Trip {1} min • {2} km",
+    "Всего около {1} мин", "About {1} min in total",
     "Время, обычно", "Usual time",
     "30–45 мин", "30–45 min",
     "Код получателя", "Recipient's code",

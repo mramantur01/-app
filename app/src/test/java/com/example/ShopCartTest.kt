@@ -23,4 +23,13 @@ class ShopCartTest {
         assertEquals(listOf(shop), ShopCart.find(listOf(shop, other), "Из кафе", "самса"))
         assertEquals(emptyList<Shop>(), ShopCart.find(listOf(shop, other), "Из кафе", "пицца"))
     }
+
+    @Test
+    fun deliveryCostsMoreWithDistance() {
+        assertEquals(150, com.example.data.model.Delivery.feeSom(0.5))
+        assertEquals(150, com.example.data.model.Delivery.feeSom(3.0))
+        assertEquals(170, com.example.data.model.Delivery.feeSom(3.1))
+        assertEquals(290, com.example.data.model.Delivery.feeSom(10.0))
+        assertEquals(45, com.example.data.model.Delivery.minutes(10.0))
+    }
 }

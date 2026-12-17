@@ -999,6 +999,13 @@ private fun DriverIncomingOfferSheet(
                 }
             }
 
+            Text(
+                t("Всего около ${order.pickupEtaMin + order.durationMin} мин", "Баары болжол менен ${order.pickupEtaMin + order.durationMin} мүн"),
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.testTag("offer_total_time")
+            )
+
             // Clean Route A -> B Timeline
             Column(
                 modifier = Modifier
@@ -1126,11 +1133,14 @@ private fun DriverActiveOrderExecutionSheet(
     val navAddress = if (stage == DriverOrderStage.EN_ROUTE_TO_PICKUP) order.pickupAddress else order.dropoffAddress
     val freeLimit = if (!order.meetAndGreetSign.isNullOrBlank()) 45 * 60 else FREE_WAIT_SECONDS
     val pickupNote = when (stage) {
-        DriverOrderStage.EN_ROUTE_TO_PICKUP -> t("${order.pickupEtaMin} мин", "${order.pickupEtaMin} мүн")
+        DriverOrderStage.EN_ROUTE_TO_PICKUP -> t("${order.pickupEtaMin} мин · ${order.pickupDistanceKm} км • к ${clockIn(order.pickupEtaMin)}", "${order.pickupEtaMin} мүн · ${order.pickupDistanceKm} км • саат ${clockIn(order.pickupEtaMin)}")
         DriverOrderStage.WAITING_AT_PICKUP -> String.format(Locale.US, "%02d:%02d", waitingSeconds / 60, waitingSeconds % 60)
         DriverOrderStage.IN_TRIP -> ""
     }
-    val dropoffNote = if (toPickup) "" else t("${order.durationMin} мин", "${order.durationMin} мүн")
+    // The arrival time is fixed when the trip starts, not moved with every redraw.
+    val arrival = remember(order.id, stage) { clockIn(order.durationMin) }
+    val dropoffNote = if (toPickup) t("потом ${order.durationMin} мин · ${order.distanceKm} км", "андан кийин ${order.durationMin} мүн · ${order.distanceKm} км")
+    else t("${order.durationMin} мин · ${order.distanceKm} км • к $arrival", "${order.durationMin} мүн · ${order.distanceKm} км • саат $arrival")
 
     Surface(
         shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
@@ -2455,6 +2465,7 @@ private fun DriverRadarSheet(state: KgTaxiUiState, onTake: (DriverIncomingOrder)
                         Text(t("Подача ${o.pickupDistanceKm} км • ${o.passengerName} ${ratingLabel(o.passengerRating, o.passengerTrips)}", "Жетүү ${o.pickupDistanceKm} км • ${o.passengerName} ${ratingLabel(o.passengerRating, o.passengerTrips)}"), style = MaterialTheme.typography.bodySmall)
                         Text(o.pickupAddress, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text("→ ${o.dropoffAddress}", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(t("Поездка ${o.durationMin} мин • ${o.distanceKm} км", "Сапар ${o.durationMin} мүн • ${o.distanceKm} км"), style = MaterialTheme.typography.bodySmall)
                         o.passengerWishes?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Color(0xFF8D6E00)) }
                         Button(
                             onClick = { onTake(o) },
@@ -2544,3 +2555,7 @@ private fun DeliveryCodeDialog(code: String, onDismiss: () -> Unit, onRight: () 
         dismissButton = { androidx.compose.material3.TextButton(onClick = onDismiss) { Text(t("Назад", "Артка")) } }
     )
 }
+
+/** The clock time that many minutes from now. */
+private fun clockIn(minutes: Int): String =
+    java.text.SimpleDateFormat("HH:mm", Locale.US).format(java.util.Date(System.currentTimeMillis() + minutes * 60_000L))

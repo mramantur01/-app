@@ -177,17 +177,20 @@ fun FoodOrderScreen(state: KgTaxiUiState, viewModel: KgTaxiViewModel, onDismiss:
                     }
                 }
                 val goodsSom = if (open != null) com.example.data.model.ShopCart.totalSom(open, counts) else goods.toIntOrNull() ?: 0
+                val km = open?.point?.let { com.example.data.model.Delivery.km(it, state.pickupPoint) }
+                val fee = km?.let { com.example.data.model.Delivery.feeSom(it) } ?: FOOD_DELIVERY_FEE_SOM
+                val minutes = km?.let { com.example.data.model.Delivery.minutes(it) } ?: 30
                 val demo = open != null && com.example.data.model.DemoExamples.isDemo(open.id)
                 // The bottom bar belongs to an order: a chosen shop or the shopping list, not the catalog.
                 if (open != null || listForm) Surface(shadowElevation = 8.dp, color = MaterialTheme.colorScheme.surface) {
                     Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(Modifier.fillMaxWidth()) {
                             Text(t("Доставка", "Жеткирүү"), modifier = Modifier.weight(1f))
-                            Text("$FOOD_DELIVERY_FEE_SOM ${t("сом", "сом")}", fontWeight = FontWeight.Bold)
+                            Text("$fee ${t("сом", "сом")}", fontWeight = FontWeight.Bold)
                         }
                         Row(Modifier.fillMaxWidth()) {
                             Text(t("Время, обычно", "Убактысы, адатта"), modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text(t("30–45 мин", "30–45 мүн"), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(if (km == null) t("30–45 мин", "30–45 мүн") else t("около $minutes мин", "болжол менен $minutes мүн"), color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         if (goodsSom > 0) Row(Modifier.fillMaxWidth()) {
                             Text(t("Покупки примерно", "Сатып алуу болжол менен"), modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -210,10 +213,10 @@ fun FoodOrderScreen(state: KgTaxiUiState, viewModel: KgTaxiViewModel, onDismiss:
                             shape = RoundedCornerShape(16.dp),
                             modifier = Modifier.fillMaxWidth().height(54.dp).testTag("food_order_button")
                         ) {
-                            val total = FOOD_DELIVERY_FEE_SOM + goodsSom
+                            val total = fee + goodsSom
                             Text(
                                 when {
-                                    open == null -> t("Заказать доставку • $FOOD_DELIVERY_FEE_SOM сом", "Жеткирүүгө буйрутма • $FOOD_DELIVERY_FEE_SOM сом")
+                                    open == null -> t("Заказать доставку • $fee сом", "Жеткирүүгө буйрутма • $fee сом")
                                     demo -> t("Это пример, заказать нельзя", "Бул мисал, буйрутма берүүгө болбойт")
                                     goodsSom == 0 -> t("Выберите блюда", "Тамак тандаңыз")
                                     else -> t("Заказать • $total сом", "Буйрутма • $total сом")

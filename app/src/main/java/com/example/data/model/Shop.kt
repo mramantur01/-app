@@ -38,3 +38,18 @@ object ShopCart {
         }
     }
 }
+
+/** Road distance and price of bringing an order: 150 som up to 3 km, then 20 som for each next km. */
+object Delivery {
+    const val BASE_SOM = 150
+    private const val FREE_KM = 3.0
+    private const val SOM_PER_KM = 20
+    private const val COOKING_MIN = 20
+
+    fun km(from: GeoPoint, to: GeoPoint): Double = Math.round(KgGeoCatalog.haversineKm(from, to) * 1.3 * 10) / 10.0
+
+    fun feeSom(km: Double): Int = BASE_SOM + kotlin.math.ceil((km - FREE_KM).coerceAtLeast(0.0)).toInt() * SOM_PER_KM
+
+    /** Cooking plus the road at city speed, rounded up to five minutes. */
+    fun minutes(km: Double): Int = kotlin.math.ceil((COOKING_MIN + km / 0.4) / 5).toInt() * 5
+}

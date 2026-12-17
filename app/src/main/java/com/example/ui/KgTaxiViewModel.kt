@@ -4022,7 +4022,8 @@ class KgTaxiViewModel(
             _uiState.update { it.copy(statusBanner = t("Сначала завершите текущий заказ", "Адегенде учурдагы буйрутманы бүтүрүңүз")) }
             return
         }
-        val fee = FOOD_DELIVERY_FEE_SOM
+        val km = shopPoint?.let { com.example.data.model.Delivery.km(it, s.pickupPoint) }
+        val fee = km?.let { com.example.data.model.Delivery.feeSom(it) } ?: FOOD_DELIVERY_FEE_SOM
         val pin = (1000 + Random.nextInt(9000)).toString()
         val shopLabel = shop.trim().ifBlank { "любой магазин рядом" }
         // A partner venue gets the order too; the courier names this number when collecting it.
@@ -4045,8 +4046,8 @@ class KgTaxiViewModel(
             // The courier drives to the venue first; without a mark on the map, to the customer's point.
             pickupPoint = shopPoint ?: s.pickupPoint,
             dropoffPoint = s.pickupPoint,
-            distanceKm = 0.0,
-            durationMin = 30,
+            distanceKm = km ?: 0.0,
+            durationMin = km?.let { com.example.data.model.Delivery.minutes(it) } ?: 30,
             totalPriceSom = fee,
             paymentMethod = PaymentMethod.CASH,
             status = TripStatus.SEARCHING,
