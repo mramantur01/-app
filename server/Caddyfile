@@ -1,0 +1,15 @@
+{$DOMAIN} {
+	encode gzip
+
+	# The same paths the app already uses on the public servers.
+	handle /route/* {
+		reverse_proxy osrm:5000
+	}
+	handle /api* {
+		reverse_proxy photon:2322
+	}
+	handle /reverse* {
+		reverse_proxy photon:2322
+	}
+	respond 404
+}

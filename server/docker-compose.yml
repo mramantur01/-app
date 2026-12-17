@@ -1,0 +1,26 @@
+# KG Taxi map server: road routes (OSRM) and address search (Photon) for Kyrgyzstan only.
+# Only Caddy is reachable from outside; it takes care of https.
+services:
+  osrm:
+    image: ghcr.io/project-osrm/osrm-backend:latest
+    command: osrm-routed --algorithm mld /data/kyrgyzstan-latest.osrm
+    volumes: ["./data/osrm:/data:ro"]
+    restart: unless-stopped
+
+  photon:
+    image: eclipse-temurin:21-jre
+    working_dir: /data
+    command: java -Xmx1g -jar /app/photon.jar serve -listen-ip 0.0.0.0
+    volumes: ["./photon.jar:/app/photon.jar:ro", "./data/photon:/data"]
+    restart: unless-stopped
+
+  caddy:
+    image: caddy:2
+    ports: ["80:80", "443:443"]
+    environment:
+      DOMAIN: ${DOMAIN}
+    volumes: ["./Caddyfile:/etc/caddy/Caddyfile:ro", "caddy_data:/data"]
+    restart: unless-stopped
+
+volumes:
+  caddy_data:
