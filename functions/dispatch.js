@@ -1,10 +1,13 @@
 // Who is offered an order. Pure logic (tested with node --test), no Firebase here.
-// The driver app reads only the orders that list it in `offeredTo`, so this decides what drivers read and pay for.
-// A new order: 5 closest drivers, 20 s later 10 more, 20 s later 35 more; then 50 more every minute, from farther.
-const WAVES = [5, 10, 35];
-const WAVE_MS = 20 * 1000;
-const SWEEP = 50;
-const MAX_OFFERED = 500;
+// The system offers the order to one driver only: among those standing about equally close, the best rated.
+// Not taken in time, it moves to the next. The driver app reads only the orders that list it in `offeredTo`.
+
+// The app counts 7 seconds down on the offer; the rest is for the order to reach the phone.
+const OFFER_MS = 9 * 1000;
+// Drivers this much farther than the closest one still count as "standing next to each other".
+const SAME_PLACE_KM = 0.5;
+// Nobody left to ask: after this long, start again from the closest.
+const ROUND_PAUSE_MS = 60 * 1000;
 const FRESH_MS = 3 * 60 * 1000;
 
 function km(aLat, aLng, bLat, bLng) {
@@ -14,17 +17,34 @@ function km(aLat, aLng, bLat, bLng) {
 }
 
 // cars: [{id, lat, lng, busy, updatedAtMillis}] from cars_nearby.
-// Closest free ones that may take the ride and have not been offered it yet; favourites first.
+// Free ones not asked yet, as {id, d (km), fav}: favourites first, then the closest.
 function candidates(ride, cars, now = Date.now()) {
   const blocked = ride.blockedDrivers || [];
   const favorites = ride.favoriteDrivers || [];
-  const offered = ride.offeredTo || [];
+  const asked = ride.askedDrivers || [];
   return cars
     .filter((c) => !c.busy && now - c.updatedAtMillis < FRESH_MS)
-    .filter((c) => c.id !== ride.passengerId && !blocked.includes(c.id) && !offered.includes(c.id))
+    .filter((c) => c.id !== ride.passengerId && !blocked.includes(c.id) && !asked.includes(c.id))
     .map((c) => ({ id: c.id, d: km(ride.pickupLat, ride.pickupLng, c.lat, c.lng), fav: favorites.includes(c.id) }))
-    .sort((a, b) => (a.fav === b.fav ? a.d - b.d : a.fav ? -1 : 1))
-    .map((c) => c.id);
+    .sort((a, b) => (a.fav === b.fav ? a.d - b.d : a.fav ? -1 : 1));
+}
+
+// How many from the head of the list compete on rating: a favourite alone, otherwise those next to the closest.
+function groupSize(list) {
+  if (list.length === 0) return 0;
+  if (list[0].fav) return 1;
+  const far = list.findIndex((c) => c.d > list[0].d + SAME_PLACE_KM);
+  return Math.min(far < 0 ? list.length : far, 10);
+}
+
+// Best rating first; the closer one when the rating is the same.
+function byRating(group) {
+  return [...group].sort((a, b) => b.rating - a.rating || a.d - b.d);
+}
+
+// A driver nobody has rated yet starts with five stars.
+function average(sum, count) {
+  return count > 0 ? Math.round((sum / count) * 100) / 100 : 5;
 }
 
 // role: the data of roles/{uid}. An order with a tariff goes only to a driver who has it.
@@ -39,10 +59,11 @@ function reach(ageMs) {
   return ageMs < 60 * 1000 ? 0.09 : ageMs < 3 * 60 * 1000 ? 0.2 : 0.5;
 }
 
-// Whether the every-minute sweep should widen this order. A pre-order waits until half an hour before its time.
-function needsSweep(createdMillis, scheduledMillis, now = Date.now()) {
+// Whether an order should be offered now. A pre-order waits until half an hour before its time;
+// an order older than two hours is left alone.
+function isDue(createdMillis, scheduledMillis, now = Date.now()) {
   if (scheduledMillis) return scheduledMillis - now <= 30 * 60 * 1000 && now - scheduledMillis <= 60 * 60 * 1000;
-  return now - createdMillis >= 60 * 1000 && now - createdMillis <= 2 * 60 * 60 * 1000;
+  return now - createdMillis <= 2 * 60 * 60 * 1000;
 }
 
-module.exports = { candidates, mayTake, reach, needsSweep, WAVES, WAVE_MS, SWEEP, MAX_OFFERED };
+module.exports = { candidates, groupSize, byRating, average, mayTake, reach, isDue, OFFER_MS, ROUND_PAUSE_MS };

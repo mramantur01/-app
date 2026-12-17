@@ -28,7 +28,7 @@ const { providers, NotConnected } = require("./providers");
 const { onSchedule } = require("firebase-functions/v2/scheduler");
 const { parkPeriods, driverTotals, parkShare, collected, post } = require("./accounting");
 const { MIN_SOM, KEEP_SOM, driverSource, parkSource, withdraw } = require("./withdraw");
-const { candidates, mayTake, reach, needsSweep, WAVES, WAVE_MS, SWEEP, MAX_OFFERED } = require("./dispatch");
+const { candidates, groupSize, byRating, average, mayTake, reach, isDue, OFFER_MS, ROUND_PAUSE_MS } = require("./dispatch");
 
 // The KG Taxi data lives in a named Firestore database (not "(default)").
 const DATABASE = "ai-studio-android-kgtaxi-68b2dabe-46af-41b4-a972-626508d00f13";
@@ -69,7 +69,7 @@ async function send(tokens, title, body, data = {}) {
   }
 }
 
-// Orders go only to drivers near them (see dispatch.js): the ride lists them in `offeredTo`.
+// The system gives each order to one driver at a time (see dispatch.js): the ride names them in `offeredTo`.
 // config/dispatch.seenAt tells the driver apps this server is working; without it they read every order of the city.
 async function carsAround(ride, degrees) {
   const snap = await db.collection("cars_nearby")
@@ -87,56 +87,115 @@ async function carsAround(ride, degrees) {
   }));
 }
 
-// Adds up to `count` more drivers to a still open order and pushes it to them.
-async function offer(rideRef, count) {
-  const ride = (await rideRef.get()).data();
-  if (!ride || ride.status !== "SEARCHING" || !ride.pickupLat) return;
-  const room = Math.min(count, MAX_OFFERED - (ride.offeredTo || []).length);
-  if (room <= 0) return;
-  const age = ride.createdAt ? Date.now() - ride.createdAt.toMillis() : 0;
-  const ids = candidates(ride, await carsAround(ride, reach(age)));
-  const picked = [];
-  for (let i = 0; i < ids.length && picked.length < room; i += 30) {
-    const group = ids.slice(i, i + 30);
-    const roles = await db.getAll(...group.map((id) => db.collection("roles").doc(id)));
-    roles.forEach((r, k) => {
-      if (picked.length < room && r.exists && mayTake(ride, r.data())) picked.push(group[k]);
-    });
+const pause = (ms) => new Promise((done) => setTimeout(done, ms));
+
+// The driver's average stars, kept in driver_stats; counted from past rides the first time it is needed.
+async function ratingOf(uid) {
+  const ref = db.collection("driver_stats").doc(uid);
+  const saved = await ref.get();
+  if (saved.exists) return average(saved.get("sum"), saved.get("count"));
+  const rides = await db.collection("rides").where("driverId", "==", uid).limit(500).get();
+  const stars = rides.docs.map((d) => d.get("driverRating")).filter((n) => n > 0);
+  const sum = stars.reduce((a, b) => a + b, 0);
+  await ref.set({ sum, count: stars.length });
+  return average(sum, stars.length);
+}
+
+// A passenger has rated the trip: add it to the driver's stars.
+exports.countDriverRating = onDocumentUpdated({ document: "rides/{rideId}", database: DATABASE }, async (event) => {
+  const before = event.data.before.data();
+  const after = event.data.after.data();
+  if (!after || !after.driverId || before.driverRating || !(after.driverRating > 0)) return;
+  const ref = db.collection("driver_stats").doc(after.driverId);
+  // Without a document yet, the first count from past rides will include this one.
+  if ((await ref.get()).exists) {
+    await ref.update({ sum: FieldValue.increment(after.driverRating), count: FieldValue.increment(1) });
   }
-  if (picked.length === 0) return;
-  await rideRef.update({ offeredTo: FieldValue.arrayUnion(...picked) });
-  const tokens = await Promise.all(picked.map((id) => tokenOf(id, "driver_tokens")));
-  await send(
-    tokens,
-    `Новый заказ • ${ride.priceSom} сом`,
-    `${ride.pickupAddress} → ${ride.dropoffAddress}`,
-    { rideId: rideRef.id, type: "new_ride" }
-  );
+});
+
+// Offers the order to one driver: of those closest, the best rated who may take it and has no other offer on screen.
+// Returns how long to wait before looking again, or null when the order no longer needs offering.
+async function offerNext(rideRef) {
+  const ride = (await rideRef.get()).data();
+  if (!ride || ride.status !== "SEARCHING" || !ride.pickupLat) return null;
+  const left = millis(ride.offerUntil) - Date.now();
+  if (left > 0) return left;
+  const age = ride.createdAt ? Date.now() - ride.createdAt.toMillis() : 0;
+  let waiting = candidates(ride, await carsAround(ride, reach(age)));
+  const ids = [];
+  // The closest group with anyone able to take it, best rated first.
+  while (waiting.length > 0 && ids.length === 0) {
+    const group = waiting.slice(0, groupSize(waiting));
+    waiting = waiting.slice(group.length);
+    const able = [];
+    for (const car of group) {
+      const role = await db.collection("roles").doc(car.id).get();
+      const offered = await db.collection("driver_offers").doc(car.id).get();
+      const elsewhere = millis(offered.get("until")) > Date.now() && offered.get("rideId") !== rideRef.id;
+      if (role.exists && mayTake(ride, role.data()) && !elsewhere) able.push({ ...car, rating: await ratingOf(car.id) });
+    }
+    ids.push(...byRating(able).map((c) => c.id));
+  }
+  for (const id of ids) {
+    // In one transaction: a driver gets one offer at a time, and an order has one driver at a time.
+    const busyRef = db.collection("driver_offers").doc(id);
+    const taken = await db.runTransaction(async (tx) => {
+      const [now, other] = [await tx.get(rideRef), await tx.get(busyRef)];
+      if (now.get("status") !== "SEARCHING" || millis(now.get("offerUntil")) > Date.now()) return false;
+      if (millis(other.get("until")) > Date.now() && other.get("rideId") !== rideRef.id) return false;
+      const until = new Date(Date.now() + OFFER_MS);
+      tx.set(busyRef, { rideId: rideRef.id, until });
+      tx.update(rideRef, { offeredTo: [id], offerUntil: until, askedDrivers: FieldValue.arrayUnion(id) });
+      return true;
+    });
+    if (!taken) continue;
+    await send(
+      [await tokenOf(id, "driver_tokens")],
+      `Новый заказ • ${ride.priceSom} сом`,
+      `${ride.pickupAddress} → ${ride.dropoffAddress}`,
+      { rideId: rideRef.id, type: "new_ride" }
+    );
+    return OFFER_MS;
+  }
+  // Nobody to ask: take the offer off the last driver, and after a pause start a new round.
+  const roundOver = Date.now() - millis(ride.offerUntil) > ROUND_PAUSE_MS;
+  if ((ride.offeredTo || []).length > 0) await rideRef.update({ offeredTo: [] });
+  if (roundOver && (ride.askedDrivers || []).length > 0) await rideRef.update({ askedDrivers: [] });
+  return 5000;
+}
+
+// Goes from driver to driver until somebody takes the order, the passenger cancels, or the time is up.
+async function dispatchRide(rideRef, budgetMs) {
+  const end = Date.now() + budgetMs;
+  while (Date.now() < end) {
+    const wait = await offerNext(rideRef);
+    if (wait === null) return;
+    await pause(Math.min(wait + 200, 5000));
+  }
 }
 
 exports.notifyDriversNewRide = onDocumentCreated(
-  { document: "rides/{rideId}", database: DATABASE, timeoutSeconds: 120 },
+  { document: "rides/{rideId}", database: DATABASE, timeoutSeconds: 540 },
   async (event) => {
     const ride = event.data && event.data.data();
     // A pre-order is shown in the pre-order list; the sweep offers it shortly before its time.
     if (!ride || ride.status !== "SEARCHING" || ride.scheduledAt) return;
-    for (let wave = 0; wave < WAVES.length; wave++) {
-      if (wave > 0) await new Promise((done) => setTimeout(done, WAVE_MS));
-      await offer(event.data.ref, WAVES[wave]);
-    }
+    await dispatchRide(event.data.ref, 8 * 60 * 1000);
   }
 );
 
-// Every minute: widen the circle of orders nobody has taken, and say that dispatching works.
-exports.dispatchSweep = onSchedule({ schedule: "every 1 minutes", timeoutSeconds: 60 }, async () => {
+// Every minute: carry on with orders whose own run has ended (old ones, returned ones, pre-orders),
+// and say that dispatching works.
+exports.dispatchSweep = onSchedule({ schedule: "every 1 minutes", timeoutSeconds: 120 }, async () => {
   const beat = db.collection("config").doc("dispatch");
   const last = (await beat.get()).get("seenAt");
   if (!last || Date.now() - last.toMillis() > 4 * 60 * 1000) await beat.set({ seenAt: FieldValue.serverTimestamp() });
   const open = await db.collection("rides").where("status", "==", "SEARCHING").limit(1000).get();
-  for (const d of open.docs) {
-    const at = (field) => (d.get(field) ? d.get(field).toMillis() : null);
-    if (needsSweep(at("createdAt") || 0, at("scheduledAt"))) await offer(d.ref, SWEEP);
-  }
+  const idle = open.docs.filter((d) =>
+    isDue(millis(d.get("createdAt")), millis(d.get("scheduledAt"))) &&
+    // Nobody is looking after it: its last offer ran out a while ago, or it never had one.
+    Date.now() - (millis(d.get("offerUntil")) || millis(d.get("createdAt"))) > 10 * 1000);
+  await Promise.all(idle.map((d) => dispatchRide(d.ref, 50 * 1000)));
 });
 
 // Status change -> passenger.

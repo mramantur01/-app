@@ -153,8 +153,8 @@ fun DriverLineMapCockpit(
     }
     val currentOffer = prioritizedOffers.firstOrNull()
 
-    // Live 15-second Uber / Yandex Pro offer countdown timer (paused during Coffee Break)
-    var offerSecondsLeft by remember(currentOffer?.id, state.driverOnline, state.driverCoffeeBreakActive) { mutableIntStateOf(15) }
+    // Live 7-second offer countdown timer (paused during Coffee Break)
+    var offerSecondsLeft by remember(currentOffer?.id, state.driverOnline, state.driverCoffeeBreakActive) { mutableIntStateOf(7) }
     val offerLifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(currentOffer?.id, state.driverOnline, state.driverAcceptedOrder?.id, state.driverAutoAccept, state.driverCoffeeBreakActive) {
         // The countdown runs only while the driver can see the offer: with the screen off it must not skip it.
@@ -165,7 +165,7 @@ fun DriverLineMapCockpit(
                 onAcceptOrder(currentOffer)
                 return@repeatOnLifecycle
             }
-            offerSecondsLeft = 15
+            offerSecondsLeft = 7
             while (offerSecondsLeft > 0) {
                 delay(1000)
                 if ("accept" !in com.example.util.Busy) offerSecondsLeft -= 1
@@ -882,8 +882,8 @@ private fun DriverIncomingOfferSheet(
     onSkip: () -> Unit,
     onGoOffline: () -> Unit
 ) {
-    val progress = (secondsLeft / 15f).coerceIn(0f, 1f)
-    val urgentColor = if (secondsLeft <= 5) UberRed else UberBlue
+    val progress = (secondsLeft / 7f).coerceIn(0f, 1f)
+    val urgentColor = if (secondsLeft <= 3) UberRed else UberBlue
 
     Surface(
         shape = RoundedCornerShape(24.dp),

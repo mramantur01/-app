@@ -105,7 +105,9 @@ data class SharedRide(
     val tipSom: Int = 0,
     /** Driver uids the passenger does not want, and the ones who see the order first. */
     val blockedDrivers: List<String> = emptyList(),
-    val favoriteDrivers: List<String> = emptyList()
+    val favoriteDrivers: List<String> = emptyList(),
+    /** The driver the server is offering this order to right now. */
+    val offeredTo: List<String> = emptyList()
 ) {
     val isActive: Boolean get() = status in RideStatus.ACTIVE
 
@@ -167,7 +169,8 @@ data class SharedRide(
                 cancelledAtMillis = snap.getTimestamp("cancelledAt")?.toDate()?.time,
                 tipSom = snap.getLong("tipSom")?.toInt() ?: 0,
                 blockedDrivers = (snap.get("blockedDrivers") as? List<*>).orEmpty().filterIsInstance<String>(),
-                favoriteDrivers = (snap.get("favoriteDrivers") as? List<*>).orEmpty().filterIsInstance<String>()
+                favoriteDrivers = (snap.get("favoriteDrivers") as? List<*>).orEmpty().filterIsInstance<String>(),
+                offeredTo = (snap.get("offeredTo") as? List<*>).orEmpty().filterIsInstance<String>()
             )
         }
     }

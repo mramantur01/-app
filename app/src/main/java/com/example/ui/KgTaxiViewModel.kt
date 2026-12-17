@@ -4636,6 +4636,7 @@ class KgTaxiViewModel(
                 val blockedPassengers = DriverWorkPrefs.blockedPassengers(appContext)
                 val open = all.filterNot { it.isFuturePreorder }.filter { it.passengerId !in blockedPassengers }
                     .filter { r -> r.serviceType == "INTERCITY" || r.tariffId == null || r.tariffId in myTariffs }
+                val offeredToMe = open.filter { rides.currentUid in it.offeredTo }.map { it.id }.toSet()
                 val myPoint = driverFix ?: _uiState.value.pickupPoint
                 val st = _uiState.value
                 val home = st.driverHomePoint
@@ -4655,7 +4656,8 @@ class KgTaxiViewModel(
                     // A courier without a car (only the "Курьер" tariff) sees only deliveries.
                     .filter { o -> st.driverAllowedTariffs != setOf("courier") || o.serviceType == ServiceType.FOOD }
                     // Without the optional documents a new order shows up a few seconds later.
-                    .filter { o -> now - (firstSeen[o.id] ?: now) >= waitMs }
+                    // An order the server offers to this driver shows at once: the offer lasts only seconds.
+                    .filter { o -> o.id in offeredToMe || now - (firstSeen[o.id] ?: now) >= waitMs }
                     .filter { o -> queueAllows(o, open.firstOrNull { it.id == o.id }?.createdAtMillis ?: 0L) }
                     .filter { o ->
                         // "Подождать": cheaper order, shown to drivers 3 minutes later.
