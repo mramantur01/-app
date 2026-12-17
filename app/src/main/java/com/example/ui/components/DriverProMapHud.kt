@@ -130,13 +130,17 @@ fun DriverLineMapCockpit(
     var orderCardHeight by remember { mutableStateOf(0.dp) }
     var declinedNext by remember { mutableStateOf(emptySet<String>()) }
     var sentPhrases by remember(state.driverAcceptedOrder?.id, state.driverOrderStage) { mutableStateOf(emptySet<String>()) }
-    // During a trip: an order that starts near the drop-off is offered right away.
+    // Close to the drop-off, an order that starts near it is offered; 7 seconds to answer.
     val onTheWay = state.driverAcceptedOrder?.takeIf {
         com.example.FeatureFlags.REAL_RIDES && state.driverOrderStage == DriverOrderStage.IN_TRIP &&
             state.driverQueuedNextOrder == null && !state.driverLastOrder
     }?.let { active -> nextOrdersNear(state, active).firstOrNull { it.id !in declinedNext } }
     LaunchedEffect(onTheWay?.id) {
-        if (onTheWay != null) com.example.util.SoundAndNotificationManager.playCue(com.example.util.SoundCue.DRIVER_ASSIGNED, state.soundEnabled)
+        if (onTheWay != null) {
+            com.example.util.SoundAndNotificationManager.playCue(com.example.util.SoundCue.DRIVER_ASSIGNED, state.soundEnabled)
+            delay(7_000)
+            if ("accept" !in com.example.util.Busy) declinedNext = declinedNext + onTheWay.id
+        }
     }
 
     // Sort incoming offers so home-bound orders appear first when Destination Filter is active
@@ -2383,7 +2387,10 @@ private fun DriverWishesNote(text: String) {
 
 /** Open orders whose pickup is close to where the current trip ends (to take next). */
 private fun nextOrdersNear(state: KgTaxiUiState, active: DriverIncomingOrder): List<DriverIncomingOrder> =
-    state.driverRadarOrders.filter { it.id != active.id && KgGeoCatalog.haversineKm(active.dropoffPoint, it.pickupPoint) <= 3.0 }
+    if (!com.example.util.NextOrderPolicy.ready(state.driverNav?.remainingKm, state.driverNav?.remainingMin) ||
+        state.driverOrderStage != DriverOrderStage.IN_TRIP
+    ) emptyList()
+    else state.driverRadarOrders.filter { it.id != active.id && KgGeoCatalog.haversineKm(active.dropoffPoint, it.pickupPoint) <= 3.0 }
         .sortedBy { KgGeoCatalog.haversineKm(active.dropoffPoint, it.pickupPoint) }
 
 @Composable
