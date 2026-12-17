@@ -51,4 +51,16 @@ class ShopCartTest {
         val me = com.example.data.model.GeoPoint(42.8766, 74.6037)
         assertEquals(0.1, com.example.data.model.Delivery.km(me, com.example.data.model.GeoPoint(42.8773, 74.6037)), 0.001)
     }
+
+    @Test
+    fun aChangedRouteChargesTheRoadFactorOnce() {
+        val a = com.example.data.model.GeoPoint(42.80, 74.60)
+        val near = com.example.data.model.GeoPoint(42.83, 74.60)
+        val far = com.example.data.model.GeoPoint(42.86, 74.60)
+        val price = com.example.data.model.RouteRequest.newPrice(200, a, near, far, null, 20, 90)
+        // 3.34 km more in a straight line is 4.27 km of road: 85 som.
+        assertEquals(285, price)
+        // A stop on the way adds only the stop fee.
+        assertEquals(230, com.example.data.model.RouteRequest.newPrice(200, a, far, far, a, 20, 90))
+    }
 }

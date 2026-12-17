@@ -59,10 +59,11 @@ data class RouteRequest(
             perKmSom: Int,
             baseSom: Int
         ): Int {
-            val road = 1.3 // straight line to road distance
-            val oldKm = KgGeoCatalog.haversineKm(pickup, oldDropoff) * road
-            val newKm = (if (stop != null) KgGeoCatalog.haversineKm(pickup, stop) + KgGeoCatalog.haversineKm(stop, newDropoff)
-            else KgGeoCatalog.haversineKm(pickup, newDropoff)) * road
+            // The road factor is applied once, the same as in the ride's own price; a short leg has no minimum,
+            // so a stop next to the pickup does not add kilometres that are not there.
+            fun road(a: GeoPoint, b: GeoPoint) = KgGeoCatalog.straightKm(a, b) * 1.28
+            val oldKm = road(pickup, oldDropoff)
+            val newKm = if (stop != null) road(pickup, stop) + road(stop, newDropoff) else road(pickup, newDropoff)
             val stopFee = if (stop != null) 30 else 0
             return (oldPrice + ((newKm - oldKm) * perKmSom).toInt() + stopFee).coerceAtLeast(baseSom).coerceAtMost(100000)
         }
