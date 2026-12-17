@@ -42,6 +42,9 @@ private val CAFE = listOf(
 private val PIZZA = listOf(R.drawable.food_pizza, R.drawable.food_pizza1, R.drawable.food_pizza2)
 private val COFFEE = listOf(R.drawable.food_coffee, R.drawable.food_coffee1, R.drawable.food_coffee2)
 private val SWEETS = listOf(R.drawable.food_sweets, R.drawable.food_sweets1, R.drawable.food_sweets2)
+private val PHARMACY = listOf(
+    R.drawable.food_pharmacy, R.drawable.food_pharmacy3, R.drawable.food_pharmacy1, R.drawable.food_pharmacy4, R.drawable.food_pharmacy2
+)
 private val GROCERY = listOf(
     R.drawable.food_grocery, R.drawable.food_grocery5, R.drawable.food_grocery7, R.drawable.food_grocery2, R.drawable.food_grocery6,
     R.drawable.food_grocery4, R.drawable.food_grocery1, R.drawable.food_grocery8, R.drawable.food_grocery3
@@ -55,7 +58,7 @@ private fun look(place: Shop): Look {
     val n = place.name.lowercase()
     fun has(vararg words: String) = words.any { it in n }
     return when {
-        place.kind == "Аптека" -> Look(Icons.Default.LocalPharmacy, Color(0xFF4A90D9), listOf(R.drawable.food_pharmacy))
+        place.kind == "Аптека" -> Look(Icons.Default.LocalPharmacy, Color(0xFF4A90D9), PHARMACY)
         has("пицц", "pizza") -> Look(Icons.Default.LocalPizza, Color(0xFFE5734B), PIZZA)
         has("кофе", "coffee") -> Look(Icons.Default.LocalCafe, Color(0xFFB07A4F), COFFEE)
         has("пекар", "булк", "bread", "bakery", "тандыр", "хлеб") -> Look(Icons.Default.BakeryDining, Color(0xFFD99A3D), listOf(R.drawable.food_bakery))
