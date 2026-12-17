@@ -37,8 +37,11 @@ private val FOOD_KINDS get() = listOf(
 
 /**
  * "Еда и продукты": the customer writes what to buy, a courier (a driver who takes deliveries)
- * buys it and brings it; the customer pays for the goods and the delivery on arrival.
+ * buys it and brings it. Ordering stays off until prepayment works: delivery is never paid in cash.
  */
+/** Turn on together with in-app prepayment. */
+private const val FOOD_ORDERS_ON = false
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun FoodOrderScreen(state: KgTaxiUiState, viewModel: KgTaxiViewModel, onDismiss: () -> Unit, modifier: Modifier = Modifier) {
@@ -91,7 +94,7 @@ fun FoodOrderScreen(state: KgTaxiUiState, viewModel: KgTaxiViewModel, onDismiss:
                     if (open != null) {
                         if (open.hours.isNotBlank()) Text(open.hours, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         open.menu.forEachIndexed { i, item -> MenuRow(item.name, item.priceSom, item.left, counts[i] ?: 0) { counts[i] = it } }
-                        Text(t("За еду и доставку платите курьеру при получении.", "Тамак жана жеткирүү үчүн курьерге алганда төлөйсүз."), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(t("Заказы скоро откроются: оплата будет только заранее, в приложении.", "Буйрутма жакында ачылат: төлөм алдын ала колдонмодо гана болот."), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     } else {
                     if (!listForm) {
                         OutlinedTextField(
@@ -103,7 +106,7 @@ fun FoodOrderScreen(state: KgTaxiUiState, viewModel: KgTaxiViewModel, onDismiss:
                             modifier = Modifier.fillMaxWidth().testTag("shop_search")
                         )
                     } else Text(
-                        t("Курьер купит по вашему списку и привезёт. За покупки и доставку платите курьеру при получении.", "Курьер тизмеңиз боюнча сатып алып, жеткирип берет. Буюмдар менен жеткирүү үчүн курьерге алганда төлөйсүз."),
+                        t("Заказы скоро откроются: оплата будет только заранее, в приложении.", "Буйрутма жакында ачылат: төлөм алдын ала колдонмодо гана болот."),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -208,7 +211,7 @@ fun FoodOrderScreen(state: KgTaxiUiState, viewModel: KgTaxiViewModel, onDismiss:
                                 }
                                 onDismiss()
                             },
-                            enabled = open == null || (!demo && goodsSom > 0 && com.example.data.model.ShopCart.items(open, counts).length <= com.example.data.model.ShopCart.MAX_ITEMS_TEXT),
+                            enabled = FOOD_ORDERS_ON && (open == null || (!demo && goodsSom > 0 && com.example.data.model.ShopCart.items(open, counts).length <= com.example.data.model.ShopCart.MAX_ITEMS_TEXT)),
                             colors = ButtonDefaults.buttonColors(containerColor = KgTurquoise, contentColor = Color.White),
                             shape = RoundedCornerShape(16.dp),
                             modifier = Modifier.fillMaxWidth().height(54.dp).testTag("food_order_button")
@@ -216,6 +219,7 @@ fun FoodOrderScreen(state: KgTaxiUiState, viewModel: KgTaxiViewModel, onDismiss:
                             val total = fee + goodsSom
                             Text(
                                 when {
+                                    !FOOD_ORDERS_ON -> t("Скоро: подключаем оплату", "Жакында: төлөм кошулууда")
                                     open == null -> t("Заказать доставку • $fee сом", "Жеткирүүгө буйрутма • $fee сом")
                                     demo -> t("Это пример, заказать нельзя", "Бул мисал, буйрутма берүүгө болбойт")
                                     goodsSom == 0 -> t("Выберите блюда", "Тамак тандаңыз")

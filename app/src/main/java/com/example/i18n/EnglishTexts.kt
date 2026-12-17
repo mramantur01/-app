@@ -1886,6 +1886,8 @@ private fun english17() = arrayOf(
 )
 
 private fun english18() = arrayOf(
+    "Заказы скоро откроются: оплата будет только заранее, в приложении.", "Ordering opens soon: payment will be in advance, in the app.",
+    "Скоро: подключаем оплату", "Soon: we are adding payment",
     "около {1} мин", "about {1} min",
     "{1} мин · {2} км · к {3}", "{1} min · {2} km · by {3}",
     "потом {1} мин · {2} км", "then {1} min · {2} km",
