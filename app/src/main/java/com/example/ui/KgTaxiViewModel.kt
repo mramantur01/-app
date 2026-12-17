@@ -1529,8 +1529,8 @@ class KgTaxiViewModel(
                 }
                 val busy = s.driverAcceptedOrder != null
                 val now = System.currentTimeMillis()
-                val moved = lastPoint?.let { com.example.util.TurnByTurnNavigator.meters(it, gps.point) > 60.0 } ?: true
-                if (!moved && busy == lastBusy && now - lastAt < 60_000) continue
+                val movedM = lastPoint?.let { com.example.util.TurnByTurnNavigator.meters(it, gps.point) }
+                if (!com.example.util.PresencePolicy.shouldPublish(movedM, now - lastAt, busy, busy != lastBusy)) continue
                 val sent = repo.publish(gps.point.lat, gps.point.lng, gps.matchedCityName, s.profile.displayName, s.driverCar, s.driverPlate, busy)
                 if (sent.isSuccess) {
                     published = true
@@ -4779,11 +4779,19 @@ class KgTaxiViewModel(
     private fun startDriverLocationSharing(rideId: String) {
         driverLocationJob?.cancel()
         driverLocationJob = viewModelScope.launch {
+            var sentPoint: GeoPoint? = null
+            var sentAt = 0L
             while (driverRideId == rideId) {
                 val gps = withTimeoutOrNull(8_000) {
                     runCatching { LocationAndVoiceHelper.fetchCurrentLocation(appContext, _uiState.value.selectedCity) }.getOrNull()
                 }
-                if (gps != null) rides.updateDriverLocation(rideId, gps.point.lat, gps.point.lng)
+                val now = android.os.SystemClock.elapsedRealtime()
+                if (gps != null && com.example.util.PresencePolicy.shouldShareOnRide(sentPoint?.let { com.example.util.TurnByTurnNavigator.meters(it, gps.point) }, now - sentAt) &&
+                    rides.updateDriverLocation(rideId, gps.point.lat, gps.point.lng).isSuccess
+                ) {
+                    sentPoint = gps.point
+                    sentAt = now
+                }
                 delay(10_000)
             }
         }

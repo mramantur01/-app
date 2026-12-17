@@ -138,7 +138,7 @@ class DriverLocationRepository(
 
 /** How far north and south the map looks for cars (about 5 km), and how many it takes from each side. */
 private const val NEAR_DEG = 0.045
-private const val NEAR_HALF = 30L
+private const val NEAR_HALF = 15L
 const val NEAR_SHOWN = 20
 
 /** The closest cars that are free and still reporting. */
