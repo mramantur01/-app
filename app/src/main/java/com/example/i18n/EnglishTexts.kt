@@ -1886,6 +1886,7 @@ private fun english17() = arrayOf(
 )
 
 private fun english18() = arrayOf(
+    "Ночная тема водителя: номер лицевого счёта и ссылки читаются. Окошко QR больше не грузится бесконечно.", "Driver night theme: the account number and links are readable. The QR box no longer loads forever.",
     "QR пока недоступен", "QR is not available yet",
     "Следующий заказ предлагается за 10 минут до конца поездки, на ответ 7 секунд. Время в пути учитывает пробки.", "The next order is offered 10 minutes before the trip ends, 7 seconds to answer. Travel time includes traffic.",
     "7 секунд на ответ на заказ. При заказе другому человеку звонок идёт получателю. Маршруты надёжнее, меньше расход связи.", "7 seconds to answer an order. An order for someone else calls the recipient. More reliable routes, less mobile data.",
