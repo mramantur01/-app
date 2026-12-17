@@ -70,6 +70,11 @@ android {
       // AI Studio.
       signingConfig = signingConfigs.getByName("release")
     }
+    // For Google Play: the release build without the permissions Play refuses (see src/play).
+    create("play") {
+      initWith(getByName("release"))
+      matchingFallbacks += "release"
+    }
     debug {
       // Do not remove or modify this signingConfig assignment. It is necessary for Android apps in
       // AI Studio.
