@@ -1886,6 +1886,7 @@ private fun english17() = arrayOf(
 )
 
 private fun english18() = arrayOf(
+    "Еда: фотографии на плитках, плитки открываются сразу.", "Food: pictures on the tiles, and the tiles open first.",
     "Еда: заведения списком, плитками и на карте, с расстоянием и часами работы. Исправлены километры до клиента и доплата при смене маршрута.", "Food: places as a list, tiles and map, with distance and opening hours. Fixed the kilometres to the client and the extra charge when the route changes.",
     "Список", "List",
     "Плитки", "Tiles",
