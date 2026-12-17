@@ -266,7 +266,7 @@ test("venue: owner approval, own data only, orders without customer details", as
   const google = { firebase: { sign_in_provider: "google.com" } };
   await testEnv.withSecurityRulesDisabled(async (ctx) => {
     await ctx.firestore().doc("roles/boss").set({ role: "admin" });
-    await ctx.firestore().doc("rides/r1").set({ passengerId: ALICE_UID });
+    await ctx.firestore().doc("rides/r1").set({ passengerId: ALICE_UID, driverId: "courier1" });
   });
   const cafe = testEnv.authenticatedContext("cafe1", google).firestore();
   const alice = testEnv.authenticatedContext(ALICE_UID, google).firestore();
@@ -281,7 +281,7 @@ test("venue: owner approval, own data only, orders without customer details", as
   await assertFails(alice.doc("shops/cafe1").get());
 
   const serverTime = require("firebase/compat/app").default.firestore.FieldValue.serverTimestamp();
-  const order = { shopId: "cafe1", passengerId: ALICE_UID, number: "482", items: "Лагман ×1", totalSom: 220, status: "new", createdAt: serverTime };
+  const order = { shopId: "cafe1", passengerId: ALICE_UID, passengerName: "Алиса", number: "4821", items: "Лагман ×1", totalSom: 220, status: "new", createdAt: serverTime };
   await assertFails(alice.doc("shop_orders/r1").set(order));
   await assertSucceeds(boss.doc("shops/cafe1").update({ approved: true }));
   await assertSucceeds(alice.doc("shops/cafe1").get());
@@ -294,5 +294,15 @@ test("venue: owner approval, own data only, orders without customer details", as
   await assertSucceeds(cafe.doc("shop_orders/r1").update({ status: "accepted" }));
   await assertSucceeds(cafe.doc("shop_orders/r1").update({ status: "cooking", readyMin: 20 }));
   await assertFails(cafe.doc("shop_orders/r1").update({ status: "delivered" }));
+  const courier = testEnv.authenticatedContext("courier1", google).firestore();
+  const photo = { driverId: "courier1", data: "x".repeat(200), createdAt: serverTime };
+  await assertFails(bob.doc("shop_orders/r1").update({ status: "delivered" }));
+  await assertSucceeds(courier.doc("shop_orders/r1").update({ status: "onway" }));
+  await assertSucceeds(courier.doc("delivery_photos/r1").set(photo));
+  await assertSucceeds(courier.doc("shop_orders/r1").update({ status: "delivered" }));
+  await assertSucceeds(alice.doc("delivery_photos/r1").get());
+  await assertFails(cafe.doc("delivery_photos/r1").get());
+  await assertFails(bob.doc("delivery_photos/r1").set({ ...photo, driverId: BOB_UID }));
   await assertSucceeds(alice.doc("shop_orders/r1").update({ status: "cancelled" }));
+  await assertSucceeds(alice.doc("shop_orders/none").get());
 });
