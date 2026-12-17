@@ -1886,6 +1886,7 @@ private fun english17() = arrayOf(
 )
 
 private fun english18() = arrayOf(
+    "Межгород: вкладка у водителя, «Мой рейс», изменение поездки, 7 мест. Корзина в разделе «Еда», новые фото аптек.", "Intercity: a tab for drivers, «My trip», trip editing, 7 seats. A cart in Food, new pharmacy pictures.",
     "Водитель изменил время выезда", "The driver changed the departure time",
     "Свободных мест: {1}, {2} сом за место", "Free seats: {1}, {2} som per seat",
     "Обратный рейс", "Return trip",
