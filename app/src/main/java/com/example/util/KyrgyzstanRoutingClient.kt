@@ -49,19 +49,8 @@ object KyrgyzstanRoutingClient {
         if (!offlineMode) {
             try {
                 val coordPath = stops.joinToString(";") { "${it.lng},${it.lat}" }
-                val url = "https://router.project-osrm.org/route/v1/driving/$coordPath?overview=full&geometries=geojson"
-                val req = Request.Builder()
-                    .url(url)
-                    .header("User-Agent", "KGTaxiAndroid/1.0")
-                    .build()
-                client.newCall(req).execute().use { resp ->
-                    if (resp.isSuccessful) {
-                        val body = resp.body?.string()
-                        if (!body.isNullOrBlank()) {
-                            parseOsrmResponse(body)?.let { return@withContext it }
-                        }
-                    }
-                }
+                val body = RoadServer.fetch(client, coordPath, "overview=full&geometries=geojson")
+                if (body != null) parseOsrmResponse(body)?.let { return@withContext it }
             } catch (_: Exception) {
                 // Graceful fallback to offline route computation below
             }
@@ -70,22 +59,20 @@ object KyrgyzstanRoutingClient {
     }
 
     internal fun parseOsrmResponse(jsonBody: String): RoadRouteResult? {
-        val distMatch = Regex(""""distance"\s*:\s*([0-9]+(?:\.[0-9]+)?)""").find(jsonBody) ?: return null
-        val durMatch = Regex(""""duration"\s*:\s*([0-9]+(?:\.[0-9]+)?)""").find(jsonBody) ?: return null
-        val coordsBlock = Regex(""""coordinates"\s*:\s*\[(.*?)\]\s*\]""", RegexOption.DOT_MATCHES_ALL)
-            .find(jsonBody)?.groupValues?.getOrNull(1) ?: return null
-
-        val pairRegex = Regex("""\[\s*(-?[0-9]+(?:\.[0-9]+)?)\s*,\s*(-?[0-9]+(?:\.[0-9]+)?)\s*\]""")
-        val points = pairRegex.findAll("$coordsBlock]").mapNotNull { m ->
-            val lng = m.groupValues[1].toDoubleOrNull() ?: return@mapNotNull null
-            val lat = m.groupValues[2].toDoubleOrNull() ?: return@mapNotNull null
-            GeoPoint(lat, lng)
-        }.toList()
-
+        // The whole route's numbers, not those of its first leg: a route with a stop has several legs.
+        val route = runCatching { JSONObject(jsonBody).optJSONArray("routes")?.optJSONObject(0) }.getOrNull() ?: return null
+        val coords = route.optJSONObject("geometry")?.optJSONArray("coordinates") ?: return null
+        val points = (0 until coords.length()).mapNotNull { i ->
+            val p = coords.optJSONArray(i) ?: return@mapNotNull null
+            val lng = p.optDouble(0)
+            val lat = p.optDouble(1)
+            if (lat.isNaN() || lng.isNaN()) null else GeoPoint(lat, lng)
+        }
         if (points.size < 2) return null
 
-        val distanceMeters = distMatch.groupValues[1].toDoubleOrNull() ?: return null
-        val durationSec = durMatch.groupValues[1].toDoubleOrNull() ?: return null
+        val distanceMeters = route.optDouble("distance")
+        val durationSec = route.optDouble("duration")
+        if (distanceMeters.isNaN() || durationSec.isNaN()) return null
         val km = max(0.3, ((distanceMeters / 1000.0) * 10.0).roundToInt() / 10.0)
         val min = max(3, (durationSec / 60.0).roundToInt())
         return RoadRouteResult(
@@ -143,7 +130,7 @@ object KyrgyzstanRoutingClient {
         val q = query.trim()
         if (offlineMode || q.length < 2) return@withContext emptyList()
         val photon = searchPhoton(q, cityName, cityCenter)
-        if (photon.size >= 3) return@withContext photon
+        if (photon.isNotEmpty() || q.length < 5) return@withContext photon
         val nominatim = searchNominatim(q, cityName)
         (photon + nominatim)
             .distinctBy { "%.4f,%.4f".format(java.util.Locale.US, it.point.lat, it.point.lng) }

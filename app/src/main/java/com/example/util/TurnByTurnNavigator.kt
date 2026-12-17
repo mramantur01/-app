@@ -4,7 +4,6 @@ import com.example.data.model.GeoPoint
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
-import okhttp3.Request
 import org.json.JSONObject
 import java.util.concurrent.TimeUnit
 import kotlin.math.roundToInt
@@ -60,13 +59,8 @@ object TurnByTurnNavigator {
 
     suspend fun fetchRoute(from: GeoPoint, to: GeoPoint): NavRoute? = withContext(Dispatchers.IO) {
         try {
-            val url = "https://router.project-osrm.org/route/v1/driving/" +
-                "${from.lng},${from.lat};${to.lng},${to.lat}?overview=full&geometries=geojson&steps=true"
-            val req = Request.Builder().url(url).header("User-Agent", "KGTaxiAndroid/1.0").build()
-            client.newCall(req).execute().use { resp ->
-                if (!resp.isSuccessful) return@withContext null
-                parse(resp.body?.string() ?: return@withContext null, to)
-            }
+            val body = RoadServer.fetch(client, "${from.lng},${from.lat};${to.lng},${to.lat}", "overview=full&geometries=geojson&steps=true")
+            body?.let { parse(it, to) }
         } catch (_: Exception) {
             null
         }
