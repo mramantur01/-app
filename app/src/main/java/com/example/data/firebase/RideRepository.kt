@@ -189,6 +189,13 @@ fun orderCity(lat: Double, lng: Double, ordererCity: String): String {
     return com.example.data.model.KgSettlements.cityFor(here).name
 }
 
+/** The phone in the «Для: имя телефон» note of an order made for someone else; null when none was given. */
+fun recipientPhone(comment: String?): String? {
+    val note = comment?.split(" • ")?.firstOrNull { it.startsWith("Для: ") } ?: return null
+    val phone = Regex("""(?<![0-9])(\+[0-9]|996|0)[0-9 ()-]*$""").find(note.trim())?.value?.filter { it.isDigit() || it == '+' } ?: return null
+    return phone.takeIf { it.count(Char::isDigit) >= 9 }
+}
+
 /**
  * Real ride orders through Firestore. Every write here matches a rule in firestore.rules:
  * a passenger creates and cancels, a driver (role "driver") accepts and moves the trip forward.

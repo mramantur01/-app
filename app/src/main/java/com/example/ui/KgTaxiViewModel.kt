@@ -4760,7 +4760,8 @@ class KgTaxiViewModel(
             paymentMethodLabel = when (paymentMethod) { "CARD" -> "Оплата по карте"; "TRANSFER" -> "Оплата по карте"; else -> "Наличные или QR" },
             paidToService = paidOnline,
             passengerPin = pin.ifBlank { "—" },
-            passengerPhone = passengerPhone,
+            // Ordered for someone else: the driver calls the one who waits for the car.
+            passengerPhone = com.example.data.firebase.recipientPhone(comment) ?: passengerPhone,
             passengerId = passengerId,
             // Only a real airport meet-and-greet gives the long free waiting; other comments do not.
             meetAndGreetSign = comment?.split(" • ")?.firstOrNull { it.startsWith("Табличка: ") }?.removePrefix("Табличка: "),
