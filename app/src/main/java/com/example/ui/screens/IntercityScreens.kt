@@ -79,23 +79,30 @@ private fun dial(context: Context, phone: String) {
     runCatching { context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$phone")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
 }
 
+/** True when the page is a bottom tab: no own window and no back arrow. */
+private val LocalAsTab = staticCompositionLocalOf { false }
+
 /** Full-screen page with a title and a back arrow. */
 @Composable
-private fun FullPage(title: String, tag: String, onDismiss: () -> Unit, bottom: @Composable (ColumnScope.() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+private fun FullPage(title: String, tag: String, onDismiss: () -> Unit, backArrow: Boolean = false, bottom: @Composable (ColumnScope.() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
+    val asTab = LocalAsTab.current
+    val page: @Composable () -> Unit = {
         Surface(modifier = Modifier.fillMaxSize().testTag(tag), color = MaterialTheme.colorScheme.background) {
             Column(Modifier.fillMaxSize()) {
-                Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = onDismiss) { Icon(Icons.Default.ArrowBack, contentDescription = t("Назад", "Артка")) }
+                Row(Modifier.fillMaxWidth().then(if (asTab) Modifier else Modifier.statusBarsPadding()).padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (asTab && !backArrow) Spacer(Modifier.width(8.dp))
+                    else IconButton(onClick = onDismiss) { Icon(Icons.Default.ArrowBack, contentDescription = t("Назад", "Артка")) }
                     Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 }
                 Column(Modifier.weight(1f).fillMaxWidth(), content = content)
                 if (bottom != null) Surface(shadowElevation = 8.dp) {
-                    Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 80.dp), content = bottom)
+                    Column(Modifier.fillMaxWidth().then(if (asTab) Modifier else Modifier.navigationBarsPadding()).padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = if (asTab) 12.dp else 80.dp), content = bottom)
                 }
             }
         }
     }
+    if (asTab) page()
+    else Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) { page() }
 }
 
 /** Button-like field that opens a searchable list of every city and settlement of Kyrgyzstan. */
@@ -333,8 +340,9 @@ private fun Stepper(label: String, value: Int, min: Int, max: Int, onChange: (In
 
 /** Driver: own intercity trips with passengers, publish a new one, cancel. */
 @Composable
-fun DriverIntercityScreen(state: KgTaxiUiState, viewModel: KgTaxiViewModel, onDismiss: () -> Unit) {
+fun DriverIntercityScreen(state: KgTaxiUiState, viewModel: KgTaxiViewModel, onDismiss: () -> Unit, asTab: Boolean = false) {
     com.example.ui.components.DriverPageTheme {
+    CompositionLocalProvider(LocalAsTab provides asTab) {
     val context = LocalContext.current
     val repo = remember { IntercityRepository(context) }
     val scope = rememberCoroutineScope()
@@ -348,9 +356,10 @@ fun DriverIntercityScreen(state: KgTaxiUiState, viewModel: KgTaxiViewModel, onDi
 
     if (creating || editing != null || template != null) {
         val close = { creating = false; editing = null; template = null }
+        // Back closes the form first, not the whole tab.
+        androidx.activity.compose.BackHandler(onBack = close)
         NewTripScreen(state, viewModel, repo, editing, template, onDone = { close(); message = it }, onDismiss = close)
-        return@DriverPageTheme
-    }
+    } else {
     FullPage(
         title = t("Мои межгород поездки", "Менин шаар аралык сапарларым"),
         tag = "driver_intercity_screen",
@@ -431,6 +440,8 @@ fun DriverIntercityScreen(state: KgTaxiUiState, viewModel: KgTaxiViewModel, onDi
             },
             dismissButton = { TextButton(onClick = { cancelling = null }) { Text(t("Назад", "Артка")) } }
         )
+    }
+    }
     }
     }
 }
@@ -534,6 +545,7 @@ private fun NewTripScreen(
     FullPage(
         title = if (editing != null) t("Изменить поездку", "Сапарды өзгөртүү") else t("Новая поездка", "Жаңы сапар"),
         tag = "new_trip_screen",
+        backArrow = true,
         onDismiss = onDismiss,
         bottom = {
             val text = error ?: problem

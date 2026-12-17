@@ -60,6 +60,7 @@ import java.util.Locale
 
 private enum class DriverCabinTab(private val ru: String, private val kg: String) {
     LINE("Заказы", "Буйрутма"),
+    INTERCITY("Межгород", "Шаар аралык"),
     EARNINGS("Деньги", "Акча"),
     VEHICLE("Авто", "Унаа"),
     PRO("Профиль", "Профиль");
@@ -78,10 +79,6 @@ fun DriverCabinScreen(
     onProfileOpened: () -> Unit = {},
     onSignOut: () -> Unit = {}
 ) {
-    var showIntercityTrips by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
-    if (showIntercityTrips) {
-        DriverIntercityScreen(state = state, viewModel = viewModel, onDismiss = { showIntercityTrips = false })
-    }
     var activeTab by remember { mutableStateOf(DriverCabinTab.LINE) }
     // The phone's Back button returns to the orders map instead of closing the app.
     androidx.activity.compose.BackHandler(enabled = activeTab != DriverCabinTab.LINE) { activeTab = DriverCabinTab.LINE }
@@ -151,12 +148,18 @@ fun DriverCabinScreen(
                     onSetTakesDelivery = viewModel::setDriverTakesDelivery,
                     onSetTakesPets = viewModel::setDriverTakesPets,
                     onSetArea = viewModel::setDriverArea,
-                    onOpenIntercityTrips = { showIntercityTrips = true },
+                    onOpenIntercityTrips = { activeTab = DriverCabinTab.INTERCITY },
                     onTakeOrder = viewModel::acceptNextDriverOrder,
                     onLocateMe = viewModel::locateDriver,
                     onQuickMessage = viewModel::sendDriverSideChatMessage
                 )
 
+                DriverCabinTab.INTERCITY -> DriverIntercityScreen(
+                    state = state,
+                    viewModel = viewModel,
+                    onDismiss = { activeTab = DriverCabinTab.LINE },
+                    asTab = true
+                )
                 DriverCabinTab.EARNINGS -> DriverEarningsTabContent(
                     strings = strings,
                     state = state,
@@ -201,6 +204,13 @@ fun DriverCabinScreen(
                 icon = { Icon(Icons.Default.Navigation, contentDescription = t("Заказы", "Буйрутмалар")) },
                 label = { Text(DriverCabinTab.LINE.label) },
                 modifier = Modifier.testTag("driver_tab_line")
+            )
+            NavigationBarItem(
+                selected = activeTab == DriverCabinTab.INTERCITY,
+                onClick = { activeTab = DriverCabinTab.INTERCITY },
+                icon = { Icon(Icons.Default.Route, contentDescription = t("Межгород", "Шаар аралык")) },
+                label = { Text(DriverCabinTab.INTERCITY.label, maxLines = 1) },
+                modifier = Modifier.testTag("driver_tab_intercity")
             )
             NavigationBarItem(
                 selected = activeTab == DriverCabinTab.EARNINGS,
