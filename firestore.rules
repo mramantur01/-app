@@ -1243,6 +1243,18 @@ service cloud.firestore {
                        isValidTimestamp(incoming().createdAt);
 
       allow update: if isSignedIn() && isValidTimestamp(incoming().updatedAt) && (
+        // The driver changes time, seats, price or comment. Booked seats stay; with bookings the price is fixed.
+        (existing().driverId == request.auth.uid &&
+         existing().status == 'open' && existing().departureAt > request.time &&
+         onlyChanged(['departureAt', 'seatsTotal', 'seatsLeft', 'pricePerSeat', 'comment', 'updatedAt']) &&
+         incoming().departureAt is timestamp && incoming().departureAt > request.time &&
+         incoming().departureAt < request.time + duration.value(31, 'd') &&
+         incoming().seatsTotal is int && incoming().seatsTotal >= 1 && incoming().seatsTotal <= 8 &&
+         incoming().seatsLeft is int && incoming().seatsLeft >= 0 &&
+         incoming().seatsTotal - incoming().seatsLeft == existing().seatsTotal - existing().seatsLeft &&
+         incoming().pricePerSeat is int && incoming().pricePerSeat >= 50 && incoming().pricePerSeat <= 20000 &&
+         (existing().bookedIds.size() == 0 || incoming().pricePerSeat == existing().pricePerSeat) &&
+         incoming().comment is string && incoming().comment.size() <= 120) ||
         // The driver cancels the trip.
         (existing().driverId == request.auth.uid &&
          existing().departureAt > request.time &&

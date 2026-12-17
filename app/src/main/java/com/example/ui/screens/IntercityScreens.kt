@@ -55,6 +55,26 @@ private fun tripTime(millis: Long): String {
     }
 }
 
+/** True when the trip leaves at another time than the passenger first saw on this phone. */
+private fun departureChanged(context: Context, trip: IntercityTrip): Boolean {
+    val prefs = context.getSharedPreferences("intercity_seen", Context.MODE_PRIVATE)
+    val seen = prefs.getLong(trip.id, 0L)
+    if (seen == 0L) prefs.edit().putLong(trip.id, trip.departureMillis).apply()
+    return seen != 0L && seen != trip.departureMillis
+}
+
+private fun shareTrip(context: Context, trip: IntercityTrip) {
+    val text = listOf(
+        "KG Taxi: ${trip.fromCity} → ${trip.toCity}",
+        SimpleDateFormat("d MMMM HH:mm", com.example.i18n.dateLocale).format(trip.departureMillis),
+        t("Свободных мест: ${trip.seatsLeft}, ${trip.pricePerSeat} сом за место", "Бош орун: ${trip.seatsLeft}, бир орун ${trip.pricePerSeat} сом"),
+        trip.comment,
+        "https://mramantur-site.vercel.app/"
+    ).filter { it.isNotBlank() }.joinToString("\n")
+    val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
+    runCatching { context.startActivity(Intent.createChooser(send, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+}
+
 private fun dial(context: Context, phone: String) {
     runCatching { context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$phone")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
 }
@@ -219,6 +239,7 @@ fun IntercityTripsScreen(state: KgTaxiUiState, onDismiss: () -> Unit, onOrderCar
                     LaunchedEffect(trip.id) { phone = repo.driverPhone(trip.id) }
                     TripCard(trip) {
                         if (trip.status == IntercityTrip.CANCELLED) Text(t("Водитель отменил поездку", "Айдоочу сапарды жокко чыгарды"), color = Color(0xFFC62828), fontWeight = FontWeight.Bold)
+                        if (departureChanged(context, trip)) Text(t("Водитель изменил время выезда", "Айдоочу жолго чыгуу убактысын өзгөрттү"), color = Color(0xFFC62828), fontWeight = FontWeight.Bold)
                         Text("${trip.driverName} • ${trip.driverCar} ${trip.driverPlate}".trim(), style = MaterialTheme.typography.bodySmall)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             val p = phone
@@ -320,11 +341,14 @@ fun DriverIntercityScreen(state: KgTaxiUiState, viewModel: KgTaxiViewModel, onDi
     val me = state.signedInUid
     val mine by remember(me) { me?.let { repo.observeMyDriverTrips(it) } ?: kotlinx.coroutines.flow.flowOf(emptyList()) }.collectAsState(initial = emptyList())
     var creating by remember { mutableStateOf(false) }
+    var editing by remember { mutableStateOf<IntercityTrip?>(null) }
+    var template by remember { mutableStateOf<TripDraft?>(null) }
     var cancelling by remember { mutableStateOf<IntercityTrip?>(null) }
     var message by remember { mutableStateOf<String?>(null) }
 
-    if (creating) {
-        NewTripScreen(state, viewModel, repo, onDone = { creating = false; message = it }, onDismiss = { creating = false })
+    if (creating || editing != null || template != null) {
+        val close = { creating = false; editing = null; template = null }
+        NewTripScreen(state, viewModel, repo, editing, template, onDone = { close(); message = it }, onDismiss = close)
         return@DriverPageTheme
     }
     FullPage(
@@ -379,11 +403,14 @@ fun DriverIntercityScreen(state: KgTaxiUiState, viewModel: KgTaxiViewModel, onDi
                             if (b.phone.isNotBlank()) TextButton(onClick = { dial(context, b.phone) }, modifier = Modifier.testTag("trip_call_passenger")) { Text(t("Позвонить", "Чалуу")) }
                         }
                     }
-                    if (trip.departureMillis > System.currentTimeMillis()) {
-                        OutlinedButton(onClick = { cancelling = trip }, modifier = Modifier.testTag("driver_cancel_trip")) { Text(t("Отменить поездку", "Сапарды жокко чыгаруу")) }
-                    } else {
-                        Text(t("Выезд прошёл — комиссия с занятых мест добавлена во вкладке «Деньги»", "Жолго чыгуу убактысы өттү — ээленген орундардын комиссиясы «Акча» бөлүмүнө кошулду"), style = MaterialTheme.typography.bodySmall)
-                    }
+                    DriverTripActions(
+                        upcoming = trip.departureMillis > System.currentTimeMillis(),
+                        onEdit = { editing = trip },
+                        onShare = { shareTrip(context, trip) },
+                        onRepeat = { template = TripDraft.again(trip, back = false) },
+                        onBack = { template = TripDraft.again(trip, back = true) },
+                        onCancel = { cancelling = trip }
+                    )
                 }
             }
         }
@@ -408,30 +435,85 @@ fun DriverIntercityScreen(state: KgTaxiUiState, viewModel: KgTaxiViewModel, onDi
     }
 }
 
+/** What a repeated or return trip starts from. */
+internal data class TripDraft(val from: String, val to: String, val departure: Long, val seats: Int, val price: Int, val comment: String) {
+    companion object {
+        /** The next day (or later) at the same hour; [back] swaps the two towns. */
+        fun again(trip: IntercityTrip, back: Boolean, now: Long = System.currentTimeMillis()): TripDraft {
+            var departure = trip.departureMillis
+            do departure += 24 * 60 * 60_000L while (departure <= now)
+            return TripDraft(
+                from = if (back) trip.toCity else trip.fromCity,
+                to = if (back) trip.fromCity else trip.toCity,
+                departure = departure,
+                seats = trip.seatsTotal,
+                price = trip.pricePerSeat,
+                comment = if (back) "" else trip.comment
+            )
+        }
+    }
+}
+
+@Composable
+internal fun DriverTripActions(upcoming: Boolean, onEdit: () -> Unit, onShare: () -> Unit, onRepeat: () -> Unit, onBack: () -> Unit, onCancel: () -> Unit) {
+    @Composable
+    fun RowScope.Action(label: String, tag: String, onClick: () -> Unit) {
+        OutlinedButton(onClick = onClick, shape = RoundedCornerShape(12.dp), contentPadding = PaddingValues(horizontal = 6.dp), modifier = Modifier.weight(1f).testTag(tag)) {
+            Text(label, maxLines = 1)
+        }
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        if (upcoming) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Action(t("Изменить", "Өзгөртүү"), "driver_edit_trip", onEdit)
+            Action(t("Поделиться", "Бөлүшүү"), "driver_share_trip", onShare)
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Action(t("Повторить", "Кайталоо"), "driver_repeat_trip", onRepeat)
+            Action(t("Обратный рейс", "Кайтуу рейси"), "driver_return_trip", onBack)
+        }
+        if (upcoming) TextButton(onClick = onCancel, modifier = Modifier.fillMaxWidth().testTag("driver_cancel_trip")) {
+            Text(t("Отменить поездку", "Сапарды жокко чыгаруу"), color = MaterialTheme.colorScheme.error)
+        }
+        else Text(t("Выезд прошёл — комиссия с занятых мест добавлена во вкладке «Деньги»", "Жолго чыгуу убактысы өттү — ээленген орундардын комиссиясы «Акча» бөлүмүнө кошулду"), style = MaterialTheme.typography.bodySmall)
+    }
+}
+
+/** Ready-made conditions the driver can add to the comment with one tap. */
+private fun tripConditions() = listOf(
+    t("Забираю у автовокзала", "Автобекеттен алам"),
+    t("Беру багаж", "Жүк алам"),
+    t("Не курить", "Чылым чегүүгө болбойт"),
+    t("Можно с животными", "Жаныбар менен болот")
+)
+
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun NewTripScreen(
     state: KgTaxiUiState,
     viewModel: KgTaxiViewModel,
     repo: IntercityRepository,
+    editing: IntercityTrip?,
+    draft: TripDraft?,
     onDone: (String) -> Unit,
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var from by remember { mutableStateOf(state.selectedCity.name) }
-    var to by remember { mutableStateOf("") }
+    val booked = editing?.let { it.seatsTotal - it.seatsLeft } ?: 0
+    var from by remember { mutableStateOf(editing?.fromCity ?: draft?.from ?: state.selectedCity.name) }
+    var to by remember { mutableStateOf(editing?.toCity ?: draft?.to ?: "") }
     var departure by remember {
-        mutableStateOf(Calendar.getInstance().apply { add(Calendar.DAY_OF_YEAR, 1); set(Calendar.HOUR_OF_DAY, 8); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0) }.timeInMillis)
+        mutableStateOf(editing?.departureMillis ?: draft?.departure ?: Calendar.getInstance().apply { add(Calendar.DAY_OF_YEAR, 1); set(Calendar.HOUR_OF_DAY, 8); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0) }.timeInMillis)
     }
-    var seats by remember { mutableStateOf(4) }
-    var price by remember { mutableStateOf("") }
-    var comment by remember { mutableStateOf("") }
+    var seats by remember { mutableStateOf(editing?.seatsTotal ?: draft?.seats ?: 4) }
+    var price by remember { mutableStateOf((editing?.pricePerSeat ?: draft?.price)?.toString().orEmpty()) }
+    var comment by remember { mutableStateOf(editing?.comment ?: draft?.comment ?: "") }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     val now = System.currentTimeMillis()
     val priceSom = price.toIntOrNull() ?: 0
     val problem = when {
-        state.appConfig.prepaid && state.driverBalance.accountSom <= 0 -> t("На счету нет денег. Пополните счёт, чтобы опубликовать поездку.", "Эсепте акча жок. Сапар жарыялоо үчүн эсепти толуктаңыз.")
+        editing == null && state.appConfig.prepaid && state.driverBalance.accountSom <= 0 -> t("На счету нет денег. Пополните счёт, чтобы опубликовать поездку.", "Эсепте акча жок. Сапар жарыялоо үчүн эсепти толуктаңыз.")
         from.isBlank() || to.isBlank() -> t("Выберите, откуда и куда едете", "Кайдан жана кайда барарыңызды тандаңыз")
         from == to -> t("Города должны быть разными", "Шаарлар ар башка болушу керек")
         departure <= now -> t("Время выезда уже прошло", "Жолго чыгуу убактысы өтүп кеткен")
@@ -450,7 +532,7 @@ private fun NewTripScreen(
     }
 
     FullPage(
-        title = t("Новая поездка", "Жаңы сапар"),
+        title = if (editing != null) t("Изменить поездку", "Сапарды өзгөртүү") else t("Новая поездка", "Жаңы сапар"),
         tag = "new_trip_screen",
         onDismiss = onDismiss,
         bottom = {
@@ -463,20 +545,24 @@ private fun NewTripScreen(
                     error = null
                     scope.launch {
                         val d = viewModel.driverTripIdentity()
-                        repo.createTrip(d.name, d.car, d.plate, d.phone, from, to, departure, seats, priceSom, comment)
-                            .onSuccess { onDone(t("Поездка опубликована", "Сапар жарыяланды")) }
-                            .onFailure { error = t("Не удалось опубликовать: ${it.message}", "Жарыялоо ишке ашкан жок: ${it.message}"); busy = false }
+                        val res = if (editing != null) repo.updateTrip(editing.id, departure, seats, priceSom, comment)
+                        else repo.createTrip(d.name, d.car, d.plate, d.phone, from, to, departure, seats, priceSom, comment)
+                        res.onSuccess { onDone(if (editing != null) t("Изменения сохранены", "Өзгөртүүлөр сакталды") else t("Поездка опубликована", "Сапар жарыяланды")) }
+                            .onFailure { error = t("Не удалось сохранить: ${it.message}", "Сактоо ишке ашкан жок: ${it.message}"); busy = false }
                     }
                 },
                 colors = ButtonDefaults.buttonColors(containerColor = DriverGreen, contentColor = Color.White),
                 shape = RoundedCornerShape(14.dp),
                 modifier = Modifier.fillMaxWidth().height(52.dp).testTag("trip_publish")
-            ) { Text(t("Опубликовать", "Жарыялоо"), fontWeight = FontWeight.Bold) }
+            ) { Text(if (editing != null) t("Сохранить", "Сактоо") else t("Опубликовать", "Жарыялоо"), fontWeight = FontWeight.Bold) }
         }
     ) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            CityField(t("Откуда", "Кайдан"), from, t("не выбрано", "тандала элек"), "new_trip_from") { from = it }
-            CityField(t("Куда", "Кайда"), to, t("не выбрано", "тандала элек"), "new_trip_to") { to = it }
+            if (editing != null) Text("$from → $to", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+            else {
+                CityField(t("Откуда", "Кайдан"), from, t("не выбрано", "тандала элек"), "new_trip_from") { from = it }
+                CityField(t("Куда", "Кайда"), to, t("не выбрано", "тандала элек"), "new_trip_to") { to = it }
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = ::pickDate, shape = RoundedCornerShape(12.dp), modifier = Modifier.weight(1f).height(50.dp).testTag("trip_date")) {
                     Text(SimpleDateFormat("EE, d MMM", com.example.i18n.dateLocale).format(departure))
@@ -485,12 +571,13 @@ private fun NewTripScreen(
                     Text(SimpleDateFormat("HH:mm", Locale.US).format(departure))
                 }
             }
-            Stepper(t("Свободных мест", "Бош орундар"), seats, 1, 8) { seats = it }
+            Stepper(if (booked > 0) t("Всего мест (занято $booked)", "Бардык орун (ээленгени $booked)") else t("Свободных мест", "Бош орундар"), seats, maxOf(1, booked), 8) { seats = it }
             OutlinedTextField(
                 value = price,
                 onValueChange = { v -> price = v.filter { it.isDigit() }.take(5) },
+                enabled = booked == 0,
                 label = { Text(t("Цена за одно место, сом", "Бир орундун баасы, сом")) },
-                supportingText = { Text(t("Комиссия сервиса ${state.ownerBankConfig.commissionPercent}% с занятых мест — после выезда", "Кызмат комиссиясы ээленген орундардан ${state.ownerBankConfig.commissionPercent}% — жолго чыккандан кийин")) },
+                supportingText = { Text(if (booked > 0) t("Места уже забронированы: цену менять нельзя", "Орундар брондолгон: бааны өзгөртүүгө болбойт") else t("Комиссия сервиса ${state.ownerBankConfig.commissionPercent}% с занятых мест — после выезда", "Кызмат комиссиясы ээленген орундардан ${state.ownerBankConfig.commissionPercent}% — жолго чыккандан кийин")) },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 modifier = Modifier.fillMaxWidth().testTag("trip_price")
@@ -502,6 +589,19 @@ private fun NewTripScreen(
                 placeholder = { Text(t("Выезжаю от автовокзала, беру багаж", "Автобекеттен чыгам, жүк алам")) },
                 modifier = Modifier.fillMaxWidth()
             )
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                tripConditions().forEach { c ->
+                    val on = c in comment
+                    FilterChip(
+                        selected = on,
+                        onClick = {
+                            comment = if (on) comment.split(". ").filter { it != c }.joinToString(". ")
+                            else listOf(comment, c).filter { it.isNotBlank() }.joinToString(". ").take(120)
+                        },
+                        label = { Text(c) }
+                    )
+                }
+            }
         }
     }
 }

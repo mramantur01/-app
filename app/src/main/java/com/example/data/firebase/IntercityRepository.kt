@@ -150,6 +150,29 @@ class IntercityRepository(
         batch.commit().await()
     }
 
+    /** The driver changes time, seats, price or comment. Seats already booked stay booked. */
+    suspend fun updateTrip(tripId: String, departureMillis: Long, seats: Int, pricePerSeat: Int, comment: String): Result<Unit> = runCatching {
+        val doc = trips.document(tripId)
+        db.runTransaction { t ->
+            val snap = t.get(doc)
+            val booked = (snap.getLong("seatsTotal")?.toInt() ?: 0) - (snap.getLong("seatsLeft")?.toInt() ?: 0)
+            check(seats >= booked) { "Уже забронировано мест: $booked" }
+            t.update(
+                doc,
+                mapOf(
+                    "departureAt" to Timestamp(Date(departureMillis)),
+                    "seatsTotal" to seats,
+                    "seatsLeft" to seats - booked,
+                    "pricePerSeat" to pricePerSeat,
+                    "comment" to comment.take(120),
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+            )
+            null
+        }.await()
+        Unit
+    }
+
     suspend fun cancelTrip(tripId: String): Result<Unit> = runCatching {
         trips.document(tripId).update(mapOf("status" to IntercityTrip.CANCELLED, "updatedAt" to FieldValue.serverTimestamp())).await()
         Unit

@@ -1886,6 +1886,18 @@ private fun english17() = arrayOf(
 )
 
 private fun english18() = arrayOf(
+    "Водитель изменил время выезда", "The driver changed the departure time",
+    "Свободных мест: {1}, {2} сом за место", "Free seats: {1}, {2} som per seat",
+    "Обратный рейс", "Return trip",
+    "Забираю у автовокзала", "Pick-up at the bus station",
+    "Беру багаж", "Luggage is fine",
+    "Не курить", "No smoking",
+    "Можно с животными", "Pets are welcome",
+    "Изменить поездку", "Edit trip",
+    "Изменения сохранены", "Changes saved",
+    "Не удалось сохранить: {1}", "Could not save: {1}",
+    "Всего мест (занято {1})", "Seats in total ({1} taken)",
+    "Места уже забронированы: цену менять нельзя", "Seats are booked: the price cannot change",
     "Мой рейс", "My trip",
     "Занято {1} из {2}", "{1} of {2} seats taken",
     "Пассажиры по порядку", "Passengers in order",

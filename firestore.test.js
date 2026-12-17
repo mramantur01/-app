@@ -320,3 +320,27 @@ test("venue: owner approval, own data only, orders without customer details", as
   await assertFails(alice.doc("shop_ratings/r1").set({ ...mark, stars: 1 }));
   await assertSucceeds(cafe.collection("shop_ratings").where("shopId", "==", "cafe1").limit(500).get());
 });
+
+test("intercity: the driver edits a trip, booked seats stay and the booked price is fixed", async () => {
+  const google = { firebase: { sign_in_provider: "google.com" } };
+  const soon = new Date(Date.now() + 24 * 3600 * 1000);
+  const later = new Date(Date.now() + 48 * 3600 * 1000);
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    await ctx.firestore().doc("roles/drv").set({ role: "driver" });
+    await ctx.firestore().doc("intercity_trips/t1").set({ driverId: "drv", status: "open", departureAt: soon,
+      seatsTotal: 4, seatsLeft: 4, pricePerSeat: 500, comment: "", bookedIds: [], updatedAt: new Date() });
+  });
+  const drv = testEnv.authenticatedContext("drv", google).firestore();
+  const bob = testEnv.authenticatedContext(BOB_UID, google).firestore();
+  const now = require("firebase/compat/app").default.firestore.FieldValue.serverTimestamp();
+  const edit = (db, data) => db.doc("intercity_trips/t1").update({ ...data, updatedAt: now });
+  await assertFails(edit(bob, { pricePerSeat: 600 }));
+  await assertSucceeds(edit(drv, { pricePerSeat: 600, departureAt: later, seatsTotal: 5, seatsLeft: 5, comment: "Беру багаж" }));
+  await assertFails(edit(drv, { departureAt: new Date(Date.now() - 3600 * 1000) }));
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    await ctx.firestore().doc("intercity_trips/t1").update({ seatsLeft: 3, bookedIds: [BOB_UID] });
+  });
+  await assertFails(edit(drv, { pricePerSeat: 700 }));
+  await assertFails(edit(drv, { seatsTotal: 4, seatsLeft: 4 }));
+  await assertSucceeds(edit(drv, { seatsTotal: 4, seatsLeft: 2, departureAt: soon }));
+});
