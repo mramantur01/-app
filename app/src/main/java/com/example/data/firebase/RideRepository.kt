@@ -13,6 +13,10 @@ import com.google.firebase.firestore.snapshots
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.emptyFlow
@@ -101,10 +105,7 @@ data class SharedRide(
     val tipSom: Int = 0,
     /** Driver uids the passenger does not want, and the ones who see the order first. */
     val blockedDrivers: List<String> = emptyList(),
-    val favoriteDrivers: List<String> = emptyList(),
-    /** Set by the server: who is offered the order in the first and second 20 seconds. */
-    val dispatchFirst: List<String> = emptyList(),
-    val dispatchNext: List<String> = emptyList()
+    val favoriteDrivers: List<String> = emptyList()
 ) {
     val isActive: Boolean get() = status in RideStatus.ACTIVE
 
@@ -166,26 +167,15 @@ data class SharedRide(
                 cancelledAtMillis = snap.getTimestamp("cancelledAt")?.toDate()?.time,
                 tipSom = snap.getLong("tipSom")?.toInt() ?: 0,
                 blockedDrivers = (snap.get("blockedDrivers") as? List<*>).orEmpty().filterIsInstance<String>(),
-                favoriteDrivers = (snap.get("favoriteDrivers") as? List<*>).orEmpty().filterIsInstance<String>(),
-                dispatchFirst = dispatchList(snap, "first"),
-                dispatchNext = dispatchList(snap, "next")
+                favoriteDrivers = (snap.get("favoriteDrivers") as? List<*>).orEmpty().filterIsInstance<String>()
             )
         }
     }
 }
 
-private fun dispatchList(snap: DocumentSnapshot, wave: String): List<String> =
-    ((snap.get("dispatch") as? Map<*, *>)?.get(wave) as? List<*>).orEmpty().filterIsInstance<String>()
-
-/**
- * Whether this driver sees the order [ageMs] after their phone first got it. Without a server choice everyone does;
- * once the server is known to choose ([serverChooses]), a brand new order waits a moment for that choice.
- */
-fun offeredNow(first: List<String>, next: List<String>, uid: String?, ageMs: Long, serverChooses: Boolean): Boolean = when {
-    first.isEmpty() -> !serverChooses || ageMs >= 5_000
-    ageMs >= 40_000 || uid in first -> true
-    else -> ageMs >= 20_000 && uid in next
-}
+/** The server says it is dispatching when it has spoken lately; a phone clock may be a few minutes off. */
+fun serverIsDispatching(seenAtMillis: Long?, now: Long): Boolean =
+    seenAtMillis != null && kotlin.math.abs(now - seenAtMillis) < 15 * 60_000L
 
 /**
  * Real ride orders through Firestore. Every write here matches a rule in firestore.rules:
@@ -277,35 +267,61 @@ class RideRepository(
                 emit(null)
             }
 
-    /** Open orders in a city, newest first — the driver's order feed. */
+    /**
+     * Open orders for this driver. While the server dispatches, the phone reads only the orders offered to it
+     * (and the pre-orders of the city), so thousands of drivers do not all read every order.
+     * Without the server it reads the newest orders of the city, as before.
+     */
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     fun observeOpenRides(city: String): Flow<List<SharedRide>> {
-        if (currentUid == null) return emptyFlow()
-        return rides
-            .whereEqualTo("status", RideStatus.SEARCHING)
-            .whereEqualTo("city", city)
-            .orderBy("createdAt", Query.Direction.DESCENDING)
-            .limit(30)
-            .snapshots()
-            // A driver the passenger blocked never sees the order.
-            .map { qs -> qs.documents.mapNotNull { SharedRide.from(it) }.filter { currentUid !in it.blockedDrivers } }
-            .catch { e ->
-                if (e is CancellationException) throw e
-                handleFirestoreError(e, OperationType.LIST, "rides?status=SEARCHING&city=$city")
-                emit(emptyList())
+        val uid = currentUid ?: return emptyFlow()
+        return flow {
+            while (true) {
+                emit(serverDispatches())
+                delay(5 * 60_000L)
             }
+        }.distinctUntilChanged().flatMapLatest { dispatched ->
+            if (!dispatched) openList(cityOrders(city), "rides?status=SEARCHING&city=$city")
+            else combine(
+                openList(rides.whereEqualTo("status", RideStatus.SEARCHING).whereArrayContains("offeredTo", uid).limit(30), "rides?status=SEARCHING&offeredTo"),
+                openList(cityPreorders(city), "rides?status=SEARCHING&preorders")
+            ) { offered, preorders -> (offered + preorders).distinctBy { it.id }.sortedByDescending { it.createdAtMillis } }
+        }
     }
+
+    private suspend fun serverDispatches(): Boolean = runCatching {
+        val doc = db.collection("config").document("dispatch").get().await()
+        serverIsDispatching(doc.getTimestamp("seenAt")?.toDate()?.time, System.currentTimeMillis())
+    }.getOrDefault(false)
+
+    private fun cityOrders(city: String) = rides
+        .whereEqualTo("status", RideStatus.SEARCHING)
+        .whereEqualTo("city", city)
+        .orderBy("createdAt", Query.Direction.DESCENDING)
+        .limit(30)
+
+    private fun cityPreorders(city: String) = rides
+        .whereEqualTo("status", RideStatus.SEARCHING)
+        .whereEqualTo("city", city)
+        .whereGreaterThan("scheduledAt", com.google.firebase.Timestamp(java.util.Date(System.currentTimeMillis() - 60 * 60_000L)))
+        .orderBy("scheduledAt")
+        .limit(30)
+
+    private fun openList(query: Query, label: String): Flow<List<SharedRide>> = query.snapshots()
+        // A driver the passenger blocked never sees the order.
+        .map { qs -> qs.documents.mapNotNull { SharedRide.from(it) }.filter { currentUid !in it.blockedDrivers } }
+        .catch { e ->
+            if (e is CancellationException) throw e
+            handleFirestoreError(e, OperationType.LIST, label)
+            emit(emptyList())
+        }
 
     /** One-time read of open pre-orders in a city (for the background alert check). */
     suspend fun fetchOpenPreorders(city: String): List<SharedRide> {
         if (currentUid == null) return emptyList()
-        return rides
-            .whereEqualTo("status", RideStatus.SEARCHING)
-            .whereEqualTo("city", city)
-            .orderBy("createdAt", Query.Direction.DESCENDING)
-            .limit(30)
-            .get()
-            .await()
-            .documents
+        // The narrow query needs its index; until that is published, the newest orders of the city.
+        val found = runCatching { cityPreorders(city).get().await() }.getOrElse { cityOrders(city).get().await() }
+        return found.documents
             .mapNotNull { SharedRide.from(it) }
             .filter { it.scheduledAtMillis != null && currentUid !in it.blockedDrivers }
     }
