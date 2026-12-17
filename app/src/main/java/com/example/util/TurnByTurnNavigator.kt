@@ -59,7 +59,7 @@ object TurnByTurnNavigator {
 
     suspend fun fetchRoute(from: GeoPoint, to: GeoPoint): NavRoute? = withContext(Dispatchers.IO) {
         try {
-            val body = RoadServer.fetch(client, "${from.lng},${from.lat};${to.lng},${to.lat}", "overview=full&geometries=geojson&steps=true")
+            val body = RoadServer.fetch(client, "${from.lng},${from.lat};${to.lng},${to.lat}", "overview=full&geometries=geojson&steps=true", traffic = true)
             body?.let { parse(it, to) }
         } catch (_: Exception) {
             null

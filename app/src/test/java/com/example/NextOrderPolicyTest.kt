@@ -8,9 +8,8 @@ import org.junit.Test
 class NextOrderPolicyTest {
     @Test
     fun `offered only close to the drop-off`() {
-        assertFalse(NextOrderPolicy.ready(8.0, 20))
-        assertTrue(NextOrderPolicy.ready(2.0, 15))
-        assertTrue(NextOrderPolicy.ready(5.0, 10))
-        assertFalse(NextOrderPolicy.ready(null, null))
+        assertFalse(NextOrderPolicy.ready(11))
+        assertTrue(NextOrderPolicy.ready(10))
+        assertFalse(NextOrderPolicy.ready(null))
     }
 }

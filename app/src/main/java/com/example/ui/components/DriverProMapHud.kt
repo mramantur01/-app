@@ -2387,7 +2387,7 @@ private fun DriverWishesNote(text: String) {
 
 /** Open orders whose pickup is close to where the current trip ends (to take next). */
 private fun nextOrdersNear(state: KgTaxiUiState, active: DriverIncomingOrder): List<DriverIncomingOrder> =
-    if (!com.example.util.NextOrderPolicy.ready(state.driverNav?.remainingKm, state.driverNav?.remainingMin) ||
+    if (!com.example.util.NextOrderPolicy.ready(state.driverNav?.remainingMin) ||
         state.driverOrderStage != DriverOrderStage.IN_TRIP
     ) emptyList()
     else state.driverRadarOrders.filter { it.id != active.id && KgGeoCatalog.haversineKm(active.dropoffPoint, it.pickupPoint) <= 3.0 }

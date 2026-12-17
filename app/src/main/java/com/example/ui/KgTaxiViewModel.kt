@@ -1407,6 +1407,7 @@ class KgTaxiViewModel(
             var farSpoken = -1
             var nearSpoken = -1
             var arrivedSpoken = false
+            var fetchedAt = 0L
             while (true) {
                 delay(3_000)
                 val s = _uiState.value
@@ -1428,8 +1429,12 @@ class KgTaxiViewModel(
                 if (!gps.fromRealGps) continue
                 val pos = gps.point
                 val current = route
-                if (current == null || key != routeKey || com.example.util.TurnByTurnNavigator.offRouteMeters(current, pos) > 80.0) {
+                // During a trip the route is also asked again every 3 minutes, so the time left follows the jams.
+                val old = stage == DriverOrderStage.IN_TRIP && System.currentTimeMillis() - fetchedAt > 180_000
+                val lost = current == null || key != routeKey || com.example.util.TurnByTurnNavigator.offRouteMeters(current, pos) > 80.0
+                if (current == null || lost || old) {
                     val fresh = com.example.util.TurnByTurnNavigator.fetchRoute(pos, target)
+                    fetchedAt = System.currentTimeMillis()
                     if (fresh != null) {
                         val newOrder = key != routeKey
                         route = fresh
@@ -1437,8 +1442,9 @@ class KgTaxiViewModel(
                         stepIdx = 0
                         farSpoken = -1
                         nearSpoken = -1
-                        arrivedSpoken = false
-                        if (s.driverVoiceAnnounce && s.soundEnabled) {
+                        if (lost) arrivedSpoken = false
+                        // A refresh for the jams is silent.
+                        if (lost && s.driverVoiceAnnounce && s.soundEnabled) {
                             VoiceAnnouncer.speak(
                                 appContext,
                                 if (!newOrder) "Маршрут перестроен"
