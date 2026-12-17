@@ -194,7 +194,7 @@ class OwnerRepository(context: Context) {
     }
 
     fun observeDrivers(): Flow<List<OwnerDriver>> =
-        db.collection("roles").whereEqualTo("role", "driver").limit(300).snapshots()
+        db.collection("roles").whereEqualTo("role", "driver").limit(10000).snapshots()
             .map { qs ->
                 qs.documents.map { d ->
                     @Suppress("UNCHECKED_CAST")
@@ -270,7 +270,7 @@ class OwnerRepository(context: Context) {
     }
 
     fun observeBlockedDrivers(): Flow<List<OwnerDriver>> =
-        db.collection("roles").whereEqualTo("role", "driver_blocked").limit(300).snapshots()
+        db.collection("roles").whereEqualTo("role", "driver_blocked").limit(10000).snapshots()
             .map { qs ->
                 qs.documents.map { d ->
                     @Suppress("UNCHECKED_CAST")
@@ -294,7 +294,7 @@ class OwnerRepository(context: Context) {
         db.collection("rides")
             .whereGreaterThanOrEqualTo("createdAt", Timestamp(java.util.Date(fromMillis)))
             .orderBy("createdAt", Query.Direction.DESCENDING)
-            .limit(1000)
+            .limit(10000)
             .snapshots()
             .map { qs ->
                 val docs = qs.documents
