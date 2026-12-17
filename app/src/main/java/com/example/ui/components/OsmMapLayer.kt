@@ -73,11 +73,14 @@ fun OsmMapLayer(
     recenterTick: Int = 0,
     /** The course that points to the top of the screen (null = north is up). */
     heading: Float? = null,
-    recenterTo: GeoPoint? = null
+    recenterTo: GeoPoint? = null,
+    /** A tap on a pin; without it the pin shows its name. */
+    onPinClick: ((OsmPin) -> Unit)? = null
 ) {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val tapHandler by rememberUpdatedState(onTap)
+    val pinHandler by rememberUpdatedState(onPinClick)
 
     val mapView = remember {
         Configuration.getInstance().apply {
@@ -222,7 +225,7 @@ fun OsmMapLayer(
                     }
                     setAnchor(Marker.ANCHOR_CENTER, if (pin.small) Marker.ANCHOR_CENTER else Marker.ANCHOR_BOTTOM)
                     title = pin.title
-                    setOnMarkerClickListener { marker, _ -> marker.showInfoWindow(); true }
+                    setOnMarkerClickListener { marker, _ -> pinHandler?.invoke(pin) ?: marker.showInfoWindow(); true }
                 }
                 mv.overlays.add(m)
             }

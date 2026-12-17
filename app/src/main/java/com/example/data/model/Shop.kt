@@ -46,7 +46,7 @@ object Delivery {
     private const val SOM_PER_KM = 20
     private const val COOKING_MIN = 20
 
-    fun km(from: GeoPoint, to: GeoPoint): Double = Math.round(KgGeoCatalog.haversineKm(from, to) * 1.3 * 10) / 10.0
+    fun km(from: GeoPoint, to: GeoPoint): Double = Math.round(KgGeoCatalog.straightKm(from, to) * 1.3 * 10) / 10.0
 
     fun feeSom(km: Double): Int = BASE_SOM + kotlin.math.ceil((km - FREE_KM).coerceAtLeast(0.0)).toInt() * SOM_PER_KM
 

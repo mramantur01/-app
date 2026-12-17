@@ -4775,7 +4775,6 @@ class KgTaxiViewModel(
         SoundAndNotificationManager.clearNewOrder(appContext)
     }
 
-    private val ROAD_FACTOR = 1.3
 
     /** Measures the accepted order on the real road: distance, time and the line to draw. */
     private fun refineAcceptedOrderOnRoad(orderId: String) {
@@ -4801,8 +4800,8 @@ class KgTaxiViewModel(
         val pickup = GeoPoint(pickupLat, pickupLng)
         val dropoff = GeoPoint(dropoffLat, dropoffLng)
         // Straight-line distance times a typical road factor; the accepted order is then measured on the real road.
-        val tripKm = KgGeoCatalog.haversineKm(pickup, dropoff) * ROAD_FACTOR
-        val toPickupKm = KgGeoCatalog.haversineKm(driverPoint, pickup) * ROAD_FACTOR
+        val tripKm = KgGeoCatalog.haversineKm(pickup, dropoff)
+        val toPickupKm = KgGeoCatalog.haversineKm(driverPoint, pickup)
         val split = OwnerPayoutGatewayClient.calculateOrderSplit(
             grossSom = priceSom,
             commissionPercent = _uiState.value.ownerBankConfig.commissionPercent

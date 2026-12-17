@@ -1886,6 +1886,16 @@ private fun english17() = arrayOf(
 )
 
 private fun english18() = arrayOf(
+    "Список", "List",
+    "Плитки", "Tiles",
+    "Открыто сейчас", "Open now",
+    "24 часа", "24 hours",
+    "часы не указаны", "hours unknown",
+    "круглосуточно", "open 24 hours",
+    "открыто до {1}", "open till {1}",
+    "закрыто до {1}", "closed till {1}",
+    "{1} м", "{1} m",
+    "{1} км", "{1} km",
     "Доставка: цена по расстоянию, код при вручении, оценка кафе; заказ еды откроется после подключения оплаты. В такси видно время до клиента и до конца поездки.", "Delivery: price by distance, a code at hand-over, cafe ratings; food ordering opens once payment is added. Taxi shows the time to the client and to the end of the trip.",
     "Заказы скоро откроются: оплата будет только заранее, в приложении.", "Ordering opens soon: payment will be in advance, in the app.",
     "Скоро: подключаем оплату", "Soon: we are adding payment",

@@ -66,6 +66,9 @@ fun FoodOrderScreen(state: KgTaxiUiState, viewModel: KgTaxiViewModel, onDismiss:
     val places = remember(mapPlaces, city, state.pickupPoint) { com.example.data.model.Places.nearest(mapPlaces, city, state.pickupPoint) }
     val ratings by remember(city) { com.example.data.firebase.ShopRepository(context).observeRatings(city) }.collectAsState(emptyMap())
     var byList by remember { mutableStateOf(false) }
+    var view by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(PlacesView.LIST) }
+    var openOnly by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    var allDay by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     var openId by remember { mutableStateOf<String?>(null) }
     var query by remember { mutableStateOf("") }
     val counts = remember(openId) { mutableStateMapOf<Int, Int>() }
@@ -79,6 +82,17 @@ fun FoodOrderScreen(state: KgTaxiUiState, viewModel: KgTaxiViewModel, onDismiss:
         }
     }
 
+    val minuteOfDay = remember(kind, openId, byList) { java.util.Calendar.getInstance().let { it.get(java.util.Calendar.HOUR_OF_DAY) * 60 + it.get(java.util.Calendar.MINUTE) } }
+    val found = remember(places, kind, query, openOnly, allDay, minuteOfDay) {
+        com.example.data.model.ShopCart.find(places, kind.id, query).filter { p ->
+            val o = com.example.data.model.Places.openAt(p.hours, minuteOfDay)
+            (!openOnly || o?.now == true) && (!allDay || (o?.now == true && o.until.isEmpty()))
+        }
+    }
+    // The nearest ones, the closed among them last.
+    val shown = remember(found) { found.take(PLACES_SHOWN).sortedBy { com.example.data.model.Places.openAt(it.hours, minuteOfDay)?.now == false } }
+    val choosePlace = { place: com.example.data.model.Shop -> shop = place.label.take(60); byList = true }
+
     // A page under the app header (logo, language, profile), not a window over it.
     androidx.activity.compose.BackHandler(onBack = back)
     Surface(modifier = modifier.fillMaxSize().testTag("food_screen"), color = MaterialTheme.colorScheme.background) {
@@ -87,6 +101,8 @@ fun FoodOrderScreen(state: KgTaxiUiState, viewModel: KgTaxiViewModel, onDismiss:
                     IconButton(onClick = back) { Icon(Icons.Default.ArrowBack, contentDescription = t("Назад", "Артка")) }
                     Text(open?.name ?: t("Еда и продукты", "Тамак жана азык-түлүк"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
                 }
+                // Outside the scrolling part, so a finger moves the map and not the page.
+                if (open == null && !listForm && view == PlacesView.MAP) PlacesMap(shown, state.pickupPoint, choosePlace)
                 Column(
                     Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -123,10 +139,11 @@ fun FoodOrderScreen(state: KgTaxiUiState, viewModel: KgTaxiViewModel, onDismiss:
                     }
                     if (!listForm) {
                         com.example.data.model.ShopCart.find(shops, kind.id, query).forEach { shop -> ShopRow(shop, ratings[shop.id]) { openId = shop.id } }
-                        BuyByListRow { shop = ""; byList = true }
-                        val found = com.example.data.model.ShopCart.find(places, kind.id, query)
-                        found.take(PLACES_SHOWN).forEach { place -> ShopRow(place) { shop = place.label.take(60); byList = true } }
+                        PlacesBar(view, { view = it }, openOnly, { openOnly = !openOnly }, allDay, { allDay = !allDay })
+                        PlaceItems(shown, view, state.pickupPoint, minuteOfDay, choosePlace)
+                        if (found.isEmpty() && places.isNotEmpty()) Text(t("Ничего не найдено", "Эч нерсе табылган жок"), color = MaterialTheme.colorScheme.onSurfaceVariant)
                         if (found.size > PLACES_SHOWN) Text(t("Показаны ближайшие. Остальные найдите по названию.", "Эң жакындары көрсөтүлдү. Калгандарын аты боюнча издеңиз."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        BuyByListRow { shop = ""; byList = true }
                         if (found.isNotEmpty()) Text("© OpenStreetMap contributors", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     } else {
                     OutlinedTextField(

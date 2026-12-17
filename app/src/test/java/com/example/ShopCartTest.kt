@@ -32,4 +32,23 @@ class ShopCartTest {
         assertEquals(290, com.example.data.model.Delivery.feeSom(10.0))
         assertEquals(45, com.example.data.model.Delivery.minutes(10.0))
     }
+
+    @Test
+    fun openingHoursFromTheMap() {
+        val at = { hours: String, h: Int -> com.example.data.model.Places.openAt(hours, h * 60) }
+        assertEquals(true, at("круглосуточно", 3)?.now)
+        assertEquals("23:00", at("08:00-23:00", 12)?.until)
+        assertEquals(false, at("08:00-23:00", 7)?.now)
+        assertEquals(true, at("10:00-02:00", 1)?.now)
+        assertEquals(false, at("10:00-02:00", 5)?.now)
+        assertEquals(true, at("09:00-00:00", 23)?.now)
+        assertEquals(null, at("Mo-Fr 08:00-00:00", 12))
+        assertEquals(null, at("", 12))
+    }
+
+    @Test
+    fun aShopNextDoorIsNotAKilometreAway() {
+        val me = com.example.data.model.GeoPoint(42.8766, 74.6037)
+        assertEquals(0.1, com.example.data.model.Delivery.km(me, com.example.data.model.GeoPoint(42.8773, 74.6037)), 0.001)
+    }
 }

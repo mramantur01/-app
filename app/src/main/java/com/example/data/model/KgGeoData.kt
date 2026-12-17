@@ -390,16 +390,19 @@ object KgGeoCatalog {
             ?: KgSettlements.byName(name)?.let { KgSettlements.cityFor(it) }
             ?: cities.first()
 
-    fun haversineKm(a: GeoPoint, b: GeoPoint): Double {
+    /** The road estimate between two points, never under 0.8 km (the shortest ride). */
+    fun haversineKm(a: GeoPoint, b: GeoPoint): Double =
+        // Apply realistic urban/mountain road winding factor (1.28x)
+        max(0.8, (straightKm(a, b) * 1.28 * 10.0).roundToInt() / 10.0)
+
+    fun straightKm(a: GeoPoint, b: GeoPoint): Double {
         val r = 6371.0
         val dLat = Math.toRadians(b.lat - a.lat)
         val dLng = Math.toRadians(b.lng - a.lng)
         val sinLat = sin(dLat / 2)
         val sinLng = sin(dLng / 2)
         val h = sinLat * sinLat + cos(Math.toRadians(a.lat)) * cos(Math.toRadians(b.lat)) * sinLng * sinLng
-        val directKm = 2 * r * asin(sqrt(h.coerceIn(0.0, 1.0)))
-        // Apply realistic urban/mountain road winding factor (1.28x)
-        return max(0.8, (directKm * 1.28 * 10.0).roundToInt() / 10.0)
+        return 2 * r * asin(sqrt(h.coerceIn(0.0, 1.0)))
     }
 
     fun estimateDurationMin(distanceKm: Double): Int {
