@@ -11,7 +11,9 @@ data class Shop(
     val city: String,
     val address: String = "",
     val hours: String = "",
-    val menu: List<MenuItem> = emptyList()
+    val menu: List<MenuItem> = emptyList(),
+    /** The venue marked on the map; null until it does. */
+    val point: GeoPoint? = null
 ) {
     /** What the courier reads as "where to buy". */
     val label: String get() = listOf(name, address).filter { it.isNotBlank() }.joinToString(", ")

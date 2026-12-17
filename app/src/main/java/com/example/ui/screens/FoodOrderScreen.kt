@@ -198,7 +198,7 @@ fun FoodOrderScreen(state: KgTaxiUiState, viewModel: KgTaxiViewModel, onDismiss:
                                 if (open != null) {
                                     val list = com.example.data.model.ShopCart.items(open, counts)
                                     if (list.isEmpty() || list.length > com.example.data.model.ShopCart.MAX_ITEMS_TEXT) return@Button
-                                    viewModel.requestFoodOrder(open.kind, list, open.label, goodsSom, "", shopId = open.id)
+                                    viewModel.requestFoodOrder(open.kind, list, open.label, goodsSom, "", shopId = open.id, shopPoint = open.point)
                                 } else {
                                     if (items.isBlank()) { itemsError = true; return@Button }
                                     viewModel.requestFoodOrder(kind.id, items, shop, goodsSom, note)

@@ -303,8 +303,14 @@ test("venue: owner approval, own data only, orders without customer details", as
   await assertSucceeds(alice.doc("delivery_photos/r1").get());
   await assertFails(cafe.doc("delivery_photos/r1").get());
   await assertFails(bob.doc("delivery_photos/r1").set({ ...photo, driverId: BOB_UID }));
+  await assertFails(alice.doc("shop_orders/r1").update({ status: "cancelled" }));
+  await testEnv.withSecurityRulesDisabled(async (ctx) => ctx.firestore().doc("shop_orders/r1").update({ status: "cooking" }));
   await assertSucceeds(alice.doc("shop_orders/r1").update({ status: "cancelled" }));
   await assertSucceeds(alice.doc("shop_orders/none").get());
+  await testEnv.withSecurityRulesDisabled(async (ctx) => ctx.firestore().doc("shop_orders/r1").update({ status: "cancelled" }));
+  await assertFails(cafe.doc("shop_orders/r1").update({ status: "accepted" }));
+  await testEnv.withSecurityRulesDisabled(async (ctx) => ctx.firestore().doc("shop_orders/r1").update({ status: "delivered" }));
+  await assertFails(alice.doc("shop_orders/r1").update({ status: "cancelled" }));
   const mark = { shopId: "cafe1", city: "Кант", stars: 5, createdAt: serverTime };
   await assertFails(alice.doc("shop_ratings/r1").set(mark));
   await testEnv.withSecurityRulesDisabled(async (ctx) => ctx.firestore().doc("rides/r1").update({ status: "COMPLETED" }));

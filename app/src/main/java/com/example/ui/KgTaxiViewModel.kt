@@ -534,6 +534,8 @@ data class KgTaxiUiState(
 const val FOOD_DELIVERY_FEE_SOM = 150
 
 /** Order marks in the ride comment (the driver sees them). */
+/** Starts the order number the courier names at the venue. */
+const val ORDER_MARK = "Заказ № "
 const val PRIORITY_MARK = "Приоритет: подача быстрее"
 const val PHONE_MARK = "По звонку"
 const val WAIT_SAVE_MARK = "Подождать: дешевле, подача позже"
@@ -4005,10 +4007,10 @@ class KgTaxiViewModel(
      * Food and groceries: a courier (a driver who takes deliveries) buys what is listed and brings it.
      * The customer pays the courier for the goods and the delivery in cash or by QR.
      */
-    fun requestFoodOrder(kind: String, items: String, shop: String, goodsSom: Int, note: String, shopId: String? = null) {
+    fun requestFoodOrder(kind: String, items: String, shop: String, goodsSom: Int, note: String, shopId: String? = null, shopPoint: GeoPoint? = null) {
         val s = _uiState.value
         if (!isRegisteredUser()) {
-            pendingFood = { requestFoodOrder(kind, items, shop, goodsSom, note, shopId) }
+            pendingFood = { requestFoodOrder(kind, items, shop, goodsSom, note, shopId, shopPoint) }
             _uiState.update { it.copy(signInRequested = true, statusBanner = t("Войдите, и заказ отправится сам.", "Кириңиз, буйрутма өзү жөнөтүлөт.")) }
             return
         }
@@ -4026,7 +4028,7 @@ class KgTaxiViewModel(
         // A partner venue gets the order too; the courier names this number when collecting it.
         val number = shopId?.let { (1000 + Random.nextInt(9000)).toString() }
         val comment = listOfNotNull(
-            number?.let { "Код выдачи $it" },
+            number?.let { "$ORDER_MARK$it" },
             "Купить ($kind): " + items.trim().lines().filter { it.isNotBlank() }.joinToString(", ").take(com.example.data.model.ShopCart.MAX_ITEMS_TEXT),
             "Где купить: " + shopLabel.take(60),
             if (goodsSom > 0) "Покупки ≈ $goodsSom сом" else null,
@@ -4040,7 +4042,8 @@ class KgTaxiViewModel(
             city = s.selectedCity.name,
             pickupAddress = shopLabel,
             dropoffAddress = s.pickupAddress,
-            pickupPoint = s.pickupPoint,
+            // The courier drives to the venue first; without a mark on the map, to the customer's point.
+            pickupPoint = shopPoint ?: s.pickupPoint,
             dropoffPoint = s.pickupPoint,
             distanceKm = 0.0,
             durationMin = 30,
@@ -4064,8 +4067,8 @@ class KgTaxiViewModel(
                 city = s.selectedCity.name,
                 pickupAddress = shopLabel,
                 dropoffAddress = s.pickupAddress,
-                pickupLat = s.pickupPoint.lat,
-                pickupLng = s.pickupPoint.lng,
+                pickupLat = (shopPoint ?: s.pickupPoint).lat,
+                pickupLng = (shopPoint ?: s.pickupPoint).lng,
                 dropoffLat = s.pickupPoint.lat,
                 dropoffLng = s.pickupPoint.lng,
                 priceSom = fee,
@@ -4833,7 +4836,7 @@ class KgTaxiViewModel(
             passengerWishes = comment?.split(" • ")?.filter {
                 it.startsWith("Комментарий:") || it.startsWith("Подъезд/место:") || it.startsWith("Для:") ||
                     it.startsWith("Пожелания:") || it.startsWith("Нужна помощь:") || it.startsWith("Остановки:") ||
-                    it.startsWith("Купить") || it.startsWith("Где купить:") || it.startsWith("Покупки") ||
+                    it.startsWith(ORDER_MARK) || it.startsWith("Купить") || it.startsWith("Где купить:") || it.startsWith("Покупки") ||
                     it.startsWith(PRIORITY_MARK) || it.startsWith(WAIT_SAVE_MARK)
             }
                 ?.joinToString("\n")?.takeIf { it.isNotBlank() }

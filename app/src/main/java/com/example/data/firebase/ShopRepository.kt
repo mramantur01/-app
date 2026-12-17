@@ -96,7 +96,8 @@ class ShopRepository(context: Context) {
                         city = d.getString("city").orEmpty(),
                         address = d.getString("address").orEmpty(),
                         hours = d.getString("hours").orEmpty(),
-                        menu = menu
+                        menu = menu,
+                        point = d.getDouble("lat")?.let { lat -> d.getDouble("lng")?.let { lng -> com.example.data.model.GeoPoint(lat, lng) } }
                     )
                 }.sortedBy { it.name }
             }

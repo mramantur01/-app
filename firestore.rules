@@ -583,7 +583,8 @@ service cloud.firestore {
                        get(/databases/$(database)/documents/shops/$(incoming().shopId)).data.approved == true;
       // The venue moves its order (with a cooking time or a reason to refuse), the customer only cancels,
       // the courier only reports "on the way" and "delivered".
-      allow update: if isSignedIn() && (
+      // A finished order stays finished.
+      allow update: if isSignedIn() && !(resource.data.status in ['cancelled', 'delivered', 'rejected']) && (
                        (resource.data.shopId == request.auth.uid && onlyChanged(['status', 'readyMin', 'reason', 'cookingAt']) &&
                         incoming().get('cookingAt', request.time) is timestamp &&
                         incoming().status in ['accepted', 'cooking', 'ready', 'onway', 'rejected'] &&
