@@ -83,7 +83,8 @@ fun PassengerHomeMenu(
     }
     var showFood by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
     if (showFood) {
-        FoodOrderScreen(state = state, viewModel = viewModel, onDismiss = { showFood = false })
+        FoodOrderScreen(state = state, viewModel = viewModel, onDismiss = { showFood = false }, modifier = modifier)
+        return
     }
 
     Column(
