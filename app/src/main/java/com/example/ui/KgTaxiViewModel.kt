@@ -5603,22 +5603,27 @@ class KgTaxiViewModel(
         nearbyCarsCity = cityName
         val repo = com.example.data.firebase.DriverLocationRepository(appContext)
         nearbyCarsJob = viewModelScope.launch {
-            var latest: List<com.example.data.firebase.NearbyCar> = emptyList()
-            val ticker = launch {
-                while (true) {
-                    delay(30_000)
-                    applyNearbyCars(latest)
+            var readAt = 0L
+            var readFrom: GeoPoint? = null
+            while (true) {
+                val here = _uiState.value.pickupPoint
+                val now = android.os.SystemClock.elapsedRealtime()
+                val moved = readFrom?.let { KgGeoCatalog.haversineKm(it, here) > 0.5 } ?: true
+                // Every 30 seconds, or at once when the pickup place moves; nothing while the app is not on screen.
+                if ((moved || now - readAt >= 30_000) && onScreen()) {
+                    repo.nearest(cityName, here.lat, here.lng).onSuccess { applyNearbyCars(it) }
+                    readAt = now
+                    readFrom = here
                 }
-            }
-            try {
-                repo.observeCity(cityName).collect { cars ->
-                    latest = cars
-                    applyNearbyCars(cars)
-                }
-            } finally {
-                ticker.cancel()
+                delay(3_000)
             }
         }
+    }
+
+    private fun onScreen(): Boolean {
+        val info = android.app.ActivityManager.RunningAppProcessInfo()
+        android.app.ActivityManager.getMyMemoryState(info)
+        return info.importance <= android.app.ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND
     }
 
     private fun applyNearbyCars(cars: List<com.example.data.firebase.NearbyCar>) {

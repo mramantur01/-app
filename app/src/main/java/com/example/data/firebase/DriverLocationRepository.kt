@@ -77,21 +77,34 @@ class DriverLocationRepository(
         Unit
     }
 
-    /** Cars on the line in one city, for the passenger map (no names, rough points). */
-    fun observeCity(city: String): Flow<List<NearbyCar>> =
-        cars.whereEqualTo("city", city).limit(200).snapshots()
-            .map { qs ->
-                qs.documents.mapNotNull { d ->
-                    NearbyCar(
-                        id = d.id,
-                        lat = d.getDouble("lat") ?: return@mapNotNull null,
-                        lng = d.getDouble("lng") ?: return@mapNotNull null,
-                        busy = d.getBoolean("busy") == true,
-                        updatedAtMillis = d.getTimestamp("updatedAt")?.toDate()?.time ?: System.currentTimeMillis()
-                    )
-                }
-            }
-            .catch { emit(emptyList()) }
+    /**
+     * The cars around one place, for the passenger map (no names, rough points). Read once, not listened to,
+     * and only near the place: what a passenger reads must not grow with the number of cars in the city.
+     */
+    suspend fun nearest(city: String, lat: Double, lng: Double): Result<List<NearbyCar>> = runCatching {
+        val inCity = cars.whereEqualTo("city", city)
+        val found = try {
+            // North and south of the passenger, closest first. Needs the (city, lat) indexes.
+            val north = inCity.whereGreaterThanOrEqualTo("lat", lat).whereLessThanOrEqualTo("lat", lat + NEAR_DEG)
+                .orderBy("lat", com.google.firebase.firestore.Query.Direction.ASCENDING).limit(NEAR_HALF).get().await()
+            val south = inCity.whereLessThan("lat", lat).whereGreaterThanOrEqualTo("lat", lat - NEAR_DEG)
+                .orderBy("lat", com.google.firebase.firestore.Query.Direction.DESCENDING).limit(NEAR_HALF).get().await()
+            north.documents + south.documents
+        } catch (e: com.google.firebase.firestore.FirebaseFirestoreException) {
+            if (e.code != com.google.firebase.firestore.FirebaseFirestoreException.Code.FAILED_PRECONDITION) throw e
+            // The index is not published yet: read the city as before.
+            inCity.limit(200).get().await().documents
+        }
+        nearestCars(found.mapNotNull { d ->
+            NearbyCar(
+                id = d.id,
+                lat = d.getDouble("lat") ?: return@mapNotNull null,
+                lng = d.getDouble("lng") ?: return@mapNotNull null,
+                busy = d.getBoolean("busy") == true,
+                updatedAtMillis = d.getTimestamp("updatedAt")?.toDate()?.time ?: System.currentTimeMillis()
+            )
+        }, lat, lng)
+    }
 
     /** All positions; the screen hides the ones that stopped updating. */
     fun observeAll(): Flow<List<DriverLocation>> =
@@ -121,4 +134,18 @@ class DriverLocationRepository(
         /** A car that has not reported for this long is considered gone. */
         const val STALE_AFTER_MS = 3 * 60_000L
     }
+}
+
+/** How far north and south the map looks for cars (about 5 km), and how many it takes from each side. */
+private const val NEAR_DEG = 0.045
+private const val NEAR_HALF = 30L
+const val NEAR_SHOWN = 20
+
+/** The closest cars that are free and still reporting. */
+fun nearestCars(cars: List<NearbyCar>, lat: Double, lng: Double, now: Long = System.currentTimeMillis()): List<NearbyCar> {
+    // Unrounded squared distance: enough to order cars a few kilometres away.
+    val narrow = kotlin.math.cos(Math.toRadians(lat))
+    return cars.filter { !it.busy && now - it.updatedAtMillis < DriverLocationRepository.STALE_AFTER_MS }
+        .sortedBy { (it.lat - lat) * (it.lat - lat) + (it.lng - lng) * narrow * (it.lng - lng) * narrow }
+        .take(NEAR_SHOWN)
 }
