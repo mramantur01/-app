@@ -61,6 +61,7 @@ fun FoodOrderScreen(state: KgTaxiUiState, viewModel: KgTaxiViewModel, onDismiss:
         }
     }
     val places = remember(mapPlaces, city, state.pickupPoint) { com.example.data.model.Places.nearest(mapPlaces, city, state.pickupPoint) }
+    val ratings by remember(city) { com.example.data.firebase.ShopRepository(context).observeRatings(city) }.collectAsState(emptyMap())
     var byList by remember { mutableStateOf(false) }
     var openId by remember { mutableStateOf<String?>(null) }
     var query by remember { mutableStateOf("") }
@@ -118,7 +119,7 @@ fun FoodOrderScreen(state: KgTaxiUiState, viewModel: KgTaxiViewModel, onDismiss:
                         }
                     }
                     if (!listForm) {
-                        com.example.data.model.ShopCart.find(shops, kind.id, query).forEach { shop -> ShopRow(shop) { openId = shop.id } }
+                        com.example.data.model.ShopCart.find(shops, kind.id, query).forEach { shop -> ShopRow(shop, ratings[shop.id]) { openId = shop.id } }
                         BuyByListRow { shop = ""; byList = true }
                         val found = com.example.data.model.ShopCart.find(places, kind.id, query)
                         found.take(PLACES_SHOWN).forEach { place -> ShopRow(place) { shop = place.label.take(60); byList = true } }
@@ -183,6 +184,10 @@ fun FoodOrderScreen(state: KgTaxiUiState, viewModel: KgTaxiViewModel, onDismiss:
                         Row(Modifier.fillMaxWidth()) {
                             Text(t("Доставка", "Жеткирүү"), modifier = Modifier.weight(1f))
                             Text("$FOOD_DELIVERY_FEE_SOM ${t("сом", "сом")}", fontWeight = FontWeight.Bold)
+                        }
+                        Row(Modifier.fillMaxWidth()) {
+                            Text(t("Время, обычно", "Убактысы, адатта"), modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(t("30–45 мин", "30–45 мүн"), color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         if (goodsSom > 0) Row(Modifier.fillMaxWidth()) {
                             Text(t("Покупки примерно", "Сатып алуу болжол менен"), modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant)

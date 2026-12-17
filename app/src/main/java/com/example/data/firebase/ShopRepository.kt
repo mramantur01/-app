@@ -13,6 +13,9 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapNotNull
 
+/** Where a venue order stands. */
+data class OrderStep(val status: String, val readyMin: Int, val reason: String, val shopId: String)
+
 /** Cafes and shops of one city. Nothing to show (or no access yet) simply means an empty list. */
 class ShopRepository(context: Context) {
     private val db = FirebaseFirestore.getInstance(context.applicationContext.getString(R.string.firestore_database_id))
@@ -30,11 +33,30 @@ class ShopRepository(context: Context) {
     }
 
     /** What the venue says about this order: its step, the cooking time and the reason of a refusal. */
-    fun observeOrder(rideId: String): Flow<Triple<String, Int, String>> = orders.document(rideId).snapshots()
+    fun observeOrder(rideId: String): Flow<OrderStep> = orders.document(rideId).snapshots()
         .mapNotNull { d ->
-            d.getString("status")?.let { Triple(it, d.getLong("readyMin")?.toInt() ?: 0, d.getString("reason").orEmpty()) }
+            d.getString("status")?.let { OrderStep(it, d.getLong("readyMin")?.toInt() ?: 0, d.getString("reason").orEmpty(), d.getString("shopId").orEmpty()) }
         }
         .catch { e -> if (e is CancellationException) throw e }
+
+    /** One mark per delivered order; the rules check that this customer really got it. */
+    fun rate(rideId: String, shopId: String, city: String, stars: Int) {
+        db.collection("shop_ratings").document(rideId)
+            .set(mapOf("shopId" to shopId, "city" to city, "stars" to stars, "createdAt" to FieldValue.serverTimestamp()))
+    }
+
+    /** Average mark and number of marks of every venue of the city. */
+    fun observeRatings(city: String): Flow<Map<String, Pair<Double, Int>>> =
+        db.collection("shop_ratings").whereEqualTo("city", city).limit(2000).snapshots()
+            .map { qs ->
+                qs.documents.mapNotNull { d -> d.getString("shopId")?.let { id -> d.getLong("stars")?.let { id to it.toInt() } } }
+                    .groupBy({ it.first }, { it.second })
+                    .mapValues { (_, stars) -> stars.average() to stars.size }
+            }
+            .catch { e ->
+                if (e is CancellationException) throw e
+                emit(emptyMap())
+            }
 
     /** The courier has picked the order up. */
     fun onTheWay(rideId: String) {

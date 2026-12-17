@@ -587,6 +587,7 @@ fun KgTaxiAppRoot() {
                     },
                     onConfirmElqrPaid = viewModel::markElqrPaymentDone,
                     onTagsChanged = { viewModel.pendingDriverTags = it },
+                    onRateVenue = if (viewModel.venueOfRide(receipt.id) != null) { stars -> viewModel.rateVenue(receipt.id, receipt.city, stars) } else null,
                     onSubmitReview = { rating, tip, lostNote ->
                         viewModel.submitPostTripReview(receipt, rating, tip, lostNote)
                     },

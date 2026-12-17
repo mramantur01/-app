@@ -1108,6 +1108,13 @@ private fun DriverActiveOrderExecutionSheet(
         if (granted) takePhoto.launch(photoUri)
     }
     val needsPhoto = order.serviceType == com.example.data.model.ServiceType.FOOD && stage == DriverOrderStage.IN_TRIP
+    val handOver = {
+        if (androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.CAMERA) == android.content.pm.PackageManager.PERMISSION_GRANTED) takePhoto.launch(photoUri)
+        else askCamera.launch(android.Manifest.permission.CAMERA)
+    }
+    // Into the customer's hands only: the customer says the code from their screen, then the photo.
+    var askCode by remember(order.id) { mutableStateOf(false) }
+    if (askCode) DeliveryCodeDialog(order.passengerPin, onDismiss = { askCode = false }) { askCode = false; handOver() }
     var open by rememberSaveable(order.id, stage) { mutableStateOf(true) }
     var dragged by remember { mutableStateOf(0f) }
     val touchesAtStart = remember(order.id, stage) { mapTouches }
@@ -1260,7 +1267,7 @@ private fun DriverActiveOrderExecutionSheet(
                             )
                         }
                     }
-                    Surface(
+                    if (order.serviceType != com.example.data.model.ServiceType.FOOD) Surface(
                         shape = RoundedCornerShape(12.dp),
                         color = MaterialTheme.colorScheme.primary
                     ) {
@@ -1276,7 +1283,7 @@ private fun DriverActiveOrderExecutionSheet(
             }
 
             // How the PIN check works, so both sides understand it the same way.
-            if (stage == DriverOrderStage.WAITING_AT_PICKUP) {
+            if (stage == DriverOrderStage.WAITING_AT_PICKUP && order.serviceType != com.example.data.model.ServiceType.FOOD) {
                 Text(
                     t("PIN-код помогает водителю и пассажиру убедиться, что они нашли друг друга", "PIN-код айдоочу менен жүргүнчүгө бири-бирин туура тапканын ырастоого жардам берет"),
                     style = MaterialTheme.typography.bodySmall,
@@ -1339,8 +1346,9 @@ private fun DriverActiveOrderExecutionSheet(
                 containerColor = ctaColor,
                 onConfirmed = {
                     if (!needsPhoto) onAdvanceStage()
-                    else if (androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.CAMERA) == android.content.pm.PackageManager.PERMISSION_GRANTED) takePhoto.launch(photoUri)
-                    else askCamera.launch(android.Manifest.permission.CAMERA)
+                    // An order without a code (made by an older app) goes straight to the photo.
+                    else if (order.passengerPin.length == 4 && order.passengerPin.all { it.isDigit() }) askCode = true
+                    else handOver()
                 },
                 busy = "stage" in com.example.util.Busy,
                 modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 12.dp).testTag("driver_complete_order_button")
@@ -2511,4 +2519,28 @@ private fun DriverNavBanner(nav: com.example.util.NavGuidance, stage: DriverOrde
             )
         }
     }
+}
+
+@Composable
+private fun DeliveryCodeDialog(code: String, onDismiss: () -> Unit, onRight: () -> Unit) {
+    var typed by remember { mutableStateOf("") }
+    var wrong by remember { mutableStateOf(false) }
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(t("Код получателя", "Алуучунун коду")) },
+        text = {
+            androidx.compose.material3.OutlinedTextField(
+                value = typed,
+                onValueChange = { v -> typed = v.filter { it.isDigit() }.take(4); wrong = false },
+                label = { Text(t("4 цифры с телефона клиента", "Кардардын телефонундагы 4 сан")) },
+                isError = wrong,
+                supportingText = { if (wrong) Text(t("Код не подходит", "Код туура эмес")) },
+                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number),
+                singleLine = true,
+                modifier = Modifier.testTag("delivery_code")
+            )
+        },
+        confirmButton = { androidx.compose.material3.TextButton(onClick = { if (typed == code) onRight() else wrong = true }) { Text(t("Отдать заказ", "Буйрутманы берүү")) } },
+        dismissButton = { androidx.compose.material3.TextButton(onClick = onDismiss) { Text(t("Назад", "Артка")) } }
+    )
 }

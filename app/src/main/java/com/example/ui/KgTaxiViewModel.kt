@@ -4122,18 +4122,45 @@ class KgTaxiViewModel(
 
     private var shopOrderJob: Job? = null
 
+    /** Ride id to venue id, for the orders seen in this session: the receipt asks to rate the venue. */
+    private val venueRides = java.util.concurrent.ConcurrentHashMap<String, String>()
+    private val refusedRides = mutableSetOf<String>()
+
+    fun venueOfRide(rideId: String): String? = venueRides[rideId]
+
+    fun rateVenue(rideId: String, city: String, stars: Int) {
+        val shopId = venueRides[rideId] ?: return
+        shopRepo.rate(rideId, shopId, city, stars.coerceIn(1, 5))
+    }
+
+    /** The venue refused: the order is cancelled at once, so no courier goes there for nothing. */
+    private fun cancelRefused(rideId: String, reason: String) {
+        if (!refusedRides.add(rideId) || passengerRideId != rideId) return
+        stopPassengerRideObserver()
+        viewModelScope.launch {
+            val why = if (reason.isNotBlank()) " ($reason)" else ""
+            if (rides.cancelAsPassenger(rideId, "Заведение отказало$why".take(100)).isSuccess) {
+                _uiState.update { it.copy(activeRide = null, statusBanner = t("Заведение отклонило заказ, он отменён. Выберите другое.", "Жай буйрутмадан баш тартты, ал жокко чыгарылды. Башкасын тандаңыз.") + why) }
+            } else {
+                passengerRideId = rideId
+                observePassengerRide(rideId)
+                _uiState.update { it.copy(statusBanner = t("Заведение отклонило заказ. Отмените его и выберите другое.", "Жай буйрутмадан баш тартты. Жокко чыгарып, башкасын тандаңыз.") + why) }
+            }
+        }
+    }
+
     /** Tells the customer what the cafe does with the order; silent for orders without a cafe. */
     private fun watchShopOrder(rideId: String) {
         shopOrderJob?.cancel()
         shopOrderJob = viewModelScope.launch {
-            shopRepo.observeOrder(rideId).collect { (status, minutes, reason) ->
+            shopRepo.observeOrder(rideId).collect { (status, minutes, reason, shopId) ->
+                venueRides[rideId] = shopId
+                if (status == "rejected") cancelRefused(rideId, reason)
                 val text = when (status) {
                     "accepted" -> t("Заведение приняло заказ", "Жай буйрутманы кабыл алды")
                     "cooking" -> t("Заказ готовится, примерно $minutes мин", "Буйрутма даярдалып жатат, болжол менен $minutes мүн")
                     "ready" -> t("Заказ готов, ждёт курьера", "Буйрутма даяр, курьерди күтүүдө")
                     "onway" -> t("Заказ в пути", "Буйрутма жолдо")
-                    "rejected" -> t("Заведение отклонило заказ. Отмените его и выберите другое.", "Жай буйрутмадан баш тартты. Жокко чыгарып, башкасын тандаңыз.") +
-                        if (reason.isNotBlank()) " ($reason)" else ""
                     else -> null
                 }
                 if (text != null) _uiState.update { it.copy(statusBanner = text) }

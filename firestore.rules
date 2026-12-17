@@ -552,7 +552,8 @@ service cloud.firestore {
     }
 
     function isValidShop() {
-      return incoming().keys().hasOnly(['name', 'kind', 'city', 'address', 'phone', 'hours', 'active', 'approved', 'menu', 'createdAt']) &&
+      return incoming().keys().hasOnly(['name', 'kind', 'city', 'address', 'phone', 'hours', 'active', 'approved', 'menu', 'createdAt', 'lat', 'lng']) &&
+             incoming().get('lat', 0) is number && incoming().get('lng', 0) is number &&
              incoming().name is string && incoming().name.size() >= 2 && incoming().name.size() <= 60 &&
              incoming().kind in ['Из кафе', 'Продукты', 'Аптека'] &&
              incoming().city is string && incoming().city.size() <= 40 &&
@@ -583,7 +584,8 @@ service cloud.firestore {
       // The venue moves its order (with a cooking time or a reason to refuse), the customer only cancels,
       // the courier only reports "on the way" and "delivered".
       allow update: if isSignedIn() && (
-                       (resource.data.shopId == request.auth.uid && onlyChanged(['status', 'readyMin', 'reason']) &&
+                       (resource.data.shopId == request.auth.uid && onlyChanged(['status', 'readyMin', 'reason', 'cookingAt']) &&
+                        incoming().get('cookingAt', request.time) is timestamp &&
                         incoming().status in ['accepted', 'cooking', 'ready', 'onway', 'rejected'] &&
                         incoming().get('readyMin', 0) is int && incoming().get('readyMin', 0) <= 180 &&
                         incoming().get('reason', '') is string && incoming().get('reason', '').size() <= 60) ||
@@ -591,6 +593,19 @@ service cloud.firestore {
                        (onlyChanged(['status']) && incoming().status in ['onway', 'delivered'] &&
                         get(/databases/$(database)/documents/rides/$(rideId)).data.driverId == request.auth.uid));
       allow delete: if false;
+    }
+
+    // One mark per delivered order, named like the ride. It does not say who gave it.
+    match /shop_ratings/{rideId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn() && incoming().keys().hasOnly(['shopId', 'city', 'stars', 'createdAt']) &&
+                       incoming().stars is int && incoming().stars >= 1 && incoming().stars <= 5 &&
+                       incoming().city is string && incoming().city.size() <= 40 &&
+                       incoming().createdAt == request.time &&
+                       get(/databases/$(database)/documents/shop_orders/$(rideId)).data.passengerId == request.auth.uid &&
+                       get(/databases/$(database)/documents/shop_orders/$(rideId)).data.shopId == incoming().shopId &&
+                       get(/databases/$(database)/documents/rides/$(rideId)).data.status == 'COMPLETED';
+      allow update, delete: if false;
     }
 
     // The courier's photo at the door, kept with the ride. The venue does not see it.

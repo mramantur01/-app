@@ -1886,6 +1886,15 @@ private fun english17() = arrayOf(
 )
 
 private fun english18() = arrayOf(
+    "Время, обычно", "Usual time",
+    "30–45 мин", "30–45 min",
+    "Код получателя", "Recipient's code",
+    "4 цифры с телефона клиента", "4 digits from the customer's phone",
+    "Код не подходит", "Wrong code",
+    "Отдать заказ", "Hand over",
+    "Код курьеру", "Code for courier",
+    "Заведение отклонило заказ, он отменён. Выберите другое.", "The venue refused, the order is cancelled. Pick another.",
+    "Оцените кафе или магазин", "Rate the cafe or shop",
     "есть {1} шт.", "{1} left",
     "Заведение приняло заказ", "The venue accepted the order",
     "Заказ готовится, примерно {1} мин", "Cooking, about {1} min",

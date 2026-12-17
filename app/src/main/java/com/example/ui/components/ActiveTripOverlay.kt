@@ -184,6 +184,7 @@ fun ActiveTripCard(
                     )
                 }
 
+                // For a delivery the same code is told to the courier when the bag is handed over.
                 // 4-Digit Safety PIN Pill
                 Surface(
                     shape = RoundedCornerShape(12.dp),
@@ -194,7 +195,7 @@ fun ActiveTripCard(
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Text(
-                            text = "PIN",
+                            text = if (ride.serviceType == ServiceType.FOOD) t("Код курьеру", "Курьерге код") else "PIN",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.7f)
                         )
@@ -889,6 +890,7 @@ fun PostTripReceiptDialog(
     onConfirmElqrPaid: (Int, String) -> Unit,
     onSubmitReview: (rating: Int, tipSom: Int, lostItemNote: String) -> Unit,
     onTagsChanged: (List<String>) -> Unit = {},
+    onRateVenue: ((Int) -> Unit)? = null,
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
@@ -977,6 +979,19 @@ fun PostTripReceiptDialog(
                             label = { Text(rateTagLabel(t), style = MaterialTheme.typography.labelMedium) },
                             modifier = Modifier.testTag("rate_tag_$t")
                         )
+                    }
+                }
+
+                // A delivery from a venue: the venue gets its own mark, separate from the courier's.
+                if (onRateVenue != null) {
+                    var venueStars by remember { mutableIntStateOf(0) }
+                    Text(if (venueStars == 0) t("Оцените кафе или магазин", "Кафени же дүкөндү баалаңыз") else t("Спасибо за оценку!", "Бааңыз үчүн рахмат!"), style = MaterialTheme.typography.titleSmall)
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+                        (1..5).forEach { star ->
+                            IconButton(enabled = venueStars == 0, onClick = { venueStars = star; onRateVenue(star) }, modifier = Modifier.testTag("venue_star_$star")) {
+                                Icon(Icons.Default.Star, contentDescription = "Star $star", tint = if (star <= venueStars) UberAmber else MaterialTheme.colorScheme.outline, modifier = Modifier.size(32.dp))
+                            }
+                        }
                     }
                 }
 

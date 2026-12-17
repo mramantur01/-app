@@ -292,7 +292,7 @@ test("venue: owner approval, own data only, orders without customer details", as
   await assertFails(bob.doc("shop_orders/r1").get());
   await assertFails(cafe.doc("shop_orders/r1").update({ totalSom: 999 }));
   await assertSucceeds(cafe.doc("shop_orders/r1").update({ status: "accepted" }));
-  await assertSucceeds(cafe.doc("shop_orders/r1").update({ status: "cooking", readyMin: 20 }));
+  await assertSucceeds(cafe.doc("shop_orders/r1").update({ status: "cooking", readyMin: 20, cookingAt: serverTime }));
   await assertFails(cafe.doc("shop_orders/r1").update({ status: "delivered" }));
   const courier = testEnv.authenticatedContext("courier1", google).firestore();
   const photo = { driverId: "courier1", data: "x".repeat(200), createdAt: serverTime };
@@ -305,4 +305,12 @@ test("venue: owner approval, own data only, orders without customer details", as
   await assertFails(bob.doc("delivery_photos/r1").set({ ...photo, driverId: BOB_UID }));
   await assertSucceeds(alice.doc("shop_orders/r1").update({ status: "cancelled" }));
   await assertSucceeds(alice.doc("shop_orders/none").get());
+  const mark = { shopId: "cafe1", city: "Кант", stars: 5, createdAt: serverTime };
+  await assertFails(alice.doc("shop_ratings/r1").set(mark));
+  await testEnv.withSecurityRulesDisabled(async (ctx) => ctx.firestore().doc("rides/r1").update({ status: "COMPLETED" }));
+  await assertFails(bob.doc("shop_ratings/r1").set(mark));
+  await assertFails(alice.doc("shop_ratings/r1").set({ ...mark, stars: 9 }));
+  await assertSucceeds(alice.doc("shop_ratings/r1").set(mark));
+  await assertFails(alice.doc("shop_ratings/r1").set({ ...mark, stars: 1 }));
+  await assertSucceeds(cafe.collection("shop_ratings").where("shopId", "==", "cafe1").limit(500).get());
 });

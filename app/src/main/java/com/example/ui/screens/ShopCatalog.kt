@@ -27,12 +27,13 @@ internal fun demoShop(city: String) = Shop(
 )
 
 @Composable
-internal fun ShopRow(shop: Shop, onClick: () -> Unit) {
+internal fun ShopRow(shop: Shop, rating: Pair<Double, Int>? = null, onClick: () -> Unit) {
     OutlinedCard(Modifier.fillMaxWidth().clickable(onClick = onClick).testTag("shop_row")) {
         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(shop.name, fontWeight = FontWeight.Bold)
-                val about = listOf(shop.address, shop.hours).filter { it.isNotBlank() }.joinToString(" · ")
+                val mark = rating?.let { "★ %.1f (%d)".format(it.first, it.second) }.orEmpty()
+                val about = listOf(mark, shop.address, shop.hours).filter { it.isNotBlank() }.joinToString(" · ")
                 if (about.isNotEmpty()) Text(about, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Icon(Icons.Default.KeyboardArrowRight, contentDescription = null)
