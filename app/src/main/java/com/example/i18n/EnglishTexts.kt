@@ -1886,6 +1886,13 @@ private fun english17() = arrayOf(
 )
 
 private fun english18() = arrayOf(
+    "Список слишком длинный", "The list is too long",
+    "Добавить в корзину", "Add to cart",
+    "Корзина", "Cart",
+    "Оплата картой в приложении", "Card payment in the app",
+    "Подключаем банк. Привязать карту пока нельзя.", "We are connecting a bank. A card cannot be linked yet.",
+    "В корзине пока пусто", "The cart is empty",
+    "Открыть корзину • {1} сом", "Open cart • {1} som",
     "Еда: у заведений разные фотографии на плитках.", "Food: places have different pictures on their tiles.",
     "Еда: фотографии на плитках, плитки открываются сразу.", "Food: pictures on the tiles, and the tiles open first.",
     "Еда: заведения списком, плитками и на карте, с расстоянием и часами работы. Исправлены километры до клиента и доплата при смене маршрута.", "Food: places as a list, tiles and map, with distance and opening hours. Fixed the kilometres to the client and the extra charge when the route changes.",

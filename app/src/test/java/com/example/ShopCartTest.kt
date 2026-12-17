@@ -73,4 +73,15 @@ class ShopCartTest {
         assertEquals(9, shops.toSet().size)
         assertEquals(0, shops.zipWithNext().count { it.first == it.second })
     }
+
+    @Test
+    fun theShoppingListCountsAndStaysShort() {
+        var lines = com.example.ui.screens.addToCart(emptyList(), " Лагман ")
+        lines = com.example.ui.screens.addToCart(lines, "лагман")
+        lines = com.example.ui.screens.addToCart(lines, "Чай")
+        assertEquals("Лагман ×2, Чай", com.example.ui.screens.cartText(lines))
+        assertEquals("Чай", com.example.ui.screens.cartText(com.example.ui.screens.changeQty(com.example.ui.screens.changeQty(lines, 0, -1), 0, -1)))
+        repeat(20) { lines = com.example.ui.screens.addToCart(lines, "Очень длинное название товара номер $it") }
+        assert(com.example.ui.screens.cartText(lines).length <= 220)
+    }
 }
