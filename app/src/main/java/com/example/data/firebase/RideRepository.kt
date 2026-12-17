@@ -101,7 +101,10 @@ data class SharedRide(
     val tipSom: Int = 0,
     /** Driver uids the passenger does not want, and the ones who see the order first. */
     val blockedDrivers: List<String> = emptyList(),
-    val favoriteDrivers: List<String> = emptyList()
+    val favoriteDrivers: List<String> = emptyList(),
+    /** Set by the server: who is offered the order in the first and second 20 seconds. */
+    val dispatchFirst: List<String> = emptyList(),
+    val dispatchNext: List<String> = emptyList()
 ) {
     val isActive: Boolean get() = status in RideStatus.ACTIVE
 
@@ -163,10 +166,25 @@ data class SharedRide(
                 cancelledAtMillis = snap.getTimestamp("cancelledAt")?.toDate()?.time,
                 tipSom = snap.getLong("tipSom")?.toInt() ?: 0,
                 blockedDrivers = (snap.get("blockedDrivers") as? List<*>).orEmpty().filterIsInstance<String>(),
-                favoriteDrivers = (snap.get("favoriteDrivers") as? List<*>).orEmpty().filterIsInstance<String>()
+                favoriteDrivers = (snap.get("favoriteDrivers") as? List<*>).orEmpty().filterIsInstance<String>(),
+                dispatchFirst = dispatchList(snap, "first"),
+                dispatchNext = dispatchList(snap, "next")
             )
         }
     }
+}
+
+private fun dispatchList(snap: DocumentSnapshot, wave: String): List<String> =
+    ((snap.get("dispatch") as? Map<*, *>)?.get(wave) as? List<*>).orEmpty().filterIsInstance<String>()
+
+/**
+ * Whether this driver sees the order [ageMs] after their phone first got it. Without a server choice everyone does;
+ * once the server is known to choose ([serverChooses]), a brand new order waits a moment for that choice.
+ */
+fun offeredNow(first: List<String>, next: List<String>, uid: String?, ageMs: Long, serverChooses: Boolean): Boolean = when {
+    first.isEmpty() -> !serverChooses || ageMs >= 5_000
+    ageMs >= 40_000 || uid in first -> true
+    else -> ageMs >= 20_000 && uid in next
 }
 
 /**

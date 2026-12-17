@@ -28,6 +28,7 @@ const { providers, NotConnected } = require("./providers");
 const { onSchedule } = require("firebase-functions/v2/scheduler");
 const { parkPeriods, driverTotals, parkShare, collected, post } = require("./accounting");
 const { MIN_SOM, KEEP_SOM, driverSource, parkSource, withdraw } = require("./withdraw");
+const { candidates, mayTake, waves, FIRST, NEXT } = require("./dispatch");
 
 // The KG Taxi data lives in a named Firestore database (not "(default)").
 const DATABASE = "ai-studio-android-kgtaxi-68b2dabe-46af-41b4-a972-626508d00f13";
@@ -68,22 +69,55 @@ async function send(tokens, title, body, data = {}) {
   }
 }
 
-// New order -> drivers on the line in that city.
+// New order: the closest free drivers see it first (see dispatch.js), and the push goes to them.
+// Without close drivers it works as before: every driver on the line in the city is told.
+async function pickDrivers(ride) {
+  const snap = await db.collection("cars_nearby")
+    .where("city", "==", ride.city)
+    .where("lat", ">=", ride.pickupLat - 0.09)
+    .where("lat", "<=", ride.pickupLat + 0.09)
+    .limit(100)
+    .get();
+  const cars = snap.docs.map((d) => ({
+    id: d.id,
+    lat: d.get("lat"),
+    lng: d.get("lng"),
+    busy: d.get("busy") === true,
+    updatedAtMillis: d.get("updatedAt") ? d.get("updatedAt").toMillis() : 0,
+  }));
+  const picked = [];
+  const wanted = FIRST + NEXT;
+  for (const id of candidates(ride, cars)) {
+    const role = await db.collection("roles").doc(id).get();
+    if (role.exists && mayTake(ride, role.data())) picked.push(id);
+    if (picked.length >= wanted) break;
+  }
+  return picked;
+}
+
 exports.notifyDriversNewRide = onDocumentCreated(
   { document: "rides/{rideId}", database: DATABASE },
   async (event) => {
     const ride = event.data && event.data.data();
     if (!ride || ride.status !== "SEARCHING") return;
-    const online = await db.collection("driver_tokens")
-      .where("city", "==", ride.city)
-      .where("driverOnline", "==", true)
-      .limit(200)
-      .get();
-    const tokens = [];
-    for (const d of online.docs) {
-      if (d.id === ride.passengerId || (ride.blockedDrivers || []).includes(d.id)) continue;
-      const role = await db.collection("roles").doc(d.id).get();
-      if (role.exists && role.get("role") === "driver") tokens.push(d.get("token"));
+    // Pre-orders are not urgent: everyone sees them.
+    const picked = ride.scheduledAt || !ride.pickupLat ? [] : await pickDrivers(ride);
+    let tokens;
+    if (picked.length > 0) {
+      await event.data.ref.update({ dispatch: waves(picked) });
+      tokens = await Promise.all(picked.map((id) => tokenOf(id, "driver_tokens")));
+    } else {
+      const online = await db.collection("driver_tokens")
+        .where("city", "==", ride.city)
+        .where("driverOnline", "==", true)
+        .limit(200)
+        .get();
+      tokens = [];
+      for (const d of online.docs) {
+        if (d.id === ride.passengerId || (ride.blockedDrivers || []).includes(d.id)) continue;
+        const role = await db.collection("roles").doc(d.id).get();
+        if (role.exists && role.get("role") === "driver") tokens.push(d.get("token"));
+      }
     }
     await send(
       tokens,

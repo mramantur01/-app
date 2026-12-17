@@ -4616,6 +4616,7 @@ class KgTaxiViewModel(
         var knownIds = emptySet<String>()
         // When this phone first saw each order: priority is counted from here, not from the server clock.
         val firstSeen = mutableMapOf<String, Long>()
+        var serverChooses = false
         loadDriverDocPhotos()
         driverOpenRidesJob = viewModelScope.launch {
             rides.loadDriverMarks()?.let { (blocked, favorites) -> DriverWorkPrefs.mergeMarks(appContext, blocked, favorites) }
@@ -4634,7 +4635,9 @@ class KgTaxiViewModel(
                     com.example.util.DriverLevels.headStartMs(com.example.util.DriverLevels.level(trips, System.currentTimeMillis()))).coerceAtLeast(0L)
                 val myTariffs = _uiState.value.driverEnabledTariffs
                 val blockedPassengers = DriverWorkPrefs.blockedPassengers(appContext)
+                if (all.any { it.dispatchFirst.isNotEmpty() }) serverChooses = true
                 val open = all.filterNot { it.isFuturePreorder }.filter { it.passengerId !in blockedPassengers }
+                    .filter { com.example.data.firebase.offeredNow(it.dispatchFirst, it.dispatchNext, rides.currentUid, now - (firstSeen[it.id] ?: now), serverChooses) }
                     .filter { r -> r.serviceType == "INTERCITY" || r.tariffId == null || r.tariffId in myTariffs }
                 val myPoint = driverFix ?: _uiState.value.pickupPoint
                 val st = _uiState.value
