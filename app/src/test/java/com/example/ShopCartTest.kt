@@ -63,4 +63,14 @@ class ShopCartTest {
         // A stop on the way adds only the stop fee.
         assertEquals(230, com.example.data.model.RouteRequest.newPrice(200, a, far, far, a, 20, 90))
     }
+
+    @Test
+    fun neighbouringTilesGetDifferentPictures() {
+        fun place(name: String, kind: String) = com.example.data.model.Shop(id = name, name = name, kind = kind, city = "Бишкек")
+        val cafes = com.example.ui.screens.tilePhotos((1..15).map { place("Кафе $it", "Из кафе") })
+        assertEquals(15, cafes.toSet().size)
+        val shops = com.example.ui.screens.tilePhotos((1..18).map { place("Магазин $it", "Продукты") })
+        assertEquals(9, shops.toSet().size)
+        assertEquals(0, shops.zipWithNext().count { it.first == it.second })
+    }
 }

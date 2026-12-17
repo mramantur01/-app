@@ -34,21 +34,52 @@ import com.example.ui.components.OsmPin
 /** How the places of the open map are shown. */
 internal enum class PlacesView { LIST, TILES, MAP }
 
-/** How a place is drawn: its sign, its colour and an illustration of its kind (not a photo of the place itself). */
-private data class Look(val icon: ImageVector, val color: Color, val photo: Int)
+private val CAFE = listOf(
+    R.drawable.food_cafe, R.drawable.food_cafe01, R.drawable.food_cafe04, R.drawable.food_cafe07, R.drawable.food_cafe11,
+    R.drawable.food_cafe13, R.drawable.food_cafe08, R.drawable.food_cafe06, R.drawable.food_cafe10, R.drawable.food_cafe15,
+    R.drawable.food_cafe12, R.drawable.food_cafe16, R.drawable.food_cafe14, R.drawable.food_cafe09, R.drawable.food_cafe02
+)
+private val PIZZA = listOf(R.drawable.food_pizza, R.drawable.food_pizza1, R.drawable.food_pizza2)
+private val COFFEE = listOf(R.drawable.food_coffee, R.drawable.food_coffee1, R.drawable.food_coffee2)
+private val SWEETS = listOf(R.drawable.food_sweets, R.drawable.food_sweets1, R.drawable.food_sweets2)
+private val GROCERY = listOf(
+    R.drawable.food_grocery, R.drawable.food_grocery5, R.drawable.food_grocery7, R.drawable.food_grocery2, R.drawable.food_grocery6,
+    R.drawable.food_grocery4, R.drawable.food_grocery1, R.drawable.food_grocery8, R.drawable.food_grocery3
+)
+
+/** How a place is drawn: its sign, its colour and the illustrations of its kind (not photos of the place itself). */
+private data class Look(val icon: ImageVector, val color: Color, val photos: List<Int>)
 
 /** The map has one kind per place; the name tells a bakery or a coffee house apart. */
 private fun look(place: Shop): Look {
     val n = place.name.lowercase()
     fun has(vararg words: String) = words.any { it in n }
     return when {
-        place.kind == "Аптека" -> Look(Icons.Default.LocalPharmacy, Color(0xFF4A90D9), R.drawable.food_pharmacy)
-        has("пицц", "pizza") -> Look(Icons.Default.LocalPizza, Color(0xFFE5734B), R.drawable.food_pizza)
-        has("кофе", "coffee") -> Look(Icons.Default.LocalCafe, Color(0xFFB07A4F), R.drawable.food_coffee)
-        has("пекар", "булк", "bread", "bakery", "тандыр", "хлеб") -> Look(Icons.Default.BakeryDining, Color(0xFFD99A3D), R.drawable.food_bakery)
-        has("конди", "sweet", "торт", "сласт") -> Look(Icons.Default.Cake, Color(0xFFD96A9C), R.drawable.food_sweets)
-        place.kind == "Из кафе" -> Look(Icons.Default.Restaurant, Color(0xFF00A3B4), R.drawable.food_cafe)
-        else -> Look(Icons.Default.ShoppingCart, Color(0xFF2FA97C), R.drawable.food_grocery)
+        place.kind == "Аптека" -> Look(Icons.Default.LocalPharmacy, Color(0xFF4A90D9), listOf(R.drawable.food_pharmacy))
+        has("пицц", "pizza") -> Look(Icons.Default.LocalPizza, Color(0xFFE5734B), PIZZA)
+        has("кофе", "coffee") -> Look(Icons.Default.LocalCafe, Color(0xFFB07A4F), COFFEE)
+        has("пекар", "булк", "bread", "bakery", "тандыр", "хлеб") -> Look(Icons.Default.BakeryDining, Color(0xFFD99A3D), listOf(R.drawable.food_bakery))
+        has("конди", "sweet", "торт", "сласт") -> Look(Icons.Default.Cake, Color(0xFFD96A9C), SWEETS)
+        place.kind == "Из кафе" -> Look(Icons.Default.Restaurant, Color(0xFF00A3B4), when {
+            has("суши", "sushi", "nori", "ролл", "roll") -> listOf(R.drawable.food_cafe02)
+            has("паст", "pasta", "итал", "ital") -> listOf(R.drawable.food_cafe07, R.drawable.food_cafe08, R.drawable.food_cafe09)
+            has("шашлык", "гриль", "мангал", "grill", "bbq", "кебаб", "kebab") -> listOf(R.drawable.food_cafe01)
+            has("стейк", "steak") -> listOf(R.drawable.food_cafe06, R.drawable.food_cafe16)
+            has("блин", "pancake") -> listOf(R.drawable.food_cafe13, R.drawable.food_cafe14)
+            has("плов", "ашкана", "столов", "чайхан") -> listOf(R.drawable.food_cafe)
+            else -> CAFE
+        })
+        else -> Look(Icons.Default.ShoppingCart, Color(0xFF2FA97C), GROCERY)
+    }
+}
+
+/** A picture for every place of the list: the least used one that fits, so neighbouring tiles differ. */
+internal fun tilePhotos(places: List<Shop>): List<Int> {
+    val used = HashMap<Int, Int>()
+    return places.map { place ->
+        val photo = look(place).photos.minBy { used[it] ?: 0 }
+        used[photo] = (used[photo] ?: 0) + 1
+        photo
     }
 }
 
@@ -92,9 +123,9 @@ private fun PlaceRow(place: Shop, from: GeoPoint, open: Places.Open?, onClick: (
 }
 
 @Composable
-private fun PlaceTile(place: Shop, from: GeoPoint, open: Places.Open?, modifier: Modifier, onClick: () -> Unit) {
+private fun PlaceTile(place: Shop, photo: Int, from: GeoPoint, open: Places.Open?, modifier: Modifier, onClick: () -> Unit) {
     OutlinedCard(modifier.alpha(if (open?.now == false) 0.55f else 1f).clickable(onClick = onClick).testTag("shop_tile")) {
-        Image(painterResource(look(place).photo), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxWidth().height(104.dp))
+        Image(painterResource(photo), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxWidth().height(104.dp))
         Column(Modifier.padding(10.dp)) {
             Text(place.name, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(distance(place, from), style = MaterialTheme.typography.bodySmall)
@@ -122,9 +153,10 @@ internal fun PlacesBar(view: PlacesView, onView: (PlacesView) -> Unit, openOnly:
 @Composable
 internal fun PlaceItems(places: List<Shop>, view: PlacesView, from: GeoPoint, minuteOfDay: Int, onClick: (Shop) -> Unit) {
     if (view == PlacesView.TILES) {
-        places.chunked(2).forEach { pair ->
+        val photos = remember(places) { tilePhotos(places) }
+        places.indices.chunked(2).forEach { pair ->
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                pair.forEach { p -> PlaceTile(p, from, Places.openAt(p.hours, minuteOfDay), Modifier.weight(1f)) { onClick(p) } }
+                pair.forEach { i -> val p = places[i]; PlaceTile(p, photos[i], from, Places.openAt(p.hours, minuteOfDay), Modifier.weight(1f)) { onClick(p) } }
                 if (pair.size == 1) Spacer(Modifier.weight(1f))
             }
         }
