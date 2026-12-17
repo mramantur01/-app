@@ -1886,6 +1886,7 @@ private fun english17() = arrayOf(
 )
 
 private fun english18() = arrayOf(
+    "Кнопка-стрелка на карте водителя: карта поворачивается по направлению движения. Кнопки поездки не закрываются панелью.", "An arrow button on the driver map turns the map the way you are heading. Trip buttons are no longer hidden by the panel.",
     "Моё направление", "My heading",
     "Панель заказа идёт за пальцем, второе нажатие на кнопку местоположения приближает карту.", "The order panel follows your finger; a second tap on My location zooms the map in.",
     "Зелёные страницы водителя, уровень и приоритет на одной странице, новая карточка машины с фото из галереи, раздел «Обучение».", "Green driver pages, level and priority on one page, a new car card with a photo from the gallery, a Training section.",
