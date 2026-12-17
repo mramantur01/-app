@@ -877,12 +877,12 @@ service cloud.firestore {
              data.priceSom is int && data.priceSom > 0 && data.priceSom <= 100000 &&
              // Online card payments are not connected: a "CARD" order would add money to the driver's account that nobody paid.
              data.paymentMethod == 'CASH' &&
-             // Intercity pre-order: departure from now up to 14 days ahead, 1..6 seats.
+             // Intercity pre-order: departure from now up to 14 days ahead, 1..7 seats.
              (!('scheduledAt' in data) ||
               (data.scheduledAt is timestamp && data.scheduledAt > request.time &&
                ((data.serviceType == 'INTERCITY' && data.scheduledAt < request.time + duration.value(14, 'd')) ||
                 (data.serviceType == 'TAXI' && data.scheduledAt < request.time + duration.value(30, 'd'))))) &&
-             (!('seats' in data) || (data.seats is int && data.seats >= 1 && data.seats <= 6)) &&
+             (!('seats' in data) || (data.seats is int && data.seats >= 1 && data.seats <= 7)) &&
              (!('tariffId' in data) || (data.tariffId is string && data.tariffId.size() <= 30)) &&
              (!('tariffName' in data) || (data.tariffName is string && data.tariffName.size() <= 30)) &&
              (!('passengerTrips' in data) || (data.passengerTrips is int && data.passengerTrips >= 0)) &&

@@ -412,19 +412,19 @@ fun IntercitySeatPickerPanel(
                     }
                 }
 
-                // Row 3: Seats 5, 6
+                // Row 3: Seats 5, 6, 7
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceEvenly
                 ) {
-                    listOf(5, 6).forEach { seat ->
+                    listOf(5, 6, 7).forEach { seat ->
                         SeatBox(
                             seatNumber = seat,
                             label = t("Место $seat", "Орун $seat"),
                             occupied = seat in state.occupiedIntercitySeats,
                             selected = seat in state.selectedIntercitySeats,
                             onClick = { onToggleSeat(seat) },
-                            modifier = Modifier.width(116.dp)
+                            modifier = Modifier.width(84.dp)
                         )
                     }
                 }

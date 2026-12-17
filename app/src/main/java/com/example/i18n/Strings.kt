@@ -171,7 +171,7 @@ fun stringsFor(lang: AppLanguage): KgStrings = when (lang) {
         searchPlacesHint = "Поиск улицы, ориентира или кафе...",
         filterRating = "Рейтинг 4.5+",
         adaptiveForYou = "Рекомендовано для вас",
-        seatSelectionTitle = "Выбор мест в 6-местном салоне",
+        seatSelectionTitle = "Выбор мест в 7-местном салоне",
         cartCheckout = "Оформить заказ",
         total = "Итого"
     )
@@ -252,7 +252,7 @@ fun stringsFor(lang: AppLanguage): KgStrings = when (lang) {
         searchPlacesHint = "Көчө, дарек же кафе издөө...",
         filterRating = "Рейтинг 4.5+",
         adaptiveForYou = "Сиз үчүн сунуштар",
-        seatSelectionTitle = "6 орундуу салондон орун тандоо",
+        seatSelectionTitle = "7 орундуу салондон орун тандоо",
         cartCheckout = "Буйрутма берүү",
         total = "Жалпы"
     )
@@ -333,7 +333,7 @@ fun stringsFor(lang: AppLanguage): KgStrings = when (lang) {
         searchPlacesHint = "Search street, landmark, or cafe...",
         filterRating = "Rating 4.5+",
         adaptiveForYou = "Picked for you",
-        seatSelectionTitle = "6-Seat Intercity Cabin Picker",
+        seatSelectionTitle = "7-Seat Intercity Cabin Picker",
         cartCheckout = "Place order",
         total = "Total"
     )

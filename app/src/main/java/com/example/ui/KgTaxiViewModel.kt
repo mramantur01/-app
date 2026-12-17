@@ -3518,7 +3518,7 @@ class KgTaxiViewModel(
     }
 
     fun selectIntercityScheduledTrip(trip: IntercityScheduledTrip) {
-        val firstFree = (1..6).firstOrNull { it !in trip.occupiedSeats } ?: 2
+        val firstFree = (1..7).firstOrNull { it !in trip.occupiedSeats } ?: 2
         _uiState.update {
             it.copy(
                 occupiedIntercitySeats = trip.occupiedSeats,
@@ -3918,7 +3918,7 @@ class KgTaxiViewModel(
                     comment = comment,
                     passengerPhone = s.profile.phone,
                     scheduledAtMillis = departure,
-                    seats = if (isIntercity) s.selectedIntercitySeats.size.coerceIn(1, 6) else null,
+                    seats = if (isIntercity) s.selectedIntercitySeats.size.coerceIn(1, 7) else null,
                     tariffId = if (isIntercity) null else s.selectedTariff.id,
                     tariffName = if (isIntercity) "Межгород" else s.selectedTariff.nameRu,
                     paymentMethod = if (s.ridePayment == "CARD") "CASH" else s.ridePayment,
@@ -3977,7 +3977,7 @@ class KgTaxiViewModel(
                 priceSom = price,
                 comment = comment,
                 passengerPhone = s.profile.phone,
-                seats = if (isIntercity) s.selectedIntercitySeats.size.coerceIn(1, 6) else null,
+                seats = if (isIntercity) s.selectedIntercitySeats.size.coerceIn(1, 7) else null,
                 tariffId = if (isIntercity) null else s.selectedTariff.id,
                 tariffName = if (isIntercity) "Межгород" else s.selectedTariff.nameRu,
                 paymentMethod = if (s.ridePayment == "CARD") "CASH" else s.ridePayment,

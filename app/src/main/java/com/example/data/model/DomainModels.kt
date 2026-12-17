@@ -191,7 +191,7 @@ data class IntercityScheduledTrip(
     val driverName: String,
     val driverRating: Double,
     val carModel: String,
-    val totalSeats: Int = 6,
+    val totalSeats: Int = 7,
     val occupiedSeats: Set<Int>
 ) {
     val freeSeatsCount: Int get() = (totalSeats - occupiedSeats.size).coerceAtLeast(0)

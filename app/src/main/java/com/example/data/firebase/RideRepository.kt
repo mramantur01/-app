@@ -263,7 +263,7 @@ class RideRepository(
         if (scheduledAtMillis != null) {
             payload["scheduledAt"] = com.google.firebase.Timestamp(java.util.Date(scheduledAtMillis))
         }
-        if (seats != null) payload["seats"] = seats.coerceIn(1, 6)
+        if (seats != null) payload["seats"] = seats.coerceIn(1, 7)
         if (!tariffId.isNullOrBlank()) payload["tariffId"] = tariffId.take(30)
         payload["passengerTrips"] = passengerTrips.coerceIn(0, 100000)
         if (passengerRatingAvg != null) payload["passengerRatingAvg"] = passengerRatingAvg.coerceIn(0.0, 5.0)
