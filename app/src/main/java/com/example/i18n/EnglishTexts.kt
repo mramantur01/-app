@@ -1886,6 +1886,7 @@ private fun english17() = arrayOf(
 )
 
 private fun english18() = arrayOf(
+    "7 секунд на ответ на заказ. При заказе другому человеку звонок идёт получателю. Маршруты надёжнее, меньше расход связи.", "7 seconds to answer an order. An order for someone else calls the recipient. More reliable routes, less mobile data.",
     "Кнопка-стрелка на карте водителя: карта поворачивается по направлению движения. Кнопки поездки не закрываются панелью.", "An arrow button on the driver map turns the map the way you are heading. Trip buttons are no longer hidden by the panel.",
     "Моё направление", "My heading",
     "Панель заказа идёт за пальцем, второе нажатие на кнопку местоположения приближает карту.", "The order panel follows your finger; a second tap on My location zooms the map in.",
