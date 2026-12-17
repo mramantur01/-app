@@ -181,6 +181,15 @@ fun serverIsDispatching(seenAtMillis: Long?, now: Long): Boolean =
     seenAtMillis != null && kotlin.math.abs(now - seenAtMillis) < 15 * 60_000L
 
 /**
+ * The town an order belongs to is the town of its pickup, not of the person ordering:
+ * someone in Kant may call a car for a relative in Bishkek.
+ */
+fun orderCity(lat: Double, lng: Double, ordererCity: String): String {
+    val here = com.example.data.model.KgSettlements.nearest(com.example.data.model.GeoPoint(lat, lng)) ?: return ordererCity
+    return com.example.data.model.KgSettlements.cityFor(here).name
+}
+
+/**
  * Real ride orders through Firestore. Every write here matches a rule in firestore.rules:
  * a passenger creates and cancels, a driver (role "driver") accepts and moves the trip forward.
  */
@@ -230,7 +239,7 @@ class RideRepository(
             "status" to RideStatus.SEARCHING,
             "driverId" to null,
             "serviceType" to when (serviceType) { "INTERCITY" -> "INTERCITY"; "FOOD" -> "FOOD"; else -> "TAXI" },
-            "city" to city.ifBlank { "Бишкек" }.take(50),
+            "city" to orderCity(pickupLat, pickupLng, city).ifBlank { "Бишкек" }.take(50),
             "pickupAddress" to pickupAddress.ifBlank { "Точка на карте" }.take(200),
             "dropoffAddress" to dropoffAddress.ifBlank { "Точка на карте" }.take(200),
             "pickupLat" to pickupLat,

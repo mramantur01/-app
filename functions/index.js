@@ -71,14 +71,15 @@ async function send(tokens, title, body, data = {}) {
 
 // The system gives each order to one driver at a time (see dispatch.js): the ride names them in `offeredTo`.
 // config/dispatch.seenAt tells the driver apps this server is working; without it they read every order of the city.
+// By place only, not by town name: the car nearest to the pickup may stand just across a town line.
 async function carsAround(ride, degrees) {
+  const wide = degrees / Math.cos((ride.pickupLat * Math.PI) / 180);
   const snap = await db.collection("cars_nearby")
-    .where("city", "==", ride.city)
     .where("lat", ">=", ride.pickupLat - degrees)
     .where("lat", "<=", ride.pickupLat + degrees)
     .limit(2000)
     .get();
-  return snap.docs.map((d) => ({
+  return snap.docs.filter((d) => Math.abs(d.get("lng") - ride.pickupLng) <= wide).map((d) => ({
     id: d.id,
     lat: d.get("lat"),
     lng: d.get("lng"),
