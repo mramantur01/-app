@@ -66,7 +66,7 @@ fun FoodOrderScreen(state: KgTaxiUiState, viewModel: KgTaxiViewModel, onDismiss:
     val places = remember(mapPlaces, city, state.pickupPoint) { com.example.data.model.Places.nearest(mapPlaces, city, state.pickupPoint) }
     val ratings by remember(city) { com.example.data.firebase.ShopRepository(context).observeRatings(city) }.collectAsState(emptyMap())
     var byList by remember { mutableStateOf(false) }
-    var view by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(PlacesView.LIST) }
+    var view by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(PlacesView.TILES) }
     var openOnly by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     var allDay by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     var openId by remember { mutableStateOf<String?>(null) }

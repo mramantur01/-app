@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -15,10 +16,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.R
 import com.example.data.model.Delivery
 import com.example.data.model.GeoPoint
 import com.example.data.model.Places
@@ -30,18 +34,21 @@ import com.example.ui.components.OsmPin
 /** How the places of the open map are shown. */
 internal enum class PlacesView { LIST, TILES, MAP }
 
+/** How a place is drawn: its sign, its colour and an illustration of its kind (not a photo of the place itself). */
+private data class Look(val icon: ImageVector, val color: Color, val photo: Int)
+
 /** The map has one kind per place; the name tells a bakery or a coffee house apart. */
-private fun look(place: Shop): Pair<ImageVector, Color> {
+private fun look(place: Shop): Look {
     val n = place.name.lowercase()
     fun has(vararg words: String) = words.any { it in n }
     return when {
-        place.kind == "Аптека" -> Icons.Default.LocalPharmacy to Color(0xFF4A90D9)
-        has("пицц", "pizza") -> Icons.Default.LocalPizza to Color(0xFFE5734B)
-        has("кофе", "coffee") -> Icons.Default.LocalCafe to Color(0xFFB07A4F)
-        has("пекар", "булк", "bread", "bakery", "тандыр", "хлеб") -> Icons.Default.BakeryDining to Color(0xFFD99A3D)
-        has("конди", "sweet", "торт", "сласт") -> Icons.Default.Cake to Color(0xFFD96A9C)
-        place.kind == "Из кафе" -> Icons.Default.Restaurant to Color(0xFF00A3B4)
-        else -> Icons.Default.ShoppingCart to Color(0xFF2FA97C)
+        place.kind == "Аптека" -> Look(Icons.Default.LocalPharmacy, Color(0xFF4A90D9), R.drawable.food_pharmacy)
+        has("пицц", "pizza") -> Look(Icons.Default.LocalPizza, Color(0xFFE5734B), R.drawable.food_pizza)
+        has("кофе", "coffee") -> Look(Icons.Default.LocalCafe, Color(0xFFB07A4F), R.drawable.food_coffee)
+        has("пекар", "булк", "bread", "bakery", "тандыр", "хлеб") -> Look(Icons.Default.BakeryDining, Color(0xFFD99A3D), R.drawable.food_bakery)
+        has("конди", "sweet", "торт", "сласт") -> Look(Icons.Default.Cake, Color(0xFFD96A9C), R.drawable.food_sweets)
+        place.kind == "Из кафе" -> Look(Icons.Default.Restaurant, Color(0xFF00A3B4), R.drawable.food_cafe)
+        else -> Look(Icons.Default.ShoppingCart, Color(0xFF2FA97C), R.drawable.food_grocery)
     }
 }
 
@@ -63,7 +70,7 @@ private fun status(open: Places.Open?) {
 
 @Composable
 private fun Mark(place: Shop, size: Int) {
-    val (icon, color) = look(place)
+    val (icon, color, _) = look(place)
     Box(Modifier.size(size.dp).clip(RoundedCornerShape(12.dp)).background(color.copy(alpha = 0.18f)), contentAlignment = Alignment.Center) {
         Icon(icon, contentDescription = null, tint = color)
     }
@@ -86,11 +93,8 @@ private fun PlaceRow(place: Shop, from: GeoPoint, open: Places.Open?, onClick: (
 
 @Composable
 private fun PlaceTile(place: Shop, from: GeoPoint, open: Places.Open?, modifier: Modifier, onClick: () -> Unit) {
-    val color = look(place).second
     OutlinedCard(modifier.alpha(if (open?.now == false) 0.55f else 1f).clickable(onClick = onClick).testTag("shop_tile")) {
-        Box(Modifier.fillMaxWidth().height(72.dp).background(color.copy(alpha = 0.18f)), contentAlignment = Alignment.Center) {
-            Icon(look(place).first, contentDescription = null, tint = color, modifier = Modifier.size(34.dp))
-        }
+        Image(painterResource(look(place).photo), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxWidth().height(104.dp))
         Column(Modifier.padding(10.dp)) {
             Text(place.name, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(distance(place, from), style = MaterialTheme.typography.bodySmall)
@@ -131,7 +135,7 @@ internal fun PlaceItems(places: List<Shop>, view: PlacesView, from: GeoPoint, mi
 @Composable
 internal fun PlacesMap(places: List<Shop>, from: GeoPoint, onClick: (Shop) -> Unit) {
     val pins = remember(places, from) {
-        places.mapNotNull { p -> p.point?.let { OsmPin(it, "", look(p).second.toArgb(), p.name) } } +
+        places.mapNotNull { p -> p.point?.let { OsmPin(it, "", look(p).color.toArgb(), p.name) } } +
             OsmPin(from, t("Я", "Мен"), 0xFF2F6BFF.toInt(), t("Вы здесь", "Сиз бул жерде"))
     }
     OsmMapLayer(
