@@ -1125,6 +1125,11 @@ class KgTaxiViewModel(
     private fun restoreDriverActiveRide(list: List<SharedRide>) {
         if (driverRideId != null || _uiState.value.driverAcceptedOrder != null) return
         val active = list.firstOrNull { it.status in setOf(RideStatus.ASSIGNED, RideStatus.ARRIVED, RideStatus.IN_PROGRESS) } ?: return
+        // A run with several passengers is driven from «Мой рейс», not as one order.
+        if (com.example.data.model.SharedTrip.running(list)?.let { com.example.data.model.SharedTrip.sameTrip(it, active) } == true) {
+            shareTripLocation()
+            return
+        }
         driverRideId = active.id
         if (!_uiState.value.driverOnline) toggleDriverOnline()
         applyAcceptedDriverOrder(active.toDriverOrder(_uiState.value.pickupPoint))
@@ -2114,6 +2119,59 @@ class KgTaxiViewModel(
                 startDriverChat(ride.id)
             }.onFailure {
                 _uiState.update { it.copy(statusBanner = t("Не удалось начать поездку. Проверьте интернет.", "Сапар башталбай калды. Интернетти текшериңиз.")) }
+            }
+        }
+    }
+
+    /** «Начать рейс» with several passengers: all of them learn that the driver set off. */
+    fun startDriverTrip(members: List<SharedRide>) {
+        if (driverRideId != null || _uiState.value.driverAcceptedOrder != null) {
+            _uiState.update { it.copy(statusBanner = t("Сначала завершите текущий заказ.", "Адегенде учурдагы буйрутманы бүтүрүңүз.")) }
+            return
+        }
+        com.example.util.Busy.launch(viewModelScope, "trip") {
+            // No city orders while the car is on its way to another town.
+            if (_uiState.value.driverOnline) toggleDriverOnline()
+            val failed = members.filter { it.status == RideStatus.BOOKED }
+                .count { rides.setStatusAsDriver(it.id, RideStatus.ASSIGNED).isFailure }
+            if (failed > 0) _uiState.update { it.copy(statusBanner = t("Нет связи с сервером. Попробуйте ещё раз.", "Сервер менен байланыш жок. Кайра аракет кылыңыз.")) }
+            shareTripLocation()
+        }
+    }
+
+    /** The next step for one passenger of the run: set off, arrived, boarded, delivered. */
+    fun stepDriverTrip(ride: SharedRide) {
+        com.example.util.Busy.launch(viewModelScope, "preorder:${ride.id}") {
+            val res = when (ride.status) {
+                RideStatus.BOOKED -> rides.setStatusAsDriver(ride.id, RideStatus.ASSIGNED)
+                RideStatus.ASSIGNED -> rides.setArrived(ride.id)
+                RideStatus.ARRIVED -> rides.setStatusAsDriver(ride.id, RideStatus.IN_PROGRESS)
+                else -> rides.setStatusAsDriver(ride.id, RideStatus.COMPLETED)
+            }
+            if (res.isFailure) _uiState.update { it.copy(statusBanner = t("Нет связи с сервером. Попробуйте ещё раз.", "Сервер менен байланыш жок. Кайра аракет кылыңыз.")) }
+        }
+    }
+
+    private var tripLocationJob: Job? = null
+
+    /** Every passenger of a running trip sees where the car is. */
+    private fun shareTripLocation() {
+        if (tripLocationJob?.isActive == true) return
+        tripLocationJob = viewModelScope.launch {
+            var idle = 0
+            while (idle < 6) {
+                val active = com.example.data.model.SharedTrip.running(driverHistoryCache)
+                    ?.let { com.example.data.model.SharedTrip.members(driverHistoryCache, it) }
+                    ?.filter { it.status in RideStatus.ACTIVE }
+                    .orEmpty()
+                if (active.isEmpty()) idle++ else {
+                    idle = 0
+                    val gps = withTimeoutOrNull(8_000) {
+                        runCatching { LocationAndVoiceHelper.fetchCurrentLocation(appContext, _uiState.value.selectedCity) }.getOrNull()
+                    }
+                    if (gps != null) active.forEach { rides.updateDriverLocation(it.id, gps.point.lat, gps.point.lng) }
+                }
+                delay(15_000)
             }
         }
     }

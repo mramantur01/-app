@@ -88,6 +88,8 @@ fun DriverLineMapCockpit(
     onReleasePreorder: (String) -> Unit = {},
     onToggleAlertDay: (Int) -> Unit = {},
     onStartPreorder: (com.example.data.firebase.SharedRide) -> Unit = {},
+    onStartTrip: (List<com.example.data.firebase.SharedRide>) -> Unit = {},
+    onTripStep: (com.example.data.firebase.SharedRide) -> Unit = {},
     onCancelWithReason: (String) -> Unit = { onCancelAcceptedOrder() },
     onToggleDemand: () -> Unit = {},
     onToggleLastOrder: () -> Unit = {},
@@ -125,6 +127,10 @@ fun DriverLineMapCockpit(
     }
     var showLineSettings by remember { mutableStateOf(false) }
     var showPreorders by remember { mutableStateOf(false) }
+    // «Мой рейс»: the pre-order it was opened from. Opens by itself once when a run is already on the way.
+    var tripRideId by remember { mutableStateOf<String?>(null) }
+    val runningTrip = com.example.data.model.SharedTrip.running(state.driverHistory)
+    LaunchedEffect(runningTrip != null) { if (runningTrip != null && tripRideId == null) tripRideId = runningTrip.id }
     var showEarnings by remember { mutableStateOf(false) }
     var showCancelReasons by remember { mutableStateOf(false) }
     var showRadar by remember { mutableStateOf(false) }
@@ -763,13 +769,30 @@ fun DriverLineMapCockpit(
             state = state,
             onBook = onBookPreorder,
             onRelease = onReleasePreorder,
-            onStart = { ride ->
+            onOpenTrip = { ride ->
                 showPreorders = false
-                onStartPreorder(ride)
+                tripRideId = ride.id
             },
             onToggleAlertDay = onToggleAlertDay,
             onDismiss = { showPreorders = false }
         )
+
+        tripRideId?.let { id -> state.driverHistory.firstOrNull { it.id == id } }?.let { anchor ->
+            com.example.ui.components.DriverPageTheme {
+                com.example.ui.screens.DriverTripScreen(
+                state = state,
+                anchor = anchor,
+                onBook = onBookPreorder,
+                onRelease = onReleasePreorder,
+                onStartSingle = { ride ->
+                    tripRideId = null
+                    onStartPreorder(ride)
+                },
+                onStartTrip = onStartTrip,
+                onStep = onTripStep,
+                onDismiss = { tripRideId = null }
+            )}
+        }
     }
 
     if (showCancelReasons) {
@@ -1771,7 +1794,7 @@ private fun DriverPreordersSidePanel(
     state: KgTaxiUiState,
     onBook: (String) -> Unit,
     onRelease: (String) -> Unit,
-    onStart: (com.example.data.firebase.SharedRide) -> Unit,
+    onOpenTrip: (com.example.data.firebase.SharedRide) -> Unit,
     onToggleAlertDay: (Int) -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -1856,6 +1879,14 @@ private fun DriverPreordersSidePanel(
                             }
                         }
                     } else {
+                        com.example.data.model.SharedTrip.running(state.driverHistory)?.let { run ->
+                            Button(
+                                onClick = { onOpenTrip(run) },
+                                colors = ButtonDefaults.buttonColors(containerColor = DriverGreen),
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.fillMaxWidth().testTag("preorder_running_trip")
+                            ) { Text(t("Открыть текущий рейс", "Учурдагы рейсти ачуу"), fontWeight = FontWeight.Bold) }
+                        }
                         if (state.driverBookedPreorders.isEmpty()) {
                             DriverEmptyState(
                                 Icons.Default.Event,
@@ -1868,11 +1899,11 @@ private fun DriverPreordersSidePanel(
                         state.driverBookedPreorders.forEach { r ->
                             PreorderRow(r) {
                                 Button(
-                                    onClick = { onStart(r) }, enabled = "preorder:${r.id}" !in com.example.util.Busy,
+                                    onClick = { onOpenTrip(r) }, enabled = "preorder:${r.id}" !in com.example.util.Busy,
                                     colors = ButtonDefaults.buttonColors(containerColor = DriverGreen),
                                     shape = RoundedCornerShape(12.dp),
                                     modifier = Modifier.weight(1f).testTag("preorder_start_${r.id}")
-                                ) { Text(t("Начать", "Баштоо"), fontWeight = FontWeight.Bold) }
+                                ) { Text(t("Открыть рейс", "Рейсти ачуу"), fontWeight = FontWeight.Bold) }
                                 if (r.passengerPhone.isNotBlank()) {
                                     OutlinedIconButton(onClick = {
                                         runCatching { context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:${r.passengerPhone}"))) }
