@@ -6,4 +6,6 @@
     <cache-path name="exports" path="exports/" />
     <!-- New app version downloaded from the website, opened in the Android installer. -->
     <cache-path name="updates" path="updates/" />
+    <!-- The courier's photo of a handed-over delivery. -->
+    <cache-path name="delivery" path="delivery/" />
 </paths>

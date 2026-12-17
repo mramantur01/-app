@@ -25,6 +25,8 @@ import com.example.ui.KgTaxiViewModel
 import com.example.ui.theme.KgInk
 import com.example.ui.theme.KgTurquoise
 
+private const val PLACES_SHOWN = 30
+
 private data class FoodKind(val id: String, val title: String, val icon: ImageVector, val hint: String)
 
 private val FOOD_KINDS get() = listOf(
@@ -47,19 +49,59 @@ fun FoodOrderScreen(state: KgTaxiUiState, viewModel: KgTaxiViewModel, onDismiss:
     var note by remember { mutableStateOf("") }
     var itemsError by remember { mutableStateOf(false) }
 
+    // Cafes and shops of the city. With none added, the page is just the shopping list, as before.
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val city = state.selectedCity.name
+    val real by remember(city) { com.example.data.firebase.ShopRepository(context).observe(city) }.collectAsState(emptyList())
+    val shops = if (real.isEmpty() && com.example.data.model.DemoExamples.ON) listOf(demoShop(city)) else real
+    // Places from the open map: no menu, choosing one fills "where to buy".
+    val mapPlaces by produceState(emptyList<Pair<com.example.data.model.Shop, com.example.data.model.GeoPoint>>()) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching { com.example.data.model.Places.parse(context.assets.open("places.tsv").bufferedReader().use { it.readText() }) }.getOrDefault(emptyList())
+        }
+    }
+    val places = remember(mapPlaces, city, state.pickupPoint) { com.example.data.model.Places.nearest(mapPlaces, city, state.pickupPoint) }
+    var byList by remember { mutableStateOf(false) }
+    var openId by remember { mutableStateOf<String?>(null) }
+    var query by remember { mutableStateOf("") }
+    val counts = remember(openId) { mutableStateMapOf<Int, Int>() }
+    val open = shops.firstOrNull { it.id == openId }
+    val listForm = byList || (shops.isEmpty() && places.isEmpty())
+    val back = {
+        when {
+            openId != null -> openId = null
+            byList && (shops.isNotEmpty() || places.isNotEmpty()) -> byList = false
+            else -> onDismiss()
+        }
+    }
+
     // A page under the app header (logo, language, profile), not a window over it.
-    androidx.activity.compose.BackHandler(onBack = onDismiss)
+    androidx.activity.compose.BackHandler(onBack = back)
     Surface(modifier = modifier.fillMaxSize().testTag("food_screen"), color = MaterialTheme.colorScheme.background) {
             Column(Modifier.fillMaxSize().imePadding()) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = onDismiss) { Icon(Icons.Default.ArrowBack, contentDescription = t("Назад", "Артка")) }
-                    Text(t("Еда и продукты", "Тамак жана азык-түлүк"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+                    IconButton(onClick = back) { Icon(Icons.Default.ArrowBack, contentDescription = t("Назад", "Артка")) }
+                    Text(open?.name ?: t("Еда и продукты", "Тамак жана азык-түлүк"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
                 }
                 Column(
                     Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Text(
+                    if (open != null) {
+                        if (open.hours.isNotBlank()) Text(open.hours, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        open.menu.forEachIndexed { i, item -> MenuRow(item.name, item.priceSom, item.left, counts[i] ?: 0) { counts[i] = it } }
+                        Text(t("За еду и доставку платите курьеру при получении.", "Тамак жана жеткирүү үчүн курьерге алганда төлөйсүз."), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    } else {
+                    if (!listForm) {
+                        OutlinedTextField(
+                            value = query,
+                            onValueChange = { query = it.take(40) },
+                            placeholder = { Text(t("Блюдо, кафе или магазин", "Тамак, кафе же дүкөн")) },
+                            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth().testTag("shop_search")
+                        )
+                    } else Text(
                         t("Курьер купит по вашему списку и привезёт. За покупки и доставку платите курьеру при получении.", "Курьер тизмеңиз боюнча сатып алып, жеткирип берет. Буюмдар менен жеткирүү үчүн курьерге алганда төлөйсүз."),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -75,6 +117,14 @@ fun FoodOrderScreen(state: KgTaxiUiState, viewModel: KgTaxiViewModel, onDismiss:
                             )
                         }
                     }
+                    if (!listForm) {
+                        com.example.data.model.ShopCart.find(shops, kind.id, query).forEach { shop -> ShopRow(shop) { openId = shop.id } }
+                        BuyByListRow { shop = ""; byList = true }
+                        val found = com.example.data.model.ShopCart.find(places, kind.id, query)
+                        found.take(PLACES_SHOWN).forEach { place -> ShopRow(place) { shop = place.label.take(60); byList = true } }
+                        if (found.size > PLACES_SHOWN) Text(t("Показаны ближайшие. Остальные найдите по названию.", "Эң жакындары көрсөтүлдү. Калгандарын аты боюнча издеңиз."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (found.isNotEmpty()) Text("© OpenStreetMap contributors", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    } else {
                     OutlinedTextField(
                         value = items,
                         onValueChange = { items = it.take(220); itemsError = false },
@@ -122,9 +172,13 @@ fun FoodOrderScreen(state: KgTaxiUiState, viewModel: KgTaxiViewModel, onDismiss:
                         }
                     }
                     FoodAdSlot()
+                    }
+                    }
                 }
-                val goodsSom = goods.toIntOrNull() ?: 0
-                Surface(shadowElevation = 8.dp, color = MaterialTheme.colorScheme.surface) {
+                val goodsSom = if (open != null) com.example.data.model.ShopCart.totalSom(open, counts) else goods.toIntOrNull() ?: 0
+                val demo = open != null && com.example.data.model.DemoExamples.isDemo(open.id)
+                // The bottom bar belongs to an order: a chosen shop or the shopping list, not the catalog.
+                if (open != null || listForm) Surface(shadowElevation = 8.dp, color = MaterialTheme.colorScheme.surface) {
                     Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(Modifier.fillMaxWidth()) {
                             Text(t("Доставка", "Жеткирүү"), modifier = Modifier.weight(1f))
@@ -136,14 +190,32 @@ fun FoodOrderScreen(state: KgTaxiUiState, viewModel: KgTaxiViewModel, onDismiss:
                         }
                         Button(
                             onClick = {
-                                if (items.isBlank()) { itemsError = true; return@Button }
-                                viewModel.requestFoodOrder(kind.id, items, shop, goodsSom, note)
+                                if (open != null) {
+                                    val list = com.example.data.model.ShopCart.items(open, counts)
+                                    if (list.isEmpty() || list.length > com.example.data.model.ShopCart.MAX_ITEMS_TEXT) return@Button
+                                    viewModel.requestFoodOrder(open.kind, list, open.label, goodsSom, "", shopId = open.id)
+                                } else {
+                                    if (items.isBlank()) { itemsError = true; return@Button }
+                                    viewModel.requestFoodOrder(kind.id, items, shop, goodsSom, note)
+                                }
                                 onDismiss()
                             },
+                            enabled = open == null || (!demo && goodsSom > 0 && com.example.data.model.ShopCart.items(open, counts).length <= com.example.data.model.ShopCart.MAX_ITEMS_TEXT),
                             colors = ButtonDefaults.buttonColors(containerColor = KgTurquoise, contentColor = Color.White),
                             shape = RoundedCornerShape(16.dp),
                             modifier = Modifier.fillMaxWidth().height(54.dp).testTag("food_order_button")
-                        ) { Text(t("Заказать доставку • $FOOD_DELIVERY_FEE_SOM сом", "Жеткирүүгө буйрутма • $FOOD_DELIVERY_FEE_SOM сом"), fontWeight = FontWeight.Bold) }
+                        ) {
+                            val total = FOOD_DELIVERY_FEE_SOM + goodsSom
+                            Text(
+                                when {
+                                    open == null -> t("Заказать доставку • $FOOD_DELIVERY_FEE_SOM сом", "Жеткирүүгө буйрутма • $FOOD_DELIVERY_FEE_SOM сом")
+                                    demo -> t("Это пример, заказать нельзя", "Бул мисал, буйрутма берүүгө болбойт")
+                                    goodsSom == 0 -> t("Выберите блюда", "Тамак тандаңыз")
+                                    else -> t("Заказать • $total сом", "Буйрутма • $total сом")
+                                },
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
                     }
                 }
             }

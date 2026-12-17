@@ -112,6 +112,7 @@ fun DriverCabinScreen(
                     onAcceptOrder = viewModel::acceptDriverOrder,
                     onSkipOrder = viewModel::skipDriverOrder,
                     onAdvanceStage = viewModel::advanceDriverOrderStage,
+                    onDeliveryPhoto = viewModel::saveDeliveryPhoto,
                     onCancelAcceptedOrder = viewModel::cancelDriverAcceptedOrder,
                     onToggleSurgeMap = viewModel::toggleSurgeHeatmap,
                     onToggleAutoAccept = viewModel::toggleDriverAutoAccept,

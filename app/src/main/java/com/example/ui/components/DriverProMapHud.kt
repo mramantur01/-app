@@ -67,6 +67,7 @@ fun DriverLineMapCockpit(
     onAcceptOrder: (DriverIncomingOrder) -> Unit,
     onSkipOrder: (DriverIncomingOrder) -> Unit,
     onAdvanceStage: () -> Unit,
+    onDeliveryPhoto: (android.net.Uri, () -> Unit) -> Unit = { _, done -> done() },
     onCancelAcceptedOrder: () -> Unit,
     onToggleSurgeMap: () -> Unit,
     onToggleAutoAccept: () -> Unit,
@@ -671,6 +672,7 @@ fun DriverLineMapCockpit(
                         sentPhrases = sentPhrases,
                         onQuickMessage = { phrase -> sentPhrases = sentPhrases + phrase; onQuickMessage(phrase) },
                         onAdvanceStage = onAdvanceStage,
+                        onDeliveryPhoto = onDeliveryPhoto,
                         onCancelOrder = { showCancelReasons = true },
                         onOpenChat = onOpenDriverPassengerChat,
                         onOpenElqr = onOpenElqrDialog,
@@ -1089,10 +1091,23 @@ private fun DriverActiveOrderExecutionSheet(
     onOpenMeetGreet: () -> Unit,
     onHeight: (androidx.compose.ui.unit.Dp) -> Unit,
     mapTouches: Int = 0,
-    onHeightPx: (Int) -> Unit = {}
+    onHeightPx: (Int) -> Unit = {},
+    onDeliveryPhoto: (android.net.Uri, () -> Unit) -> Unit = { _, done -> done() }
 ) {
     val context = LocalContext.current
     val density = androidx.compose.ui.platform.LocalDensity.current
+    // A delivery is handed over with a photo: the camera opens before the order can be finished.
+    val advanceNow by androidx.compose.runtime.rememberUpdatedState(onAdvanceStage)
+    val photoNow by androidx.compose.runtime.rememberUpdatedState(onDeliveryPhoto)
+    val photoFile = remember { java.io.File(java.io.File(context.cacheDir, "delivery").apply { mkdirs() }, "delivery.jpg") }
+    val photoUri = remember { androidx.core.content.FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", photoFile) }
+    val takePhoto = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.TakePicture()) { taken ->
+        if (taken) photoNow(photoUri) { advanceNow() }
+    }
+    val askCamera = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) takePhoto.launch(photoUri)
+    }
+    val needsPhoto = order.serviceType == com.example.data.model.ServiceType.FOOD && stage == DriverOrderStage.IN_TRIP
     var open by rememberSaveable(order.id, stage) { mutableStateOf(true) }
     var dragged by remember { mutableStateOf(0f) }
     val touchesAtStart = remember(order.id, stage) { mapTouches }
@@ -1322,7 +1337,11 @@ private fun DriverActiveOrderExecutionSheet(
             SwipeToConfirmSlider(
                 text = ctaText,
                 containerColor = ctaColor,
-                onConfirmed = onAdvanceStage,
+                onConfirmed = {
+                    if (!needsPhoto) onAdvanceStage()
+                    else if (androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.CAMERA) == android.content.pm.PackageManager.PERMISSION_GRANTED) takePhoto.launch(photoUri)
+                    else askCamera.launch(android.Manifest.permission.CAMERA)
+                },
                 busy = "stage" in com.example.util.Busy,
                 modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 12.dp).testTag("driver_complete_order_button")
             )

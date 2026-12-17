@@ -261,3 +261,38 @@ test("SavedPlace, FamilyMember, and VehicleMaintenance CRUD and isolation", asyn
   await assertFails(bobDb.collection("users").doc(ALICE_UID).collection("family_members").get());
   await assertFails(bobDb.collection("users").doc(ALICE_UID).collection("maintenance_logs").get());
 });
+
+test("venue: owner approval, own data only, orders without customer details", async () => {
+  const google = { firebase: { sign_in_provider: "google.com" } };
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    await ctx.firestore().doc("roles/boss").set({ role: "admin" });
+    await ctx.firestore().doc("rides/r1").set({ passengerId: ALICE_UID });
+  });
+  const cafe = testEnv.authenticatedContext("cafe1", google).firestore();
+  const alice = testEnv.authenticatedContext(ALICE_UID, google).firestore();
+  const boss = testEnv.authenticatedContext("boss", google).firestore();
+  const bob = testEnv.authenticatedContext(BOB_UID, google).firestore();
+  const shop = { name: "Кафе", kind: "Из кафе", city: "Кант", address: "ул. Ленина 1", phone: "+996555000000",
+    hours: "", active: true, approved: false, menu: [{ name: "Лагман", price: 220 }], createdAt: new Date() };
+
+  await assertFails(cafe.doc("shops/cafe1").set({ ...shop, approved: true }));
+  await assertSucceeds(cafe.doc("shops/cafe1").set(shop));
+  await assertFails(cafe.doc("shops/cafe1").update({ approved: true }));
+  await assertFails(alice.doc("shops/cafe1").get());
+
+  const serverTime = require("firebase/compat/app").default.firestore.FieldValue.serverTimestamp();
+  const order = { shopId: "cafe1", passengerId: ALICE_UID, number: "482", items: "Лагман ×1", totalSom: 220, status: "new", createdAt: serverTime };
+  await assertFails(alice.doc("shop_orders/r1").set(order));
+  await assertSucceeds(boss.doc("shops/cafe1").update({ approved: true }));
+  await assertSucceeds(alice.doc("shops/cafe1").get());
+  await assertSucceeds(alice.collection("shops").where("city", "==", "Кант").where("approved", "==", true).limit(100).get());
+  await assertFails(bob.doc("shop_orders/r1").set({ ...order, passengerId: BOB_UID }));
+  await assertSucceeds(alice.doc("shop_orders/r1").set(order));
+  await assertSucceeds(cafe.collection("shop_orders").where("shopId", "==", "cafe1").limit(200).get());
+  await assertFails(bob.doc("shop_orders/r1").get());
+  await assertFails(cafe.doc("shop_orders/r1").update({ totalSom: 999 }));
+  await assertSucceeds(cafe.doc("shop_orders/r1").update({ status: "accepted" }));
+  await assertSucceeds(cafe.doc("shop_orders/r1").update({ status: "cooking", readyMin: 20 }));
+  await assertFails(cafe.doc("shop_orders/r1").update({ status: "delivered" }));
+  await assertSucceeds(alice.doc("shop_orders/r1").update({ status: "cancelled" }));
+});

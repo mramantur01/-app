@@ -3800,11 +3800,13 @@ class KgTaxiViewModel(
             return
         }
         rideSimulationJob?.cancel()
+        val wasFood = _uiState.value.activeRide?.serviceType == ServiceType.FOOD
         val realId = passengerRideId
         if (realId != null) {
             stopPassengerRideObserver()
             viewModelScope.launch {
                 val res = rides.cancelAsPassenger(realId, reason)
+                if (res.isSuccess && wasFood) shopRepo.cancelOrder(realId)
                 if (res.isFailure) {
                     _uiState.update { it.copy(statusBanner = t("Не удалось отменить заказ: проверьте интернет", "Буйрутма жокко чыгарылбай калды: интернетти текшериңиз")) }
                 }
@@ -4003,10 +4005,10 @@ class KgTaxiViewModel(
      * Food and groceries: a courier (a driver who takes deliveries) buys what is listed and brings it.
      * The customer pays the courier for the goods and the delivery in cash or by QR.
      */
-    fun requestFoodOrder(kind: String, items: String, shop: String, goodsSom: Int, note: String) {
+    fun requestFoodOrder(kind: String, items: String, shop: String, goodsSom: Int, note: String, shopId: String? = null) {
         val s = _uiState.value
         if (!isRegisteredUser()) {
-            pendingFood = { requestFoodOrder(kind, items, shop, goodsSom, note) }
+            pendingFood = { requestFoodOrder(kind, items, shop, goodsSom, note, shopId) }
             _uiState.update { it.copy(signInRequested = true, statusBanner = t("Войдите, и заказ отправится сам.", "Кириңиз, буйрутма өзү жөнөтүлөт.")) }
             return
         }
@@ -4021,8 +4023,11 @@ class KgTaxiViewModel(
         val fee = FOOD_DELIVERY_FEE_SOM
         val pin = (1000 + Random.nextInt(9000)).toString()
         val shopLabel = shop.trim().ifBlank { "любой магазин рядом" }
+        // A partner venue gets the order too; the courier names this number when collecting it.
+        val number = shopId?.let { (1000 + Random.nextInt(9000)).toString() }
         val comment = listOfNotNull(
-            "Купить ($kind): " + items.trim().lines().filter { it.isNotBlank() }.joinToString(", ").take(220),
+            number?.let { "Код выдачи $it" },
+            "Купить ($kind): " + items.trim().lines().filter { it.isNotBlank() }.joinToString(", ").take(com.example.data.model.ShopCart.MAX_ITEMS_TEXT),
             "Где купить: " + shopLabel.take(60),
             if (goodsSom > 0) "Покупки ≈ $goodsSom сом" else null,
             note.trim().takeIf { it.isNotBlank() }?.take(60),
@@ -4073,6 +4078,7 @@ class KgTaxiViewModel(
             )
             created.onSuccess { id ->
                 passengerRideId = id
+                if (shopId != null) shopRepo.placeOrder(shopId, id, rides.currentUid.orEmpty(), s.profile.displayName, number.orEmpty(), items.take(com.example.data.model.ShopCart.MAX_ITEMS_TEXT), goodsSom)
                 startPassengerChat(id)
                 _uiState.update { st -> st.copy(activeRide = st.activeRide?.copy(tripId = id), statusBanner = t("Заказ отправлен. Ищем курьера рядом…", "Буйрутма жөнөтүлдү. Жакын жердеги курьер изделүүдө…")) }
                 observePassengerRide(id)
@@ -4081,6 +4087,8 @@ class KgTaxiViewModel(
             }
         }
     }
+
+    private val shopRepo by lazy { com.example.data.firebase.ShopRepository(appContext) }
 
     // --- Tracking link for loved ones (site track.html) ---
     private val shareRepo by lazy { com.example.data.firebase.RideShareRepository(appContext) }
@@ -4112,8 +4120,30 @@ class KgTaxiViewModel(
         viewModelScope.launch { shareRepo.write(token, shared, eta) }
     }
 
+    private var shopOrderJob: Job? = null
+
+    /** Tells the customer what the cafe does with the order; silent for orders without a cafe. */
+    private fun watchShopOrder(rideId: String) {
+        shopOrderJob?.cancel()
+        shopOrderJob = viewModelScope.launch {
+            shopRepo.observeOrder(rideId).collect { (status, minutes, reason) ->
+                val text = when (status) {
+                    "accepted" -> t("Заведение приняло заказ", "Жай буйрутманы кабыл алды")
+                    "cooking" -> t("Заказ готовится, примерно $minutes мин", "Буйрутма даярдалып жатат, болжол менен $minutes мүн")
+                    "ready" -> t("Заказ готов, ждёт курьера", "Буйрутма даяр, курьерди күтүүдө")
+                    "onway" -> t("Заказ в пути", "Буйрутма жолдо")
+                    "rejected" -> t("Заведение отклонило заказ. Отмените его и выберите другое.", "Жай буйрутмадан баш тартты. Жокко чыгарып, башкасын тандаңыз.") +
+                        if (reason.isNotBlank()) " ($reason)" else ""
+                    else -> null
+                }
+                if (text != null) _uiState.update { it.copy(statusBanner = text) }
+            }
+        }
+    }
+
     private fun observePassengerRide(rideId: String) {
         passengerRideJob?.cancel()
+        if (_uiState.value.activeRide?.serviceType == ServiceType.FOOD) watchShopOrder(rideId)
         var lastStatus = RideStatus.SEARCHING
         passengerRideJob = viewModelScope.launch {
             rides.observeRide(rideId).collect { shared ->
@@ -4305,6 +4335,8 @@ class KgTaxiViewModel(
         passengerChatJob = null
         passengerRideJob?.cancel()
         passengerRideJob = null
+        shopOrderJob?.cancel()
+        shopOrderJob = null
         passengerRideId = null
     }
 
@@ -5007,6 +5039,7 @@ class KgTaxiViewModel(
                 _uiState.update { it.copy(statusBanner = t("Нет связи с сервером. Попробуйте ещё раз.", "Сервер менен байланыш жок. Кайра аракет кылыңыз.")) }
                 return@launch
             }
+            if (stage != DriverOrderStage.EN_ROUTE_TO_PICKUP && _uiState.value.driverAcceptedOrder?.serviceType == ServiceType.FOOD) shopRepo.onTheWay(id)
             applyDriverStageAdvance()
             if (added > 0) addWaitingFee(added)
         }
@@ -5137,6 +5170,20 @@ class KgTaxiViewModel(
         }
         if (queued != null) promoteQueuedRide()
         generateDriverIncomingOrders(_uiState.value.selectedCity)
+    }
+
+    /** The courier photographed the handed-over delivery; the photo is kept with the ride. */
+    fun saveDeliveryPhoto(uri: android.net.Uri, onSaved: () -> Unit) {
+        val id = driverRideId ?: return onSaved()
+        viewModelScope.launch {
+            val photo = com.example.data.firebase.RegistrationRepository(appContext).encodePhoto(uri)
+            if (photo == null) {
+                _uiState.update { it.copy(statusBanner = t("Фото не получилось, снимите ещё раз", "Сүрөт чыкпай калды, кайра тартыңыз")) }
+                return@launch
+            }
+            shopRepo.delivered(id, rides.currentUid.orEmpty(), photo)
+            onSaved()
+        }
     }
 
     fun completeDriverOrder() {

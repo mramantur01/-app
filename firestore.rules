@@ -538,6 +538,73 @@ service cloud.firestore {
              isValidTimestamp(incoming().createdAt);
     }
 
+    // Cafes and shops. A venue keeps its own page and menu; customers see it once the owner approves.
+    match /shops/{uid} {
+      allow read: if isSignedIn() && (uid == request.auth.uid || resource.data.approved == true || isAdmin());
+      allow create: if isOwner(uid) && isVenueAccount() && isValidShop() && incoming().approved == false;
+      allow update: if (isOwner(uid) && isValidShop() && incoming().approved == existing().approved) ||
+                       (isAdmin() && onlyChanged(['approved']) && incoming().approved is bool);
+      allow delete: if false;
+    }
+
+    function isVenueAccount() {
+      return request.auth.token.firebase.sign_in_provider != 'anonymous';
+    }
+
+    function isValidShop() {
+      return incoming().keys().hasOnly(['name', 'kind', 'city', 'address', 'phone', 'hours', 'active', 'approved', 'menu', 'createdAt']) &&
+             incoming().name is string && incoming().name.size() >= 2 && incoming().name.size() <= 60 &&
+             incoming().kind in ['Из кафе', 'Продукты', 'Аптека'] &&
+             incoming().city is string && incoming().city.size() <= 40 &&
+             incoming().address is string && incoming().address.size() >= 3 && incoming().address.size() <= 80 &&
+             incoming().phone is string && incoming().phone.size() >= 9 && incoming().phone.size() <= 20 &&
+             incoming().hours is string && incoming().hours.size() <= 30 &&
+             incoming().active is bool && incoming().approved is bool &&
+             incoming().menu is list && incoming().menu.size() <= 150;
+    }
+
+    // A venue's copy of an order, named like the ride. It holds no customer name, phone or address.
+    match /shop_orders/{rideId} {
+      // get of a record that is not there yet is allowed: the customer listens while it is being written.
+      allow get: if isSignedIn() && (resource == null || resource.data.shopId == request.auth.uid ||
+                                     resource.data.passengerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.shopId == request.auth.uid ||
+                                      resource.data.passengerId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() &&
+                       incoming().keys().hasOnly(['shopId', 'passengerId', 'passengerName', 'number', 'items', 'totalSom', 'status', 'createdAt']) &&
+                       incoming().passengerId == request.auth.uid && incoming().status == 'new' &&
+                       incoming().items is string && incoming().items.size() >= 1 && incoming().items.size() <= 400 &&
+                       incoming().number is string && incoming().number.size() <= 6 &&
+                       incoming().passengerName is string && incoming().passengerName.size() <= 30 &&
+                       incoming().totalSom is int && incoming().totalSom >= 0 && incoming().totalSom <= 100000 &&
+                       incoming().createdAt == request.time &&
+                       get(/databases/$(database)/documents/rides/$(rideId)).data.passengerId == request.auth.uid &&
+                       get(/databases/$(database)/documents/shops/$(incoming().shopId)).data.approved == true;
+      // The venue moves its order (with a cooking time or a reason to refuse), the customer only cancels,
+      // the courier only reports "on the way" and "delivered".
+      allow update: if isSignedIn() && (
+                       (resource.data.shopId == request.auth.uid && onlyChanged(['status', 'readyMin', 'reason']) &&
+                        incoming().status in ['accepted', 'cooking', 'ready', 'onway', 'rejected'] &&
+                        incoming().get('readyMin', 0) is int && incoming().get('readyMin', 0) <= 180 &&
+                        incoming().get('reason', '') is string && incoming().get('reason', '').size() <= 60) ||
+                       (resource.data.passengerId == request.auth.uid && onlyChanged(['status']) && incoming().status == 'cancelled') ||
+                       (onlyChanged(['status']) && incoming().status in ['onway', 'delivered'] &&
+                        get(/databases/$(database)/documents/rides/$(rideId)).data.driverId == request.auth.uid));
+      allow delete: if false;
+    }
+
+    // The courier's photo at the door, kept with the ride. The venue does not see it.
+    match /delivery_photos/{rideId} {
+      allow read: if isSignedIn() && (isAdmin() || resource.data.driverId == request.auth.uid ||
+                    get(/databases/$(database)/documents/rides/$(rideId)).data.passengerId == request.auth.uid);
+      allow create, update: if isSignedIn() && incoming().keys().hasOnly(['driverId', 'data', 'createdAt']) &&
+                               incoming().driverId == request.auth.uid &&
+                               get(/databases/$(database)/documents/rides/$(rideId)).data.driverId == request.auth.uid &&
+                               incoming().data is string && incoming().data.size() > 100 && incoming().data.size() < 900000 &&
+                               incoming().createdAt == request.time;
+      allow delete: if isAdmin();
+    }
+
     // Messages to support and complaints about rides. The owner reads and resolves them.
     match /support_tickets/{ticketId} {
       allow get: if isAdmin() || (isSignedIn() && existing().userId == request.auth.uid);

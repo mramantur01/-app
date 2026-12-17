@@ -1,0 +1,66 @@
+package com.example.ui.screens
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.example.data.model.Shop
+import com.example.i18n.t
+
+/** The example shown while the owner has added no cafe yet; it cannot be ordered from. */
+internal fun demoShop(city: String) = Shop(
+    id = "demo-shop", name = t("Пример: кафе «Ала-Тоо»", "Мисал: «Ала-Тоо» кафеси"), kind = "Из кафе", city = city,
+    address = t("ул. Ленина", "Ленин көч."), hours = "09:00–22:00",
+    menu = listOf(
+        com.example.data.model.MenuItem(t("Лагман", "Лагман"), 220),
+        com.example.data.model.MenuItem(t("Самса", "Самса"), 60),
+        com.example.data.model.MenuItem(t("Чай", "Чай"), 40)
+    )
+)
+
+@Composable
+internal fun ShopRow(shop: Shop, onClick: () -> Unit) {
+    OutlinedCard(Modifier.fillMaxWidth().clickable(onClick = onClick).testTag("shop_row")) {
+        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(shop.name, fontWeight = FontWeight.Bold)
+                val about = listOf(shop.address, shop.hours).filter { it.isNotBlank() }.joinToString(" · ")
+                if (about.isNotEmpty()) Text(about, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Icon(Icons.Default.KeyboardArrowRight, contentDescription = null)
+        }
+    }
+}
+
+/** The "shop by list" way, for places that are not in the app. */
+@Composable
+internal fun BuyByListRow(onClick: () -> Unit) {
+    Surface(onClick = onClick, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline), shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth().testTag("buy_by_list")) {
+        Text(t("Нет нужного? Курьер купит по списку", "Керегиңиз жокпу? Курьер тизме боюнча сатып алат"), modifier = Modifier.padding(14.dp), fontWeight = FontWeight.SemiBold)
+    }
+}
+
+@Composable
+internal fun MenuRow(name: String, priceSom: Int, left: Int, count: Int, onCount: (Int) -> Unit) {
+    val most = left.coerceAtMost(20)
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(name)
+            Text("$priceSom ${t("сом", "сом")} · ${t("есть $left шт.", "$left даана бар")}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        if (count > 0) {
+            IconButton(onClick = { onCount(count - 1) }) { Icon(Icons.Default.Remove, contentDescription = t("Убрать", "Алып салуу")) }
+            Text("$count", fontWeight = FontWeight.Bold)
+        }
+        IconButton(onClick = { onCount(count + 1) }, enabled = count < most, modifier = Modifier.testTag("menu_add")) { Icon(Icons.Default.Add, contentDescription = t("Добавить", "Кошуу")) }
+    }
+    HorizontalDivider()
+}
