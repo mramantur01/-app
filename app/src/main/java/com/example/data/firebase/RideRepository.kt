@@ -326,6 +326,16 @@ class RideRepository(
         .orderBy("scheduledAt")
         .limit(30)
 
+    /** Driver: open intercity pre-orders of every city (newest first; filtered on the phone, no extra index needed). */
+    fun observeOpenIntercityOrders(): Flow<List<SharedRide>> {
+        if (currentUid == null) return emptyFlow()
+        val q = rides.whereEqualTo("status", RideStatus.SEARCHING).orderBy("createdAt", Query.Direction.DESCENDING).limit(100)
+        return openList(q, "rides?status=SEARCHING&intercity").map { list ->
+            val from = System.currentTimeMillis() - 60 * 60_000L
+            list.filter { it.serviceType == "INTERCITY" && (it.scheduledAtMillis ?: 0L) > from }.sortedBy { it.scheduledAtMillis }
+        }
+    }
+
     private fun openList(query: Query, label: String): Flow<List<SharedRide>> = query.snapshots()
         // A driver the passenger blocked never sees the order.
         .map { qs -> qs.documents.mapNotNull { SharedRide.from(it) }.filter { currentUid !in it.blockedDrivers } }

@@ -562,8 +562,9 @@ fun DriverIntercityScreen(state: KgTaxiUiState, viewModel: KgTaxiViewModel, onDi
             LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 message?.let { m -> item { Text(m, color = DriverGreenDark) } }
                 item {
+                    val allOrders by remember { com.example.data.firebase.RideRepository(context).observeOpenIntercityOrders() }.collectAsState(initial = emptyList())
                     DriverPassengerOrders(
-                        orders = state.driverOpenPreorders, myUid = me, myCar = state.driverCar, myPlate = state.driverPlate,
+                        orders = allOrders, myUid = me, myCar = state.driverCar, myPlate = state.driverPlate,
                         repo = repo, onOffer = { id, p -> viewModel.offerOnPreorder(id, p) }, onMessage = { message = it }
                     )
                 }
@@ -591,7 +592,7 @@ fun DriverIntercityScreen(state: KgTaxiUiState, viewModel: KgTaxiViewModel, onDi
         LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             message?.let { m -> item { Text(m, color = DriverGreenDark) } }
             item {
-                val n = state.driverOpenPreorders.count { it.serviceType == "INTERCITY" }
+                val n by remember { com.example.data.firebase.RideRepository(context).observeOpenIntercityOrders() }.collectAsState(initial = emptyList<com.example.data.firebase.SharedRide>()).let { s -> derivedStateOf { s.value.size } }
                 Surface(onClick = { ordersOpen = true }, shape = RoundedCornerShape(14.dp), color = DriverGreen, contentColor = Color.White, modifier = Modifier.fillMaxWidth().testTag("driver_open_orders")) {
                     Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
