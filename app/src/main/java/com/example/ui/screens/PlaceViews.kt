@@ -43,7 +43,7 @@ private val PIZZA = listOf(R.drawable.food_pizza, R.drawable.food_pizza1, R.draw
 private val COFFEE = listOf(R.drawable.food_coffee, R.drawable.food_coffee1, R.drawable.food_coffee2)
 private val SWEETS = listOf(R.drawable.food_sweets, R.drawable.food_sweets1, R.drawable.food_sweets2)
 private val PHARMACY = listOf(
-    R.drawable.food_pharmacy, R.drawable.food_pharmacy3, R.drawable.food_pharmacy1, R.drawable.food_pharmacy4, R.drawable.food_pharmacy2
+    R.drawable.food_pharmacy, R.drawable.food_pharmacy5, R.drawable.food_pharmacy3, R.drawable.food_pharmacy9, R.drawable.food_pharmacy7, R.drawable.food_pharmacy12, R.drawable.food_pharmacy8, R.drawable.food_pharmacy4, R.drawable.food_pharmacy13, R.drawable.food_pharmacy6, R.drawable.food_pharmacy11, R.drawable.food_pharmacy14, R.drawable.food_pharmacy10, R.drawable.food_pharmacy15, R.drawable.food_pharmacy16
 )
 private val GROCERY = listOf(
     R.drawable.food_grocery, R.drawable.food_grocery5, R.drawable.food_grocery7, R.drawable.food_grocery2, R.drawable.food_grocery6,
