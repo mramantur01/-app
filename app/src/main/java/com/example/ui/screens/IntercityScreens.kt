@@ -174,15 +174,8 @@ fun IntercityTripsScreen(state: KgTaxiUiState, onDismiss: () -> Unit, onOrderCar
         tag = "intercity_screen",
         onDismiss = onDismiss,
         bottom = {
-            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(
-                    t("Хотите ехать без попутчиков?", "Жолдоштор жок бара жатасызбы?"),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Button(onClick = onOrderCar, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp).testTag("intercity_order_car")) {
-                    Text(t("Заказать всю машину", "Бүт унааны буйрутма кылуу"), fontWeight = FontWeight.Bold)
-                }
+            Button(onClick = onOrderCar, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp).testTag("intercity_order_car")) {
+                Text(t("Заказать машину", "Унаа буйрутма кылуу"), fontWeight = FontWeight.Bold)
             }
         }
     ) {
