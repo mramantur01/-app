@@ -2004,6 +2004,7 @@ private fun english17() = arrayOf(
 )
 
 private fun english18() = arrayOf(
+    "Межгород: заказы пассажиров и предложения водителей, выбор мест на схеме, скидки, чат без телефонов до брони, фото машины в плитках.", "Intercity: passengers' orders and drivers' offers, seats chosen on a map, discounts, chat without phone numbers before booking, car photos in tiles.",
     "Межгород: выбор машины на 4 или 7 мест, места с названиями, весь салон, своя цена и пожелания. В аптеках больше разных фото.", "Intercity: a car of 4 or 7 seats, named seats, the whole cabin, your own price and wishes. More different pictures for pharmacies.",
     "Межгород: вкладка у водителя, «Мой рейс», изменение поездки, 7 мест. Корзина в разделе «Еда», новые фото аптек.", "Intercity: a tab for drivers, «My trip», trip editing, 7 seats. A cart in Food, new pharmacy pictures.",
     "Водитель изменил время выезда", "The driver changed the departure time",
