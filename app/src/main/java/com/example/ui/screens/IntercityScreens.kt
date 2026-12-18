@@ -31,6 +31,7 @@ import androidx.compose.ui.window.DialogProperties
 import com.example.data.firebase.IntercityRepository
 import com.example.data.firebase.IntercityTrip
 import com.example.data.firebase.SeatBooking
+import com.example.data.firebase.TripRequest
 import com.example.data.model.KgSettlements
 import com.example.ui.KgTaxiUiState
 import com.example.ui.KgTaxiViewModel
@@ -278,11 +279,12 @@ fun IntercityTripsScreen(state: KgTaxiUiState, onDismiss: () -> Unit, onOrderCar
                 else -> items(list, key = { it.id }) { trip ->
                     TripCard(trip) {
                         Text("${trip.driverName} • ${trip.driverCar}".trim(), style = MaterialTheme.typography.bodySmall)
+                        if (me != null) TripRequestStatus(trip, me, repo, state.profile.displayName, state.profile.phone, onMessage = { message = it }, onChoose = { booking = trip })
                         Button(
                             onClick = { if (me == null) message = t("Войдите в аккаунт, чтобы забронировать", "Брондоо үчүн аккаунтка кириңиз") else booking = trip },
                             colors = ButtonDefaults.buttonColors(containerColor = KgTurquoise, contentColor = Color.White),
                             modifier = Modifier.fillMaxWidth().testTag("trip_book")
-                        ) { Text(t("Забронировать", "Брондоо")) }
+                        ) { Text(t("Выбрать место", "Орун тандоо")) }
                     }
                 }
             }
@@ -291,16 +293,24 @@ fun IntercityTripsScreen(state: KgTaxiUiState, onDismiss: () -> Unit, onOrderCar
     }
 
     booking?.let { trip ->
-        var seats by remember(trip.id) { mutableStateOf(1) }
+        var chosen by remember(trip.id) { mutableStateOf(setOf<Int>()) }
         var phone by remember(trip.id) { mutableStateOf(state.profile.phone) }
         var busy by remember(trip.id) { mutableStateOf(false) }
+        val taken = trip.takenSeats.toSet()
+        val total = chosen.size * trip.pricePerSeat
+        val phoneOk = phone.count { it.isDigit() } >= 9
         AlertDialog(
             onDismissRequest = { if (!busy) booking = null },
             title = { Text("${trip.fromCity} → ${trip.toCity}") },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(tripTime(trip.departureMillis))
-                    Stepper(t("Мест", "Орун"), seats, 1, trip.seatsLeft) { seats = it }
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.verticalScroll(rememberScrollState())) {
+                    Text("${tripTime(trip.departureMillis)} • ${trip.driverName} • ${trip.driverCar}".trim())
+                    Text(t("Выберите место. Серые заняты, свободно ${trip.seatsLeft} из ${trip.seatsTotal}.", "Орун тандаңыз. Боз түстөгүлөр ээленген, бош ${trip.seatsLeft}/${trip.seatsTotal}."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    TripSeatMap(
+                        total = trip.seatsTotal, taken = taken, selected = chosen,
+                        onToggle = { seat -> chosen = if (seat in chosen) chosen - seat else if (chosen.size < trip.seatsLeft) chosen + seat else chosen }
+                    )
+                    if (chosen.isNotEmpty()) Text(tripSeatNames(chosen, trip.seatsTotal), fontWeight = FontWeight.SemiBold)
                     OutlinedTextField(
                         value = phone,
                         onValueChange = { v -> phone = v.filter { it.isDigit() || it == '+' }.take(20) },
@@ -309,26 +319,81 @@ fun IntercityTripsScreen(state: KgTaxiUiState, onDismiss: () -> Unit, onOrderCar
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
                         modifier = Modifier.testTag("trip_phone")
                     )
-                    Text(t("Итого: ${seats * trip.pricePerSeat} сом — водителю при посадке", "Жалпы: ${seats * trip.pricePerSeat} сом — отурганда айдоочуга"), fontWeight = FontWeight.Bold)
+                    Text(
+                        if (chosen.isEmpty()) t("Выберите хотя бы одно место", "Жок дегенде бир орун тандаңыз")
+                        else t("Итого: $total сом — водителю при посадке", "Жалпы: $total сом — отурганда айдоочуга"),
+                        fontWeight = FontWeight.Bold
+                    )
+                    OutlinedButton(
+                        enabled = !busy && chosen.isNotEmpty() && phoneOk,
+                        onClick = {
+                            busy = true
+                            scope.launch {
+                                repo.requestDiscount(trip.id, chosen.sorted(), state.profile.displayName, phone)
+                                    .onSuccess { message = t("Запрос скидки отправлен водителю. Ответ появится в этой поездке.", "Арзандатуу суроосу айдоочуга жөнөтүлдү. Жооп ушул сапарда чыгат.") }
+                                    .onFailure { message = t("Не удалось отправить запрос: ${it.message}", "Сурооо жөнөтүлгөн жок: ${it.message}") }
+                                booking = null
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth().testTag("trip_ask_discount")
+                    ) { Text(t("Запросить скидку", "Арзандатууну суроо")) }
                 }
             },
             confirmButton = {
                 Button(
-                    enabled = !busy && phone.count { it.isDigit() } >= 9,
+                    enabled = !busy && chosen.isNotEmpty() && phoneOk,
                     onClick = {
                         busy = true
                         scope.launch {
-                            repo.book(trip.id, seats, state.profile.displayName, phone)
-                                .onSuccess { message = t("Места забронированы", "Орундар брондолду") }
+                            repo.book(trip.id, chosen.sorted(), state.profile.displayName, phone)
+                                .onSuccess { message = t("Места забронированы: ${tripSeatNames(chosen, trip.seatsTotal)}", "Орундар брондолду: ${tripSeatNames(chosen, trip.seatsTotal)}") }
                                 .onFailure { message = t("Не удалось забронировать: ${it.message}", "Брондоо ишке ашкан жок: ${it.message}") }
                             booking = null
                         }
                     },
                     modifier = Modifier.testTag("trip_confirm")
-                ) { Text(t("Забронировать", "Брондоо")) }
+                ) { Text(if (chosen.isEmpty()) t("Забронировать", "Брондоо") else t("Забронировать • $total сом", "Брондоо • $total сом")) }
             },
             dismissButton = { TextButton(onClick = { booking = null }, enabled = !busy) { Text(t("Отмена", "Жокко чыгаруу")) } }
         )
+    }
+}
+
+/** What happened to the passenger's discount request for this trip, with the next step. */
+@Composable
+private fun TripRequestStatus(
+    trip: IntercityTrip, me: String, repo: IntercityRepository, name: String, phone: String,
+    onMessage: (String) -> Unit, onChoose: () -> Unit
+) {
+    val req by remember(trip.id, me) { repo.observeMyRequest(trip.id, me) }.collectAsState(initial = null)
+    val r = req ?: return
+    val scope = rememberCoroutineScope()
+    val full = r.seatIds.size * trip.pricePerSeat
+    // The driver agreed: the seats are booked at once at the agreed price.
+    LaunchedEffect(r.status, r.agreedSom) {
+        if (r.status == TripRequest.ACCEPTED && r.agreedSom in 1..full && me !in trip.bookedIds) {
+            repo.book(trip.id, r.seatIds, name, phone, r.agreedSom)
+                .onSuccess { onMessage(t("Водитель дал цену ${r.agreedSom} сом. Места забронированы: ${tripSeatNames(r.seatIds, trip.seatsTotal)}", "Айдоочу ${r.agreedSom} сом баа берди. Орундар брондолду: ${tripSeatNames(r.seatIds, trip.seatsTotal)}")) }
+                .onFailure { onMessage(t("Не удалось забронировать: ${it.message}", "Брондоо ишке ашкан жок: ${it.message}")) }
+        }
+    }
+    Surface(shape = RoundedCornerShape(12.dp), color = KgTurquoise.copy(alpha = 0.12f), modifier = Modifier.fillMaxWidth().testTag("trip_request_status")) {
+        Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            when (r.status) {
+                TripRequest.PENDING -> {
+                    Text(t("Вы просите скидку: ${tripSeatNames(r.seatIds, trip.seatsTotal)}. Ждём ответа водителя.", "Арзандатуу сурадыңыз: ${tripSeatNames(r.seatIds, trip.seatsTotal)}. Айдоочунун жообун күтөбүз."), style = MaterialTheme.typography.bodyMedium)
+                    TextButton(onClick = { scope.launch { repo.withdrawRequest(trip.id) } }) { Text(t("Отозвать запрос", "Сурооду кайтаруу")) }
+                }
+                TripRequest.ACCEPTED -> Text(t("Водитель дал цену ${r.agreedSom} сом. Бронируем…", "Айдоочу ${r.agreedSom} сом баа берди. Брондоп жатабыз…"), fontWeight = FontWeight.SemiBold)
+                TripRequest.DECLINED -> {
+                    Text(t("Водитель не дал скидку. Можно забронировать за ${full} сом.", "Айдоочу арзандатпады. $full сомго брондосоңуз болот."), style = MaterialTheme.typography.bodyMedium)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(onClick = onChoose, colors = ButtonDefaults.buttonColors(containerColor = KgTurquoise, contentColor = Color.White)) { Text(t("Забронировать", "Брондоо")) }
+                        TextButton(onClick = { scope.launch { repo.withdrawRequest(trip.id) } }) { Text(t("Закрыть", "Жабуу")) }
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -339,6 +404,40 @@ private fun Stepper(label: String, value: Int, min: Int, max: Int, onChange: (In
         OutlinedButton(onClick = { onChange((value - 1).coerceAtLeast(min)) }, contentPadding = PaddingValues(0.dp), modifier = Modifier.size(44.dp)) { Text("−") }
         Text("$value", fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 14.dp))
         OutlinedButton(onClick = { onChange((value + 1).coerceAtMost(max)) }, contentPadding = PaddingValues(0.dp), modifier = Modifier.size(44.dp).testTag("stepper_plus")) { Text("+") }
+    }
+}
+
+/** Driver: a passenger asks for a discount; one tap gives −100 / −200 / −300, another price, or refuses. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun DiscountRequestCard(trip: IntercityTrip, r: TripRequest, onAnswer: (Int?) -> Unit) {
+    val full = r.seatIds.size * trip.pricePerSeat
+    var own by remember(r.passengerId) { mutableStateOf(false) }
+    var text by remember(r.passengerId) { mutableStateOf("") }
+    fun answer(price: Int?) = onAnswer(price)
+    Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surface, border = androidx.compose.foundation.BorderStroke(1.dp, DriverGreen), modifier = Modifier.fillMaxWidth().testTag("trip_discount_request")) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(t("${r.name.ifBlank { "Пассажир" }} просит скидку", "${r.name.ifBlank { "Жүргүнчү" }} арзандатуу сурайт"), fontWeight = FontWeight.Bold)
+            Text(t("${tripSeatNames(r.seatIds, trip.seatsTotal)} • цена $full сом", "${tripSeatNames(r.seatIds, trip.seatsTotal)} • баасы $full сом"))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                listOf(100, 200, 300).forEach { d ->
+                    if (full - d * 2 >= full / 2 || full - d >= full / 2) OutlinedButton(onClick = { answer((full - d).coerceAtLeast((full + 1) / 2)) }, shape = RoundedCornerShape(12.dp)) { Text("−$d") }
+                }
+                OutlinedButton(onClick = { own = !own }, shape = RoundedCornerShape(12.dp)) { Text(t("Другая цена", "Башка баа")) }
+            }
+            if (own) {
+                val v = text.toIntOrNull()
+                val ok = v != null && v in ((full + 1) / 2)..full
+                OutlinedTextField(
+                    value = text, onValueChange = { text = it.filter(Char::isDigit).take(6) }, singleLine = true,
+                    label = { Text(t("Цена за все места, сом", "Бардык орундар үчүн баа, сом")) },
+                    supportingText = { Text(t("От ${(full + 1) / 2} до $full сом", "${(full + 1) / 2}дөн $full сомго чейин")) },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth()
+                )
+                Button(enabled = ok, onClick = { answer(v) }, colors = ButtonDefaults.buttonColors(containerColor = DriverGreen, contentColor = Color.White)) { Text(t("Дать эту цену", "Ушул баа берүү")) }
+            }
+            TextButton(onClick = { answer(null) }, modifier = Modifier.fillMaxWidth()) { Text(t("Без скидки", "Арзандатуусуз"), color = MaterialTheme.colorScheme.error) }
+        }
     }
 }
 
@@ -409,10 +508,28 @@ fun DriverIntercityScreen(state: KgTaxiUiState, viewModel: KgTaxiViewModel, onDi
             }
             items(mine, key = { it.id }) { trip ->
                 val bookings by remember(trip.id) { repo.observeBookings(trip.id) }.collectAsState(initial = emptyList<SeatBooking>())
+                val requests by remember(trip.id) { repo.observeRequests(trip.id) }.collectAsState(initial = emptyList<TripRequest>())
                 TripCard(trip) {
+                    val names = bookings.flatMap { b -> b.seatIds.map { it to b.name.substringBefore(' ').ifBlank { b.name } } }.toMap()
+                    TripSeatMap(total = trip.seatsTotal, taken = trip.takenSeats.toSet(), names = names)
+                    val unplaced = (trip.seatsTotal - trip.seatsLeft) - trip.takenSeats.size
+                    if (unplaced > 0) Text(t("Ещё $unplaced мест забронировано без выбора места", "Дагы $unplaced орун орун тандалбай брондолгон"), style = MaterialTheme.typography.bodySmall)
+                    requests.forEach { r ->
+                        DiscountRequestCard(trip, r) { price ->
+                            scope.launch {
+                                repo.answerRequest(trip.id, r.passengerId, price)
+                                    .onSuccess { message = if (price == null) t("Скидка не дана", "Арзандатуу берилген жок") else t("Цена $price сом отправлена пассажиру", "$price сом баа жүргүнчүгө жөнөтүлдү") }
+                                    .onFailure { message = t("Не удалось ответить: ${it.message}", "Жооп берилген жок: ${it.message}") }
+                            }
+                        }
+                    }
                     bookings.forEach { b ->
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(t("${b.name} • ${b.seats} мест.", "${b.name} • ${b.seats} орун"), modifier = Modifier.weight(1f))
+                            Text(
+                                t("${b.name} • ${if (b.seatIds.isEmpty()) "${b.seats} мест." else tripSeatNames(b.seatIds, trip.seatsTotal)}${if (b.priceSom > 0) " • ${b.priceSom} сом" else ""}",
+                                    "${b.name} • ${if (b.seatIds.isEmpty()) "${b.seats} орун" else tripSeatNames(b.seatIds, trip.seatsTotal)}${if (b.priceSom > 0) " • ${b.priceSom} сом" else ""}"),
+                                modifier = Modifier.weight(1f)
+                            )
                             if (b.phone.isNotBlank()) TextButton(onClick = { dial(context, b.phone) }, modifier = Modifier.testTag("trip_call_passenger")) { Text(t("Позвонить", "Чалуу")) }
                         }
                     }

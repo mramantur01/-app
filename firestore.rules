@@ -1225,10 +1225,11 @@ service cloud.firestore {
       allow create: if isDriver() &&
                        incoming().keys().hasOnly(['driverId', 'driverName', 'driverCar', 'driverPlate', 'fromCity', 'toCity',
                                                   'departureAt', 'seatsTotal', 'seatsLeft', 'pricePerSeat', 'comment', 'status',
-                                                  'bookedIds', 'createdAt', 'updatedAt']) &&
+                                                  'bookedIds', 'takenSeats', 'createdAt', 'updatedAt']) &&
                        incoming().driverId == request.auth.uid &&
                        incoming().status == 'open' &&
                        incoming().bookedIds == [] &&
+                       incoming().takenSeats == [] &&
                        incoming().fromCity is string && incoming().fromCity.size() >= 2 && incoming().fromCity.size() <= 50 &&
                        incoming().toCity is string && incoming().toCity.size() >= 2 && incoming().toCity.size() <= 50 &&
                        incoming().driverName is string && incoming().driverName.size() <= 80 &&
@@ -1260,35 +1261,100 @@ service cloud.firestore {
          existing().departureAt > request.time &&
          incoming().status == 'cancelled' &&
          onlyChanged(['status', 'updatedAt'])) ||
-        // A passenger books: the seats taken must match the new booking.
+        // A passenger books (older apps, no seat numbers): the seats taken must match the new booking.
         (onlyChanged(['seatsLeft', 'bookedIds', 'updatedAt']) &&
          existing().status == 'open' && existing().departureAt > request.time &&
          !(request.auth.uid in existing().bookedIds) &&
          incoming().bookedIds == existing().bookedIds.concat([request.auth.uid]) &&
          incoming().seatsLeft >= 0 && incoming().seatsLeft < existing().seatsLeft &&
+         !('seatIds' in getAfter(/databases/$(database)/documents/intercity_trips/$(tripId)/bookings/$(request.auth.uid)).data) &&
          getAfter(/databases/$(database)/documents/intercity_trips/$(tripId)/bookings/$(request.auth.uid)).data.seats ==
            existing().seatsLeft - incoming().seatsLeft) ||
-        // A passenger cancels: exactly the booked seats are returned.
+        // A passenger books chosen seats: the seat numbers are free and are added to takenSeats.
+        (onlyChanged(['seatsLeft', 'bookedIds', 'takenSeats', 'updatedAt']) &&
+         existing().status == 'open' && existing().departureAt > request.time &&
+         !(request.auth.uid in existing().bookedIds) &&
+         incoming().bookedIds == existing().bookedIds.concat([request.auth.uid]) &&
+         incoming().seatsLeft >= 0 && incoming().seatsLeft < existing().seatsLeft &&
+         getAfter(/databases/$(database)/documents/intercity_trips/$(tripId)/bookings/$(request.auth.uid)).data.seats ==
+           existing().seatsLeft - incoming().seatsLeft &&
+         getAfter(/databases/$(database)/documents/intercity_trips/$(tripId)/bookings/$(request.auth.uid)).data.seatIds.size() ==
+           getAfter(/databases/$(database)/documents/intercity_trips/$(tripId)/bookings/$(request.auth.uid)).data.seats &&
+         !existing().get('takenSeats', []).hasAny(getAfter(/databases/$(database)/documents/intercity_trips/$(tripId)/bookings/$(request.auth.uid)).data.seatIds) &&
+         incoming().takenSeats == existing().get('takenSeats', []).concat(getAfter(/databases/$(database)/documents/intercity_trips/$(tripId)/bookings/$(request.auth.uid)).data.seatIds)) ||
+        // A passenger cancels (older bookings without seat numbers): exactly the booked seats are returned.
         (onlyChanged(['seatsLeft', 'bookedIds', 'updatedAt']) &&
          request.auth.uid in existing().bookedIds &&
          existing().departureAt > request.time &&
          incoming().bookedIds == existing().bookedIds.removeAll([request.auth.uid]) &&
          !existsAfter(/databases/$(database)/documents/intercity_trips/$(tripId)/bookings/$(request.auth.uid)) &&
+         get(/databases/$(database)/documents/intercity_trips/$(tripId)/bookings/$(request.auth.uid)).data.get('seatIds', []).size() == 0 &&
          incoming().seatsLeft == existing().seatsLeft +
-           get(/databases/$(database)/documents/intercity_trips/$(tripId)/bookings/$(request.auth.uid)).data.seats));
+           get(/databases/$(database)/documents/intercity_trips/$(tripId)/bookings/$(request.auth.uid)).data.seats) ||
+        // A passenger cancels: the seats and their numbers are returned.
+        (onlyChanged(['seatsLeft', 'bookedIds', 'takenSeats', 'updatedAt']) &&
+         request.auth.uid in existing().bookedIds &&
+         existing().departureAt > request.time &&
+         incoming().bookedIds == existing().bookedIds.removeAll([request.auth.uid]) &&
+         !existsAfter(/databases/$(database)/documents/intercity_trips/$(tripId)/bookings/$(request.auth.uid)) &&
+         incoming().seatsLeft == existing().seatsLeft +
+           get(/databases/$(database)/documents/intercity_trips/$(tripId)/bookings/$(request.auth.uid)).data.seats &&
+         incoming().takenSeats == existing().get('takenSeats', []).removeAll(
+           get(/databases/$(database)/documents/intercity_trips/$(tripId)/bookings/$(request.auth.uid)).data.get('seatIds', []))));
 
       match /bookings/{passengerId} {
         allow read: if isSignedIn() &&
                        (passengerId == request.auth.uid || get(tripPath(tripId)).data.driverId == request.auth.uid || isDispatcher());
         allow create: if isSignedIn() && passengerId == request.auth.uid &&
-                         incoming().keys().hasOnly(['passengerId', 'passengerName', 'passengerPhone', 'seats', 'createdAt']) &&
+                         incoming().keys().hasOnly(['passengerId', 'passengerName', 'passengerPhone', 'seats', 'seatIds', 'priceSom', 'createdAt']) &&
                          incoming().passengerId == request.auth.uid &&
                          incoming().passengerName is string && incoming().passengerName.size() <= 80 &&
                          incoming().passengerPhone is string && incoming().passengerPhone.size() <= 20 &&
                          incoming().seats is int && incoming().seats >= 1 &&
+                         (!('seatIds' in incoming()) ||
+                          (incoming().seatIds is list && incoming().seatIds.size() == incoming().seats &&
+                           incoming().seatIds.hasOnly([1, 2, 3, 4, 5, 6, 7, 8]) &&
+                           incoming().seatIds.toSet().size() == incoming().seatIds.size())) &&
+                         // The total price: the full price, or less when the driver agreed to a discount in the request.
+                         (!('priceSom' in incoming()) ||
+                          (incoming().priceSom is int &&
+                           incoming().priceSom <= get(tripPath(tripId)).data.pricePerSeat * incoming().seats &&
+                           incoming().priceSom * 2 >= get(tripPath(tripId)).data.pricePerSeat * incoming().seats &&
+                           (incoming().priceSom == get(tripPath(tripId)).data.pricePerSeat * incoming().seats ||
+                            (exists(/databases/$(database)/documents/intercity_trips/$(tripId)/requests/$(request.auth.uid)) &&
+                             get(/databases/$(database)/documents/intercity_trips/$(tripId)/requests/$(request.auth.uid)).data.status == 'accepted' &&
+                             get(/databases/$(database)/documents/intercity_trips/$(tripId)/requests/$(request.auth.uid)).data.agreedSom == incoming().priceSom)))) &&
                          get(tripPath(tripId)).data.seatsLeft - getAfter(tripPath(tripId)).data.seatsLeft == incoming().seats;
         allow delete: if isSignedIn() && passengerId == request.auth.uid &&
                          getAfter(tripPath(tripId)).data.seatsLeft - get(tripPath(tripId)).data.seatsLeft == existing().seats;
+      }
+
+      // A passenger asks the trip's driver for a discount; the driver answers with the agreed total or refuses.
+      match /requests/{passengerId} {
+        allow read: if isSignedIn() &&
+                       (passengerId == request.auth.uid || get(tripPath(tripId)).data.driverId == request.auth.uid || isDispatcher());
+        allow create: if isSignedIn() && passengerId == request.auth.uid &&
+                         get(tripPath(tripId)).data.status == 'open' &&
+                         incoming().keys().hasOnly(['passengerId', 'passengerName', 'passengerPhone', 'seats', 'seatIds', 'status',
+                                                    'createdAt', 'updatedAt']) &&
+                         incoming().passengerId == request.auth.uid &&
+                         incoming().status == 'pending' &&
+                         incoming().passengerName is string && incoming().passengerName.size() <= 80 &&
+                         incoming().passengerPhone is string && incoming().passengerPhone.size() <= 20 &&
+                         incoming().seats is int && incoming().seats >= 1 &&
+                         incoming().seatIds is list && incoming().seatIds.size() == incoming().seats &&
+                         incoming().seatIds.hasOnly([1, 2, 3, 4, 5, 6, 7, 8]) &&
+                         isValidTimestamp(incoming().createdAt) && isValidTimestamp(incoming().updatedAt);
+        allow update: if isSignedIn() && get(tripPath(tripId)).data.driverId == request.auth.uid &&
+                         existing().status == 'pending' &&
+                         onlyChanged(['status', 'agreedSom', 'updatedAt']) &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         ((incoming().status == 'declined' && !('agreedSom' in incoming())) ||
+                          (incoming().status == 'accepted' &&
+                           incoming().agreedSom is int &&
+                           incoming().agreedSom <= get(tripPath(tripId)).data.pricePerSeat * existing().seats &&
+                           incoming().agreedSom * 2 >= get(tripPath(tripId)).data.pricePerSeat * existing().seats));
+        allow delete: if isSignedIn() && passengerId == request.auth.uid;
       }
 
       // The driver phone: only the driver, booked passengers and dispatchers.
