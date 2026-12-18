@@ -25,7 +25,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [36], qualifiers = "w380dp-h1500dp-xhdpi")
+@Config(sdk = [36], qualifiers = "w380dp-h1700dp-xxhdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class TripPagesShotTest {
     @get:Rule val rule = createAndroidComposeRule<androidx.activity.ComponentActivity>()
@@ -41,7 +41,17 @@ class TripPagesShotTest {
             val view = rule.activity.window.decorView
             val bitmap = android.graphics.Bitmap.createBitmap(view.width, view.height, android.graphics.Bitmap.Config.ARGB_8888)
             view.draw(android.graphics.Canvas(bitmap))
-            java.io.File("build/$name.png").outputStream().use { bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+            // Cut the empty space under the content.
+            val bg = bitmap.getPixel(2, bitmap.height - 2)
+            var last = bitmap.height - 1
+            val row = IntArray(bitmap.width)
+            while (last > 0) {
+                bitmap.getPixels(row, 0, bitmap.width, 0, last, bitmap.width, 1)
+                if (row.any { it != bg }) break
+                last--
+            }
+            val cropped = android.graphics.Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, minOf(bitmap.height, last + 48))
+            java.io.File("build/$name.png").outputStream().use { cropped.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
         }
     }
 
