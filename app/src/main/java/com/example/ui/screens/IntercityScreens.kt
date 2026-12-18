@@ -273,7 +273,7 @@ fun IntercityTripsScreen(state: KgTaxiUiState, onDismiss: () -> Unit, onOrderCar
             item { Text(t("Поездки водителей", "Айдоочулардын сапарлары"), fontWeight = FontWeight.Bold) }
             when {
                 open == null -> item { Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() } }
-                list.isEmpty() && com.example.data.model.DemoExamples.ON -> items(com.example.data.model.DemoExamples.intercityTrips(), key = { it.id }) { trip ->
+                list.isEmpty() && com.example.data.model.DemoExamples.ON -> items(com.example.data.model.DemoExamples.intercityTrips(from = from, to = to), key = { it.id }) { trip ->
                     TripCard(trip) {
                         Text("${trip.driverName} • ${trip.driverCar}", style = MaterialTheme.typography.bodySmall)
                         Button(onClick = {}, enabled = false, modifier = Modifier.fillMaxWidth()) { Text(t("Это пример", "Бул мисал")) }

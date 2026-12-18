@@ -27,10 +27,10 @@ object DemoExamples {
         )
     }
 
-    fun intercityTrips(now: Long = System.currentTimeMillis()): List<IntercityTrip> = if (!ON) emptyList() else listOf(
+    fun intercityTrips(now: Long = System.currentTimeMillis(), from: String = "Бишкек", to: String = ""): List<IntercityTrip> = if (!ON) emptyList() else listOf(
         IntercityTrip(
             id = "demo-trip", driverId = "demo-driver", driverName = t("Азамат (пример)", "Азамат (мисал)"), driverCar = "Toyota Camry",
-            driverPlate = "01KG123ABC", fromCity = "Бишкек", toCity = "Чолпон-Ата", departureMillis = now + 5 * 3_600_000L,
+            driverPlate = "01KG123ABC", fromCity = from.ifBlank { "Бишкек" }, toCity = to.ifBlank { "Чолпон-Ата" }, departureMillis = now + 5 * 3_600_000L,
             seatsTotal = 4, seatsLeft = 2, pricePerSeat = 500, comment = t("Пример поездки водителя", "Айдоочунун сапарынын мисалы"),
             status = IntercityTrip.OPEN, bookedIds = emptyList()
         )

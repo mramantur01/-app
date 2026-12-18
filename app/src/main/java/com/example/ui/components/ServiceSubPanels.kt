@@ -12,6 +12,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -318,6 +319,7 @@ fun CargoPanel(
     }
 }
 
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun IntercitySeatPickerPanel(
     strings: KgStrings,
@@ -338,7 +340,11 @@ fun IntercitySeatPickerPanel(
         ) {
             KgGeoCatalog.intercityRoutes.forEach { route ->
                 val selected = state.selectedIntercityRoute.id == route.id
+                // The chosen direction scrolls into view, so it is never hidden to the right.
+                val here = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
+                LaunchedEffect(selected) { if (selected) here.bringIntoView() }
                 FilterChip(
+                    modifier = Modifier.bringIntoViewRequester(here),
                     selected = selected,
                     onClick = { onSelectRoute(route) },
                     label = { Text("${route.fromCity} → ${route.toCity} • ${state.pricedRoute(route).seatPriceSom} ${strings.currencySom}") }
