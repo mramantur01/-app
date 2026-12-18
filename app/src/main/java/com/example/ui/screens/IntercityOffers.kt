@@ -3,6 +3,7 @@ package com.example.ui.screens
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -26,27 +27,25 @@ internal fun DriverPassengerOrders(
     orders: List<SharedRide>, myUid: String?, myCar: String, myPlate: String,
     repo: IntercityRepository, onOffer: (String, Int) -> Unit, onMessage: (String) -> Unit
 ) {
-    var from by remember { mutableStateOf("") }
-    var to by remember { mutableStateOf("") }
+    var route by remember { mutableStateOf("") }
+    var menu by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
-    val shown = orders.filter { r ->
-        r.serviceType == "INTERCITY" &&
-            (from.isBlank() || r.city.equals(from, ignoreCase = true)) &&
-            (to.isBlank() || r.dropoffAddress.contains(to, ignoreCase = true))
-    }
+    val all = orders.filter { it.serviceType == "INTERCITY" }
+    val routes = all.map { "${it.city} → ${it.dropoffAddress}" }.distinct().sorted()
+    val shown = all.filter { route.isBlank() || "${it.city} → ${it.dropoffAddress}" == route }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth().testTag("driver_passenger_orders")) {
-        Text(t("Заказы пассажиров", "Жүргүнчүлөрдүн буйрутмалары"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-        Text(t("Направление: по умолчанию любое", "Багыт: демейки каалаган"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.weight(1f)) { CityField(t("Откуда", "Кайдан"), from, t("любое", "каалаган"), "orders_from") { from = it } }
-            if (from.isNotBlank()) TextButton(onClick = { from = "" }) { Text(t("Любое", "Баары")) }
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.weight(1f)) { CityField(t("Куда", "Кайда"), to, t("любое", "каалаган"), "orders_to") { to = it } }
-            if (to.isNotBlank()) TextButton(onClick = { to = "" }) { Text(t("Любое", "Баары")) }
+        Box {
+            OutlinedButton(onClick = { menu = true }, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth().height(50.dp).testTag("orders_route")) {
+                Text(t("Направление: ", "Багыт: ") + route.ifBlank { t("любое", "каалаган") }, modifier = Modifier.weight(1f), maxLines = 1)
+                Icon(androidx.compose.material.icons.Icons.Default.ArrowDropDown, contentDescription = null)
+            }
+            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                DropdownMenuItem(text = { Text(t("Любое направление", "Каалаган багыт")) }, onClick = { route = ""; menu = false })
+                routes.forEach { r -> DropdownMenuItem(text = { Text(r) }, onClick = { route = r; menu = false }) }
+            }
         }
         if (shown.isEmpty()) {
-            Text(t("Пока нет заказов в этом направлении", "Бул багытта азырынча буйрутма жок"), style = MaterialTheme.typography.bodyMedium)
+            Text(t("Пока нет заказов пассажиров", "Азырынча жүргүнчүлөрдүн буйрутмалары жок"), style = MaterialTheme.typography.bodyMedium)
         }
         shown.forEach { r ->
             val my by remember(r.id, myUid) { myUid?.let { repo.observeMyOffer(r.id, it) } ?: kotlinx.coroutines.flow.flowOf(null) }.collectAsState(initial = null)

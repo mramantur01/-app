@@ -553,9 +553,23 @@ fun DriverIntercityScreen(state: KgTaxiUiState, viewModel: KgTaxiViewModel, onDi
     var cancelling by remember { mutableStateOf<IntercityTrip?>(null) }
     var chat by remember { mutableStateOf<Pair<IntercityTrip, com.example.data.firebase.TripChatThread>?>(null) }
     var message by remember { mutableStateOf<String?>(null) }
+    var ordersOpen by remember { mutableStateOf(false) }
 
     chat?.let { (trip, th) -> TripChatDialog(trip, th.passengerId, th.name, iAmDriver = true, repo = repo, onDismiss = { chat = null }) }
-    if (creating || editing != null || template != null) {
+    if (ordersOpen) {
+        androidx.activity.compose.BackHandler(onBack = { ordersOpen = false })
+        FullPage(title = t("Заказы пассажиров", "Жүргүнчүлөрдүн буйрутмалары"), tag = "driver_passenger_orders_page", onDismiss = { ordersOpen = false }) {
+            LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                message?.let { m -> item { Text(m, color = DriverGreenDark) } }
+                item {
+                    DriverPassengerOrders(
+                        orders = state.driverOpenPreorders, myUid = me, myCar = state.driverCar, myPlate = state.driverPlate,
+                        repo = repo, onOffer = { id, p -> viewModel.offerOnPreorder(id, p) }, onMessage = { message = it }
+                    )
+                }
+            }
+        }
+    } else if (creating || editing != null || template != null) {
         val close = { creating = false; editing = null; template = null }
         // Back closes the form first, not the whole tab.
         androidx.activity.compose.BackHandler(onBack = close)
@@ -577,10 +591,16 @@ fun DriverIntercityScreen(state: KgTaxiUiState, viewModel: KgTaxiViewModel, onDi
         LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             message?.let { m -> item { Text(m, color = DriverGreenDark) } }
             item {
-                DriverPassengerOrders(
-                    orders = state.driverOpenPreorders, myUid = me, myCar = state.driverCar, myPlate = state.driverPlate,
-                    repo = repo, onOffer = { id, p -> viewModel.offerOnPreorder(id, p) }, onMessage = { message = it }
-                )
+                val n = state.driverOpenPreorders.count { it.serviceType == "INTERCITY" }
+                Surface(onClick = { ordersOpen = true }, shape = RoundedCornerShape(14.dp), color = DriverGreen, contentColor = Color.White, modifier = Modifier.fillMaxWidth().testTag("driver_open_orders")) {
+                    Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(t("Заказы пассажиров", "Жүргүнчүлөрдүн буйрутмалары"), fontWeight = FontWeight.Bold)
+                            Text(t("Выберите заказ и предложите свою цену", "Буйрутманы тандап, өз бааңызды сунуштаңыз"), style = MaterialTheme.typography.bodySmall)
+                        }
+                        Text("$n", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge)
+                    }
+                }
             }
             if (mine.isEmpty()) {
                 item {
