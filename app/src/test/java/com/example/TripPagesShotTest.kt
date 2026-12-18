@@ -56,37 +56,50 @@ class TripPagesShotTest {
     }
 
     @Composable
+    private fun RoleBar(passenger: Boolean) {
+        Surface(color = if (passenger) KgTurquoise else DriverGreen, contentColor = Color.White, modifier = Modifier.fillMaxWidth()) {
+            Text(
+                if (passenger) "ПРИЛОЖЕНИЕ ПАССАЖИРА  •  KG Taxi" else "ПРИЛОЖЕНИЕ ВОДИТЕЛЯ  •  KG Водитель",
+                fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp).statusBarsPadding()
+            )
+        }
+    }
+
+    @Composable
     private fun Header(title: String) {
-        Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.padding(16.dp).statusBarsPadding())
+        Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.padding(16.dp))
     }
 
     @Test fun passengerList() = shot("page_passenger_list") {
         Column(Modifier.verticalScroll(rememberScrollState())) {
+            RoleBar(true)
             Header("Межгород")
             Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedTextField("Бишкек", {}, label = { Text("Откуда") }, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField("Джалал-Абад", {}, label = { Text("Куда") }, modifier = Modifier.fillMaxWidth())
                 Text("Поездки водителей", fontWeight = FontWeight.Bold)
-                TripCard(trip4) {
-                    Text("Азамат • Toyota Camry", style = MaterialTheme.typography.bodySmall)
-                    Button({}, colors = ButtonDefaults.buttonColors(containerColor = KgTurquoise, contentColor = Color.White), modifier = Modifier.fillMaxWidth()) { Text("Выбрать место") }
+                TripCard(trip4, top = { TripCarPhotoView(null) }) {
+                    Text("Азамат • Toyota Camry 01KG123ABC", style = MaterialTheme.typography.bodySmall)
+                    Button({}, colors = ButtonDefaults.buttonColors(containerColor = KgTurquoise, contentColor = Color.White), modifier = Modifier.fillMaxWidth()) { Text("Выбрать машину") }
                 }
-                TripCard(trip7) {
-                    Text("Бакыт • Toyota Alphard", style = MaterialTheme.typography.bodySmall)
+                TripCard(trip7, top = { TripCarPhotoView(null) }) {
+                    Text("Бакыт • Toyota Alphard 02KG777AAA", style = MaterialTheme.typography.bodySmall)
                     TripRequestView(trip7, TripRequest("p", "Я", "0700", listOf(3, 4), TripRequest.PENDING, 0), {}, {})
-                    Button({}, colors = ButtonDefaults.buttonColors(containerColor = KgTurquoise, contentColor = Color.White), modifier = Modifier.fillMaxWidth()) { Text("Выбрать место") }
+                    Button({}, colors = ButtonDefaults.buttonColors(containerColor = KgTurquoise, contentColor = Color.White), modifier = Modifier.fillMaxWidth()) { Text("Выбрать машину") }
                 }
-                TripCard(trip4.copy(id = "t3", driverName = "Нурлан", driverCar = "Honda Odyssey")) {
+                TripCard(trip4.copy(id = "t3", driverName = "Нурлан", driverCar = "Honda Odyssey"), top = { TripCarPhotoView(null) }) {
                     Text("Нурлан • Honda Odyssey", style = MaterialTheme.typography.bodySmall)
                     TripRequestView(trip4, TripRequest("p", "Я", "0700", listOf(4), TripRequest.DECLINED, 0), {}, {})
-                    Button({}, colors = ButtonDefaults.buttonColors(containerColor = KgTurquoise, contentColor = Color.White), modifier = Modifier.fillMaxWidth()) { Text("Выбрать место") }
+                    Button({}, colors = ButtonDefaults.buttonColors(containerColor = KgTurquoise, contentColor = Color.White), modifier = Modifier.fillMaxWidth()) { Text("Выбрать машину") }
                 }
             }
         }
     }
 
     @Test fun passengerBooking() = shot("page_passenger_booking") {
-        Column(Modifier.padding(16.dp).statusBarsPadding()) {
+        Column {
+            RoleBar(true)
+            Column(Modifier.padding(16.dp)) {
             Surface(shape = RoundedCornerShape(24.dp), tonalElevation = 6.dp, modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("Бишкек → Джалал-Абад", style = MaterialTheme.typography.titleLarge)
@@ -97,11 +110,13 @@ class TripPagesShotTest {
                     }
                 }
             }
+            }
         }
     }
 
     @Test fun driverPage() = shot("page_driver") {
         Column(Modifier.verticalScroll(rememberScrollState())) {
+            RoleBar(false)
             Header("Мои межгород поездки")
             Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 TripCard(trip4) {

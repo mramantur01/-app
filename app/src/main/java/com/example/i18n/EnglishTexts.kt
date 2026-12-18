@@ -561,6 +561,7 @@ private fun english3() = arrayOf(
     "Заказать машину целиком", "Book the whole car",
     "Заказать машину", "Book a car",
     "Какая машина", "Which car",
+    "Выбрать машину", "Choose a car",
     "слева", "on the left",
     "в центре", "in the middle",
     "справа", "on the right",

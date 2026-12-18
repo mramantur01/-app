@@ -708,6 +708,15 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
+    // The driver's car photo that passengers see on the intercity trip tile (a copy of registrations/{uid}/photos/car_front).
+    match /driver_car_photos/{uid} {
+      allow get: if isSignedIn();
+      allow list: if false;
+      allow write: if (isAdmin() || (isOwner(uid) && hasRole('driver'))) &&
+                      incoming().keys().hasOnly(['data', 'updatedAt']) &&
+                      incoming().data is string && incoming().data.size() > 100 && incoming().data.size() < 900000;
+    }
+
     match /driver_avatars/{uid} {
       allow get: if isSignedIn();
       allow list: if false;

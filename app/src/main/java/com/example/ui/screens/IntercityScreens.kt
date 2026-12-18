@@ -6,7 +6,10 @@ import android.app.TimePickerDialog
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -140,9 +143,10 @@ internal fun CityField(label: String, value: String, emptyText: String, tag: Str
 }
 
 @Composable
-internal fun TripCard(trip: IntercityTrip, extra: @Composable ColumnScope.() -> Unit) {
+internal fun TripCard(trip: IntercityTrip, top: (@Composable ColumnScope.() -> Unit)? = null, extra: @Composable ColumnScope.() -> Unit) {
     Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.fillMaxWidth().testTag("trip_card")) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            top?.invoke(this)
             Text("${trip.fromCity} → ${trip.toCity}", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
             Text(t("${tripTime(trip.departureMillis)} • свободно ${trip.seatsLeft} из ${trip.seatsTotal}", "${tripTime(trip.departureMillis)} • бош орун ${trip.seatsLeft}/${trip.seatsTotal}"))
             Text(t("${trip.pricePerSeat} сом за место", "бир орун ${trip.pricePerSeat} сом"), fontWeight = FontWeight.Bold, color = KgTurquoiseDark)
@@ -277,14 +281,14 @@ fun IntercityTripsScreen(state: KgTaxiUiState, onDismiss: () -> Unit, onOrderCar
                     Text(t("По этому направлению поездок пока нет. Выберите другой город или закажите машину целиком.", "Бул багытта азырынча сапар жок. Башка шаар тандаңыз же унааны толук буйрутма кылыңыз."), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 else -> items(list, key = { it.id }) { trip ->
-                    TripCard(trip) {
-                        Text("${trip.driverName} • ${trip.driverCar}".trim(), style = MaterialTheme.typography.bodySmall)
+                    TripCard(trip, top = { TripCarPhoto(trip, repo) }) {
+                        Text("${trip.driverName} • ${trip.driverCar} ${trip.driverPlate}".trim(), style = MaterialTheme.typography.bodySmall)
                         if (me != null) TripRequestStatus(trip, me, repo, state.profile.displayName, state.profile.phone, onMessage = { message = it }, onChoose = { booking = trip })
                         Button(
                             onClick = { if (me == null) message = t("Войдите в аккаунт, чтобы забронировать", "Брондоо үчүн аккаунтка кириңиз") else booking = trip },
                             colors = ButtonDefaults.buttonColors(containerColor = KgTurquoise, contentColor = Color.White),
                             modifier = Modifier.fillMaxWidth().testTag("trip_book")
-                        ) { Text(t("Выбрать место", "Орун тандоо")) }
+                        ) { Text(t("Выбрать машину", "Унаа тандоо")) }
                     }
                 }
             }
@@ -334,6 +338,30 @@ fun IntercityTripsScreen(state: KgTaxiUiState, onDismiss: () -> Unit, onOrderCar
             },
             dismissButton = { TextButton(onClick = { booking = null }, enabled = !busy) { Text(t("Отмена", "Жокко чыгаруу")) } }
         )
+    }
+}
+
+/** The driver's car photo on top of a trip tile (a car icon until the driver adds one). */
+@Composable
+internal fun TripCarPhoto(trip: IntercityTrip, repo: IntercityRepository) {
+    val photo by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, trip.driverId) {
+        val data = repo.fetchCarPhoto(trip.driverId) ?: return@produceState
+        value = runCatching {
+            val bytes = android.util.Base64.decode(data, android.util.Base64.DEFAULT)
+            android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
+        }.getOrNull()
+    }
+    TripCarPhotoView(photo)
+}
+
+@Composable
+internal fun TripCarPhotoView(photo: androidx.compose.ui.graphics.ImageBitmap?) {
+    Box(
+        Modifier.fillMaxWidth().height(150.dp).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.outline.copy(alpha = 0.18f)).testTag("trip_car_photo"),
+        contentAlignment = Alignment.Center
+    ) {
+        if (photo != null) androidx.compose.foundation.Image(photo, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+        else Icon(Icons.Default.DirectionsCar, contentDescription = null, modifier = Modifier.size(56.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 

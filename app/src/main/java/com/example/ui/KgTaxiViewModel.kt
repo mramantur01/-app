@@ -1802,6 +1802,8 @@ class KgTaxiViewModel(
                 return@launch
             }
             val res = registrationRepo.saveDocPhoto(kind, data)
+            // Passengers see the front photo of the car on the intercity trip tile.
+            if (res.isSuccess && kind == com.example.data.firebase.RegPhoto.CAR_FRONT) com.example.data.firebase.IntercityRepository(appContext).shareCarPhoto()
             val uid = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid
             if (res.isSuccess && uid != null) {
                 val now = docPhotoPrefs().getStringSet("sent_$uid", emptySet()).orEmpty() + kind.id

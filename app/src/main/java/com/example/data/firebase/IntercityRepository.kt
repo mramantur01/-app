@@ -93,6 +93,8 @@ data class TripRequest(
  * intercity_trips/{id} + bookings/{passengerId} + private/contact (the driver's phone, only for
  * passengers who booked). Seats change only together with a booking, which the rules check.
  */
+private val carPhotoCache = java.util.concurrent.ConcurrentHashMap<String, String>()
+
 class IntercityRepository(
     context: Context,
     private val auth: FirebaseAuth = Firebase.auth
@@ -179,6 +181,7 @@ class IntercityRepository(
         )
         batch.set(doc.collection("private").document("contact"), mapOf("phone" to driverPhone.take(20)))
         batch.commit().await()
+        shareCarPhoto(onlyIfMissing = true)
     }
 
     /** The driver changes time, seats, price or comment. Seats already booked stay booked. */
@@ -314,6 +317,22 @@ class IntercityRepository(
         trips.document(tripId).collection("requests").document(passengerId).update(data).await()
         Unit
     }
+
+    /** Copies the driver's own car photo (private) to where passengers can see it. Best effort. */
+    suspend fun shareCarPhoto(onlyIfMissing: Boolean = false) {
+        val me = uid ?: return
+        runCatching {
+            val pub = db.collection("driver_car_photos").document(me)
+            if (onlyIfMissing && pub.get().await().exists()) return
+            val data = db.collection("registrations").document(me).collection("photos").document("car_front").get().await().getString("data") ?: return
+            pub.set(mapOf("data" to data, "updatedAt" to FieldValue.serverTimestamp())).await()
+        }
+    }
+
+    /** The car photo of a driver as base64 (null when the driver has not added one). */
+    suspend fun fetchCarPhoto(driverId: String): String? = carPhotoCache.getOrPut(driverId) {
+        runCatching { db.collection("driver_car_photos").document(driverId).get().await().getString("data") }.getOrNull().orEmpty()
+    }.ifBlank { null }
 
     /** The driver's phone: readable only after booking. */
     suspend fun driverPhone(tripId: String): String? = runCatching {
