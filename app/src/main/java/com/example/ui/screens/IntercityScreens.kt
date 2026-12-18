@@ -18,6 +18,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Chat
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -168,6 +169,7 @@ fun IntercityTripsScreen(state: KgTaxiUiState, onDismiss: () -> Unit, onOrderCar
     var from by remember { mutableStateOf(state.selectedCity.name) }
     var to by remember { mutableStateOf("") }
     var booking by remember { mutableStateOf<IntercityTrip?>(null) }
+    var chatTrip by remember { mutableStateOf<IntercityTrip?>(null) }
     var message by remember { mutableStateOf<String?>(null) }
 
     val list = open.orEmpty().filter {
@@ -280,15 +282,19 @@ fun IntercityTripsScreen(state: KgTaxiUiState, onDismiss: () -> Unit, onOrderCar
                 list.isEmpty() -> item {
                     Text(t("По этому направлению поездок пока нет. Выберите другой город или закажите машину целиком.", "Бул багытта азырынча сапар жок. Башка шаар тандаңыз же унааны толук буйрутма кылыңыз."), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                else -> items(list, key = { it.id }) { trip ->
-                    TripCard(trip, top = { TripCarPhoto(trip, repo) }) {
-                        Text("${trip.driverName} • ${trip.driverCar} ${trip.driverPlate}".trim(), style = MaterialTheme.typography.bodySmall)
-                        if (me != null) TripRequestStatus(trip, me, repo, state.profile.displayName, state.profile.phone, onMessage = { message = it }, onChoose = { booking = trip })
-                        Button(
-                            onClick = { if (me == null) message = t("Войдите в аккаунт, чтобы забронировать", "Брондоо үчүн аккаунтка кириңиз") else booking = trip },
-                            colors = ButtonDefaults.buttonColors(containerColor = KgTurquoise, contentColor = Color.White),
-                            modifier = Modifier.fillMaxWidth().testTag("trip_book")
-                        ) { Text(t("Выбрать машину", "Унаа тандоо")) }
+                // Two cars in a row, every tile the same size.
+                else -> items(list.chunked(2), key = { row -> row.first().id }) { row ->
+                    Row(Modifier.fillMaxWidth().height(392.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        row.forEach { trip ->
+                            TripListTile(
+                                trip, me, repo, state.profile.displayName, state.profile.phone,
+                                onMessage = { message = it },
+                                onChoose = { if (me == null) message = t("Войдите в аккаунт, чтобы забронировать", "Брондоо үчүн аккаунтка кириңиз") else booking = trip },
+                                onChat = { if (me == null) message = t("Войдите в аккаунт, чтобы написать водителю", "Айдоочуга жазуу үчүн аккаунтка кириңиз") else chatTrip = trip },
+                                modifier = Modifier.weight(1f).fillMaxHeight()
+                            )
+                        }
+                        if (row.size == 1) Spacer(Modifier.weight(1f))
                     }
                 }
             }
@@ -296,6 +302,9 @@ fun IntercityTripsScreen(state: KgTaxiUiState, onDismiss: () -> Unit, onOrderCar
         }
     }
 
+    chatTrip?.let { trip ->
+        if (me != null) TripChatDialog(trip, me, state.profile.displayName, iAmDriver = false, repo = repo, onDismiss = { chatTrip = null })
+    }
     booking?.let { trip ->
         var chosen by remember(trip.id) { mutableStateOf(setOf<Int>()) }
         var phone by remember(trip.id) { mutableStateOf(state.profile.phone) }
@@ -309,11 +318,15 @@ fun IntercityTripsScreen(state: KgTaxiUiState, onDismiss: () -> Unit, onOrderCar
                 TripBookingContent(
                     trip = trip, chosen = chosen, onToggle = { seat -> chosen = if (seat in chosen) chosen - seat else if (chosen.size < trip.seatsLeft) chosen + seat else chosen },
                     phone = phone, onPhone = { v -> phone = v.filter { it.isDigit() || it == '+' }.take(20) },
-                    enabled = !busy && chosen.isNotEmpty() && phoneOk,
+                    enabled = !busy && chosen.isNotEmpty(),
+                    header = if (me == null) null else ({
+                        val req by remember(trip.id, me) { repo.observeMyRequest(trip.id, me) }.collectAsState(initial = null)
+                        req?.let { r -> TripRequestView(trip, r, onWithdraw = { scope.launch { repo.withdrawRequest(trip.id) } }, onChoose = { scope.launch { repo.withdrawRequest(trip.id) } }) }
+                    }),
                     onAskDiscount = {
                         busy = true
                         scope.launch {
-                            repo.requestDiscount(trip.id, chosen.sorted(), state.profile.displayName, phone)
+                            repo.requestDiscount(trip.id, chosen.sorted(), state.profile.displayName)
                                 .onSuccess { message = t("Запрос скидки отправлен водителю. Ответ появится в этой поездке.", "Арзандатуу суроосу айдоочуга жөнөтүлдү. Жооп ушул сапарда чыгат.") }
                                 .onFailure { message = t("Не удалось отправить запрос: ${it.message}", "Сурооо жөнөтүлгөн жок: ${it.message}") }
                             booking = null
@@ -355,9 +368,9 @@ internal fun TripCarPhoto(trip: IntercityTrip, repo: IntercityRepository) {
 }
 
 @Composable
-internal fun TripCarPhotoView(photo: androidx.compose.ui.graphics.ImageBitmap?) {
+internal fun TripCarPhotoView(photo: androidx.compose.ui.graphics.ImageBitmap?, height: androidx.compose.ui.unit.Dp = 105.dp) {
     Box(
-        Modifier.fillMaxWidth().height(150.dp).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.outline.copy(alpha = 0.18f)).testTag("trip_car_photo"),
+        Modifier.fillMaxWidth().height(height).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.outline.copy(alpha = 0.18f)).testTag("trip_car_photo"),
         contentAlignment = Alignment.Center
     ) {
         if (photo != null) androidx.compose.foundation.Image(photo, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
@@ -369,17 +382,18 @@ internal fun TripCarPhotoView(photo: androidx.compose.ui.graphics.ImageBitmap?) 
 @Composable
 internal fun TripBookingContent(
     trip: IntercityTrip, chosen: Set<Int>, onToggle: (Int) -> Unit, phone: String, onPhone: (String) -> Unit,
-    enabled: Boolean, onAskDiscount: () -> Unit
+    enabled: Boolean, onAskDiscount: () -> Unit, header: (@Composable () -> Unit)? = null
 ) {
     val total = chosen.size * trip.pricePerSeat
     Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.verticalScroll(rememberScrollState())) {
+        header?.invoke()
         Text("${tripTime(trip.departureMillis)} • ${trip.driverName} • ${trip.driverCar}".trim())
         Text(t("Выберите место. Серые заняты, свободно ${trip.seatsLeft} из ${trip.seatsTotal}.", "Орун тандаңыз. Боз түстөгүлөр ээленген, бош ${trip.seatsLeft}/${trip.seatsTotal}."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         TripSeatMap(total = trip.seatsTotal, taken = trip.takenSeats.toSet(), selected = chosen, onToggle = onToggle)
         if (chosen.isNotEmpty()) Text(tripSeatNames(chosen, trip.seatsTotal), fontWeight = FontWeight.SemiBold)
         OutlinedTextField(
             value = phone, onValueChange = onPhone,
-            label = { Text(t("Ваш телефон (увидит водитель)", "Телефонуңуз (айдоочу көрөт)")) },
+            label = { Text(t("Ваш телефон (водитель увидит после брони)", "Телефонуңуз (айдоочу брондогондон кийин көрөт)")) },
             singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
             modifier = Modifier.testTag("trip_phone")
         )
@@ -394,25 +408,65 @@ internal fun TripBookingContent(
     }
 }
 
-/** What happened to the passenger's discount request for this trip, with the next step. */
+/** One car in the list: photo, route, price and one button. A small chip tells what happened to a discount request. */
 @Composable
-private fun TripRequestStatus(
-    trip: IntercityTrip, me: String, repo: IntercityRepository, name: String, phone: String,
-    onMessage: (String) -> Unit, onChoose: () -> Unit
+private fun TripListTile(
+    trip: IntercityTrip, me: String?, repo: IntercityRepository, name: String, phone: String,
+    onMessage: (String) -> Unit, onChoose: () -> Unit, onChat: () -> Unit, modifier: Modifier = Modifier
 ) {
-    val req by remember(trip.id, me) { repo.observeMyRequest(trip.id, me) }.collectAsState(initial = null)
-    val r = req ?: return
-    val scope = rememberCoroutineScope()
-    val full = r.seatIds.size * trip.pricePerSeat
+    val req by remember(trip.id, me) { if (me == null) kotlinx.coroutines.flow.flowOf(null) else repo.observeMyRequest(trip.id, me) }.collectAsState(initial = null)
+    val r = req
     // The driver agreed: the seats are booked at once at the agreed price.
-    LaunchedEffect(r.status, r.agreedSom) {
-        if (r.status == TripRequest.ACCEPTED && r.agreedSom in 1..full && me !in trip.bookedIds) {
+    LaunchedEffect(r?.status, r?.agreedSom) {
+        if (me != null && r != null && r.status == TripRequest.ACCEPTED && r.agreedSom in 1..(r.seatIds.size * trip.pricePerSeat) && me !in trip.bookedIds) {
             repo.book(trip.id, r.seatIds, name, phone, r.agreedSom)
                 .onSuccess { onMessage(t("Водитель дал цену ${r.agreedSom} сом. Места забронированы: ${tripSeatNames(r.seatIds, trip.seatsTotal)}", "Айдоочу ${r.agreedSom} сом баа берди. Орундар брондолду: ${tripSeatNames(r.seatIds, trip.seatsTotal)}")) }
                 .onFailure { onMessage(t("Не удалось забронировать: ${it.message}", "Брондоо ишке ашкан жок: ${it.message}")) }
         }
     }
-    TripRequestView(trip, r, onWithdraw = { scope.launch { repo.withdrawRequest(trip.id) } }, onChoose = onChoose)
+    val chip = when (r?.status) {
+        TripRequest.PENDING -> t("Ждём ответа водителя", "Айдоочунун жообун күтөбүз")
+        TripRequest.ACCEPTED -> t("Бронируем…", "Брондоп жатабыз…")
+        TripRequest.DECLINED -> t("Скидки нет", "Арзандатуу жок")
+        else -> null
+    }
+    TripTile(trip, photo = { TripCarPhoto(trip, repo) }, chip = chip, onChoose = onChoose, modifier = modifier, onChat = onChat)
+}
+
+/** The tile itself (no database): all tiles have the same parts, so the grid stays even. */
+@Composable
+internal fun TripTile(trip: IntercityTrip, photo: @Composable () -> Unit, chip: String?, onChoose: () -> Unit, modifier: Modifier = Modifier, onChat: (() -> Unit)? = null) {
+    Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceVariant, modifier = modifier.testTag("trip_card")) {
+        Column(Modifier.padding(10.dp).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Box {
+                photo()
+                // Write to the driver: texts only, phones stay hidden until the booking.
+                if (onChat != null) FilledIconButton(
+                    onClick = onChat, modifier = Modifier.align(Alignment.TopEnd).padding(6.dp).size(38.dp).testTag("trip_chat_open"),
+                    colors = IconButtonDefaults.filledIconButtonColors(containerColor = Color.White.copy(alpha = 0.92f), contentColor = KgTurquoiseDark)
+                ) { Icon(Icons.AutoMirrored.Filled.Chat, contentDescription = t("Написать водителю", "Айдоочуга жазуу"), modifier = Modifier.size(20.dp)) }
+            }
+            Text("${trip.fromCity} → ${trip.toCity}", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall, maxLines = 2, minLines = 2)
+            Text(tripTime(trip.departureMillis), style = MaterialTheme.typography.bodySmall, maxLines = 2, minLines = 2)
+            Text(t("${trip.pricePerSeat} сом за место", "бир орун ${trip.pricePerSeat} сом"), fontWeight = FontWeight.Bold, color = KgTurquoiseDark, style = MaterialTheme.typography.bodyMedium, maxLines = 1)
+            Text(t("свободно ${trip.seatsLeft} из ${trip.seatsTotal}", "бош ${trip.seatsLeft}/${trip.seatsTotal}"), style = MaterialTheme.typography.bodySmall)
+            Text("${trip.driverName} • ${trip.driverCar}".trim(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, minLines = 2)
+            // The chip place is always there, so tiles with and without a request are equal.
+            Box(Modifier.fillMaxWidth().height(28.dp), contentAlignment = Alignment.Center) {
+                if (chip != null) Surface(shape = RoundedCornerShape(8.dp), color = KgTurquoise.copy(alpha = 0.18f), modifier = Modifier.fillMaxSize()) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Text(chip, style = MaterialTheme.typography.labelSmall, maxLines = 1, modifier = Modifier.padding(horizontal = 4.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                    }
+                }
+            }
+            Spacer(Modifier.weight(1f))
+            Button(
+                onClick = onChoose, shape = RoundedCornerShape(12.dp), contentPadding = PaddingValues(horizontal = 4.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = KgTurquoise, contentColor = Color.White),
+                modifier = Modifier.fillMaxWidth().height(44.dp).testTag("trip_book")
+            ) { Text(t("Выбрать машину", "Унаа тандоо"), maxLines = 1) }
+        }
+    }
 }
 
 /** The request state as the passenger sees it (no database here). */
@@ -497,8 +551,10 @@ fun DriverIntercityScreen(state: KgTaxiUiState, viewModel: KgTaxiViewModel, onDi
     var editing by remember { mutableStateOf<IntercityTrip?>(null) }
     var template by remember { mutableStateOf<TripDraft?>(null) }
     var cancelling by remember { mutableStateOf<IntercityTrip?>(null) }
+    var chat by remember { mutableStateOf<Pair<IntercityTrip, com.example.data.firebase.TripChatThread>?>(null) }
     var message by remember { mutableStateOf<String?>(null) }
 
+    chat?.let { (trip, th) -> TripChatDialog(trip, th.passengerId, th.name, iAmDriver = true, repo = repo, onDismiss = { chat = null }) }
     if (creating || editing != null || template != null) {
         val close = { creating = false; editing = null; template = null }
         // Back closes the form first, not the whole tab.
@@ -556,6 +612,14 @@ fun DriverIntercityScreen(state: KgTaxiUiState, viewModel: KgTaxiViewModel, onDi
                     TripSeatMap(total = trip.seatsTotal, taken = trip.takenSeats.toSet(), names = names)
                     val unplaced = (trip.seatsTotal - trip.seatsLeft) - trip.takenSeats.size
                     if (unplaced > 0) Text(t("Ещё $unplaced мест забронировано без выбора места", "Дагы $unplaced орун орун тандалбай брондолгон"), style = MaterialTheme.typography.bodySmall)
+                    val threads by remember(trip.id) { repo.observeChatThreads(trip.id) }.collectAsState(initial = emptyList())
+                    threads.forEach { th ->
+                        OutlinedButton(onClick = { chat = trip to th }, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth().testTag("trip_chat_thread")) {
+                            Icon(Icons.AutoMirrored.Filled.Chat, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text("${th.name.ifBlank { t("Пассажир", "Жүргүнчү") }}: ${th.lastText}", maxLines = 1, modifier = Modifier.weight(1f))
+                        }
+                    }
                     requests.forEach { r ->
                         DiscountRequestCard(trip, r) { price ->
                             scope.launch {

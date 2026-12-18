@@ -1342,14 +1342,14 @@ service cloud.firestore {
       match /requests/{passengerId} {
         allow read: if isSignedIn() &&
                        (passengerId == request.auth.uid || get(tripPath(tripId)).data.driverId == request.auth.uid || isDispatcher());
+        // No phone here: the numbers open to each other only after the booking.
         allow create: if isSignedIn() && passengerId == request.auth.uid &&
                          get(tripPath(tripId)).data.status == 'open' &&
-                         incoming().keys().hasOnly(['passengerId', 'passengerName', 'passengerPhone', 'seats', 'seatIds', 'status',
+                         incoming().keys().hasOnly(['passengerId', 'passengerName', 'seats', 'seatIds', 'status',
                                                     'createdAt', 'updatedAt']) &&
                          incoming().passengerId == request.auth.uid &&
                          incoming().status == 'pending' &&
                          incoming().passengerName is string && incoming().passengerName.size() <= 80 &&
-                         incoming().passengerPhone is string && incoming().passengerPhone.size() <= 20 &&
                          incoming().seats is int && incoming().seats >= 1 &&
                          incoming().seatIds is list && incoming().seatIds.size() == incoming().seats &&
                          incoming().seatIds.hasOnly([1, 2, 3, 4, 5, 6, 7, 8]) &&
@@ -1364,6 +1364,32 @@ service cloud.firestore {
                            incoming().agreedSom <= get(tripPath(tripId)).data.pricePerSeat * existing().seats &&
                            incoming().agreedSom * 2 >= get(tripPath(tripId)).data.pricePerSeat * existing().seats));
         allow delete: if isSignedIn() && passengerId == request.auth.uid;
+      }
+
+      // A talk between one passenger and the trip's driver before the booking. No phone numbers in the texts.
+      match /chats/{passengerId} {
+        function chatMember() {
+          return isSignedIn() && (passengerId == request.auth.uid || get(tripPath(tripId)).data.driverId == request.auth.uid);
+        }
+        allow read: if chatMember() || isDispatcher();
+        allow create, update: if chatMember() &&
+                                 incoming().keys().hasOnly(['passengerId', 'passengerName', 'lastText', 'lastFromDriver', 'lastAt']) &&
+                                 incoming().passengerId == passengerId &&
+                                 incoming().passengerName is string && incoming().passengerName.size() <= 80 &&
+                                 incoming().lastText is string && incoming().lastText.size() <= 300 &&
+                                 incoming().lastFromDriver is bool &&
+                                 isValidTimestamp(incoming().lastAt);
+
+        match /messages/{msgId} {
+          allow read: if chatMember() || isDispatcher();
+          allow create: if chatMember() &&
+                           incoming().keys().hasOnly(['senderId', 'fromDriver', 'text', 'createdAt']) &&
+                           incoming().senderId == request.auth.uid &&
+                           incoming().fromDriver == (get(tripPath(tripId)).data.driverId == request.auth.uid) &&
+                           incoming().text is string && incoming().text.size() >= 1 && incoming().text.size() <= 300 &&
+                           !incoming().text.matches('.*([0-9][^0-9]{0,3}){7}.*') &&
+                           isValidTimestamp(incoming().createdAt);
+        }
       }
 
       // The driver phone: only the driver, booked passengers and dispatchers.

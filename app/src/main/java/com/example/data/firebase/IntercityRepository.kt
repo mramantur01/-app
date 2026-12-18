@@ -62,6 +62,15 @@ data class IntercityTrip(
     }
 }
 
+/** A message of the talk before the booking. */
+data class TripMessage(val id: String, val fromDriver: Boolean, val text: String, val at: Long)
+
+/** A talk of one passenger with the driver: who and the last words. */
+data class TripChatThread(val passengerId: String, val name: String, val lastText: String, val lastFromDriver: Boolean, val lastAt: Long)
+
+/** Phone numbers stay hidden until the booking: a text with 7 or more digits (also spread out) is not sent. */
+fun hidesPhone(text: String): Boolean = text.count { it.isDigit() } >= 7 || text.contains("+996")
+
 /** One passenger's booking inside a trip. */
 data class SeatBooking(val passengerId: String, val name: String, val phone: String, val seats: Int, val seatIds: List<Int> = emptyList(), val priceSom: Int = 0)
 
@@ -80,7 +89,7 @@ data class TripRequest(
             return TripRequest(
                 passengerId = d.id,
                 name = d.getString("passengerName").orEmpty(),
-                phone = d.getString("passengerPhone").orEmpty(),
+                phone = "",
                 seatIds = (d.get("seatIds") as? List<*>)?.mapNotNull { (it as? Number)?.toInt() }.orEmpty(),
                 status = d.getString("status").orEmpty(),
                 agreedSom = d.getLong("agreedSom")?.toInt() ?: 0
@@ -279,6 +288,47 @@ class IntercityRepository(
         Unit
     }
 
+    fun observeChat(tripId: String, passengerId: String): Flow<List<TripMessage>> =
+        trips.document(tripId).collection("chats").document(passengerId).collection("messages").orderBy("createdAt").limitToLast(100).snapshots()
+            .map { qs ->
+                qs.documents.map {
+                    TripMessage(it.id, it.getBoolean("fromDriver") ?: false, it.getString("text").orEmpty(), it.getTimestamp("createdAt")?.toDate()?.time ?: System.currentTimeMillis())
+                }
+            }
+            .catch { emit(emptyList()) }
+
+    /** The driver's list of talks on one trip. */
+    fun observeChatThreads(tripId: String): Flow<List<TripChatThread>> =
+        trips.document(tripId).collection("chats").snapshots()
+            .map { qs ->
+                qs.documents.map {
+                    TripChatThread(
+                        it.id, it.getString("passengerName").orEmpty(), it.getString("lastText").orEmpty(),
+                        it.getBoolean("lastFromDriver") ?: false, it.getTimestamp("lastAt")?.toDate()?.time ?: 0L
+                    )
+                }.sortedByDescending { it.lastAt }
+            }
+            .catch { emit(emptyList()) }
+
+    /** Sends a text to the other side of the talk with [passengerId]. */
+    suspend fun sendChat(tripId: String, passengerId: String, passengerName: String, text: String, asDriver: Boolean): Result<Unit> = runCatching {
+        val me = uid ?: error("Войдите в аккаунт")
+        val clean = text.trim().take(300)
+        require(clean.isNotEmpty())
+        require(!hidesPhone(clean)) { "Номер телефона писать нельзя" }
+        val thread = trips.document(tripId).collection("chats").document(passengerId)
+        val batch = db.batch()
+        batch.set(
+            thread,
+            mapOf("passengerId" to passengerId, "passengerName" to passengerName.take(80), "lastText" to clean, "lastFromDriver" to asDriver, "lastAt" to FieldValue.serverTimestamp())
+        )
+        batch.set(
+            thread.collection("messages").document(),
+            mapOf("senderId" to me, "fromDriver" to asDriver, "text" to clean, "createdAt" to FieldValue.serverTimestamp())
+        )
+        batch.commit().await()
+    }
+
     /** The passenger's own request for this trip (null when there is none). */
     fun observeMyRequest(tripId: String, passengerId: String): Flow<TripRequest?> =
         trips.document(tripId).collection("requests").document(passengerId).snapshots()
@@ -292,11 +342,11 @@ class IntercityRepository(
             .catch { emit(emptyList()) }
 
     /** Asks the driver for a discount on the chosen seats. */
-    suspend fun requestDiscount(tripId: String, seatIds: List<Int>, name: String, phone: String): Result<Unit> = runCatching {
+    suspend fun requestDiscount(tripId: String, seatIds: List<Int>, name: String): Result<Unit> = runCatching {
         val me = uid ?: error("Войдите в аккаунт")
         trips.document(tripId).collection("requests").document(me).set(
             mapOf(
-                "passengerId" to me, "passengerName" to name.take(80), "passengerPhone" to phone.take(20),
+                "passengerId" to me, "passengerName" to name.take(80),
                 "seats" to seatIds.size, "seatIds" to seatIds, "status" to TripRequest.PENDING,
                 "createdAt" to FieldValue.serverTimestamp(), "updatedAt" to FieldValue.serverTimestamp()
             )

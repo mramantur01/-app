@@ -12,6 +12,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.data.firebase.IntercityTrip
+import com.example.data.firebase.TripMessage
 import com.example.data.firebase.TripRequest
 import com.example.ui.components.DriverGreen
 import com.example.ui.screens.*
@@ -78,19 +79,13 @@ class TripPagesShotTest {
                 OutlinedTextField("Бишкек", {}, label = { Text("Откуда") }, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField("Джалал-Абад", {}, label = { Text("Куда") }, modifier = Modifier.fillMaxWidth())
                 Text("Поездки водителей", fontWeight = FontWeight.Bold)
-                TripCard(trip4, top = { TripCarPhotoView(null) }) {
-                    Text("Азамат • Toyota Camry 01KG123ABC", style = MaterialTheme.typography.bodySmall)
-                    Button({}, colors = ButtonDefaults.buttonColors(containerColor = KgTurquoise, contentColor = Color.White), modifier = Modifier.fillMaxWidth()) { Text("Выбрать машину") }
+                Row(Modifier.fillMaxWidth().height(392.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    TripTile(trip4, { TripCarPhotoView(null) }, null, {}, Modifier.weight(1f).fillMaxHeight(), onChat = {})
+                    TripTile(trip7, { TripCarPhotoView(null) }, "Ждём ответа водителя", {}, Modifier.weight(1f).fillMaxHeight(), onChat = {})
                 }
-                TripCard(trip7, top = { TripCarPhotoView(null) }) {
-                    Text("Бакыт • Toyota Alphard 02KG777AAA", style = MaterialTheme.typography.bodySmall)
-                    TripRequestView(trip7, TripRequest("p", "Я", "0700", listOf(3, 4), TripRequest.PENDING, 0), {}, {})
-                    Button({}, colors = ButtonDefaults.buttonColors(containerColor = KgTurquoise, contentColor = Color.White), modifier = Modifier.fillMaxWidth()) { Text("Выбрать машину") }
-                }
-                TripCard(trip4.copy(id = "t3", driverName = "Нурлан", driverCar = "Honda Odyssey"), top = { TripCarPhotoView(null) }) {
-                    Text("Нурлан • Honda Odyssey", style = MaterialTheme.typography.bodySmall)
-                    TripRequestView(trip4, TripRequest("p", "Я", "0700", listOf(4), TripRequest.DECLINED, 0), {}, {})
-                    Button({}, colors = ButtonDefaults.buttonColors(containerColor = KgTurquoise, contentColor = Color.White), modifier = Modifier.fillMaxWidth()) { Text("Выбрать машину") }
+                Row(Modifier.fillMaxWidth().height(392.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    TripTile(trip4.copy(id = "t3", driverName = "Нурлан", driverCar = "Honda Odyssey"), { TripCarPhotoView(null) }, "Скидки нет", {}, Modifier.weight(1f).fillMaxHeight(), onChat = {})
+                    TripTile(trip7.copy(id = "t4", driverName = "Эрлан", driverCar = "Mercedes Vito", seatsLeft = 3), { TripCarPhotoView(null) }, null, {}, Modifier.weight(1f).fillMaxHeight(), onChat = {})
                 }
             }
         }
@@ -127,6 +122,27 @@ class TripPagesShotTest {
                     DriverTripActions(true, {}, {}, {}, {}, {})
                 }
                 Button({}, colors = ButtonDefaults.buttonColors(containerColor = DriverGreen, contentColor = Color.White), shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth().height(52.dp)) { Text("Новая поездка") }
+            }
+        }
+    }
+
+    @Test fun passengerChat() = shot("page_passenger_chat") {
+        Column {
+            RoleBar(true)
+            Column(Modifier.padding(16.dp)) {
+                Surface(shape = RoundedCornerShape(24.dp), tonalElevation = 6.dp, modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text("Азамат • Toyota Camry", style = MaterialTheme.typography.titleLarge)
+                        TripChatContent(
+                            listOf(
+                                TripMessage("1", false, "Здравствуйте! Можно с большим чемоданом?", 1),
+                                TripMessage("2", true, "Да, багажник большой. Забираю у автовокзала.", 2),
+                                TripMessage("3", false, "Хорошо. Дам вам знать, когда выберу место.", 3)
+                            ), false, "", {}, {}, "Номер телефона писать нельзя. Он откроется после брони."
+                        )
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { TextButton({}) { Text("Закрыть") } }
+                    }
+                }
             }
         }
     }
