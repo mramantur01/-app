@@ -293,6 +293,15 @@ private fun PassengerControlSheet(
             return@Column
         }
 
+        // My pre-orders: the first thing on the screen, in a bright colour.
+        if (state.passengerPreorders.isNotEmpty()) {
+            PassengerPreordersCard(
+                preorders = state.passengerPreorders,
+                onCancel = viewModel::cancelPreorder,
+                onRaisePrice = viewModel::raisePreorderPrice
+            )
+        }
+
         // Back to the home menu + city picker (the map with city buttons is gone from this screen).
         if (!showMap) Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
             TextButton(onClick = viewModel::backToPassengerHome, modifier = Modifier.testTag("order_back_home")) {
@@ -666,14 +675,6 @@ private fun PassengerControlSheet(
                     }
                 }
             }
-        }
-
-        // Intercity pre-orders waiting for their departure.
-        if (state.passengerPreorders.isNotEmpty()) {
-            PassengerPreordersCard(
-                preorders = state.passengerPreorders,
-                onCancel = viewModel::cancelPreorder
-            )
         }
 
         // Dynamic Body Based on Selected Service
@@ -1242,62 +1243,79 @@ private fun PriceRow(label: String, value: String, valueColor: Color = MaterialT
     }
 }
 
-/** "Мои предзаказы": departure, status, driver and a call / cancel button. */
+/** "Мой предзаказ": a bright card at the top with the departure, status and the actions. */
 @Composable
 private fun PassengerPreordersCard(
     preorders: List<com.example.data.firebase.SharedRide>,
-    onCancel: (String) -> Unit
+    onCancel: (String) -> Unit,
+    onRaisePrice: (String, Int) -> Unit
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
     var confirmId by remember { mutableStateOf<String?>(null) }
-    Surface(
-        shape = RoundedCornerShape(18.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant,
-        modifier = Modifier.fillMaxWidth().testTag("passenger_preorders_card")
-    ) {
-        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(t("Мои предзаказы", "Менин алдын ала буйрутмаларым"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-            preorders.forEach { r ->
-                val booked = r.status == com.example.data.firebase.RideStatus.BOOKED
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(
-                        "${r.city} → ${r.dropoffAddress}",
-                        style = MaterialTheme.typography.bodyLarge,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    Text(
-                        "${r.scheduledAtMillis?.let { com.example.util.formatDeparture(it) }.orEmpty()} • " +
-                            listOfNotNull(if (r.serviceType == "INTERCITY") t("${r.seats ?: 1} мест.", "${r.seats ?: 1} орун") else r.tariffName, "${r.priceSom} сом").joinToString(" • "),
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                    Text(
-                        if (booked) t("Водитель: ${r.driverName.orEmpty()} • ${r.driverCar.orEmpty()} ${r.driverPlate.orEmpty()}", "Айдоочу: ${r.driverName.orEmpty()} • ${r.driverCar.orEmpty()} ${r.driverPlate.orEmpty()}").trim()
-                        else t("Ищем водителя…", "Айдоочу изделүүдө…"),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = if (booked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (booked && !r.driverPayPhone.isNullOrBlank()) {
-                            OutlinedButton(onClick = {
-                                runCatching {
-                                    context.startActivity(
-                                        android.content.Intent(
-                                            android.content.Intent.ACTION_DIAL,
-                                            android.net.Uri.parse("tel:${r.driverPayPhone}")
-                                        )
-                                    )
-                                }
-                            }) {
-                                Icon(Icons.Default.Call, contentDescription = null, modifier = Modifier.size(16.dp))
-                                Spacer(Modifier.width(4.dp))
-                                Text(t("Позвонить", "Чалуу"))
-                            }
+    var raiseFor by remember { mutableStateOf<com.example.data.firebase.SharedRide?>(null) }
+    val onAccent = Color.White
+    val chipColor = onAccent.copy(alpha = 0.2f)
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth().testTag("passenger_preorders_card")) {
+        preorders.forEach { r ->
+            val booked = r.status == com.example.data.firebase.RideStatus.BOOKED
+            val whenText = r.scheduledAtMillis?.let { com.example.util.formatDeparture(it) }.orEmpty()
+            val what = if (r.serviceType == "INTERCITY") t("${r.seats ?: 1} мест.", "${r.seats ?: 1} орун") else r.tariffName.orEmpty()
+            Surface(shape = RoundedCornerShape(18.dp), color = Color(0xFF00838F), contentColor = onAccent, modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Text(t("Мой предзаказ", "Менин алдын ала буйрутмам"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                        Surface(shape = RoundedCornerShape(10.dp), color = chipColor, contentColor = onAccent) {
+                            Text(
+                                if (booked) t("водитель найден", "айдоочу табылды") else t("ищем водителя", "айдоочу изделүүдө"),
+                                style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                            )
                         }
-                        TextButton(onClick = { confirmId = r.id }) { Text(t("Отменить", "Жокко чыгаруу")) }
+                    }
+                    Text("${r.city} → ${r.dropoffAddress}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text(listOf(whenText, what, "${r.priceSom} сом").filter { it.isNotBlank() }.joinToString(" • "), style = MaterialTheme.typography.bodyMedium)
+                    if (booked) Text(
+                        "${r.driverName.orEmpty()} • ${r.driverCar.orEmpty()} ${r.driverPlate.orEmpty()}".trim(),
+                        style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) {
+                        if (booked && !r.driverPayPhone.isNullOrBlank()) {
+                            Surface(shape = RoundedCornerShape(10.dp), color = chipColor, contentColor = onAccent, modifier = Modifier.weight(1f).clickable {
+                                runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_DIAL, android.net.Uri.parse("tel:${r.driverPayPhone}"))) }
+                            }) { Text(t("Позвонить", "Чалуу"), modifier = Modifier.padding(vertical = 9.dp).fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Center, style = MaterialTheme.typography.labelLarge) }
+                        }
+                        if (!booked) Surface(shape = RoundedCornerShape(10.dp), color = chipColor, contentColor = onAccent, modifier = Modifier.weight(1f).clickable { raiseFor = r }) {
+                            Text(t("Поднять цену", "Бааны көтөрүү"), modifier = Modifier.padding(vertical = 9.dp).fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Center, style = MaterialTheme.typography.labelLarge)
+                        }
+                        Surface(shape = RoundedCornerShape(10.dp), color = chipColor, contentColor = onAccent, modifier = Modifier.weight(1f).clickable {
+                            val text = t("Еду $whenText: ${r.city} → ${r.dropoffAddress}. KG Taxi", "$whenText барам: ${r.city} → ${r.dropoffAddress}. KG Taxi")
+                            runCatching {
+                                context.startActivity(android.content.Intent.createChooser(android.content.Intent(android.content.Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(android.content.Intent.EXTRA_TEXT, text) }, null))
+                            }
+                        }) { Text(t("Поделиться", "Бөлүшүү"), modifier = Modifier.padding(vertical = 9.dp).fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Center, style = MaterialTheme.typography.labelLarge) }
+                        Surface(shape = RoundedCornerShape(10.dp), color = Color(0xFFB3261E), contentColor = Color.White, modifier = Modifier.weight(1f).clickable { confirmId = r.id }) {
+                            Text(t("Отменить", "Жокко чыгаруу"), modifier = Modifier.padding(vertical = 9.dp).fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Center, style = MaterialTheme.typography.labelLarge)
+                        }
                     }
                 }
             }
         }
+    }
+    raiseFor?.let { r ->
+        val options = listOf(100, 200, 300).map { r.priceSom + it }.filter { it <= r.priceSom * 2 }
+        AlertDialog(
+            onDismissRequest = { raiseFor = null },
+            title = { Text(t("Поднять цену?", "Бааны көтөрөсүзбү?")) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(t("Сейчас ${r.priceSom} сом. Водители увидят новую цену.", "Азыр ${r.priceSom} сом. Айдоочулар жаңы баасын көрөт."))
+                    options.forEach { p ->
+                        OutlinedButton(onClick = { onRaisePrice(r.id, p); raiseFor = null }, modifier = Modifier.fillMaxWidth()) { Text("$p сом") }
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = { TextButton(onClick = { raiseFor = null }) { Text(t("Закрыть", "Жабуу")) } }
+        )
     }
     confirmId?.let { id ->
         AlertDialog(
@@ -1312,8 +1330,6 @@ private fun PassengerPreordersCard(
     }
 }
 
-
-/** Point A: where the driver should come. My location, a typed address, or a point on the map. */
 @Composable
 private fun PickupPointDialog(
     state: KgTaxiUiState,

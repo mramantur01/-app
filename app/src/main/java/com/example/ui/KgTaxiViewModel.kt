@@ -1277,6 +1277,16 @@ class KgTaxiViewModel(
     fun setIntercityDeparture(millis: Long?) =
         _uiState.update { it.copy(intercityDepartureMillis = millis) }
 
+    /** A waiting pre-order: offer drivers a higher price (rules: up to double). */
+    fun raisePreorderPrice(rideId: String, newPrice: Int) {
+        viewModelScope.launch {
+            val res = rides.raisePrice(rideId, newPrice)
+            _uiState.update {
+                it.copy(statusBanner = if (res.isSuccess) t("Новая цена $newPrice сом отправлена водителям", "Жаңы баа $newPrice сом айдоочуларга жөнөтүлдү") else t("Не удалось поднять цену. Проверьте интернет.", "Бааны көтөрүү болбой калды. Интернетти текшериңиз."))
+            }
+        }
+    }
+
     fun cancelPreorder(rideId: String) {
         viewModelScope.launch {
             val res = rides.cancelAsPassenger(rideId, "Отменил предзаказ")
