@@ -131,6 +131,7 @@ data class KgTaxiUiState(
     val selectedIntercityRoute: IntercityRoute = KgGeoCatalog.intercityRoutes.first(),
     val selectedIntercitySeats: Set<Int> = setOf(2),
     val occupiedIntercitySeats: Set<Int> = emptySet(),
+    val intercityOptions: com.example.data.model.IntercityOptions = com.example.data.model.IntercityOptions(),
     /** Pickup point is known (GPS, map or chosen address). An order can't go without it. */
     val pickupConfirmed: Boolean = false,
     /** Payment for the order: "CASH" (cash or QR) or "CARD" (linked card, when payments are connected). */
@@ -460,10 +461,7 @@ data class KgTaxiUiState(
                 }
                 ServiceType.INTERCITY -> {
                     val seats = selectedIntercitySeats.ifEmpty { setOf(2) }
-                    base = seats.sumOf { seat ->
-                        pricedRoute(selectedIntercityRoute).seatPriceSom +
-                            if (seat == 1) selectedIntercityRoute.frontSeatExtraSom else 0
-                    }
+                    base = intercityOptions.total(pricedRoute(selectedIntercityRoute), seats)
                     distCost = 0
                 }
                 ServiceType.FOOD -> {
@@ -508,7 +506,8 @@ data class KgTaxiUiState(
             } else 0
             val afterDisc = max(40, afterCarpool - kgOneDisc - promoDisc)
             val bonusUsed = if (useBonusPoints) minOf(profile.bonusPoints, afterDisc / 2) else 0
-            val total = max(40, afterDisc - bonusUsed)
+            // The price the passenger offered for an intercity trip is final: no discounts on top of it.
+            val total = if (serviceType == ServiceType.INTERCITY && intercityOptions.ownPriceSom != null) base else max(40, afterDisc - bonusUsed)
             val cashback = if ((FeatureFlags.WALLET && profile.kgOneActive)) max(10, (total * 0.10).roundToInt()) else max(5, (total * 0.05).roundToInt())
 
             return PriceBreakdown(
@@ -3570,7 +3569,8 @@ class KgTaxiViewModel(
             it.copy(
                 selectedIntercityRoute = route,
                 occupiedIntercitySeats = emptySet(),
-                selectedIntercitySeats = it.selectedIntercitySeats.ifEmpty { setOf(2) }
+                selectedIntercitySeats = it.selectedIntercitySeats.ifEmpty { setOf(2) },
+                intercityOptions = it.intercityOptions.copy(ownPriceSom = null)
             )
         }
     }
@@ -3586,8 +3586,40 @@ class KgTaxiViewModel(
         }
     }
 
+    /** Car, seats or whole cabin, own price and wishes: keeps the seats and the price consistent with each other. */
+    fun updateIntercityOptions(change: (com.example.data.model.IntercityOptions) -> com.example.data.model.IntercityOptions) {
+        _uiState.update { st ->
+            var o = change(st.intercityOptions)
+            if (o.wholeCabin && st.occupiedIntercitySeats.isNotEmpty()) o = o.copy(wholeCabin = false)
+            o = o.copy(people = o.people.coerceIn(1, o.capacity), luggage = o.luggage.coerceIn(0, 9))
+            val old = st.intercityOptions
+            val seats = when {
+                o.wholeCabin -> o.allSeats()
+                old.wholeCabin -> setOf(2)
+                else -> st.selectedIntercitySeats.filter { it <= o.capacity }.toSet().ifEmpty { setOf(2) }
+            }
+            // A price for another car or mode would be wrong: back to the recommended one.
+            if (o.wholeCabin != old.wholeCabin || o.car7 != old.car7) o = o.copy(ownPriceSom = null)
+            st.copy(intercityOptions = o, selectedIntercitySeats = seats)
+        }
+    }
+
+    /** The "- 2 +" counter: seats and people are the same number when seats are booked one by one. */
+    fun setIntercitySeatCount(count: Int) {
+        _uiState.update { st ->
+            val o = st.intercityOptions
+            if (o.wholeCabin) return@update st
+            val order = (2..o.capacity).toList() + 1
+            val chosen = st.selectedIntercitySeats.toMutableList()
+            val target = count.coerceIn(1, o.capacity - st.occupiedIntercitySeats.size)
+            while (chosen.size > target) chosen.remove(chosen.maxOrNull()!!)
+            for (seat in order) { if (chosen.size >= target) break; if (seat !in chosen && seat !in st.occupiedIntercitySeats) chosen.add(seat) }
+            st.copy(selectedIntercitySeats = chosen.toSet())
+        }
+    }
+
     fun toggleIntercitySeat(seatNumber: Int) {
-        if (seatNumber in _uiState.value.occupiedIntercitySeats) return
+        if (seatNumber in _uiState.value.occupiedIntercitySeats || _uiState.value.intercityOptions.wholeCabin) return
         _uiState.update { state ->
             val next = state.selectedIntercitySeats.toMutableSet()
             if (seatNumber in next && next.size > 1) next.remove(seatNumber) else next.add(seatNumber)
@@ -3937,6 +3969,8 @@ class KgTaxiViewModel(
         val pin = (1000 + Random.nextInt(9000)).toString()
         val commentBody = listOfNotNull(
             s.passengerComment.trim().takeIf { it.isNotBlank() }?.let { "Комментарий: $it" },
+            s.intercityOptions.takeIf { isIntercity }?.notes(s.selectedIntercitySeats.size)?.joinToString(", ", prefix = "Машина: "),
+            "Цена пассажира".takeIf { isIntercity && s.intercityOptions.ownPriceSom != null },
             if (s.meetAndGreetEnabled) "Табличка: " + s.meetAndGreetSignText.ifBlank { s.profile.displayName }.take(40) else null,
             s.profile.companyName.trim().takeIf { s.profile.businessProfileActive && it.isNotBlank() }?.let { "Работа: ${it.take(40)}" },
             s.selectedPickupSpot?.let { "Подъезд/место: $it" },

@@ -789,7 +789,7 @@ private fun PassengerControlSheet(
             ServiceType.HOURLY -> HourlyRentalPanel(strings, state, viewModel::setHourlyHours, viewModel::selectExcursion, viewModel::requestAiTourGuide)
             ServiceType.COURIER -> CourierPanel(state, viewModel::setCourierDetails, viewModel::setCourierParcelPhotoUri)
             ServiceType.CARGO -> CargoPanel(strings, state, viewModel::setCargoOptions)
-            ServiceType.INTERCITY -> IntercitySeatPickerPanel(strings, state, viewModel::selectIntercityRoute, viewModel::setIntercityDeparture, viewModel::toggleIntercitySeat, viewModel::requestAiTourGuide)
+            ServiceType.INTERCITY -> IntercitySeatPickerPanel(strings, state, viewModel::selectIntercityRoute, viewModel::setIntercityDeparture, viewModel::toggleIntercitySeat, viewModel::requestAiTourGuide, viewModel::updateIntercityOptions, viewModel::setIntercitySeatCount)
             ServiceType.FOOD -> FoodDeliveryPanel(strings, state, viewModel::selectFoodVenue, viewModel::addFoodToCart, viewModel::removeFoodFromCart)
         }
 

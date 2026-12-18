@@ -174,8 +174,15 @@ fun IntercityTripsScreen(state: KgTaxiUiState, onDismiss: () -> Unit, onOrderCar
         tag = "intercity_screen",
         onDismiss = onDismiss,
         bottom = {
-            OutlinedButton(onClick = onOrderCar, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth().height(50.dp).testTag("intercity_order_car")) {
-                Text(t("Заказать машину целиком", "Унааны толук буйрутма кылуу"), fontWeight = FontWeight.Bold)
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    t("Хотите ехать без попутчиков?", "Жолдоштор жок бара жатасызбы?"),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Button(onClick = onOrderCar, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp).testTag("intercity_order_car")) {
+                    Text(t("Заказать всю машину", "Бүт унааны буйрутма кылуу"), fontWeight = FontWeight.Bold)
+                }
             }
         }
     ) {
@@ -233,7 +240,7 @@ fun IntercityTripsScreen(state: KgTaxiUiState, onDismiss: () -> Unit, onOrderCar
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
-                                Text(t("${r.seatPriceSom} сом", "${r.seatPriceSom} сом"), fontWeight = FontWeight.Bold, color = KgTurquoiseDark)
+                                Text(t("${r.seatPriceSom} сом за место", "бир орун ${r.seatPriceSom} сом"), fontWeight = FontWeight.Bold, color = KgTurquoiseDark)
                             }
                         }
                     }

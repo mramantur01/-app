@@ -325,8 +325,11 @@ fun IntercitySeatPickerPanel(
     onSelectRoute: (IntercityRoute) -> Unit,
     onSetDeparture: (Long?) -> Unit,
     onToggleSeat: (Int) -> Unit,
-    onRequestTourGuide: (String) -> Unit
+    onRequestTourGuide: (String) -> Unit,
+    onOptions: ((IntercityOptions) -> IntercityOptions) -> Unit,
+    onSeatCount: (Int) -> Unit
 ) {
+    val opts = state.intercityOptions
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(t("Направление межгород", "Шаар аралык багыт"), style = MaterialTheme.typography.titleSmall)
         Row(
@@ -348,8 +351,15 @@ fun IntercitySeatPickerPanel(
             onSetDeparture = onSetDeparture
         )
 
+        IntercityCarAndMode(state, onOptions, onSeatCount)
+
         // Seat picker: how many seats and which ones.
         Text(t("Выберите места (${state.selectedIntercitySeats.size})", "Орундарды тандаңыз (${state.selectedIntercitySeats.size})"), style = MaterialTheme.typography.titleSmall)
+        Text(
+            if (opts.wholeCabin) t("Весь салон ваш: все места заняты вами.", "Бүт салон сизге: бардык орун сизде.")
+            else t("Нажмите на свободные места. Серые заняты другими пассажирами.", "Бош орундарды басыңыз. Боз орундар башка жүргүнчүлөрдүн."),
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
         Surface(
             shape = RoundedCornerShape(20.dp),
             color = MaterialTheme.colorScheme.surfaceVariant,
@@ -387,7 +397,7 @@ fun IntercitySeatPickerPanel(
                     }
                     SeatBox(
                         seatNumber = 1,
-                        label = t("1 (Переднее +${state.selectedIntercityRoute.frontSeatExtraSom}с)", "1 (Алдыңкы +${state.selectedIntercityRoute.frontSeatExtraSom}с)"),
+                        label = t("Спереди\n+${state.selectedIntercityRoute.frontSeatExtraSom} сом", "Алдыда\n+${state.selectedIntercityRoute.frontSeatExtraSom} сом"),
                         occupied = 1 in state.occupiedIntercitySeats,
                         selected = 1 in state.selectedIntercitySeats,
                         onClick = { onToggleSeat(1) },
@@ -396,6 +406,11 @@ fun IntercitySeatPickerPanel(
                 }
 
                 // Row 2: Seats 2, 3, 4
+                Text(
+                    text = if (opts.car7) t("ВТОРОЙ РЯД", "ЭКИНЧИ КАТАР") else t("ЗАДНИЙ РЯД", "АРТКЫ КАТАР"),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceEvenly
@@ -403,7 +418,7 @@ fun IntercitySeatPickerPanel(
                     listOf(2, 3, 4).forEach { seat ->
                         SeatBox(
                             seatNumber = seat,
-                            label = t("Место $seat", "Орун $seat"),
+                            label = t("Место $seat\n${seatSide(seat, false)}", "Орун $seat\n${seatSide(seat, true)}"),
                             occupied = seat in state.occupiedIntercitySeats,
                             selected = seat in state.selectedIntercitySeats,
                             onClick = { onToggleSeat(seat) },
@@ -412,15 +427,20 @@ fun IntercitySeatPickerPanel(
                     }
                 }
 
-                // Row 3: Seats 5, 6, 7
-                Row(
+                // Row 3: Seats 5, 6, 7 (a four-seat car has none)
+                if (opts.car7) Text(
+                    text = t("ТРЕТИЙ РЯД", "ҮЧҮНЧҮ КАТАР"),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                if (opts.car7) Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceEvenly
                 ) {
                     listOf(5, 6, 7).forEach { seat ->
                         SeatBox(
                             seatNumber = seat,
-                            label = t("Место $seat", "Орун $seat"),
+                            label = t("Место $seat\n${seatSide(seat, false)}", "Орун $seat\n${seatSide(seat, true)}"),
                             occupied = seat in state.occupiedIntercitySeats,
                             selected = seat in state.selectedIntercitySeats,
                             onClick = { onToggleSeat(seat) },
@@ -438,6 +458,8 @@ fun IntercitySeatPickerPanel(
             }
         }
 
+        IntercityPriceAndWishes(state, onOptions)
+
         // Mountain pass statuses are sample data for now: shown only in demo builds.
         if (com.example.FeatureFlags.DEMO_EXTRAS) {
             MountainPassesStatusCard(passes = state.mountainPasses)
@@ -451,6 +473,131 @@ fun IntercitySeatPickerPanel(
             isLoading = state.tourGuideLoading,
             onRequestStory = onRequestTourGuide
         )
+    }
+}
+
+/** Side of a seat in its row, as the passenger sees it facing forward. */
+private fun seatSide(seat: Int, kg: Boolean): String = when (seat) {
+    2, 5 -> if (kg) "сол жакта" else "слева"
+    3, 6 -> if (kg) "ортодо" else "в центре"
+    else -> if (kg) "оң жакта" else "справа"
+}
+
+/** Full name of a seat for the price lines: row and side. */
+private fun seatFullName(seat: Int, car7: Boolean): String = when {
+    seat == 1 -> t("Спереди, рядом с водителем", "Алдыда, айдоочунун жанында")
+    !car7 -> t("Сзади ${seatSide(seat, false)}", "Артта ${seatSide(seat, true)}")
+    seat <= 4 -> t("2-й ряд ${seatSide(seat, false)}", "2-катар ${seatSide(seat, true)}")
+    else -> t("3-й ряд ${seatSide(seat, false)}", "3-катар ${seatSide(seat, true)}")
+}
+
+/** Car (4 or 7 seats), seats or the whole cabin, and how many people ride. */
+@Composable
+private fun IntercityCarAndMode(state: KgTaxiUiState, onOptions: ((IntercityOptions) -> IntercityOptions) -> Unit, onSeatCount: (Int) -> Unit) {
+    val o = state.intercityOptions
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(t("Какая машина", "Кандай унаа"), style = MaterialTheme.typography.titleSmall)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            FilterChip(selected = !o.car7, onClick = { onOptions { it.copy(car7 = false) } }, modifier = Modifier.weight(1f).testTag("intercity_car4"),
+                label = { Text(t("4-местная (седан)", "4 орундуу (седан)"), maxLines = 1) })
+            FilterChip(selected = o.car7, onClick = { onOptions { it.copy(car7 = true) } }, modifier = Modifier.weight(1f).testTag("intercity_car7"),
+                label = { Text(t("7-местная (минивэн)", "7 орундуу (минивэн)"), maxLines = 1) })
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            FilterChip(selected = !o.wholeCabin, onClick = { onOptions { it.copy(wholeCabin = false) } }, modifier = Modifier.weight(1f).testTag("intercity_mode_seats"),
+                label = { Text(t("Места", "Орундар")) })
+            FilterChip(selected = o.wholeCabin, onClick = { onOptions { it.copy(wholeCabin = true) } }, enabled = state.occupiedIntercitySeats.isEmpty(), modifier = Modifier.weight(1f).testTag("intercity_mode_whole"),
+                label = { Text(t("Весь салон", "Бүт салон")) })
+        }
+        val people = if (o.wholeCabin) o.people else state.selectedIntercitySeats.size
+        Row(
+            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surfaceVariant).padding(horizontal = 14.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(t("Сколько человек: $people", "Канча адам: $people"), fontWeight = FontWeight.Medium)
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                FilledTonalIconButton(onClick = { if (o.wholeCabin) onOptions { it.copy(people = it.people - 1) } else onSeatCount(people - 1) }, modifier = Modifier.testTag("intercity_people_minus")) {
+                    Icon(Icons.Default.Remove, contentDescription = "Fewer people")
+                }
+                FilledTonalIconButton(onClick = { if (o.wholeCabin) onOptions { it.copy(people = it.people + 1) } else onSeatCount(people + 1) }, modifier = Modifier.testTag("intercity_people_plus")) {
+                    Icon(Icons.Default.Add, contentDescription = "More people")
+                }
+            }
+        }
+    }
+}
+
+/** The passenger's own price (inside a fair range) and small wishes for the driver. */
+@Composable
+private fun IntercityPriceAndWishes(state: KgTaxiUiState, onOptions: ((IntercityOptions) -> IntercityOptions) -> Unit) {
+    val o = state.intercityOptions
+    val route = state.pricedRoute(state.selectedIntercityRoute)
+    val seats = state.selectedIntercitySeats
+    val allowed = o.allowed(route, seats)
+    val unit = o.ownPriceSom ?: o.recommendedUnit(route, seats)
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(if (o.wholeCabin) t("Ваша цена за весь салон", "Бүт салон үчүн сиздин баа") else t("Ваша цена за одно место", "Бир орун үчүн сиздин баа"), style = MaterialTheme.typography.titleSmall)
+        OutlinedTextField(
+            value = o.ownPriceSom?.toString() ?: "",
+            onValueChange = { v -> onOptions { it.copy(ownPriceSom = v.filter(Char::isDigit).take(6).toIntOrNull()) } },
+            placeholder = { Text("${o.recommendedUnit(route, seats)}") },
+            suffix = { Text(if (o.wholeCabin) t("сом за салон", "сом салон үчүн") else t("сом за место", "сом бир орун үчүн")) },
+            singleLine = true,
+            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number),
+            modifier = Modifier.fillMaxWidth().testTag("intercity_own_price")
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            AssistChip(onClick = { onOptions { it.copy(ownPriceSom = (unit - 50).coerceIn(allowed)) } }, label = { Text("− 50") })
+            AssistChip(onClick = { onOptions { it.copy(ownPriceSom = null) } }, label = { Text(t("Рекомендуемая", "Сунушталган")) })
+            AssistChip(onClick = { onOptions { it.copy(ownPriceSom = (unit + 50).coerceIn(allowed)) } }, label = { Text("+ 50") })
+        }
+        Text(
+            t("Рекомендуем ${o.recommendedUnit(route, seats)} сом. Можно от ${allowed.first} до ${allowed.last}. Водители видят вашу цену и соглашаются.",
+                "Сунуш: ${o.recommendedUnit(route, seats)} сом. ${allowed.first}дан ${allowed.last}го чейин болот. Айдоочулар баанызды көрүп, макул болушат."),
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+
+        // What is being paid: one line per seat and the total.
+        Column(
+            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surfaceVariant).padding(14.dp).testTag("intercity_price_lines"),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            if (!o.wholeCabin) seats.sorted().forEach { seat ->
+                val price = o.ownPriceSom?.coerceIn(allowed) ?: (route.seatPriceSom + if (seat == 1) route.frontSeatExtraSom else 0)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text(seatFullName(seat, o.car7))
+                    Text("$price ${t("сом", "сом")}")
+                }
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text(
+                    if (o.wholeCabin) t("Весь салон, ${o.people} чел.", "Бүт салон, ${o.people} адам") else t("Итого, ${seats.size} чел.", "Бардыгы, ${seats.size} адам"),
+                    fontWeight = FontWeight.Bold
+                )
+                Text("${o.total(route, seats)} ${t("сом", "сом")}", fontWeight = FontWeight.Bold)
+            }
+        }
+
+        Text(t("Дополнительно", "Кошумча"), style = MaterialTheme.typography.titleSmall)
+        Row(
+            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surfaceVariant).padding(horizontal = 14.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(t("Багаж: ${o.luggage}", "Жүк: ${o.luggage}"), fontWeight = FontWeight.Medium)
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                FilledTonalIconButton(onClick = { onOptions { it.copy(luggage = it.luggage - 1) } }) { Icon(Icons.Default.Remove, contentDescription = "Less luggage") }
+                FilledTonalIconButton(onClick = { onOptions { it.copy(luggage = it.luggage + 1) } }) { Icon(Icons.Default.Add, contentDescription = "More luggage") }
+            }
+        }
+        @OptIn(ExperimentalLayoutApi::class)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(selected = o.childSeat, onClick = { onOptions { it.copy(childSeat = !it.childSeat) } }, label = { Text(t("Детское кресло", "Балдар отургучу")) })
+            FilterChip(selected = o.pet, onClick = { onOptions { it.copy(pet = !it.pet) } }, label = { Text(t("С животным", "Жаныбар менен")) })
+            FilterChip(selected = o.doorPickup, onClick = { onOptions { it.copy(doorPickup = !it.doorPickup) } }, label = { Text(t("Заберите у двери", "Эшиктен алыңыз")) })
+            FilterChip(selected = o.noSmoking, onClick = { onOptions { it.copy(noSmoking = !it.noSmoking) } }, label = { Text(t("Не курить", "Тамеки чекпеңиз")) })
+            FilterChip(selected = o.airCon, onClick = { onOptions { it.copy(airCon = !it.airCon) } }, label = { Text(t("Кондиционер", "Кондиционер")) })
+            if (o.wholeCabin) FilterChip(selected = o.allowCompany, onClick = { onOptions { it.copy(allowCompany = !it.allowCompany) } }, label = { Text(t("Можно подсадить попутчиков", "Жолдошторду алууга болот")) })
+        }
     }
 }
 
@@ -551,7 +698,7 @@ private fun SeatBox(
     }
     Box(
         modifier = modifier
-            .height(54.dp)
+            .height(58.dp)
             .clip(RoundedCornerShape(12.dp))
             .background(bg)
             .border(
@@ -569,6 +716,7 @@ private fun SeatBox(
             color = fg,
             style = MaterialTheme.typography.labelSmall,
             fontWeight = FontWeight.Bold,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
             maxLines = 2
         )
     }
