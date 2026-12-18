@@ -153,7 +153,7 @@ private fun TripCard(trip: IntercityTrip, extra: @Composable ColumnScope.() -> U
 
 /** Passenger: trips published by drivers; book seats, call the driver, cancel. */
 @Composable
-fun IntercityTripsScreen(state: KgTaxiUiState, onDismiss: () -> Unit, onOrderCar: () -> Unit) {
+fun IntercityTripsScreen(state: KgTaxiUiState, onDismiss: () -> Unit, onOrderCar: (com.example.data.model.IntercityRoute?) -> Unit) {
     val context = LocalContext.current
     val repo = remember { IntercityRepository(context) }
     val scope = rememberCoroutineScope()
@@ -174,7 +174,11 @@ fun IntercityTripsScreen(state: KgTaxiUiState, onDismiss: () -> Unit, onOrderCar
         tag = "intercity_screen",
         onDismiss = onDismiss,
         bottom = {
-            Button(onClick = onOrderCar, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp).testTag("intercity_order_car")) {
+            // The order opens on the direction chosen here, not on the last one used.
+            val chosen = com.example.data.model.KgGeoCatalog.intercityRoutes.firstOrNull { r ->
+                from.isNotBlank() && to.isNotBlank() && ((r.fromCity == from && r.toCity == to) || (r.fromCity == to && r.toCity == from))
+            }
+            Button(onClick = { onOrderCar(chosen) }, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp).testTag("intercity_order_car")) {
                 Text(t("Заказать машину", "Унаа буйрутма кылуу"), fontWeight = FontWeight.Bold)
             }
         }

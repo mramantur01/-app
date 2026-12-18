@@ -34,10 +34,10 @@ data class IntercityOptions(
     fun recommendedUnit(route: IntercityRoute, seats: Set<Int>): Int =
         if (wholeCabin) recommended(route, seats) else route.seatPriceSom
 
-    /** The price the passenger may offer: from 75% to 140% of the recommended one. */
+    /** The price the passenger may offer: from 75% to 300% of the recommended one. */
     fun allowed(route: IntercityRoute, seats: Set<Int>): IntRange {
         val rec = recommendedUnit(route, seats)
-        return (rec * 75 / 100)..(rec * 140 / 100)
+        return (rec * 75 / 100)..(rec * 3)
     }
 
     /** Order total in som: own price (kept inside the allowed range) or the recommended one. */

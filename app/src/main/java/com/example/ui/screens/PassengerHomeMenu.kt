@@ -78,7 +78,7 @@ fun PassengerHomeMenu(
         IntercityTripsScreen(
             state = state,
             onDismiss = { showIntercity = false },
-            onOrderCar = { showIntercity = false; viewModel.openPassengerOrder(ServiceType.INTERCITY) }
+            onOrderCar = { route -> showIntercity = false; route?.let(viewModel::selectIntercityRoute); viewModel.openPassengerOrder(ServiceType.INTERCITY) }
         )
     }
     var showFood by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }

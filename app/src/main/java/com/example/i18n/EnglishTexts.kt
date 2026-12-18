@@ -561,6 +561,7 @@ private fun english3() = arrayOf(
     "Заказать машину целиком", "Book the whole car",
     "Заказать машину", "Book a car",
     "Какая машина", "Which car",
+    "Так нельзя: можно от {1} до {2} сом. Сейчас берём {3} сом.", "Not allowed: from {1} to {2} som. We use {3} som for now.",
     "Спереди\n+{1} сом", "Front\n+{1} som",
     "ВТОРОЙ РЯД", "SECOND ROW",
     "ЗАДНИЙ РЯД", "BACK ROW",

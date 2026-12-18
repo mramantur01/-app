@@ -551,6 +551,10 @@ private fun IntercityPriceAndWishes(state: KgTaxiUiState, onOptions: ((Intercity
             AssistChip(onClick = { onOptions { it.copy(ownPriceSom = null) } }, label = { Text(t("Рекомендуемая", "Сунушталган")) })
             AssistChip(onClick = { onOptions { it.copy(ownPriceSom = (unit + 50).coerceIn(allowed)) } }, label = { Text("+ 50") })
         }
+        if (o.ownPriceSom != null && o.ownPriceSom !in allowed) Text(
+            t("Так нельзя: можно от ${allowed.first} до ${allowed.last} сом. Сейчас берём ${o.ownPriceSom.coerceIn(allowed)} сом.", "Мындай болбойт: ${allowed.first}дан ${allowed.last}го чейин. Азыр ${o.ownPriceSom.coerceIn(allowed)} сом алабыз."),
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error
+        )
         Text(
             t("Рекомендуем ${o.recommendedUnit(route, seats)} сом. Можно от ${allowed.first} до ${allowed.last}. Водители видят вашу цену и соглашаются.",
                 "Сунуш: ${o.recommendedUnit(route, seats)} сом. ${allowed.first}дан ${allowed.last}го чейин болот. Айдоочулар баанызды көрүп, макул болушат."),
@@ -644,7 +648,7 @@ private fun IntercityDeparturePicker(
                         val keepHour = selectedHour?.takeIf { it in hours } ?: hours.firstOrNull { it >= 8 } ?: hours.first()
                         onSetDeparture(com.example.util.departureMillis(day, keepHour, now))
                     },
-                    label = { Text(name) },
+                    label = { Text("$name ${com.example.util.dayMonth(com.example.util.departureMillis(day, 12, now))}") },
                     modifier = Modifier.testTag("intercity_when_day_$day")
                 )
             }

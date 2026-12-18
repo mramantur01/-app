@@ -9,15 +9,22 @@ fun formatDeparture(millis: Long, now: Long = System.currentTimeMillis()): Strin
     val c = Calendar.getInstance().apply { timeInMillis = millis }
     val today = Calendar.getInstance().apply { timeInMillis = now }
     val time = String.format(Locale.US, "%02d:%02d", c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE))
+    val date = dayMonth(millis)
     return when (daysBetween(today, c)) {
-        0 -> t("сегодня $time", "бүгүн $time")
-        1 -> t("завтра $time", "эртең $time")
-        2 -> t("послезавтра $time", "бүрсүгүнү $time")
+        0 -> t("сегодня $date, $time", "бүгүн $date, $time")
+        1 -> t("завтра $date, $time", "эртең $date, $time")
+        2 -> t("послезавтра $date, $time", "бүрсүгүнү $date, $time")
         else -> String.format(
             Locale.US, "%02d.%02d %s",
             c.get(Calendar.DAY_OF_MONTH), c.get(Calendar.MONTH) + 1, time
         )
     }
+}
+
+/** "20.12": day and month of a moment. */
+fun dayMonth(millis: Long): String {
+    val c = Calendar.getInstance().apply { timeInMillis = millis }
+    return String.format(Locale.US, "%02d.%02d", c.get(Calendar.DAY_OF_MONTH), c.get(Calendar.MONTH) + 1)
 }
 
 /** Millis of the given day offset (0 = today) at hour:00. */
