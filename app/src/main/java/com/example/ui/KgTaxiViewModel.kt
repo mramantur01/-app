@@ -2073,6 +2073,23 @@ class KgTaxiViewModel(
         _uiState.update { it.copy(driverPreorderAlertDays = next) }
     }
 
+    /** The driver offers himself for a passenger's pre-order at [priceSom] for the whole order. */
+    fun offerOnPreorder(rideId: String, priceSom: Int) {
+        com.example.util.Busy.launch(viewModelScope, "offer:$rideId") {
+            val res = com.example.data.firebase.IntercityRepository(appContext).sendOffer(
+                rideId = rideId, name = _uiState.value.profile.displayName, car = verifiedDriverCar, plate = verifiedDriverPlate,
+                payPhone = verifiedDriverPayPhone, ratingAvg = _uiState.value.driverRatingAvg,
+                trips = _uiState.value.driverHistory.count { it.status == RideStatus.COMPLETED }, priceSom = priceSom
+            )
+            _uiState.update {
+                it.copy(statusBanner = res.fold(
+                    { t("Предложение отправлено пассажиру: $priceSom сом", "Сунуш жүргүнчүгө жөнөтүлдү: $priceSom сом") },
+                    { e -> t("Не удалось отправить предложение: ${e.message}", "Сунуш жөнөтүлгөн жок: ${e.message}") }
+                ))
+            }
+        }
+    }
+
     fun bookDriverPreorder(rideId: String) {
         val s = _uiState.value
         val wanted = s.driverOpenPreorders.firstOrNull { it.id == rideId }

@@ -576,6 +576,12 @@ fun DriverIntercityScreen(state: KgTaxiUiState, viewModel: KgTaxiViewModel, onDi
     ) {
         LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             message?.let { m -> item { Text(m, color = DriverGreenDark) } }
+            item {
+                DriverPassengerOrders(
+                    orders = state.driverOpenPreorders, myUid = me, myCar = state.driverCar, myPlate = state.driverPlate,
+                    repo = repo, onOffer = { id, p -> viewModel.offerOnPreorder(id, p) }, onMessage = { message = it }
+                )
+            }
             if (mine.isEmpty()) {
                 item {
                     com.example.ui.components.DriverEmptyState(

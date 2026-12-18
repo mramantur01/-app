@@ -62,6 +62,28 @@ data class IntercityTrip(
     }
 }
 
+/** A driver's offer for an open intercity pre-order: the price for the whole order. */
+data class RideOffer(
+    val driverId: String, val name: String, val car: String, val plate: String, val payPhone: String,
+    val ratingAvg: Double, val trips: Int, val priceSom: Int, val status: String, val askDiscount: Boolean
+) {
+    companion object {
+        const val PENDING = "pending"
+        const val DECLINED = "declined"
+
+        fun from(d: DocumentSnapshot): RideOffer? {
+            if (!d.exists()) return null
+            return RideOffer(
+                driverId = d.id, name = d.getString("driverName").orEmpty(), car = d.getString("driverCar").orEmpty(),
+                plate = d.getString("driverPlate").orEmpty(), payPhone = d.getString("driverPayPhone").orEmpty(),
+                ratingAvg = d.getDouble("driverRatingAvg") ?: 0.0, trips = d.getLong("driverTrips")?.toInt() ?: 0,
+                priceSom = d.getLong("priceSom")?.toInt() ?: 0, status = d.getString("status").orEmpty(),
+                askDiscount = d.getBoolean("askDiscount") ?: false
+            )
+        }
+    }
+}
+
 /** A message of the talk before the booking. */
 data class TripMessage(val id: String, val fromDriver: Boolean, val text: String, val at: Long)
 
@@ -327,6 +349,76 @@ class IntercityRepository(
             mapOf("senderId" to me, "fromDriver" to asDriver, "text" to clean, "createdAt" to FieldValue.serverTimestamp())
         )
         batch.commit().await()
+    }
+
+    private fun offers(rideId: String) = db.collection("rides").document(rideId).collection("offers")
+
+    /** The passenger: offers of the drivers for this pre-order (the ones not turned down). */
+    fun observeOffers(rideId: String): Flow<List<RideOffer>> =
+        offers(rideId).snapshots()
+            .map { qs -> qs.documents.mapNotNull { RideOffer.from(it) }.filter { it.status == RideOffer.PENDING }.sortedBy { it.priceSom } }
+            .catch { emit(emptyList()) }
+
+    /** The driver: my own offer for this pre-order (null when I made none). */
+    fun observeMyOffer(rideId: String, driverId: String): Flow<RideOffer?> =
+        offers(rideId).document(driverId).snapshots().map { RideOffer.from(it) }.catch { emit(null) }
+
+    suspend fun sendOffer(rideId: String, name: String, car: String, plate: String, payPhone: String, ratingAvg: Double?, trips: Int, priceSom: Int): Result<Unit> = runCatching {
+        val me = uid ?: error("Войдите в аккаунт")
+        offers(rideId).document(me).set(
+            mapOf(
+                "driverId" to me, "driverName" to name.ifBlank { "Водитель" }.take(80), "driverCar" to car.take(80), "driverPlate" to plate.take(20),
+                "driverPayPhone" to payPhone.take(20), "driverRatingAvg" to (ratingAvg ?: 0.0), "driverTrips" to trips.coerceIn(0, 100000),
+                "priceSom" to priceSom, "status" to RideOffer.PENDING, "askDiscount" to false,
+                "createdAt" to FieldValue.serverTimestamp(), "updatedAt" to FieldValue.serverTimestamp()
+            )
+        ).await()
+        Unit
+    }
+
+    suspend fun withdrawOffer(rideId: String): Result<Unit> = runCatching {
+        val me = uid ?: error("Войдите в аккаунт")
+        offers(rideId).document(me).delete().await()
+        Unit
+    }
+
+    /** The driver gives a lower price after the passenger asked for a discount. */
+    suspend fun lowerOffer(rideId: String, priceSom: Int): Result<Unit> = runCatching {
+        val me = uid ?: error("Войдите в аккаунт")
+        offers(rideId).document(me).update(mapOf("priceSom" to priceSom, "askDiscount" to false, "updatedAt" to FieldValue.serverTimestamp())).await()
+        Unit
+    }
+
+    /** The passenger asks one driver for a discount. */
+    suspend fun askOfferDiscount(rideId: String, driverId: String): Result<Unit> = runCatching {
+        offers(rideId).document(driverId).update(mapOf("askDiscount" to true, "updatedAt" to FieldValue.serverTimestamp())).await()
+        Unit
+    }
+
+    suspend fun declineOffer(rideId: String, driverId: String): Result<Unit> = runCatching {
+        offers(rideId).document(driverId).update(mapOf("status" to RideOffer.DECLINED, "askDiscount" to false, "updatedAt" to FieldValue.serverTimestamp())).await()
+        Unit
+    }
+
+    /** The passenger takes this offer: the pre-order becomes the driver's booked trip at the offered price. */
+    suspend fun acceptOffer(rideId: String, offer: RideOffer): Result<Unit> = runCatching {
+        val ride = db.collection("rides").document(rideId)
+        db.runTransaction { t ->
+            val snap = t.get(ride)
+            check(snap.getString("status") == "SEARCHING" && snap.getString("driverId") == null) { "Предзаказ уже занят" }
+            val fresh = RideOffer.from(t.get(offers(rideId).document(offer.driverId))) ?: error("Предложение отозвано")
+            check(fresh.status == RideOffer.PENDING) { "Предложение отозвано" }
+            t.update(
+                ride,
+                mapOf(
+                    "status" to "BOOKED", "driverId" to fresh.driverId, "driverName" to fresh.name, "driverCar" to fresh.car,
+                    "driverPlate" to fresh.plate, "driverPayPhone" to fresh.payPhone, "driverRatingAvg" to fresh.ratingAvg,
+                    "driverTrips" to fresh.trips, "priceSom" to fresh.priceSom, "updatedAt" to FieldValue.serverTimestamp()
+                )
+            )
+            null
+        }.await()
+        Unit
     }
 
     /** The passenger's own request for this trip (null when there is none). */

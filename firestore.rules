@@ -1029,6 +1029,24 @@ service cloud.firestore {
          incoming().driverId == request.auth.uid &&
          onlyChanged(['status', 'driverId', 'driverName', 'driverCar', 'driverPlate', 'driverPayPhone', 'driverRatingAvg', 'driverTrips', 'updatedAt']) &&
          (!('driverRatingAvg' in incoming()) || (incoming().driverRatingAvg is number && incoming().driverRatingAvg >= 0 && incoming().driverRatingAvg <= 5))) ||
+        // The passenger picks one driver's offer for an intercity pre-order: the driver data must be the offer's.
+        (existing().passengerId == request.auth.uid &&
+         existing().status == 'SEARCHING' &&
+         existing().driverId == null &&
+         'scheduledAt' in existing() &&
+         incoming().status == 'BOOKED' &&
+         incoming().driverId is string &&
+         exists(/databases/$(database)/documents/rides/$(rideId)/offers/$(incoming().driverId)) &&
+         get(/databases/$(database)/documents/rides/$(rideId)/offers/$(incoming().driverId)).data.status == 'pending' &&
+         incoming().driverName == get(/databases/$(database)/documents/rides/$(rideId)/offers/$(incoming().driverId)).data.driverName &&
+         incoming().driverCar == get(/databases/$(database)/documents/rides/$(rideId)/offers/$(incoming().driverId)).data.driverCar &&
+         incoming().driverPlate == get(/databases/$(database)/documents/rides/$(rideId)/offers/$(incoming().driverId)).data.driverPlate &&
+         incoming().driverPayPhone == get(/databases/$(database)/documents/rides/$(rideId)/offers/$(incoming().driverId)).data.driverPayPhone &&
+         incoming().priceSom == get(/databases/$(database)/documents/rides/$(rideId)/offers/$(incoming().driverId)).data.priceSom &&
+         incoming().priceSom * 2 >= existing().priceSom && incoming().priceSom <= existing().priceSom * 3 &&
+         onlyChanged(['status', 'driverId', 'driverName', 'driverCar', 'driverPlate', 'driverPayPhone', 'driverRatingAvg', 'driverTrips', 'priceSom', 'updatedAt']) &&
+         (!('driverRatingAvg' in incoming()) || incoming().driverRatingAvg == get(/databases/$(database)/documents/rides/$(rideId)/offers/$(incoming().driverId)).data.get('driverRatingAvg', 0)) &&
+         (!('driverTrips' in incoming()) || incoming().driverTrips == get(/databases/$(database)/documents/rides/$(rideId)/offers/$(incoming().driverId)).data.get('driverTrips', 0))) ||
         // The booked driver starts the pre-order trip.
         (isDriver() &&
          existing().driverId == request.auth.uid &&
@@ -1124,6 +1142,39 @@ service cloud.firestore {
       allow delete: if false;
 
       // Chat between the passenger and the assigned driver of this ride.
+      // Drivers offer themselves for an open intercity pre-order (a price for the whole order); the passenger picks one.
+      match /offers/{driverId} {
+        function rideData() {
+          return get(/databases/$(database)/documents/rides/$(rideId)).data;
+        }
+        allow read: if isSignedIn() && (driverId == request.auth.uid || rideData().passengerId == request.auth.uid || isDispatcher());
+        allow create: if isDriver() && driverId == request.auth.uid &&
+                         rideData().status == 'SEARCHING' && 'scheduledAt' in rideData() &&
+                         incoming().keys().hasOnly(['driverId', 'driverName', 'driverCar', 'driverPlate', 'driverPayPhone',
+                                                    'driverRatingAvg', 'driverTrips', 'priceSom', 'status', 'askDiscount',
+                                                    'createdAt', 'updatedAt']) &&
+                         incoming().driverId == request.auth.uid &&
+                         incoming().status == 'pending' && incoming().askDiscount == false &&
+                         incoming().priceSom is int && incoming().priceSom >= 50 && incoming().priceSom <= 200000 &&
+                         incoming().driverName is string && incoming().driverName.size() >= 1 && incoming().driverName.size() <= 80 &&
+                         incoming().driverCar is string && incoming().driverCar.size() <= 80 &&
+                         incoming().driverPlate is string && incoming().driverPlate.size() <= 20 &&
+                         incoming().driverPayPhone is string && incoming().driverPayPhone.size() <= 20 &&
+                         (!('driverRatingAvg' in incoming()) || (incoming().driverRatingAvg is number && incoming().driverRatingAvg >= 0 && incoming().driverRatingAvg <= 5)) &&
+                         isValidTimestamp(incoming().createdAt) && isValidTimestamp(incoming().updatedAt);
+        allow update: if isSignedIn() && isValidTimestamp(incoming().updatedAt) && (
+                         // The passenger asks for a discount or turns the offer down.
+                         (rideData().passengerId == request.auth.uid &&
+                          onlyChanged(['askDiscount', 'status', 'updatedAt']) &&
+                          incoming().status in ['pending', 'declined'] && incoming().askDiscount is bool) ||
+                         // The driver gives a lower price.
+                         (driverId == request.auth.uid &&
+                          onlyChanged(['priceSom', 'askDiscount', 'updatedAt']) &&
+                          incoming().priceSom is int && incoming().priceSom >= 50 && incoming().priceSom < existing().priceSom &&
+                          incoming().askDiscount == false));
+        allow delete: if isSignedIn() && (driverId == request.auth.uid || rideData().passengerId == request.auth.uid);
+      }
+
       match /messages/{msgId} {
         allow read: if isRideParticipant(rideId) || isDispatcher();
         allow create: if isRideParticipant(rideId) &&
