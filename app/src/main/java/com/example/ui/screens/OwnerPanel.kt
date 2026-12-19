@@ -709,17 +709,15 @@ private fun ApplicationDialog(
 
 @Composable
 private fun PhotoPreview(title: String, base64: String) {
-    val bitmap = remember(base64) {
-        runCatching {
-            val bytes = Base64.decode(base64, Base64.DEFAULT)
-            BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
-        }.getOrNull()
+    val bitmap by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, base64) {
+        value = com.example.util.PhotoDecode.sampledAsync(base64, 1280)
     }
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(title, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
-        if (bitmap != null) {
+        val shown = bitmap
+        if (shown != null) {
             Image(
-                bitmap = bitmap,
+                bitmap = shown,
                 contentDescription = title,
                 contentScale = ContentScale.Fit,
                 modifier = Modifier.fillMaxWidth().heightIn(max = 260.dp).clip(RoundedCornerShape(12.dp))

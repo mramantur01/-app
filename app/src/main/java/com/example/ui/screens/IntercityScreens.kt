@@ -303,10 +303,7 @@ fun IntercityTripsScreen(state: KgTaxiUiState, onDismiss: () -> Unit, onOrderCar
 internal fun TripCarPhoto(trip: IntercityTrip, repo: IntercityRepository) {
     val photo by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, trip.driverId) {
         val data = repo.fetchCarPhoto(trip.driverId) ?: return@produceState
-        value = runCatching {
-            val bytes = android.util.Base64.decode(data, android.util.Base64.DEFAULT)
-            android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
-        }.getOrNull()
+        value = com.example.util.PhotoDecode.sampledAsync(data, 640)
     }
     TripCarPhotoView(photo)
 }

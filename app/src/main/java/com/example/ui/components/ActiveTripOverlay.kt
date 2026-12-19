@@ -380,13 +380,8 @@ fun ActiveTripCard(
                     modifier = Modifier.weight(1f)
                 ) {
                     // Driver face photo (after approval by the owner); a person icon until then.
-                    val driverBitmap = androidx.compose.runtime.remember(ride.driverPhoto) {
-                        ride.driverPhoto?.let { b64 ->
-                            runCatching {
-                                val bytes = android.util.Base64.decode(b64, android.util.Base64.DEFAULT)
-                                android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
-                            }.getOrNull()
-                        }
+                    val driverBitmap by androidx.compose.runtime.produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, ride.driverPhoto) {
+                        value = ride.driverPhoto?.let { com.example.util.PhotoDecode.sampledAsync(it, 320) }
                     }
                     Box(
                         modifier = Modifier
@@ -396,8 +391,9 @@ fun ActiveTripCard(
                             .testTag("driver_photo"),
                         contentAlignment = Alignment.Center
                     ) {
-                        if (driverBitmap != null) androidx.compose.foundation.Image(
-                            bitmap = driverBitmap,
+                        val shownDriver = driverBitmap
+                        if (shownDriver != null) androidx.compose.foundation.Image(
+                            bitmap = shownDriver,
                             contentDescription = t("Фото водителя", "Айдоочунун сүрөтү"),
                             contentScale = androidx.compose.ui.layout.ContentScale.Crop,
                             modifier = Modifier.fillMaxSize()

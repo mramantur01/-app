@@ -31,10 +31,7 @@ import com.example.util.FaceResult
 import com.example.util.checkFacePhoto
 import kotlinx.coroutines.launch
 
-private fun decodeFace(data: String): ImageBitmap? = runCatching {
-    val bytes = Base64.decode(data, Base64.DEFAULT)
-    BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
-}.getOrNull()
+private suspend fun decodeFace(data: String): ImageBitmap? = com.example.util.PhotoDecode.sampledAsync(data, 480)
 
 /**
  * The driver's face in the profile header. A tap takes a new one with the camera; the phone checks

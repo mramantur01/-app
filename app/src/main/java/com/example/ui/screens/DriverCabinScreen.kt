@@ -967,10 +967,7 @@ private fun DriverCarCard(state: KgTaxiUiState, viewModel: KgTaxiViewModel) {
     // Read again after a new photo is sent.
     val photo by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, state.driverPhotoCheckSending, state.driverDocPhotos, state.driverDocSending) {
         val data = viewModel.driverCarPhoto() ?: return@produceState
-        value = runCatching {
-            val bytes = android.util.Base64.decode(data, android.util.Base64.DEFAULT)
-            android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
-        }.getOrNull()
+        value = com.example.util.PhotoDecode.sampledAsync(data, 900)
     }
     val daysLeft = state.registration?.takeIf { it.type == "driver" }?.photoCheckAt?.let {
         Math.floorDiv(it + com.example.ui.PHOTO_CHECK_DAYS * 24 * 3600_000L - System.currentTimeMillis(), 24 * 3600_000L).toInt()
