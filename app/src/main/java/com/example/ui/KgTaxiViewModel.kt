@@ -2221,7 +2221,7 @@ class KgTaxiViewModel(
                     qrTopupBusy = false,
                     qrTopupLink = res.getOrNull(),
                     statusBanner = if (res.isSuccess) it.statusBanner
-                    else res.exceptionOrNull()?.message ?: t("Не получилось. Проверьте интернет.", "Болбой калды. Интернетти текшериңиз.")
+                    else t("QR пока недоступен. Пополните по номеру лицевого счёта.", "QR азырынча жеткиликсиз. Жеке эсептин номери менен толуктаңыз.")
                 )
             }
         }

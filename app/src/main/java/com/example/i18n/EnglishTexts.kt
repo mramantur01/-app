@@ -561,6 +561,7 @@ private fun english3() = arrayOf(
     "Заказать машину целиком", "Book the whole car",
     "Заказать машину", "Book a car",
     "Какая машина", "Which car",
+    "QR пока недоступен. Пополните по номеру лицевого счёта.", "QR is not available yet. Top up using your account number.",
     "Рейс завершён", "Trip finished",
     "Завершить рейс", "Finish the trip",
     "Рейс завершён. Пассажиры могут поставить оценку.", "Trip finished. Passengers can rate it.",
@@ -2021,6 +2022,7 @@ private fun english17() = arrayOf(
 )
 
 private fun english18() = arrayOf(
+    "Межгород: заказ машины виден водителям на странице «Заказы пассажиров», завершение рейса и оценка, карта идёт до города назначения.", "Intercity: a car order shows to drivers on the passenger orders page, finishing a trip and rating, the map goes to the destination city.",
     "Чаты переводят сообщения сами, плашки подсказок сверху, панели водителя и пассажира опускаются сами, фото грузятся без зависаний.", "Chats translate messages automatically, hint banners show on top, driver and passenger panels lower themselves, photos load without freezes.",
     "Межгород: водитель видит заказы пассажиров из всех городов, выбранное направление сразу видно в заказе.", "Intercity: drivers see passenger orders from all cities, the chosen direction is shown at once in the order.",
     "Межгород: заказы пассажиров и предложения водителей, выбор мест на схеме, скидки, чат без телефонов до брони, фото машины в плитках.", "Intercity: passengers' orders and drivers' offers, seats chosen on a map, discounts, chat without phone numbers before booking, car photos in tiles.",
