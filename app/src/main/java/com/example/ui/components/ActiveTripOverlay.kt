@@ -549,8 +549,8 @@ fun ActiveTripCard(
                 }
             }
 
-            // Driver Chat + AI Auto-Translate Button
-            FilledTonalButton(
+            // Nobody to write to and nothing to navigate to while the driver is still being searched.
+            if (ride.status != TripStatus.SEARCHING) FilledTonalButton(
                 onClick = onOpenDriverChat,
                 shape = RoundedCornerShape(12.dp),
                 modifier = Modifier.fillMaxWidth().height(46.dp).testTag("open_driver_chat_button")
@@ -565,7 +565,7 @@ fun ActiveTripCard(
             }
 
             // Turn-by-Turn External Navigation Strip (Google Maps, 2GIS, Yandex)
-            Row(
+            if (ride.status != TripStatus.SEARCHING) Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {

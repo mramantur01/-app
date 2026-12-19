@@ -2707,7 +2707,7 @@ class KgTaxiViewModel(
     fun openPassengerOrder(service: ServiceType) {
         if (!_uiState.value.pickupConfirmed) locateMyGps()
         if (_uiState.value.serviceType != service) setServiceType(service)
-        if (service == ServiceType.INTERCITY) setIntercityDeparture(null)
+        if (service == ServiceType.INTERCITY) { setIntercityDeparture(null); syncIntercityDestination() }
         _uiState.update { it.copy(passengerHome = false) }
     }
 
@@ -3428,7 +3428,24 @@ class KgTaxiViewModel(
             showComingSoon("Эта услуга")
             return
         }
+        val before = _uiState.value
         _uiState.update { it.copy(serviceType = type, biddingActive = false) }
+        if (type == ServiceType.INTERCITY) syncIntercityDestination()
+        else if (before.serviceType == ServiceType.INTERCITY && before.dropoffAddress == before.selectedIntercityRoute.toCity) {
+            // Back to a city ride: the far city is not a city address.
+            _uiState.update { it.copy(dropoffAddress = "") }
+            refreshLiveRoadRoute()
+        }
+    }
+
+    /** Intercity: point B is the middle of the destination city, so the map and the route go there, not to an old city address. */
+    private fun syncIntercityDestination() {
+        val s = _uiState.value
+        if (s.serviceType != ServiceType.INTERCITY) return
+        val to = KgGeoCatalog.cities.firstOrNull { it.name == s.selectedIntercityRoute.toCity }?.center ?: return
+        if (s.dropoffPoint == to && s.dropoffAddress == s.selectedIntercityRoute.toCity) return
+        _uiState.update { it.copy(dropoffPoint = to, dropoffAddress = s.selectedIntercityRoute.toCity) }
+        refreshLiveRoadRoute()
     }
 
     /** Banner for features that are switched off in [FeatureFlags]. */
@@ -3602,6 +3619,7 @@ class KgTaxiViewModel(
                 intercityOptions = it.intercityOptions.copy(ownPriceSom = null)
             )
         }
+        syncIntercityDestination()
     }
 
     fun selectIntercityScheduledTrip(trip: IntercityScheduledTrip) {
