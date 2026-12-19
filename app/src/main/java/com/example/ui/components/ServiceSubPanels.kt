@@ -333,22 +333,36 @@ fun IntercitySeatPickerPanel(
 ) {
     val opts = state.intercityOptions
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(t("Направление межгород", "Шаар аралык багыт"), style = MaterialTheme.typography.titleSmall)
-        Row(
-            modifier = Modifier.horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            KgGeoCatalog.intercityRoutes.forEach { route ->
-                val selected = state.selectedIntercityRoute.id == route.id
-                // The chosen direction scrolls into view, so it is never hidden to the right.
-                val here = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
-                LaunchedEffect(selected) { if (selected) here.bringIntoView() }
-                FilterChip(
-                    modifier = Modifier.bringIntoViewRequester(here),
-                    selected = selected,
-                    onClick = { onSelectRoute(route) },
-                    label = { Text("${route.fromCity} → ${route.toCity} • ${state.pricedRoute(route).seatPriceSom} ${strings.currencySom}") }
-                )
+        val routes = KgGeoCatalog.intercityRoutes
+        val cur = state.selectedIntercityRoute
+        var fromMenu by remember { mutableStateOf(false) }
+        var toMenu by remember { mutableStateOf(false) }
+        Box {
+            OutlinedButton(onClick = { fromMenu = true }, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth().height(50.dp)) {
+                Text(t("Откуда: ", "Кайдан: ") + cur.fromCity, modifier = Modifier.weight(1f), maxLines = 1)
+                Icon(androidx.compose.material.icons.Icons.Default.ArrowDropDown, contentDescription = null)
+            }
+            DropdownMenu(expanded = fromMenu, onDismissRequest = { fromMenu = false }) {
+                routes.map { it.fromCity }.distinct().forEach { c ->
+                    DropdownMenuItem(text = { Text(c) }, onClick = {
+                        fromMenu = false
+                        routes.firstOrNull { it.fromCity == c && it.toCity == cur.toCity }?.let(onSelectRoute) ?: routes.firstOrNull { it.fromCity == c }?.let(onSelectRoute)
+                    })
+                }
+            }
+        }
+        Box {
+            OutlinedButton(onClick = { toMenu = true }, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth().height(50.dp)) {
+                Text(t("Куда: ", "Кайда: ") + cur.toCity + " • ${state.pricedRoute(cur).seatPriceSom} ${strings.currencySom}", modifier = Modifier.weight(1f), maxLines = 1)
+                Icon(androidx.compose.material.icons.Icons.Default.ArrowDropDown, contentDescription = null)
+            }
+            DropdownMenu(expanded = toMenu, onDismissRequest = { toMenu = false }) {
+                routes.filter { it.fromCity == cur.fromCity }.forEach { r ->
+                    DropdownMenuItem(
+                        text = { Text("${r.toCity} • ${state.pricedRoute(r).seatPriceSom} ${strings.currencySom}") },
+                        onClick = { toMenu = false; onSelectRoute(r) }
+                    )
+                }
             }
         }
 
