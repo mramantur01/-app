@@ -203,6 +203,10 @@ fun IntercityTripsScreen(state: KgTaxiUiState, onDismiss: () -> Unit, onOrderCar
                         if (trip.status == IntercityTrip.CANCELLED) Text(t("Водитель отменил поездку", "Айдоочу сапарды жокко чыгарды"), color = Color(0xFFC62828), fontWeight = FontWeight.Bold)
                         if (departureChanged(context, trip)) Text(t("Водитель изменил время выезда", "Айдоочу жолго чыгуу убактысын өзгөрттү"), color = Color(0xFFC62828), fontWeight = FontWeight.Bold)
                         Text("${trip.driverName} • ${trip.driverCar} ${trip.driverPlate}".trim(), style = MaterialTheme.typography.bodySmall)
+                        if (trip.status != IntercityTrip.CANCELLED && trip.departureMillis < System.currentTimeMillis()) Text(
+                            t("Рейс отправился. Хорошей дороги! Спасибо, что ездите с KG Taxi.", "Рейс жөнөдү. Жолуңуз шыдыр болсун! KG Taxi менен жүргөнүңүзгө рахмат."),
+                            color = KgTurquoiseDark, fontWeight = FontWeight.SemiBold, modifier = Modifier.testTag("trip_left_note")
+                        )
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             val p = phone
                             if (!p.isNullOrBlank()) Button(onClick = { dial(context, p) }, modifier = Modifier.testTag("trip_call_driver")) { Text(t("Позвонить водителю", "Айдоочуга чалуу")) }

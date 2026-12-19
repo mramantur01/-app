@@ -561,6 +561,7 @@ private fun english3() = arrayOf(
     "Заказать машину целиком", "Book the whole car",
     "Заказать машину", "Book a car",
     "Какая машина", "Which car",
+    "Рейс отправился. Хорошей дороги! Спасибо, что ездите с KG Taxi.", "The trip has left. Have a good journey! Thank you for riding with KG Taxi.",
     "Ваши заказы: пассажир выбрал вас", "Your orders: the passenger chose you",
     "Начать поездку", "Start the trip",
     "Заказ создан. Водители увидят его в разделе «Межгород» и предложат цену.", "Order created. Drivers will see it in the Intercity section and offer a price.",
