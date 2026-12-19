@@ -36,6 +36,8 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.example.data.firebase.IntercityRepository
 import com.example.data.firebase.IntercityTrip
+import com.example.data.firebase.canStart
+import com.example.data.firebase.isLate
 import com.example.data.firebase.SeatBooking
 import com.example.data.firebase.TripRequest
 import com.example.data.model.KgSettlements
@@ -117,9 +119,9 @@ private fun FullPage(title: String, tag: String, onDismiss: () -> Unit, backArro
  * [regions]: a whole region can be chosen too (for filtering).
  */
 @Composable
-internal fun CityField(label: String, value: String, emptyText: String, tag: String, regions: Boolean = false, onPick: (String) -> Unit) {
+internal fun CityField(label: String, value: String, emptyText: String, tag: String, regions: Boolean = false, filled: Boolean = false, onPick: (String) -> Unit) {
     var open by remember { mutableStateOf(false) }
-    OutlinedButton(onClick = { open = true }, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth().height(50.dp).testTag(tag)) {
+    OutlinedButton(onClick = { open = true }, shape = RoundedCornerShape(12.dp), colors = if (filled) filledField() else ButtonDefaults.outlinedButtonColors(), modifier = Modifier.fillMaxWidth().height(50.dp).testTag(tag)) {
         Text("$label: ${value.ifBlank { emptyText }.let { com.example.i18n.regionShown(it) }}", modifier = Modifier.weight(1f), maxLines = 1)
         Icon(Icons.Default.ArrowDropDown, contentDescription = null)
     }
@@ -166,9 +168,18 @@ internal fun TripCard(
     trip: IntercityTrip, top: (@Composable ColumnScope.() -> Unit)? = null,
     /** Driver's list: null = always open; otherwise the card folds and a tap on the header toggles it. */
     open: Boolean? = null, onToggle: () -> Unit = {}, badge: String? = null,
+    /** Marks of new events, seen even while the card is folded. */
+    news: List<String> = emptyList(),
     extra: @Composable ColumnScope.() -> Unit
 ) {
-    Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.fillMaxWidth().testTag("trip_card")) {
+    // Something new that was not looked at yet: the whole card changes colour until it is opened.
+    val fresh = news.isNotEmpty()
+    Surface(
+        shape = RoundedCornerShape(16.dp), color = if (fresh) NewsCardColor else MaterialTheme.colorScheme.surfaceVariant,
+        contentColor = if (fresh) NewsTextColor else MaterialTheme.colorScheme.onSurfaceVariant,
+        border = if (fresh) androidx.compose.foundation.BorderStroke(2.dp, NewsBorderColor) else null,
+        modifier = Modifier.fillMaxWidth().testTag("trip_card")
+    ) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             top?.invoke(this)
             Column(if (open == null) Modifier.fillMaxWidth() else Modifier.fillMaxWidth().clickable(onClick = onToggle).testTag("trip_fold_header"), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -178,6 +189,7 @@ internal fun TripCard(
                     if (open != null) Icon(if (open) Icons.Default.ExpandLess else Icons.Default.ExpandMore, contentDescription = null)
                 }
                 Text(t("${tripTime(trip.departureMillis)} • свободно ${trip.seatsLeft} из ${trip.seatsTotal}", "${tripTime(trip.departureMillis)} • бош орун ${trip.seatsLeft}/${trip.seatsTotal}"))
+                NewsChips(news)
             }
             if (open != false) {
                 Text(t("${trip.pricePerSeat} сом за место", "бир орун ${trip.pricePerSeat} сом"), fontWeight = FontWeight.Bold, color = KgTurquoiseDark)
@@ -192,7 +204,10 @@ internal fun TripCard(
 @Composable
 fun IntercityTripsScreen(
     state: KgTaxiUiState, onDismiss: () -> Unit, onOrderCar: (com.example.data.model.IntercityRoute?) -> Unit,
-    onCancelOrder: (String) -> Unit = {}
+    onCancelOrder: (String) -> Unit = {},
+    onEditOrder: (com.example.data.firebase.SharedRide, PreorderChange) -> Unit = { _, _ -> },
+    /** 0 = drivers' trips, 1 = my orders. */
+    startTab: Int = 0
 ) {
     val context = LocalContext.current
     val repo = remember { IntercityRepository(context) }
@@ -201,14 +216,13 @@ fun IntercityTripsScreen(
     val open by remember { repo.observeOpenTrips() }.collectAsState(initial = null)
     val booked by remember(me) { me?.let { repo.observeMyBookedTrips(it) } ?: kotlinx.coroutines.flow.flowOf(emptyList()) }.collectAsState(initial = emptyList())
     // Every trip the drivers published is listed; the passenger narrows it by city if needed.
-    var from by remember { mutableStateOf("") }
     var to by remember { mutableStateOf("") }
     var booking by remember { mutableStateOf<IntercityTrip?>(null) }
     var chatTrip by remember { mutableStateOf<IntercityTrip?>(null) }
     var message by remember { mutableStateOf<String?>(null) }
 
     val list = open.orEmpty().filter {
-        com.example.data.model.KgGeoCatalog.placeMatches(from, it.fromCity) && com.example.data.model.KgGeoCatalog.placeMatches(to, it.toCity) && it.seatsLeft > 0 && me !in it.bookedIds
+        com.example.data.model.KgGeoCatalog.placeMatches(to, it.toCity) && it.seatsLeft > 0 && me !in it.bookedIds
     }
 
     FullPage(
@@ -219,7 +233,7 @@ fun IntercityTripsScreen(
             // The order opens on the direction chosen here, not on the last one used.
             // A whole region is only a filter: the order needs a place.
             val places = com.example.data.model.KgSettlements
-            val start = from.takeIf { places.byName(it) != null } ?: state.selectedCity.name
+            val start = state.selectedCity.name
             val end = to.takeIf { places.byName(it) != null && it != start } ?: if (start == "Бишкек") "Чолпон-Ата" else "Бишкек"
             val chosen = com.example.data.model.KgGeoCatalog.routeFor(start, end)
             Button(onClick = { onOrderCar(chosen) }, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp).testTag("intercity_order_car")) {
@@ -227,7 +241,7 @@ fun IntercityTripsScreen(
             }
         }
     ) {
-        var tab by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableIntStateOf(0) }
+        var tab by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableIntStateOf(startTab) }
         // My orders of a whole car (with the drivers' offers) and the seats I booked.
         val myCarOrders = state.passengerPreorders.filter { it.serviceType == "INTERCITY" }
         Column(Modifier.fillMaxSize()) {
@@ -238,12 +252,12 @@ fun IntercityTripsScreen(
         ) { tab = it }
         LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (tab == 0) {
-            item { CityField(t("Откуда", "Кайдан"), from, t("любой город", "каалаган шаар"), "trips_from", regions = true) { from = it } }
-            item { CityField(t("Куда", "Кайда"), to, t("все направления", "бардык багыттар"), "trips_to", regions = true) { to = it } }
+            // One field, as for the driver: where to.
+            item { CityField(t("Направление", "Багыт"), to, t("любое", "каалаган"), "trips_to", regions = true) { to = it } }
             }
             message?.let { m -> item { Text(m, color = KgTurquoiseDark) } }
             if (tab == 1) {
-                if (myCarOrders.isNotEmpty()) item { PassengerPreordersCard(myCarOrders, onCancel = onCancelOrder, onRaisePrice = { _, _ -> }) }
+                if (myCarOrders.isNotEmpty()) item { PassengerPreordersCard(myCarOrders, onCancel = onCancelOrder, onEdit = onEditOrder) }
                 if (booked.isEmpty() && myCarOrders.isEmpty()) item { Text(t("У вас пока нет заказов на межгород.", "Азырынча шаар аралык буйрутмаңыз жок."), color = MaterialTheme.colorScheme.onSurfaceVariant) }
             }
             if (tab == 1 && booked.isNotEmpty()) {
@@ -266,14 +280,17 @@ fun IntercityTripsScreen(
                                     }
                                 }
                             }
-                        } else if (trip.status == IntercityTrip.OPEN && trip.departureMillis < System.currentTimeMillis()) Text(
-                            t("Рейс отправился. Хорошей дороги! Спасибо, что ездите с KG Taxi.", "Рейс жөнөдү. Жолуңуз шыдыр болсун! KG Taxi менен жүргөнүңүзгө рахмат."),
+                        } else if (trip.status == IntercityTrip.STARTED) Text(
+                            t("Водитель выехал. Хорошей дороги! Спасибо, что ездите с KG Taxi.", "Айдоочу жолго чыкты. Жолуңуз шыдыр болсун! KG Taxi менен жүргөнүңүзгө рахмат."),
+                            color = KgTurquoiseDark, fontWeight = FontWeight.SemiBold, modifier = Modifier.testTag("trip_started_note")
+                        ) else if (trip.status == IntercityTrip.OPEN && trip.departureMillis < System.currentTimeMillis()) Text(
+                            t("Время выезда прошло. Если машины ещё нет, позвоните водителю.", "Жолго чыгуу убактысы өттү. Унаа жок болсо, айдоочуга чалыңыз."),
                             color = KgTurquoiseDark, fontWeight = FontWeight.SemiBold, modifier = Modifier.testTag("trip_left_note")
                         )
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             val p = phone
                             if (!p.isNullOrBlank()) Button(onClick = { dial(context, p) }, modifier = Modifier.testTag("trip_call_driver")) { Text(t("Позвонить водителю", "Айдоочуга чалуу")) }
-                            if (trip.departureMillis > System.currentTimeMillis()) OutlinedButton(
+                            if (trip.status == IntercityTrip.OPEN && trip.departureMillis > System.currentTimeMillis()) OutlinedButton(
                                 onClick = { scope.launch { repo.cancelBooking(trip.id).onFailure { message = t("Не удалось отменить бронь: ${it.message}", "Бронду жокко чыгаруу ишке ашкан жок: ${it.message}") }.onSuccess { message = t("Бронь отменена", "Брон жокко чыгарылды") } } },
                                 modifier = Modifier.testTag("trip_cancel_booking")
                             ) { Text(t("Отменить бронь", "Бронду жокко чыгаруу")) }
@@ -283,7 +300,7 @@ fun IntercityTripsScreen(
             }
             if (tab == 0) when {
                 open == null -> item { Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() } }
-                list.isEmpty() && com.example.data.model.DemoExamples.ON -> items(com.example.data.model.DemoExamples.intercityTrips(from = from, to = to), key = { it.id }) { trip ->
+                list.isEmpty() && com.example.data.model.DemoExamples.ON -> items(com.example.data.model.DemoExamples.intercityTrips(from = state.selectedCity.name, to = to), key = { it.id }) { trip ->
                     TripCard(trip) {
                         Text("${trip.driverName} • ${trip.driverCar}", style = MaterialTheme.typography.bodySmall)
                         Button(onClick = {}, enabled = false, modifier = Modifier.fillMaxWidth()) { Text(t("Это пример", "Бул мисал")) }
@@ -332,7 +349,16 @@ fun IntercityTripsScreen(
                     enabled = !busy && chosen.isNotEmpty(),
                     header = if (me == null) null else ({
                         val req by remember(trip.id, me) { repo.observeMyRequest(trip.id, me) }.collectAsState(initial = null)
-                        req?.let { r -> TripRequestView(trip, r, onWithdraw = { scope.launch { repo.withdrawRequest(trip.id) } }, onChoose = { scope.launch { repo.withdrawRequest(trip.id) } }) }
+                        req?.let { r -> TripRequestView(trip, r, onWithdraw = { scope.launch { repo.withdrawRequest(trip.id) } }, onChoose = { scope.launch { repo.withdrawRequest(trip.id) } }, onBook = {
+                            busy = true
+                            scope.launch {
+                                repo.book(trip.id, r.seatIds, state.profile.displayName, phone, r.agreedSom)
+                                    .onSuccess { message = t("Места забронированы: ${tripSeatNames(r.seatIds, trip.seatsTotal)}", "Орундар брондолду: ${tripSeatNames(r.seatIds, trip.seatsTotal)}") }
+                                    .onFailure { message = bookingError(it) }
+                                busy = false
+                                booking = null
+                            }
+                        }) }
                     }),
                     onAskDiscount = {
                         busy = true
@@ -353,7 +379,7 @@ fun IntercityTripsScreen(
                         scope.launch {
                             repo.book(trip.id, chosen.sorted(), state.profile.displayName, phone)
                                 .onSuccess { message = t("Места забронированы: ${tripSeatNames(chosen, trip.seatsTotal)}", "Орундар брондолду: ${tripSeatNames(chosen, trip.seatsTotal)}") }
-                                .onFailure { message = t("Не удалось забронировать: ${it.message}", "Брондоо ишке ашкан жок: ${it.message}") }
+                                .onFailure { message = bookingError(it) }
                             booking = null
                         }
                     },
@@ -424,21 +450,46 @@ private fun TripListTile(
 ) {
     val req by remember(trip.id, me) { if (me == null) kotlinx.coroutines.flow.flowOf(null) else repo.observeMyRequest(trip.id, me) }.collectAsState(initial = null)
     val r = req
-    // The driver agreed: the seats are booked at once at the agreed price.
-    LaunchedEffect(r?.status, r?.agreedSom) {
-        if (me != null && r != null && r.status == TripRequest.ACCEPTED && r.agreedSom in 1..(r.seatIds.size * trip.pricePerSeat) && me !in trip.bookedIds) {
-            repo.book(trip.id, r.seatIds, name, phone, r.agreedSom)
-                .onSuccess { onMessage(t("Водитель дал цену ${r.agreedSom} сом. Места забронированы: ${tripSeatNames(r.seatIds, trip.seatsTotal)}", "Айдоочу ${r.agreedSom} сом баа берди. Орундар брондолду: ${tripSeatNames(r.seatIds, trip.seatsTotal)}")) }
-                .onFailure { onMessage(t("Не удалось забронировать: ${it.message}", "Брондоо ишке ашкан жок: ${it.message}")) }
-        }
+    // The driver agreed: nothing is booked until the passenger says so.
+    val scope = rememberCoroutineScope()
+    var later by androidx.compose.runtime.saveable.rememberSaveable(trip.id, r?.agreedSom) { mutableStateOf(false) }
+    if (me != null && r != null && !later && r.status == TripRequest.ACCEPTED && r.agreedSom in 1..(r.seatIds.size * trip.pricePerSeat) && me !in trip.bookedIds) {
+        AlertDialog(
+            onDismissRequest = { later = true },
+            title = { Text(t("Забронировать?", "Брондойсузбу?")) },
+            text = { Text(t("${trip.fromCity} → ${trip.toCity}. Водитель дал цену ${r.agreedSom} сом: ${tripSeatNames(r.seatIds, trip.seatsTotal)}.", "${trip.fromCity} → ${trip.toCity}. Айдоочу ${r.agreedSom} сом баа берди: ${tripSeatNames(r.seatIds, trip.seatsTotal)}.")) },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        later = true
+                        scope.launch {
+                            repo.book(trip.id, r.seatIds, name, phone, r.agreedSom)
+                                .onSuccess { onMessage(t("Места забронированы: ${tripSeatNames(r.seatIds, trip.seatsTotal)}", "Орундар брондолду: ${tripSeatNames(r.seatIds, trip.seatsTotal)}")) }
+                                .onFailure { onMessage(bookingError(it)) }
+                        }
+                    },
+                    modifier = Modifier.testTag("discount_book")
+                ) { Text(t("Забронировать", "Брондоо")) }
+            },
+            dismissButton = {
+                TextButton(onClick = { later = true; scope.launch { repo.withdrawRequest(trip.id) } }, modifier = Modifier.testTag("discount_refuse")) { Text(t("Не бронировать", "Брондобоо")) }
+            }
+        )
     }
     val chip = when (r?.status) {
         TripRequest.PENDING -> t("Ждём ответа водителя", "Айдоочунун жообун күтөбүз")
-        TripRequest.ACCEPTED -> t("Бронируем…", "Брондоп жатабыз…")
+        TripRequest.ACCEPTED -> t("Цена ${r.agreedSom} сом: подтвердите", "${r.agreedSom} сом: ырастаңыз")
         TripRequest.DECLINED -> t("Скидки нет", "Арзандатуу жок")
         else -> null
     }
     TripTile(trip, photo = { TripCarPhoto(trip, repo) }, chip = chip, onChoose = onChoose, modifier = modifier, onChat = onChat)
+}
+
+/** Why the booking did not go through, in plain words. */
+private fun bookingError(e: Throwable): String {
+    val refused = e.message.orEmpty().contains("PERMISSION_DENIED")
+    return if (refused) t("Не удалось забронировать: машина уже уехала или места заняты.", "Брондолгон жок: унаа кетип калды же орундар бош эмес.")
+    else t("Не удалось забронировать: ${e.message}", "Брондоо ишке ашкан жок: ${e.message}")
 }
 
 /** The tile itself (no database): all tiles have the same parts, so the grid stays even. */
@@ -479,7 +530,7 @@ internal fun TripTile(trip: IntercityTrip, photo: @Composable () -> Unit, chip: 
 
 /** The request state as the passenger sees it (no database here). */
 @Composable
-internal fun TripRequestView(trip: IntercityTrip, r: TripRequest, onWithdraw: () -> Unit, onChoose: () -> Unit) {
+internal fun TripRequestView(trip: IntercityTrip, r: TripRequest, onWithdraw: () -> Unit, onChoose: () -> Unit, onBook: () -> Unit = {}) {
     val full = r.seatIds.size * trip.pricePerSeat
     Surface(shape = RoundedCornerShape(12.dp), color = KgTurquoise.copy(alpha = 0.12f), modifier = Modifier.fillMaxWidth().testTag("trip_request_status")) {
         Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -488,7 +539,13 @@ internal fun TripRequestView(trip: IntercityTrip, r: TripRequest, onWithdraw: ()
                     Text(t("Вы просите скидку: ${tripSeatNames(r.seatIds, trip.seatsTotal)}. Ждём ответа водителя.", "Арзандатуу сурадыңыз: ${tripSeatNames(r.seatIds, trip.seatsTotal)}. Айдоочунун жообун күтөбүз."), style = MaterialTheme.typography.bodyMedium)
                     TextButton(onClick = onWithdraw) { Text(t("Отозвать запрос", "Сурооду кайтаруу")) }
                 }
-                TripRequest.ACCEPTED -> Text(t("Водитель дал цену ${r.agreedSom} сом. Бронируем…", "Айдоочу ${r.agreedSom} сом баа берди. Брондоп жатабыз…"), fontWeight = FontWeight.SemiBold)
+                TripRequest.ACCEPTED -> {
+                    Text(t("Водитель дал цену ${r.agreedSom} сом. Забронировать?", "Айдоочу ${r.agreedSom} сом баа берди. Брондойсузбу?"), fontWeight = FontWeight.SemiBold)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(onClick = onBook, colors = ButtonDefaults.buttonColors(containerColor = KgTurquoise, contentColor = Color.White)) { Text(t("Забронировать", "Брондоо")) }
+                        TextButton(onClick = onWithdraw) { Text(t("Не бронировать", "Брондобоо")) }
+                    }
+                }
                 TripRequest.DECLINED -> {
                     Text(t("Водитель не дал скидку. Можно забронировать за ${full} сом.", "Айдоочу арзандатпады. $full сомго брондосоңуз болот."), style = MaterialTheme.typography.bodyMedium)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -548,7 +605,7 @@ internal fun DiscountRequestCard(trip: IntercityTrip, r: TripRequest, onAnswer: 
 /** Driver: own intercity trips with passengers, publish a new one, cancel. */
 @Composable
 fun DriverIntercityScreen(state: KgTaxiUiState, viewModel: KgTaxiViewModel, onDismiss: () -> Unit, asTab: Boolean = false) {
-    com.example.ui.components.DriverPageTheme {
+    com.example.ui.components.DriverPageTheme(darkCards = true) {
     CompositionLocalProvider(LocalAsTab provides asTab) {
     val context = LocalContext.current
     val repo = remember { IntercityRepository(context) }
@@ -559,6 +616,7 @@ fun DriverIntercityScreen(state: KgTaxiUiState, viewModel: KgTaxiViewModel, onDi
     var editing by remember { mutableStateOf<IntercityTrip?>(null) }
     var template by remember { mutableStateOf<TripDraft?>(null) }
     var cancelling by remember { mutableStateOf<IntercityTrip?>(null) }
+    var starting by remember { mutableStateOf<IntercityTrip?>(null) }
     var chat by remember { mutableStateOf<Pair<IntercityTrip, com.example.data.firebase.TripChatThread>?>(null) }
     var message by remember { mutableStateOf<String?>(null) }
 
@@ -576,7 +634,7 @@ fun DriverIntercityScreen(state: KgTaxiUiState, viewModel: KgTaxiViewModel, onDi
         bottom = {
             Button(
                 onClick = { creating = true },
-                colors = ButtonDefaults.buttonColors(containerColor = DriverGreen, contentColor = Color.White),
+                colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = com.example.ui.components.DriverPageGreen),
                 shape = RoundedCornerShape(14.dp),
                 modifier = Modifier.fillMaxWidth().height(52.dp).testTag("driver_new_trip")
             ) { Text(t("Новая поездка", "Жаңы сапар"), fontWeight = FontWeight.Bold) }
@@ -587,19 +645,44 @@ fun DriverIntercityScreen(state: KgTaxiUiState, viewModel: KgTaxiViewModel, onDi
         val booked = state.driverBookedPreorders.filter { it.serviceType == "INTERCITY" }
         val offered = allOrders.count { myOffers[it.id] != null }
         var tab by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableIntStateOf(0) }
+        // Opened from the pre-order list or a notification: show that order with all its details.
+        var openId by remember { mutableStateOf<String?>(null) }
+        androidx.compose.runtime.LaunchedEffect(com.example.util.DriverNav.intercityOrderId) {
+            com.example.util.DriverNav.intercityOrderId?.let { id ->
+                openId = id
+                tab = if (booked.any { it.id == id }) 1 else 0
+                com.example.util.DriverNav.intercityOrderId = null
+            }
+        }
+        // What is new since the driver last looked: seats taken, messages, a passenger's choice.
+        val seen = remember { SeenNews(context) }
+        var looked by remember { androidx.compose.runtime.mutableIntStateOf(0) }
+        val chats = remember { androidx.compose.runtime.mutableStateMapOf<String, List<com.example.data.firebase.TripChatThread>>() }
+        mine.forEach { trip ->
+            androidx.compose.runtime.key(trip.id) {
+                val threads by remember { repo.observeChatThreads(trip.id) }.collectAsState(initial = emptyList())
+                androidx.compose.runtime.SideEffect { chats[trip.id] = threads }
+            }
+        }
+        fun newSeats(trip: IntercityTrip) = looked.let { maxOf(0, trip.seatsTotal - trip.seatsLeft - seen.seats(trip.id)) }
+        fun newMessages(trip: IntercityTrip) = looked.let { chats[trip.id].orEmpty().count { !it.lastFromDriver && it.lastAt > seen.chatAt(trip.id) } }
+        val news = mine.sumOf { newSeats(it) + newMessages(it) + if (it.isLate()) 1 else 0 } + looked.let { booked.count { !seen.order(it.id) } }
+        androidx.compose.runtime.LaunchedEffect(com.example.util.DriverNav.myTrips) {
+            if (com.example.util.DriverNav.myTrips) { tab = 1; com.example.util.DriverNav.myTrips = false }
+        }
         Column(Modifier.fillMaxSize()) {
         TwoTabs(
             t("Заказы пассажиров", "Жүргүнчү буйрутмалары") + " · ${allOrders.size}",
             t("Мои заказы", "Менин буйрутмаларым") + " · ${booked.size + offered + mine.size}",
-            tab, DriverGreen
+            tab, DriverGreen, secondNew = news
         ) { tab = it }
         LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            message?.let { m -> item { Text(m, color = DriverGreenDark) } }
+            message?.let { m -> item { Text(m, color = (if (com.example.ui.components.LocalDarkCards.current) com.example.ui.components.DriverGreenBright else DriverGreenDark)) } }
             item {
                 DriverPassengerOrders(
                     orders = allOrders, myUid = me, myCar = state.driverCar, myPlate = state.driverPlate,
                     repo = repo, onOffer = { id, p -> viewModel.offerOnPreorder(id, p) }, onMessage = { message = it },
-                    booked = booked, onStart = viewModel::startDriverPreorder, myOffers = myOffers, mineTab = tab == 1
+                    booked = booked, onStart = viewModel::startDriverPreorder, myOffers = myOffers, mineTab = tab == 1, openId = openId, unseen = { id -> looked.let { !seen.order(id) } }, onSeen = { id -> if (!seen.order(id)) { seen.markOrder(id); looked++ } }
                 )
             }
             if (tab == 1) {
@@ -617,10 +700,23 @@ fun DriverIntercityScreen(state: KgTaxiUiState, viewModel: KgTaxiViewModel, onDi
                 val bookings by remember(trip.id) { repo.observeBookings(trip.id) }.collectAsState(initial = emptyList<SeatBooking>())
                 val requests by remember(trip.id) { repo.observeRequests(trip.id) }.collectAsState(initial = emptyList<TripRequest>())
                 var expanded by androidx.compose.runtime.saveable.rememberSaveable(trip.id) { mutableStateOf(false) }
+                val threads = chats[trip.id].orEmpty()
+                // An open card shows everything, so nothing in it stays "new".
+                androidx.compose.runtime.LaunchedEffect(expanded, trip.seatsLeft, threads) {
+                    if (expanded) { seen.markTrip(trip.id, trip.seatsTotal - trip.seatsLeft, threads.maxOfOrNull { it.lastAt } ?: 0L); looked++ }
+                }
+                val seats = newSeats(trip)
+                val messages = newMessages(trip)
                 TripCard(
                     trip, open = expanded, onToggle = { expanded = !expanded },
+                    news = listOfNotNull(
+                        if (trip.isLate()) t("время вышло: поменяйте время", "убакыт өттү: убакытты өзгөртүңүз") else null,
+                        if (seats > 0) t("новых мест занято: $seats", "жаңы ээленген орун: $seats") else null,
+                        if (messages > 0) t("новых сообщений: $messages", "жаңы билдирүү: $messages") else null
+                    ),
                     badge = when {
                         trip.status == IntercityTrip.COMPLETED -> t("завершён", "аяктады")
+                        trip.status == IntercityTrip.STARTED -> t("в пути", "жолдо")
                         requests.isNotEmpty() -> t("просят скидку", "арзандатуу сурашат")
                         else -> null
                     }
@@ -629,7 +725,6 @@ fun DriverIntercityScreen(state: KgTaxiUiState, viewModel: KgTaxiViewModel, onDi
                     TripSeatMap(total = trip.seatsTotal, taken = trip.takenSeats.toSet(), names = names)
                     val unplaced = (trip.seatsTotal - trip.seatsLeft) - trip.takenSeats.size
                     if (unplaced > 0) Text(t("Ещё $unplaced мест забронировано без выбора места", "Дагы $unplaced орун орун тандалбай брондолгон"), style = MaterialTheme.typography.bodySmall)
-                    val threads by remember(trip.id) { repo.observeChatThreads(trip.id) }.collectAsState(initial = emptyList())
                     threads.forEach { th ->
                         OutlinedButton(onClick = { chat = trip to th }, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth().testTag("trip_chat_thread")) {
                             Icon(Icons.AutoMirrored.Filled.Chat, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -660,17 +755,32 @@ fun DriverIntercityScreen(state: KgTaxiUiState, viewModel: KgTaxiViewModel, onDi
                         val stars by remember(trip.id) { repo.observeRatings(trip.id) }.collectAsState(initial = emptyList<Int>())
                         Text(
                             t("Рейс завершён", "Рейс аяктады") + if (stars.isEmpty()) "" else t(" • оценок: ${stars.size} • ★ ${"%.1f".format(java.util.Locale.US, stars.average())}", " • баа: ${stars.size} • ★ ${"%.1f".format(java.util.Locale.US, stars.average())}"),
-                            color = DriverGreenDark, fontWeight = FontWeight.Bold, modifier = Modifier.testTag("trip_completed_note")
+                            color = (if (com.example.ui.components.LocalDarkCards.current) com.example.ui.components.DriverGreenBright else DriverGreenDark), fontWeight = FontWeight.Bold, modifier = Modifier.testTag("trip_completed_note")
                         )
-                    } else if (trip.departureMillis < System.currentTimeMillis() + 60 * 60_000L) {
+                    } else if (trip.canStart()) {
+                        Button(
+                            onClick = { starting = trip },
+                            colors = ButtonDefaults.buttonColors(containerColor = DriverGreen, contentColor = Color.White),
+                            shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth().testTag("driver_start_trip")
+                        ) { Text(t("Поехали", "Кеттик"), fontWeight = FontWeight.Bold) }
+                    } else if (trip.status == IntercityTrip.STARTED) {
                         Button(
                             onClick = { scope.launch { repo.completeTrip(trip.id).onSuccess { message = t("Рейс завершён. Пассажиры могут поставить оценку.", "Рейс аяктады. Жүргүнчүлөр баа бере алат.") }.onFailure { message = t("Не удалось завершить: ${it.message}", "Аяктоо ишке ашкан жок: ${it.message}") } } },
                             colors = ButtonDefaults.buttonColors(containerColor = DriverGreen, contentColor = Color.White),
                             shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth().testTag("driver_complete_trip")
                         ) { Text(t("Завершить рейс", "Рейсти аяктоо"), fontWeight = FontWeight.Bold) }
                     }
+                    if (trip.isLate()) {
+                        Text(t("Ещё ищете пассажиров? Свободно мест: ${trip.seatsLeft}. Пока время прошедшее, пассажиры эту машину не видят.", "Дагы жүргүнчү издеп жатасызбы? Бош орун: ${trip.seatsLeft}. Убакыт өтүп кеткендиктен жүргүнчүлөр бул унааны көрбөйт."))
+                        Button(
+                            onClick = { editing = trip },
+                            colors = ButtonDefaults.buttonColors(containerColor = DriverGreen, contentColor = Color.White),
+                            shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth().testTag("driver_move_trip")
+                        ) { Text(t("Поменять время", "Убакытты өзгөртүү"), fontWeight = FontWeight.Bold) }
+                    }
                     DriverTripActions(
                         upcoming = trip.departureMillis > System.currentTimeMillis() && trip.status == IntercityTrip.OPEN,
+                        departed = trip.departureMillis <= System.currentTimeMillis(),
                         onEdit = { editing = trip },
                         onShare = { shareTrip(context, trip) },
                         onRepeat = { template = TripDraft.again(trip, back = false) },
@@ -683,6 +793,24 @@ fun DriverIntercityScreen(state: KgTaxiUiState, viewModel: KgTaxiViewModel, onDi
             }
         }
         }
+    starting?.let { trip ->
+        AlertDialog(
+            onDismissRequest = { starting = null },
+            title = { Text(t("Выезжаете?", "Жолго чыгасызбы?")) },
+            text = { Text(t("${trip.fromCity} → ${trip.toCity}, пассажиров: ${trip.seatsTotal - trip.seatsLeft}. Рейс пропадёт из общего списка.", "${trip.fromCity} → ${trip.toCity}, жүргүнчү: ${trip.seatsTotal - trip.seatsLeft}. Рейс жалпы тизмеден өчөт.")) },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        starting = null
+                        scope.launch { repo.startTrip(trip.id).onSuccess { message = t("Счастливой дороги! Когда довезёте, нажмите «Завершить рейс».", "Ак жол! Жеткиргенде «Рейсти аяктоо» баскычын басыңыз.") }.onFailure { message = t("Не удалось отметить выезд: ${it.message}", "Белгилөө ишке ашкан жок: ${it.message}") } }
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = DriverGreen, contentColor = Color.White),
+                    modifier = Modifier.testTag("driver_start_trip_confirm")
+                ) { Text(t("Поехали", "Кеттик")) }
+            },
+            dismissButton = { TextButton(onClick = { starting = null }) { Text(t("Назад", "Артка")) } }
+        )
+    }
     cancelling?.let { trip ->
         AlertDialog(
             onDismissRequest = { cancelling = null },
@@ -705,6 +833,17 @@ fun DriverIntercityScreen(state: KgTaxiUiState, viewModel: KgTaxiViewModel, onDi
     }
 }
 
+/** Fields as solid blocks, a step lighter than the page. */
+@Composable
+private fun filledField() = ButtonDefaults.outlinedButtonColors(containerColor = MaterialTheme.colorScheme.surfaceVariant, contentColor = MaterialTheme.colorScheme.onSurface)
+
+@Composable
+private fun filledInput() = OutlinedTextFieldDefaults.colors(
+    focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+    disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant
+)
+
 /** What a repeated or return trip starts from. */
 internal data class TripDraft(val from: String, val to: String, val departure: Long, val seats: Int, val price: Int, val comment: String) {
     companion object {
@@ -725,7 +864,7 @@ internal data class TripDraft(val from: String, val to: String, val departure: L
 }
 
 @Composable
-internal fun DriverTripActions(upcoming: Boolean, onEdit: () -> Unit, onShare: () -> Unit, onRepeat: () -> Unit, onBack: () -> Unit, onCancel: () -> Unit) {
+internal fun DriverTripActions(upcoming: Boolean, onEdit: () -> Unit, onShare: () -> Unit, onRepeat: () -> Unit, onBack: () -> Unit, onCancel: () -> Unit, departed: Boolean = !upcoming) {
     @Composable
     fun RowScope.Action(label: String, tag: String, onClick: () -> Unit) {
         OutlinedButton(onClick = onClick, shape = RoundedCornerShape(12.dp), contentPadding = PaddingValues(horizontal = 6.dp), modifier = Modifier.weight(1f).testTag(tag)) {
@@ -744,7 +883,7 @@ internal fun DriverTripActions(upcoming: Boolean, onEdit: () -> Unit, onShare: (
         if (upcoming) TextButton(onClick = onCancel, modifier = Modifier.fillMaxWidth().testTag("driver_cancel_trip")) {
             Text(t("Отменить поездку", "Сапарды жокко чыгаруу"), color = MaterialTheme.colorScheme.error)
         }
-        else Text(t("Выезд прошёл — комиссия с занятых мест добавлена во вкладке «Деньги»", "Жолго чыгуу убактысы өттү — ээленген орундардын комиссиясы «Акча» бөлүмүнө кошулду"), style = MaterialTheme.typography.bodySmall)
+        else if (departed) Text(t("Выезд прошёл — комиссия с занятых мест добавлена во вкладке «Деньги»", "Жолго чыгуу убактысы өттү — ээленген орундардын комиссиясы «Акча» бөлүмүнө кошулду"), style = MaterialTheme.typography.bodySmall)
     }
 }
 
@@ -753,7 +892,8 @@ private fun tripConditions() = listOf(
     t("Забираю у автовокзала", "Автобекеттен алам"),
     t("Беру багаж", "Жүк алам"),
     t("Не курить", "Чылым чегүүгө болбойт"),
-    t("Можно с животными", "Жаныбар менен болот")
+    t("Можно с животными", "Жаныбар менен болот"),
+    t("Заберу из дома", "Үйдөн алып кетем")
 )
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -801,6 +941,7 @@ private fun NewTripScreen(
         TimePickerDialog(context, { _, h, min -> departure = (c.clone() as Calendar).apply { set(Calendar.HOUR_OF_DAY, h); set(Calendar.MINUTE, min) }.timeInMillis }, c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE), true).show()
     }
 
+    com.example.ui.components.DriverPageTheme(darkCards = true) {
     FullPage(
         title = if (editing != null) t("Изменить поездку", "Сапарды өзгөртүү") else t("Новая поездка", "Жаңы сапар"),
         tag = "new_trip_screen",
@@ -831,14 +972,14 @@ private fun NewTripScreen(
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (editing != null) Text("$from → $to", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
             else {
-                CityField(t("Откуда", "Кайдан"), from, t("не выбрано", "тандала элек"), "new_trip_from") { from = it }
-                CityField(t("Куда", "Кайда"), to, t("не выбрано", "тандала элек"), "new_trip_to") { to = it }
+                CityField(t("Откуда", "Кайдан"), from, t("не выбрано", "тандала элек"), "new_trip_from", filled = true) { from = it }
+                CityField(t("Куда", "Кайда"), to, t("не выбрано", "тандала элек"), "new_trip_to", filled = true) { to = it }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = ::pickDate, shape = RoundedCornerShape(12.dp), modifier = Modifier.weight(1f).height(50.dp).testTag("trip_date")) {
+                OutlinedButton(onClick = ::pickDate, shape = RoundedCornerShape(12.dp), colors = filledField(), modifier = Modifier.weight(1f).height(50.dp).testTag("trip_date")) {
                     Text(SimpleDateFormat("EE, d MMM", com.example.i18n.dateLocale).format(departure))
                 }
-                OutlinedButton(onClick = ::pickTime, shape = RoundedCornerShape(12.dp), modifier = Modifier.weight(1f).height(50.dp).testTag("trip_time")) {
+                OutlinedButton(onClick = ::pickTime, shape = RoundedCornerShape(12.dp), colors = filledField(), modifier = Modifier.weight(1f).height(50.dp).testTag("trip_time")) {
                     Text(SimpleDateFormat("HH:mm", Locale.US).format(departure))
                 }
             }
@@ -849,6 +990,7 @@ private fun NewTripScreen(
                 enabled = booked == 0,
                 label = { Text(t("Цена за одно место, сом", "Бир орундун баасы, сом")) },
                 supportingText = { Text(if (booked > 0) t("Места уже забронированы: цену менять нельзя", "Орундар брондолгон: бааны өзгөртүүгө болбойт") else t("Комиссия сервиса ${state.ownerBankConfig.commissionPercent}% с занятых мест — после выезда", "Кызмат комиссиясы ээленген орундардан ${state.ownerBankConfig.commissionPercent}% — жолго чыккандан кийин")) },
+                colors = filledInput(),
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 modifier = Modifier.fillMaxWidth().testTag("trip_price")
@@ -858,6 +1000,7 @@ private fun NewTripScreen(
                 onValueChange = { comment = it.take(120) },
                 label = { Text(t("Комментарий (необязательно)", "Комментарий (милдеттүү эмес)")) },
                 placeholder = { Text(t("Выезжаю от автовокзала, беру багаж", "Автобекеттен чыгам, жүк алам")) },
+                colors = filledInput(),
                 modifier = Modifier.fillMaxWidth()
             )
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -874,5 +1017,6 @@ private fun NewTripScreen(
                 }
             }
         }
+    }
     }
 }

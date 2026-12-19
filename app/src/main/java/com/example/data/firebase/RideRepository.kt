@@ -115,6 +115,10 @@ data class SharedRide(
     val isFuturePreorder: Boolean
         get() = scheduledAtMillis != null && scheduledAtMillis > System.currentTimeMillis() + 30 * 60_000L
 
+    /** Nobody took it and its time passed over an hour ago: drivers no longer see it. */
+    val isExpired: Boolean
+        get() = status == RideStatus.SEARCHING && scheduledAtMillis != null && scheduledAtMillis < System.currentTimeMillis() - 60 * 60_000L
+
     companion object {
         fun from(snap: DocumentSnapshot): SharedRide? {
             if (!snap.exists()) return null

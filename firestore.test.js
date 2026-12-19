@@ -343,4 +343,25 @@ test("intercity: the driver edits a trip, booked seats stay and the booked price
   await assertFails(edit(drv, { pricePerSeat: 700 }));
   await assertFails(edit(drv, { seatsTotal: 4, seatsLeft: 4 }));
   await assertSucceeds(edit(drv, { seatsTotal: 4, seatsLeft: 2, departureAt: soon }));
+  // The time passed an hour ago: the driver still moves it; after more than a day, no longer.
+  const departed = async (hoursAgo) => {
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      await ctx.firestore().doc("intercity_trips/t1").update({ departureAt: new Date(Date.now() - hoursAgo * 3600 * 1000) });
+    });
+  };
+  await departed(1);
+  await assertSucceeds(edit(drv, { departureAt: later }));
+  await departed(30);
+  await assertFails(edit(drv, { departureAt: later }));
+  // Setting off: not long before the time, unless full. Then nobody cancels it, and the driver finishes it.
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    await ctx.firestore().doc("intercity_trips/t1").update({ departureAt: later, seatsLeft: 2 });
+  });
+  await assertFails(edit(drv, { status: "started" }));
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    await ctx.firestore().doc("intercity_trips/t1").update({ seatsLeft: 0 });
+  });
+  await assertSucceeds(edit(drv, { status: "started" }));
+  await assertFails(edit(drv, { status: "cancelled" }));
+  await assertSucceeds(edit(drv, { status: "completed" }));
 });

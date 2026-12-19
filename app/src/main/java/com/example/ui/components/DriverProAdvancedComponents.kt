@@ -48,16 +48,22 @@ import kotlin.math.roundToInt
  * Authentic Uber Driver / Yandex Pro Swipe-to-Confirm slider to prevent accidental
  * single-tap stage changes while driving. Also supports tap-on-pill for accessibility.
  */
+/** Every slide of an order has the same height. */
+internal val OrderSlideHeight = 64.dp
+
 @Composable
 fun SwipeToConfirmSlider(
     text: String,
     containerColor: Color,
     onConfirmed: () -> Unit,
     modifier: Modifier = Modifier,
-    busy: Boolean = false
+    busy: Boolean = false,
+    /** Set while the slider is moving over by itself (the car is at the pickup point). */
+    autoSince: Long? = null,
+    autoMs: Long = 0L
 ) {
     val density = LocalDensity.current
-    val thumbSizeDp = 48.dp
+    val thumbSizeDp = 56.dp
     val thumbSizePx = with(density) { thumbSizeDp.toPx() }
     val padPx = with(density) { 4.dp.toPx() }
 
@@ -74,14 +80,27 @@ fun SwipeToConfirmSlider(
     }
 
     val maxDragPx = (trackWidthPx - thumbSizePx - padPx * 2).coerceAtLeast(1f)
+    var auto by remember(text, autoSince) { mutableFloatStateOf(0f) }
+    LaunchedEffect(text, autoSince) {
+        val since = autoSince ?: return@LaunchedEffect
+        // Starts where the countdown already is (the driver may come back to the app half way).
+        var passed = (android.os.SystemClock.elapsedRealtime() - since).coerceAtLeast(0L)
+        while (auto < 1f) {
+            auto = (passed.toFloat() / autoMs).coerceIn(0f, 1f)
+            kotlinx.coroutines.delay(50)
+            passed += 50
+        }
+    }
+    val secondsLeft = kotlin.math.ceil((1f - auto) * autoMs / 1000f).toInt()
+
     val animatedOffset by animateFloatAsState(
-        targetValue = dragOffsetPx,
+        targetValue = maxOf(dragOffsetPx, auto * maxDragPx),
         label = "swipeThumb"
     )
 
     Box(
         modifier = modifier
-            .height(56.dp)
+            .height(OrderSlideHeight)
             .clip(RoundedCornerShape(16.dp))
             .background(containerColor)
             .onSizeChanged { trackWidthPx = it.width.toFloat() }
@@ -104,7 +123,11 @@ fun SwipeToConfirmSlider(
 
         // Centered label
         Text(
-            text = if (busy) t("Отправляем…", "Жөнөтүлүүдө…") else "» $text",
+            text = when {
+                busy -> t("Отправляем…", "Жөнөтүлүүдө…")
+                autoSince != null -> "$text · $secondsLeft с"
+                else -> "» $text"
+            },
             color = Color.White,
             style = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.Black,
@@ -131,6 +154,8 @@ fun SwipeToConfirmSlider(
                             dragOffsetPx = (dragOffsetPx + delta).coerceIn(0f, maxDragPx)
                         }
                     },
+                    // Grabbed while it moves by itself: the drag goes on from where it is.
+                    onDragStarted = { if (!triggered) dragOffsetPx = maxOf(dragOffsetPx, auto * maxDragPx) },
                     onDragStopped = {
                         if (!triggered && dragOffsetPx >= maxDragPx * 0.68f) {
                             triggered = true

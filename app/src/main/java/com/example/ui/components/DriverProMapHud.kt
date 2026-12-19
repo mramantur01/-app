@@ -165,8 +165,8 @@ fun DriverLineMapCockpit(
     }
     val currentOffer = prioritizedOffers.firstOrNull()
 
-    // Live 7-second offer countdown timer (paused during Coffee Break)
-    var offerSecondsLeft by remember(currentOffer?.id, state.driverOnline, state.driverCoffeeBreakActive) { mutableIntStateOf(7) }
+    // Live 10-second offer countdown timer (paused during Coffee Break)
+    var offerSecondsLeft by remember(currentOffer?.id, state.driverOnline, state.driverCoffeeBreakActive) { mutableIntStateOf(OFFER_SECONDS) }
     val offerLifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(currentOffer?.id, state.driverOnline, state.driverAcceptedOrder?.id, state.driverAutoAccept, state.driverCoffeeBreakActive) {
         // The countdown runs only while the driver can see the offer: with the screen off it must not skip it.
@@ -177,7 +177,7 @@ fun DriverLineMapCockpit(
                 onAcceptOrder(currentOffer)
                 return@repeatOnLifecycle
             }
-            offerSecondsLeft = 7
+            offerSecondsLeft = OFFER_SECONDS
             while (offerSecondsLeft > 0) {
                 delay(1000)
                 if ("accept" !in com.example.util.Busy) offerSecondsLeft -= 1
@@ -770,8 +770,7 @@ fun DriverLineMapCockpit(
             state = state,
             onBook = onBookPreorder,
             onRelease = onReleasePreorder,
-            onOffer = onOfferPreorder,
-            onStartIntercity = { ride -> showPreorders = false; onStartPreorder(ride) },
+            onOpenIntercity = { id -> showPreorders = false; com.example.util.DriverNav.intercityOrderId = id },
             onOpenTrip = { ride ->
                 showPreorders = false
                 tripRideId = ride.id
@@ -903,8 +902,20 @@ private fun PulsingGoOnlineButton(
     }
 }
 
+/** How long the driver has to take a new order. */
+private const val OFFER_SECONDS = 10
+
+/** The part of the "take" button whose time has run out. */
+private val TakeSpent = Color(0xFF063D30)
+
+/** Each step of an order has its own colour, so it is known without reading. */
+private val SlideTake = Color(0xFF0F6E56)
+private val SlideArrive = Color(0xFF185FA5)
+private val SlideStart = Color(0xFF534AB7)
+private val SlideFinish = Color(0xFF444444)
+
 @Composable
-private fun DriverIncomingOfferSheet(
+internal fun DriverIncomingOfferSheet(
     order: DriverIncomingOrder,
     secondsLeft: Int,
     isOnTheWayHome: Boolean,
@@ -914,8 +925,14 @@ private fun DriverIncomingOfferSheet(
     onSkip: () -> Unit,
     onGoOffline: () -> Unit
 ) {
-    val progress = (secondsLeft / 7f).coerceIn(0f, 1f)
-    val urgentColor = if (secondsLeft <= 3) UberRed else UberBlue
+    // The green fill of the "take" button runs out with the time: when it is gone, so is the order.
+    val left = remember(order.id) { androidx.compose.animation.core.Animatable(1f) }
+    LaunchedEffect(order.id, secondsLeft) {
+        left.animateTo(
+            ((secondsLeft - 1f) / OFFER_SECONDS).coerceIn(0f, 1f),
+            androidx.compose.animation.core.tween(1000, easing = androidx.compose.animation.core.LinearEasing)
+        )
+    }
 
     Surface(
         shape = RoundedCornerShape(24.dp),
@@ -927,16 +944,16 @@ private fun DriverIncomingOfferSheet(
             modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            // 15-Second Countdown Bar
-            LinearProgressIndicator(
-                progress = { progress },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(6.dp)
-                    .clip(RoundedCornerShape(3.dp)),
-                color = urgentColor,
-                trackColor = MaterialTheme.colorScheme.surfaceVariant
-            )
+            // Not wanted: skip it at once, from the very top of the card.
+            OutlinedButton(
+                onClick = onSkip,
+                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier.fillMaxWidth().height(46.dp).testTag("driver_skip_offer_button")
+            ) {
+                Icon(Icons.Default.Close, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(t("Пропустить", "Өткөрүп жиберүү"), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+            }
 
             // Header Badges: Tariff, Payment, Surge, Countdown Seconds
             Row(
@@ -978,13 +995,6 @@ private fun DriverIncomingOfferSheet(
                         }
                     }
                 }
-                Text(
-                    text = if (autoAcceptOn) t("АВТО", "АВТО") else "${secondsLeft}с",
-                    fontFamily = JetBrainsMono,
-                    fontWeight = FontWeight.Black,
-                    color = urgentColor,
-                    fontSize = 15.sp
-                )
             }
 
             OrderTags(order)
@@ -1069,36 +1079,29 @@ private fun DriverIncomingOfferSheet(
 
             order.passengerWishes?.let { w -> DriverWishesNote(w) }
 
-            // Action Buttons: Skip (-4) & Big ACCEPT
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            // One big button: tap anywhere on it to take the order while the time lasts.
+            val canTake = needSom == null && "accept" !in com.example.util.Busy
+            Box(
+                modifier = Modifier.fillMaxWidth().height(OrderSlideHeight).clip(RoundedCornerShape(16.dp))
+                    .background(if (needSom == null) TakeSpent else Color.Gray)
+                    .clickable(enabled = canTake, role = androidx.compose.ui.semantics.Role.Button, onClick = onAccept)
+                    .testTag("driver_accept_${order.id}"),
+                contentAlignment = Alignment.Center
             ) {
-                OutlinedButton(
-                    onClick = onSkip,
-                    shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier.height(54.dp).testTag("driver_skip_offer_button")
-                ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(t("Пропустить", "Өткөрүп жиберүү"), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
-                    }
-                }
-                Button(
-                    onClick = onAccept,
-                    enabled = needSom == null && "accept" !in com.example.util.Busy,
-                    colors = ButtonDefaults.buttonColors(containerColor = UberBlue, contentColor = Color.White),
-                    shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier.weight(1f).height(54.dp).testTag("driver_accept_${order.id}")
-                ) {
+                if (needSom == null) Box(Modifier.align(Alignment.CenterStart).fillMaxHeight().fillMaxWidth(left.value).background(SlideTake))
+                Row(verticalAlignment = Alignment.CenterVertically) {
                     if ("accept" in com.example.util.Busy) {
-                        CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                        CircularProgressIndicator(Modifier.size(20.dp), color = Color.White, strokeWidth = 2.dp)
                         Spacer(Modifier.width(10.dp))
-                        Text(t("ПРИНИМАЕМ…", "КАБЫЛ АЛУУДА…"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Black)
-                    } else Text(
-                        text = if (needSom == null) t("ПРИНЯТЬ ЗАКАЗ", "БУЙРУТМАНЫ АЛУУ") else t("НУЖНО $needSom СОМ НА СЧЁТУ", "ЭСЕПТЕ $needSom СОМ КЕРЕК"),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Black,
-                        letterSpacing = 0.5.sp
+                    }
+                    Text(
+                        text = when {
+                            "accept" in com.example.util.Busy -> t("ПРИНИМАЕМ…", "КАБЫЛ АЛУУДА…")
+                            needSom != null -> t("НУЖНО $needSom СОМ НА СЧЁТУ", "ЭСЕПТЕ $needSom СОМ КЕРЕК")
+                            autoAcceptOn -> t("АВТО", "АВТО")
+                            else -> t("Успейте взять заказ · $secondsLeft с", "Буйрутманы алып калыңыз · $secondsLeft с")
+                        },
+                        color = Color.White, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Black
                     )
                 }
             }
@@ -1378,9 +1381,9 @@ internal fun DriverActiveOrderExecutionSheet(
             }
 
             val (ctaText, ctaColor) = when (stage) {
-                DriverOrderStage.EN_ROUTE_TO_PICKUP -> t("На месте", "Жеттим") to UberBlue
-                DriverOrderStage.WAITING_AT_PICKUP -> t("Поехали", "Кеттик") to UberGreen
-                DriverOrderStage.IN_TRIP -> t("Завершить (+${order.shownSom} с)", "Аяктоо (+${order.shownSom} с)") to com.example.ui.theme.KgTurquoiseDark
+                DriverOrderStage.EN_ROUTE_TO_PICKUP -> t("На месте", "Жеттим") to SlideArrive
+                DriverOrderStage.WAITING_AT_PICKUP -> t("Поехали", "Кеттик") to SlideStart
+                DriverOrderStage.IN_TRIP -> t("Завершить (+${order.shownSom} с)", "Аяктоо (+${order.shownSom} с)") to SlideFinish
             }
             SwipeToConfirmSlider(
                 text = ctaText,
@@ -1392,6 +1395,8 @@ internal fun DriverActiveOrderExecutionSheet(
                     else handOver()
                 },
                 busy = "stage" in com.example.util.Busy,
+                autoSince = com.example.util.DriverNav.arrivingSince.takeIf { stage == DriverOrderStage.EN_ROUTE_TO_PICKUP },
+                autoMs = com.example.util.DriverNav.ARRIVE_SLIDE_MS,
                 modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 12.dp).testTag("driver_complete_order_button")
             )
         }
@@ -1760,8 +1765,10 @@ private fun DriverOfflineGo(state: KgTaxiUiState, onGoOnline: () -> Unit) {
 /** Round calendar button on the right of the map with the number of free pre-orders. */
 @Composable
 private fun DriverPreordersFab(state: KgTaxiUiState, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val free = state.driverOpenPreorders.size
-    val mine = state.driverBookedPreorders.count { it.serviceType != "INTERCITY" }
+    val context = LocalContext.current
+    val intercity by remember { com.example.data.firebase.RideRepository(context).observeOpenIntercityOrders() }.collectAsState(initial = emptyList<com.example.data.firebase.SharedRide>())
+    val free = state.driverOpenPreorders.size + intercity.size
+    val mine = state.driverBookedPreorders.size
     Box(modifier = modifier) {
         Surface(
             onClick = onClick,
@@ -1802,8 +1809,7 @@ private fun DriverPreordersSidePanel(
     state: KgTaxiUiState,
     onBook: (String) -> Unit,
     onRelease: (String) -> Unit,
-    onOffer: (String, Int) -> Unit,
-    onStartIntercity: (com.example.data.firebase.SharedRide) -> Unit,
+    onOpenIntercity: (String) -> Unit,
     onOpenTrip: (com.example.data.firebase.SharedRide) -> Unit,
     onToggleAlertDay: (Int) -> Unit,
     onDismiss: () -> Unit
@@ -1817,8 +1823,7 @@ private fun DriverPreordersSidePanel(
     val repo = remember { com.example.data.firebase.IntercityRepository(context) }
     val interOpen by remember { com.example.data.firebase.RideRepository(context).observeOpenIntercityOrders() }.collectAsState(initial = emptyList<com.example.data.firebase.SharedRide>())
     val myOffers = com.example.ui.screens.rememberMyOffers(interOpen, state.signedInUid, repo)
-    val interMine = interBooked.size + interOpen.count { myOffers[it.id] != null }
-    var message by remember { mutableStateOf<String?>(null) }
+    var unfolded by remember { mutableStateOf<String?>(null) }
     if (visible) androidx.activity.compose.BackHandler(onBack = onDismiss)
     Box(modifier = Modifier.fillMaxSize()) {
         androidx.compose.animation.AnimatedVisibility(
@@ -1861,7 +1866,6 @@ private fun DriverPreordersSidePanel(
                         t("Межгород", "Шаар аралык") + " · ${interOpen.size + interBooked.size}",
                         tab, DriverGreen, padded = false
                     ) { tab = it }
-                    message?.let { Text(it, color = DriverGreenDark) }
 
                     if (tab == 0) {
                         com.example.data.model.SharedTrip.running(state.driverHistory)?.let { run ->
@@ -1873,15 +1877,10 @@ private fun DriverPreordersSidePanel(
                             ) { Text(t("Открыть текущий рейс", "Учурдагы рейсти ачуу"), fontWeight = FontWeight.Bold) }
                         }
                         PanelHeader(t("Свободные", "Бош") + " · ${state.driverOpenPreorders.size}")
-                        if (state.driverOpenPreorders.isEmpty()) {
-                            DriverEmptyState(
-                                Icons.Default.EventAvailable,
-                                t("Сейчас свободных нет", "Азыр бош буйрутма жок"),
-                                t("Пассажиры заказывают заранее — на завтра, в аэропорт, в другой город. Отметьте дни ниже, и мы пришлём уведомление.", "Жүргүнчүлөр алдын ала заказ беришет — эртеңкиге, аэропортко, башка шаарга. Төмөндө күндөрдү белгилеңиз, кабар жиберебиз.")
-                            )
-                        }
+                        if (state.driverOpenPreorders.isEmpty()) Text(t("Сейчас свободных нет", "Азыр бош буйрутма жок"), color = MaterialTheme.colorScheme.onSurfaceVariant)
                         state.driverOpenPreorders.forEach { r ->
-                            PreorderRow(r) {
+                            if (unfolded != r.id) PreorderNotice(r) { unfolded = r.id }
+                            else PreorderRow(r) {
                                 Button(
                                     onClick = { onBook(r.id) }, enabled = "preorder:${r.id}" !in com.example.util.Busy,
                                     colors = ButtonDefaults.buttonColors(containerColor = DriverGreen),
@@ -1894,7 +1893,8 @@ private fun DriverPreordersSidePanel(
                         PanelHeader(t("Мои", "Меники") + " · ${booked.size}")
                         if (booked.isEmpty()) Text(t("Вы ещё не взяли предзаказ", "Сиз алдын ала буйрутма ала элексиз"), color = MaterialTheme.colorScheme.onSurfaceVariant)
                         booked.forEach { r ->
-                            PreorderRow(r) {
+                            if (unfolded != r.id) PreorderNotice(r) { unfolded = r.id }
+                            else PreorderRow(r) {
                                 Button(
                                     onClick = { onOpenTrip(r) }, enabled = "preorder:${r.id}" !in com.example.util.Busy,
                                     colors = ButtonDefaults.buttonColors(containerColor = DriverGreen),
@@ -1910,19 +1910,15 @@ private fun DriverPreordersSidePanel(
                             }
                         }
                     } else {
-                        PanelHeader(t("Свободные", "Бош") + " · ${interOpen.size}")
-                        com.example.ui.screens.DriverPassengerOrders(
-                            orders = interOpen, myUid = state.signedInUid, myCar = state.driverCar, myPlate = state.driverPlate,
-                            repo = repo, onOffer = onOffer, onMessage = { message = it }, myOffers = myOffers
-                        )
+                        PanelHeader(t("Свободные", "Бош") + " · ${interOpen.count { myOffers[it.id] == null }}")
+                        val free = interOpen.filter { myOffers[it.id] == null }
+                        if (free.isEmpty()) Text(t("Сейчас свободных нет", "Азыр бош буйрутма жок"), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        free.forEach { r -> PreorderNotice(r) { onOpenIntercity(r.id) } }
                         PanelDivider()
-                        PanelHeader(t("Мои", "Меники") + " · $interMine")
-                        if (interMine == 0) Text(t("Здесь будут заказы, где вы предложили цену.", "Баа сунуштаган буйрутмаларыңыз ушул жерде болот."), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        else com.example.ui.screens.DriverPassengerOrders(
-                            orders = interOpen, myUid = state.signedInUid, myCar = state.driverCar, myPlate = state.driverPlate,
-                            repo = repo, onOffer = onOffer, onMessage = { message = it }, myOffers = myOffers,
-                            booked = interBooked, onStart = onStartIntercity, mineTab = true, titled = false
-                        )
+                        val mineNotices = interBooked + interOpen.filter { myOffers[it.id] != null }
+                        PanelHeader(t("Мои", "Меники") + " · ${mineNotices.size}")
+                        if (mineNotices.isEmpty()) Text(t("Здесь будут заказы, где вы предложили цену.", "Баа сунуштаган буйрутмаларыңыз ушул жерде болот."), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        mineNotices.forEach { r -> PreorderNotice(r) { onOpenIntercity(r.id) } }
                     }
 
                     // Alert days: a notification comes when a pre-order for one of these days appears.
@@ -1963,6 +1959,20 @@ private fun PanelHeader(text: String) {
 @Composable
 private fun PanelDivider() {
     androidx.compose.material3.HorizontalDivider(thickness = 2.dp, color = DriverGreen, modifier = Modifier.padding(vertical = 4.dp).testTag("preorders_divider"))
+}
+
+/** One pre-order as a short notice: where, when, how much. A tap opens it. */
+@Composable
+private fun PreorderNotice(r: com.example.data.firebase.SharedRide, onClick: () -> Unit) {
+    Surface(onClick = onClick, shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.fillMaxWidth().testTag("preorder_notice")) {
+        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("${r.city} → ${r.dropoffAddress}", fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(listOfNotNull(r.scheduledAtMillis?.let { com.example.util.formatDeparture(it) }, t("${r.priceSom} сом", "${r.priceSom} сом")).joinToString(" • "), style = MaterialTheme.typography.bodyMedium)
+            }
+            Text("›", fontSize = 22.sp, color = DriverGreenDark)
+        }
+    }
 }
 
 @Composable

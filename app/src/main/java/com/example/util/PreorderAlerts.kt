@@ -76,8 +76,9 @@ object PreorderAlerts {
                 SoundAndNotificationManager.postNotification(
                     context,
                     t("Новый предзаказ: $whenText", "Жаңы алдын ала буйрутма: $whenText"),
-                    if (r.serviceType == "INTERCITY") t("${r.city} → ${r.dropoffAddress} • ${r.priceSom} сом. Откройте Межгород → Заказы пассажиров.", "${r.city} → ${r.dropoffAddress} • ${r.priceSom} сом. Шаар аралык → Жүргүнчүлөрдүн буйрутмалары бөлүмүн ачыңыз.")
-                    else t("${r.city} → ${r.dropoffAddress} • ${r.priceSom} сом. Откройте KG Taxi, чтобы взять заказ.", "${r.city} → ${r.dropoffAddress} • ${r.priceSom} сом. Буйрутманы алуу үчүн KG Taxi'ни ачыңыз.")
+                    if (r.serviceType == "INTERCITY") t("${r.city} → ${r.dropoffAddress} • ${r.priceSom} сом. Нажмите, чтобы открыть заказ.", "${r.city} → ${r.dropoffAddress} • ${r.priceSom} сом. Буйрутманы ачуу үчүн басыңыз.")
+                    else t("${r.city} → ${r.dropoffAddress} • ${r.priceSom} сом. Откройте KG Taxi, чтобы взять заказ.", "${r.city} → ${r.dropoffAddress} • ${r.priceSom} сом. Буйрутманы алуу үчүн KG Taxi'ни ачыңыз."),
+                    intercityOrderId = r.id.takeIf { r.serviceType == "INTERCITY" }
                 )
             }
         }

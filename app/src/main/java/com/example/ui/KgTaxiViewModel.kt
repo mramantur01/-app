@@ -38,6 +38,7 @@ import com.example.util.OwnerPayoutGatewayClient
 import com.example.util.SoundAndNotificationManager
 import com.example.util.SoundCue
 import com.google.firebase.firestore.FirebaseFirestoreException
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -599,6 +600,7 @@ class KgTaxiViewModel(
     private val appWatcher by lazy { com.example.data.firebase.DriverApplicationWatcher(appContext) }
     private val docPrefs by lazy { appContext.getSharedPreferences("driver_docs", Context.MODE_PRIVATE) }
     private var driverPreordersJob: Job? = null
+    private var driverBookingsJob: Job? = null
     private var verifiedDriverCar: String = ""
     private var verifiedDriverPlate: String = ""
     private var verifiedDriverPayPhone: String = ""
@@ -951,6 +953,9 @@ class KgTaxiViewModel(
         passengerPreordersJob = null
         driverPreordersJob?.cancel()
         driverPreordersJob = null
+        driverBookingsJob?.cancel()
+        driverBookingsJob = null
+        com.example.util.BookingAlerts.stop(appContext)
         _uiState.update { it.copy(passengerPreorders = emptyList(), driverOpenPreorders = emptyList(), driverBookedPreorders = emptyList()) }
         stopDispatcherFeed()
         stopDriverOrderFeed()
@@ -1117,6 +1122,9 @@ class KgTaxiViewModel(
         driverHistoryLoaded = false
         driverPreordersJob?.cancel()
         driverPreordersJob = null
+        driverBookingsJob?.cancel()
+        driverBookingsJob = null
+        com.example.util.BookingAlerts.stop(appContext)
         _uiState.update { it.copy(driverHistory = emptyList(), driverOpenPreorders = emptyList(), driverBookedPreorders = emptyList()) }
     }
 
@@ -1277,12 +1285,44 @@ class KgTaxiViewModel(
     fun setIntercityDeparture(millis: Long?) =
         _uiState.update { it.copy(intercityDepartureMillis = millis) }
 
-    /** A waiting pre-order: offer drivers a higher price (rules: up to double). */
-    fun raisePreorderPrice(rideId: String, newPrice: Int) {
+    /**
+     * A waiting pre-order with a new sum, time or number of seats. A higher price goes into the same order;
+     * otherwise a new order is sent first and the old one cancelled, so a failure leaves the old one in place.
+     */
+    fun editPreorder(r: com.example.data.firebase.SharedRide, change: com.example.ui.screens.PreorderChange) {
+        val s = _uiState.value
         viewModelScope.launch {
-            val res = rides.raisePrice(rideId, newPrice)
+            val done = if (change.onlyRaises(r)) rides.raisePrice(r.id, change.priceSom).isSuccess else {
+                val created = rides.createRide(
+                    blockedDrivers = com.example.data.model.DriverMarks.ids(s.blockedDrivers),
+                    favoriteDrivers = com.example.data.model.DriverMarks.ids(s.favoriteDrivers),
+                    passengerName = r.passengerName,
+                    serviceType = r.serviceType,
+                    city = r.city,
+                    pickupAddress = r.pickupAddress,
+                    dropoffAddress = r.dropoffAddress,
+                    pickupLat = r.pickupLat,
+                    pickupLng = r.pickupLng,
+                    dropoffLat = r.dropoffLat,
+                    dropoffLng = r.dropoffLng,
+                    priceSom = change.priceSom,
+                    comment = r.comment,
+                    passengerPhone = r.passengerPhone,
+                    scheduledAtMillis = change.departureMillis,
+                    seats = change.seats,
+                    tariffId = r.tariffId,
+                    tariffName = r.tariffName,
+                    paymentMethod = r.paymentMethod,
+                    passengerRatingAvg = s.passengerRides.mapNotNull { it.passengerRating }.takeIf { it.isNotEmpty() }?.average(),
+                    passengerTrips = s.passengerRides.count { it.status == RideStatus.COMPLETED }
+                )
+                val cancelled = created.isSuccess && rides.cancelAsPassenger(r.id, "Изменил предзаказ").isSuccess
+                // The old one stayed: take the new one back, so there are never two of them.
+                if (!cancelled) created.getOrNull()?.let { rides.cancelAsPassenger(it, "Изменил предзаказ") }
+                cancelled
+            }
             _uiState.update {
-                it.copy(statusBanner = if (res.isSuccess) t("Новая цена $newPrice сом отправлена водителям", "Жаңы баа $newPrice сом айдоочуларга жөнөтүлдү") else t("Не удалось поднять цену. Проверьте интернет.", "Бааны көтөрүү болбой калды. Интернетти текшериңиз."))
+                it.copy(statusBanner = if (done) t("Заказ изменён", "Буйрутма өзгөртүлдү") else t("Не удалось изменить заказ. Проверьте интернет.", "Буйрутма өзгөртүлбөй калды. Интернетти текшериңиз."))
             }
         }
     }
@@ -1304,6 +1344,20 @@ class KgTaxiViewModel(
         _uiState.update { it.copy(driverPreorderAlertDays = com.example.util.PreorderAlerts.days(appContext)) }
         loadDriverWorkPrefs()
         com.example.util.PreorderAlerts.schedule(appContext)
+        // A seat booked on my trip is announced wherever I am in the app; closed, a background check does it.
+        driverBookingsJob?.cancel()
+        _uiState.value.signedInUid?.let { me ->
+            com.example.util.BookingAlerts.schedule(appContext)
+            driverBookingsJob = viewModelScope.launch {
+                com.example.data.firebase.IntercityRepository(appContext).observeMyDriverTrips(me).collectLatest { mine ->
+                    // Looked at every minute: a time that passes does not change anything in the database.
+                    while (true) {
+                        com.example.util.BookingAlerts.check(appContext, mine)
+                        kotlinx.coroutines.delay(60_000L)
+                    }
+                }
+            }
+        }
         driverPreordersJob = viewModelScope.launch {
             rides.observeOpenRides(city).collect { open ->
                 val pre = if (accountEmpty()) emptyList() else open.filter { r -> r.scheduledAtMillis != null }.sortedBy { r -> r.scheduledAtMillis ?: 0L }
@@ -4861,6 +4915,8 @@ class KgTaxiViewModel(
                 if (outsideArea != st.driverOutsideArea) _uiState.update { it.copy(driverOutsideArea = outsideArea) }
                 val favoritePassengers = DriverWorkPrefs.favoritePassengers(appContext)
                 val orders = open.map { it.toDriverOrder(myPoint) }
+                    // A skipped order is the other drivers' turn: it does not come straight back to this one.
+                    .filterNot { o -> com.example.util.OfferSkips.hidden(skippedOffers[o.id], now) }
                     .map { o -> if (o.passengerId in favoritePassengers) o.copy(favorite = true, passengerName = "★ ${o.passengerName}") else o }
                     .filter { o -> st.driverPickupRadiusKm <= 0 || o.serviceType == ServiceType.INTERCITY || o.pickupDistanceKm <= st.driverPickupRadiusKm }
                     .filter { o -> st.driverMinPassengerRating <= 0.0 || o.passengerTrips <= 0 || o.passengerRating <= 0.0 || o.passengerRating >= st.driverMinPassengerRating }
@@ -5162,7 +5218,11 @@ class KgTaxiViewModel(
         refineAcceptedOrderOnRoad(order.id)
     }
 
+    /** Orders this driver skipped or did not take in time, and when. */
+    private val skippedOffers = mutableMapOf<String, Long>()
+
     fun skipDriverOrder(order: DriverIncomingOrder) {
+        skippedOffers[order.id] = android.os.SystemClock.elapsedRealtime()
         DriverWorkPrefs.countOffer(appContext, accepted = false)
         _uiState.update { it.copy(driverAcceptancePercent = DriverWorkPrefs.acceptanceRate(appContext)) }
         _uiState.update {
@@ -5170,6 +5230,7 @@ class KgTaxiViewModel(
             it.copy(
                 driverActivityScore = (it.driverActivityScore - 4).coerceAtLeast(0),
                 driverIncomingOrders = remaining,
+                driverRadarOrders = it.driverRadarOrders.filterNot { o -> o.id == order.id },
                 statusBanner = t("Заказ пропущен", "Буйрутма өткөрүлдү")
             )
         }
@@ -5186,13 +5247,43 @@ class KgTaxiViewModel(
         val stage = _uiState.value.driverOrderStage
         if (!FeatureFlags.REAL_RIDES || driverRideId == null || order == null || stage == DriverOrderStage.IN_TRIP) {
             autoTrip.reset()
+            stopArriving()
             return
         }
         val step = autoTrip.onFix(
             KgGeoCatalog.haversineKm(point, order.pickupPoint), stage == DriverOrderStage.WAITING_AT_PICKUP,
             DriverWorkPrefs.autoArrive(appContext), DriverWorkPrefs.autoStart(appContext)
         )
-        if (step != com.example.util.AutoTripStatus.Step.NONE && "stage" !in com.example.util.Busy) advanceDriverOrderStage()
+        when {
+            step == com.example.util.AutoTripStatus.Step.ARRIVE -> startArriving(order.id)
+            step == com.example.util.AutoTripStatus.Step.START && "stage" !in com.example.util.Busy -> advanceDriverOrderStage()
+            // Drove past: the slide goes back.
+            KgGeoCatalog.haversineKm(point, order.pickupPoint) > com.example.util.AutoTripStatus.NEAR_KM -> stopArriving()
+        }
+    }
+
+    private var arrivingJob: kotlinx.coroutines.Job? = null
+    private var arrivingOrderId: String? = null
+
+    /** At the pickup point: "На месте" slides over, then the client is told. Runs with the app in the background too. */
+    private fun startArriving(orderId: String) {
+        if (arrivingJob?.isActive == true && arrivingOrderId == orderId) return
+        arrivingJob?.cancel()
+        arrivingOrderId = orderId
+        com.example.util.DriverNav.arrivingSince = android.os.SystemClock.elapsedRealtime()
+        arrivingJob = viewModelScope.launch {
+            delay(com.example.util.DriverNav.ARRIVE_SLIDE_MS)
+            com.example.util.DriverNav.arrivingSince = null
+            val st = _uiState.value
+            // Not if the driver has slid it already, or the order is gone.
+            if (st.driverAcceptedOrder?.id == orderId && st.driverOrderStage == DriverOrderStage.EN_ROUTE_TO_PICKUP && "stage" !in com.example.util.Busy) advanceDriverOrderStage()
+        }
+    }
+
+    private fun stopArriving() {
+        arrivingJob?.cancel()
+        arrivingJob = null
+        com.example.util.DriverNav.arrivingSince = null
     }
 
     fun advanceDriverOrderStage() {

@@ -41,7 +41,7 @@ import kotlin.math.roundToInt
 /** Top of the order screen: the route on the map, trip time at the destination, back and city. */
 /** The bar on top of the order panel: drag or tap it to open and close the panel. */
 @Composable
-fun PanelHandle(up: Boolean, panel: com.example.ui.components.PanelDrag, onChange: (Boolean) -> Unit) {
+fun PanelHandle(level: Int, panel: com.example.ui.components.PanelDrag, onChange: (Int) -> Unit) {
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
@@ -53,7 +53,8 @@ fun PanelHandle(up: Boolean, panel: com.example.ui.components.PanelDrag, onChang
                 state = androidx.compose.foundation.gestures.rememberDraggableState { panel.drag(it) },
                 onDragStopped = { velocity -> panel.release(velocity) }
             )
-            .clickable(onClickLabel = if (up) t("Свернуть", "Жыйноо") else t("Показать больше", "Көбүрөөк көрсөтүү")) { onChange(!up) }
+            // A tap: a put-down panel comes back, the usual one opens, the open one closes.
+            .clickable(onClickLabel = if (level == 1) t("Свернуть", "Жыйноо") else t("Показать больше", "Көбүрөөк көрсөтүү")) { onChange(if (level == -1 || level == 1) 0 else 1) }
     ) {
         Box(Modifier.width(44.dp).height(5.dp).background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f), CircleShape))
     }

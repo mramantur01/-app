@@ -82,6 +82,10 @@ fun DriverCabinScreen(
     var activeTab by remember { mutableStateOf(DriverCabinTab.LINE) }
     // The phone's Back button returns to the orders map instead of closing the app.
     androidx.activity.compose.BackHandler(enabled = activeTab != DriverCabinTab.LINE) { activeTab = DriverCabinTab.LINE }
+    // A tapped pre-order opens on the «Межгород» tab.
+    androidx.compose.runtime.LaunchedEffect(com.example.util.DriverNav.intercityOrderId, com.example.util.DriverNav.myTrips) {
+        if (com.example.util.DriverNav.intercityOrderId != null || com.example.util.DriverNav.myTrips) activeTab = DriverCabinTab.INTERCITY
+    }
     // The name and the profile circle in the header open the driver's own profile.
     androidx.compose.runtime.LaunchedEffect(openProfile) {
         if (openProfile) {
@@ -511,7 +515,7 @@ private fun DriverEarningsHero(state: KgTaxiUiState) {
     }
     val onHero = Color.White
     Surface(shape = RoundedCornerShape(22.dp), color = DriverGreenDark, modifier = Modifier.fillMaxWidth().testTag("driver_earnings_periods")) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 EarningsPeriod.values().forEach { p ->
                     val on = period == p
@@ -531,31 +535,20 @@ private fun DriverEarningsHero(state: KgTaxiUiState) {
                     }
                 }
             }
-            Column {
-                Text(title, style = MaterialTheme.typography.bodySmall, color = onHero.copy(alpha = 0.8f))
-                Text("$net ${t("сом", "сом")}", fontSize = 34.sp, fontWeight = FontWeight.Bold, color = onHero)
+            // The picked date is the only period that its button does not name.
+            if (period == EarningsPeriod.DATE) Text(title, style = MaterialTheme.typography.bodySmall, color = onHero.copy(alpha = 0.8f))
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("$net ${t("сом", "сом")}", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = onHero, maxLines = 1)
                 Text(
                     buildList {
                         add(t("${trips.size} ${tripsWordRu(trips.size)}", "${trips.size} сапар"))
                         if (period == EarningsPeriod.DAY && state.driverShiftHours > 0) add(t("${state.driverShiftHours} ч на линии", "${state.driverShiftHours} с линияда"))
                         if (gross > net) add(t("комиссия ${gross - net} сом", "комиссия ${gross - net} сом"))
-                        if (period == EarningsPeriod.MONTH) {
-                            val monthRanges = listOf(1..7, 8..14, 15..21, 22..28, 29..31)
-                            val perWeek = trips.groupBy { r -> monthRanges.indexOfFirst { java.util.Calendar.getInstance().apply { timeInMillis = r.createdAtMillis }.get(java.util.Calendar.DAY_OF_MONTH) in it } }
-                                .mapValues { (_, v) -> v.sumOf { r -> com.example.util.OwnerPayoutGatewayClient.calculateOrderSplit(r.priceSom, state.commissionAt(r.createdAtMillis)).driverNetSom } }
-                            perWeek.maxByOrNull { it.value }?.takeIf { it.value > 0 }?.let { (idx, _) -> add(t("лучшая неделя ${idx + 1}-я", "эң жакшы жума ${idx + 1}")) }
-                        }
-                        if (period == EarningsPeriod.WEEK) {
-                            val perDay = trips.groupBy { java.util.Calendar.getInstance().apply { timeInMillis = it.createdAtMillis }.get(java.util.Calendar.DAY_OF_WEEK) }
-                                .mapValues { (_, v) -> v.sumOf { r -> com.example.util.OwnerPayoutGatewayClient.calculateOrderSplit(r.priceSom, state.commissionAt(r.createdAtMillis)).driverNetSom } }
-                            perDay.maxByOrNull { it.value }?.takeIf { it.value > 0 }?.let { (dow, _) ->
-                                val n = listOf("Вс", "Пн", "Вт", "Ср", "Чт", "Пт", "Сб")[dow - 1]
-                                add(t("лучший день $n", "эң жакшы күн ${WEEK_DAYS_KG[n] ?: n}"))
-                            }
-                        }
                     }.joinToString(" · "),
                     style = MaterialTheme.typography.bodySmall,
-                    color = onHero.copy(alpha = 0.85f)
+                    color = onHero.copy(alpha = 0.85f),
+                    textAlign = androidx.compose.ui.text.style.TextAlign.End,
+                    modifier = Modifier.weight(1f)
                 )
             }
             // Bars for the chosen period: hours of a day, days of the week, days of the month.
@@ -593,25 +586,33 @@ private fun DriverEarningsHero(state: KgTaxiUiState) {
             var selected by remember(period, pickedDay) { mutableStateOf<Int?>(null) }
             val maxV = buckets.maxOf { it.second }
             val bestIdx = if (maxV > 0) buckets.indexOfFirst { it.second == maxV } else -1
-            Row(Modifier.fillMaxWidth().height(96.dp).testTag("earnings_chart"), horizontalArrangement = Arrangement.spacedBy(if (buckets.size > 12) 2.dp else 6.dp), verticalAlignment = Alignment.Bottom) {
+            Row(Modifier.fillMaxWidth().height(if (buckets.size <= 7) 76.dp else 60.dp).testTag("earnings_chart"), horizontalArrangement = Arrangement.spacedBy(if (buckets.size > 12) 2.dp else 6.dp), verticalAlignment = Alignment.Bottom) {
                 buckets.forEachIndexed { i, (_, v) ->
                     val frac = if (maxV > 0) (v.toFloat() / maxV).coerceIn(0.05f, 1f) else 0.05f
                     Box(
                         Modifier.weight(1f).fillMaxHeight(),
                         contentAlignment = Alignment.BottomCenter
                     ) {
-                        Box(
-                            Modifier.fillMaxWidth().fillMaxHeight(frac)
-                                .clip(RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp))
-                                .background(
-                                    when {
-                                        selected == i -> onHero
-                                        i == bestIdx -> Color(0xFFFFD54F)
-                                        i == nowIdx -> onHero
-                                        else -> onHero.copy(alpha = if (v > 0) 0.45f else 0.2f)
-                                    }
-                                )
-                        )
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            // The sum stands right on its bar, without a tap.
+                            if (buckets.size <= 7 && v > 0) Text(
+                                "$v", style = MaterialTheme.typography.labelSmall, maxLines = 1, softWrap = false,
+                                color = if (i == bestIdx) Color(0xFFFFD54F) else onHero.copy(alpha = 0.85f),
+                                modifier = Modifier.wrapContentWidth(unbounded = true)
+                            )
+                            Box(
+                                Modifier.fillMaxWidth().height(56.dp * frac)
+                                    .clip(RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp))
+                                    .background(
+                                        when {
+                                            selected == i -> onHero
+                                            i == bestIdx -> Color(0xFFFFD54F)
+                                            i == nowIdx -> onHero
+                                            else -> onHero.copy(alpha = if (v > 0) 0.45f else 0.2f)
+                                        }
+                                    )
+                            )
+                        }
                         // Whole column is the tap target, not only the bar.
                         Box(Modifier.fillMaxSize().clickable { selected = if (selected == i) null else i })
                     }
@@ -633,7 +634,8 @@ private fun DriverEarningsHero(state: KgTaxiUiState) {
                     }
                 }
             }
-            Text(
+            // With the sums on the bars this line is needed only for the hours of a date, or an empty period.
+            if (buckets.size > 7 || bestIdx < 0) Text(
                 selected?.let { buckets[it].let { (l, v) -> (if (period == EarningsPeriod.DATE) "$l:00" else l) + " — $v " + t("сом", "сом") } }
                     ?: if (bestIdx >= 0) t("Лучшее: ", "Эң жакшысы: ") + buckets[bestIdx].first.let { d -> t(d, WEEK_DAYS_KG[d] ?: d) } + (if (period == EarningsPeriod.DATE) ":00" else "") + " — ${buckets[bestIdx].second} " + t("сом", "сом")
                     else t("Пока нет поездок за этот период", "Бул мезгилде сапар жок"),
@@ -1459,26 +1461,23 @@ private fun DriverAccountCard(
         val avgCommission = if (doneTrips >= 3 && b.commissionSom > 0) b.commissionSom / doneTrips else 0
         val context = androidx.compose.ui.platform.LocalContext.current
         val number = state.driverAccountNo
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
-            var copied by remember { mutableStateOf(false) }
-            Text(t("Лицевой счёт", "Жеке эсеп"), fontWeight = FontWeight.Bold)
-            Spacer(Modifier.width(8.dp))
-            if (number.isNotEmpty()) {
-                Text(number.chunked(3).joinToString(" "), fontWeight = FontWeight.Bold, letterSpacing = 1.sp, color = com.example.ui.components.driverAccent(), modifier = Modifier.testTag("driver_account_number"))
-                Spacer(Modifier.weight(1f))
-                TextButton(onClick = { clipboard.setText(androidx.compose.ui.text.AnnotatedString(number)); copied = true }, modifier = Modifier.testTag("copy_account_number")) {
-                    Text(if (copied) t("Скопировано", "Көчүрүлдү") else t("Скопировать", "Көчүрүү"), color = com.example.ui.components.driverAccent())
-                }
-            } else {
-                LaunchedEffect(Unit) { onLoadAccountNo() }
-                Text(t("загружается…", "жүктөлүүдө…"), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-                Spacer(Modifier.weight(1f))
-                TextButton(onClick = onLoadAccountNo, modifier = Modifier.testTag("reload_account_number")) { Text(t("Обновить", "Жаңыртуу"), color = com.example.ui.components.driverAccent()) }
-            }
-        }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Column(Modifier.weight(1f)) {
+                val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
+                var copied by remember { mutableStateOf(false) }
+                Text(t("Лицевой счёт", "Жеке эсеп"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (number.isNotEmpty()) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(number.chunked(3).joinToString(" "), fontWeight = FontWeight.Bold, letterSpacing = 1.sp, color = com.example.ui.components.driverAccent(), modifier = Modifier.testTag("driver_account_number"))
+                        androidx.compose.material3.IconButton(onClick = { clipboard.setText(androidx.compose.ui.text.AnnotatedString(number)); copied = true }, modifier = Modifier.testTag("copy_account_number")) {
+                            Icon(if (copied) Icons.Default.Check else Icons.Default.ContentCopy, contentDescription = if (copied) t("Скопировано", "Көчүрүлдү") else t("Скопировать", "Көчүрүү"), tint = com.example.ui.components.driverAccent(), modifier = Modifier.size(18.dp))
+                        }
+                    }
+                } else {
+                    LaunchedEffect(Unit) { onLoadAccountNo() }
+                    Text(t("загружается…", "жүктөлүүдө…"), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = onLoadAccountNo, modifier = Modifier.testTag("reload_account_number")) { Text(t("Обновить", "Жаңыртуу"), color = com.example.ui.components.driverAccent()) }
+                }
                 Text(t("Остаток на счёте", "Эсептеги калдык"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(
                     com.example.i18n.t("$account сом", "$account сом"),
@@ -1489,7 +1488,7 @@ private fun DriverAccountCard(
             run {
                 val link = state.qrTopupLink
                 Box(
-                    Modifier.size(104.dp).clip(RoundedCornerShape(10.dp)).background(Color.White)
+                    Modifier.size(132.dp).clip(RoundedCornerShape(10.dp)).background(Color.White)
                         .clickable(enabled = link != null) { runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(link))) } }
                         .testTag("account_qr_box"),
                     contentAlignment = Alignment.Center
@@ -1508,18 +1507,11 @@ private fun DriverAccountCard(
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         run {
-            LinearProgressIndicator(
-                progress = { (account.coerceAtLeast(0).coerceAtMost(1000) / 1000f).coerceAtLeast(0.03f) },
-                color = if (account <= 0) com.example.ui.components.driverDanger() else com.example.ui.components.driverAccent(),
-                trackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.15f),
-                modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)).testTag("driver_account_bar")
-            )
-        }
-        run {
             // One permanent QR for the account number: no sums to pick. It appears by itself.
             LaunchedEffect(state.qrTopupOn, state.driverAccountNo, state.qrTopupLink) {
                 if (state.qrTopupOn && state.driverAccountNo.isNotEmpty() && state.qrTopupLink == null && !state.qrTopupBusy) onTopupQr(0)
             }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(
                 onClick = {
                     val link = state.qrTopupLink
@@ -1529,8 +1521,14 @@ private fun DriverAccountCard(
                 },
                 enabled = !state.qrTopupBusy,
                 shape = RoundedCornerShape(14.dp),
-                modifier = Modifier.fillMaxWidth().testTag("topup_open_bank")
-            ) { Text(if (state.qrTopupLink != null) t("Открыть в банке", "Банкта ачуу") else t("Как пополнить", "Кантип толуктоо")) }
+                modifier = Modifier.weight(1f).testTag("topup_open_bank")
+            ) { Text(if (state.qrTopupLink != null) t("Открыть в банке", "Банкта ачуу") else t("Как пополнить", "Кантип толуктоо"), maxLines = 1) }
+            OutlinedButton(
+                onClick = { details = !details },
+                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier.weight(1f).testTag("driver_balance_details")
+            ) { Text(if (details) t("Скрыть", "Жашыруу") else t("История", "Тарых"), maxLines = 1) }
+            }
         }
         // Only money that came by card can be taken out, and part of the account stays for tomorrow.
         // The server makes the final count.
@@ -1559,11 +1557,6 @@ private fun DriverAccountCard(
                 "KG Taxi эсебин толуктоо ${if (number.isEmpty()) "" else "№ $number. "}Айдоочу: ${state.profile.displayName}. Чекти тиркеп жатам."
             )
         )
-        OutlinedButton(
-            onClick = { details = !details },
-            shape = RoundedCornerShape(14.dp),
-            modifier = Modifier.fillMaxWidth().testTag("driver_balance_details")
-        ) { Text(if (details) t("Скрыть", "Жашыруу") else t("История пополнений", "Толуктоолор тарыхы")) }
         if (details) {
             BalanceLine(t("Вы пополнили", "Сиз толуктадыңыз"), "${b.paidSom} сом")
             if (b.cardPayoutSom > 0) BalanceLine(t("Вам за поездки по карте", "Карта менен төлөнгөн сапарлар үчүн сизге"), "+${b.cardPayoutSom} сом")

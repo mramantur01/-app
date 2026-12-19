@@ -1305,8 +1305,9 @@ service cloud.firestore {
 
       allow update: if isSignedIn() && isValidTimestamp(incoming().updatedAt) && (
         // The driver changes time, seats, price or comment. Booked seats stay; with bookings the price is fixed.
+        // For a day after the time has passed, too: the driver is still looking for passengers and moves it.
         (existing().driverId == request.auth.uid &&
-         existing().status == 'open' && existing().departureAt > request.time &&
+         existing().status == 'open' && existing().departureAt > request.time - duration.value(24, 'h') &&
          onlyChanged(['departureAt', 'seatsTotal', 'seatsLeft', 'pricePerSeat', 'comment', 'updatedAt']) &&
          incoming().departureAt is timestamp && incoming().departureAt > request.time &&
          incoming().departureAt < request.time + duration.value(31, 'd') &&
@@ -1318,13 +1319,20 @@ service cloud.firestore {
          incoming().comment is string && incoming().comment.size() <= 120) ||
         // The driver cancels the trip.
         (existing().driverId == request.auth.uid &&
-         existing().departureAt > request.time &&
+         existing().status == 'open' && existing().departureAt > request.time &&
          incoming().status == 'cancelled' &&
          onlyChanged(['status', 'updatedAt'])) ||
-        // The driver finishes the trip once it is time to leave (from an hour before the departure on).
+        // The driver sets off: from an hour before the departure, or earlier when every seat is taken.
+        // A started trip leaves the public list and nobody books or cancels in it.
         (existing().driverId == request.auth.uid &&
          existing().status == 'open' &&
-         existing().departureAt < request.time + duration.value(1, 'h') &&
+         (existing().departureAt < request.time + duration.value(1, 'h') || existing().seatsLeft == 0) &&
+         incoming().status == 'started' &&
+         onlyChanged(['status', 'updatedAt'])) ||
+        // The driver finishes a started trip, or an open one once it is time to leave (older apps).
+        (existing().driverId == request.auth.uid &&
+         (existing().status == 'started' ||
+          (existing().status == 'open' && existing().departureAt < request.time + duration.value(1, 'h'))) &&
          incoming().status == 'completed' &&
          onlyChanged(['status', 'updatedAt'])) ||
         // A passenger books (older apps, no seat numbers): the seats taken must match the new booking.
@@ -1351,7 +1359,7 @@ service cloud.firestore {
         // A passenger cancels (older bookings without seat numbers): exactly the booked seats are returned.
         (onlyChanged(['seatsLeft', 'bookedIds', 'updatedAt']) &&
          request.auth.uid in existing().bookedIds &&
-         existing().departureAt > request.time &&
+         existing().status != 'started' && existing().departureAt > request.time &&
          incoming().bookedIds == existing().bookedIds.removeAll([request.auth.uid]) &&
          !existsAfter(/databases/$(database)/documents/intercity_trips/$(tripId)/bookings/$(request.auth.uid)) &&
          get(/databases/$(database)/documents/intercity_trips/$(tripId)/bookings/$(request.auth.uid)).data.get('seatIds', []).size() == 0 &&
@@ -1360,7 +1368,7 @@ service cloud.firestore {
         // A passenger cancels: the seats and their numbers are returned.
         (onlyChanged(['seatsLeft', 'bookedIds', 'takenSeats', 'updatedAt']) &&
          request.auth.uid in existing().bookedIds &&
-         existing().departureAt > request.time &&
+         existing().status != 'started' && existing().departureAt > request.time &&
          incoming().bookedIds == existing().bookedIds.removeAll([request.auth.uid]) &&
          !existsAfter(/databases/$(database)/documents/intercity_trips/$(tripId)/bookings/$(request.auth.uid)) &&
          incoming().seatsLeft == existing().seatsLeft +

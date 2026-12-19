@@ -35,24 +35,30 @@ internal fun DriverPassengerOrders(
     myOffers: Map<String, RideOffer?> = emptyMap(),
     /** The «Мои заказы» tab: what I offered on or was chosen for. Otherwise the new orders. */
     mineTab: Boolean = false,
-    titled: Boolean = true
+    titled: Boolean = true,
+    /** The order that was tapped elsewhere: first in the list and unfolded. */
+    openId: String? = null,
+    /** A booked order was unfolded. */
+    onSeen: (String) -> Unit = {},
+    unseen: (String) -> Boolean = { false }
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
-    var from by remember { mutableStateOf("") }
     var to by remember { mutableStateOf("") }
     val all = orders.filter { it.serviceType == "INTERCITY" }
     val mine = booked.filter { it.serviceType == "INTERCITY" }
     val offered = all.filter { myOffers[it.id] != null }
+    androidx.compose.runtime.LaunchedEffect(openId) { if (openId != null) to = "" }
     // An order I offered on stays in the list: other drivers offer too, and it leaves only when the passenger chooses.
-    val shown = all.filter { com.example.data.model.KgGeoCatalog.placeMatches(from, it.city) && com.example.data.model.KgGeoCatalog.placeMatches(to, it.dropoffAddress) }
+    val shown = all.filter { com.example.data.model.KgGeoCatalog.placeMatches(to, it.dropoffAddress) }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth().testTag("driver_passenger_orders")) {
         if (mineTab && (mine.isNotEmpty() || offered.isNotEmpty())) {
             if (titled) SectionTitle(t("Мои заявки", "Менин арыздарым") + " · ${mine.size + offered.size}")
-            mine.forEach { r ->
+            mine.sortedByDescending { it.id == openId }.forEach { r ->
                 key(r.id) {
                     FoldCard(
+                        forceOpen = r.id == openId,
                         title = "${r.city} → ${r.dropoffAddress}", summary = listOfNotNull(r.scheduledAtMillis?.let { com.example.util.formatDeparture(it) }, t("${r.priceSom} сом", "${r.priceSom} сом")).joinToString(" • "),
-                        badge = t("вас выбрали", "сизди тандашты"), tag = "driver_booked_order"
+                        news = listOf(t("пассажир выбрал вас", "жүргүнчү сизди тандады")), tag = "driver_booked_order", onOpen = { onSeen(r.id) }, fresh = unseen(r.id)
                     ) {
                         Text(t("${r.seats ?: 1} мест.", "${r.seats ?: 1} орун"), style = MaterialTheme.typography.bodyMedium)
                         Text(r.pickupAddress, style = MaterialTheme.typography.bodySmall)
@@ -74,12 +80,12 @@ internal fun DriverPassengerOrders(
             offered.forEach { r -> key(r.id) { OrderCard(r, myOffers[r.id], myCar, myPlate, repo, onOffer, onMessage) } }
         }
         if (mineTab) return@Column
-        CityField(t("Откуда", "Кайдан"), from, t("любой город", "каалаган шаар"), "orders_from", regions = true) { from = it }
-        CityField(t("Куда", "Кайда"), to, t("все направления", "бардык багыттар"), "orders_to", regions = true) { to = it }
+        // One field: where to. With many orders the driver keeps only one direction.
+        CityField(t("Направление", "Багыт"), to, t("любое", "каалаган"), "orders_to", regions = true) { to = it }
         if (shown.isEmpty()) {
             Text(t("Пока нет заказов пассажиров", "Азырынча жүргүнчүлөрдүн буйрутмалары жок"), style = MaterialTheme.typography.bodyMedium)
         }
-        shown.forEach { r -> key(r.id) { OrderCard(r, myOffers[r.id], myCar, myPlate, repo, onOffer, onMessage) } }
+        shown.sortedByDescending { it.id == openId }.forEach { r -> key(r.id) { OrderCard(r, myOffers[r.id], myCar, myPlate, repo, onOffer, onMessage, r.id == openId) } }
     }
 }
 
@@ -94,17 +100,22 @@ internal fun rememberMyOffers(orders: List<SharedRide>, myUid: String?, repo: In
 
 /** Two big tabs at the top of a page. */
 @Composable
-internal fun TwoTabs(first: String, second: String, selected: Int, color: Color, padded: Boolean = true, onSelect: (Int) -> Unit) {
+internal fun TwoTabs(first: String, second: String, selected: Int, color: Color, padded: Boolean = true, secondNew: Int = 0, onSelect: (Int) -> Unit) {
     Row(Modifier.fillMaxWidth().padding(horizontal = if (padded) 16.dp else 0.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         listOf(first, second).forEachIndexed { i, label ->
             Surface(
                 onClick = { onSelect(i) }, shape = RoundedCornerShape(12.dp),
-                color = if (selected == i) color else color.copy(alpha = 0.12f),
+                color = if (selected == i) color else if (com.example.ui.components.LocalDarkCards.current) com.example.ui.components.DriverGreenDark else color.copy(alpha = 0.12f),
                 contentColor = if (selected == i) Color.White else MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.weight(1f).heightIn(min = 46.dp).testTag("page_tab_$i")
             ) {
                 Box(contentAlignment = androidx.compose.ui.Alignment.Center, modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp)) {
-                    Text(label, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(label, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.weight(1f, fill = false))
+                        if (i == 1 && secondNew > 0) Surface(shape = RoundedCornerShape(9.dp), color = Color(0xFFC62F2F), contentColor = Color.White) {
+                            Text("$secondNew", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 6.dp))
+                        }
+                    }
                 }
             }
         }
@@ -118,17 +129,20 @@ private fun SectionTitle(text: String) {
 
 /** A folded card: route and one line; a tap opens the rest. */
 @Composable
-private fun FoldCard(title: String, summary: String, badge: String? = null, tag: String, content: @Composable ColumnScope.() -> Unit) {
+private fun FoldCard(title: String, summary: String, badge: String? = null, tag: String, forceOpen: Boolean = false, news: List<String> = emptyList(), onOpen: () -> Unit = {}, fresh: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
     var open by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
-    Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surface, border = androidx.compose.foundation.BorderStroke(1.dp, DriverGreen.copy(alpha = 0.5f)), modifier = Modifier.fillMaxWidth().testTag(tag)) {
+    androidx.compose.runtime.LaunchedEffect(open) { if (open) onOpen() }
+    androidx.compose.runtime.LaunchedEffect(forceOpen) { if (forceOpen) open = true }
+    Surface(shape = RoundedCornerShape(14.dp), color = if (fresh) NewsCardColor else if (com.example.ui.components.LocalDarkCards.current) com.example.ui.components.DriverGreenDark else MaterialTheme.colorScheme.surface, contentColor = if (fresh) NewsTextColor else MaterialTheme.colorScheme.onSurface, border = androidx.compose.foundation.BorderStroke(if (fresh) 2.dp else 1.dp, if (fresh) NewsBorderColor else DriverGreen.copy(alpha = 0.5f)), modifier = Modifier.fillMaxWidth().testTag(tag)) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Column(Modifier.fillMaxWidth().clickable { open = !open }.testTag("fold_header"), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                     Text(title, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                    if (badge != null) Text(badge, color = DriverGreenDark, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.labelMedium)
+                    if (badge != null) Text(badge, color = (if (com.example.ui.components.LocalDarkCards.current) com.example.ui.components.DriverGreenBright else DriverGreenDark), fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.labelMedium)
                     Icon(if (open) androidx.compose.material.icons.Icons.Default.ExpandLess else androidx.compose.material.icons.Icons.Default.ExpandMore, contentDescription = null)
                 }
                 Text(summary, style = MaterialTheme.typography.bodyMedium)
+                NewsChips(news)
             }
             if (open) content()
         }
@@ -139,7 +153,7 @@ private fun FoldCard(title: String, summary: String, badge: String? = null, tag:
 @Composable
 private fun OrderCard(
     r: SharedRide, offer: RideOffer?, myCar: String, myPlate: String,
-    repo: IntercityRepository, onOffer: (String, Int) -> Unit, onMessage: (String) -> Unit
+    repo: IntercityRepository, onOffer: (String, Int) -> Unit, onMessage: (String) -> Unit, forceOpen: Boolean = false
 ) {
     val scope = rememberCoroutineScope()
     var dialog by remember { mutableStateOf(false) }
@@ -153,10 +167,10 @@ private fun OrderCard(
             offer.askDiscount -> t("просит скидку", "арзандатуу сурайт")
             else -> t("ждём ответа", "жооп күтөбүз")
         },
-        tag = "intercity_order"
+        tag = "intercity_order", forceOpen = forceOpen
     ) {
         Text(listOfNotNull(t("${r.seats ?: 1} мест.", "${r.seats ?: 1} орун"), r.passengerName.substringBefore(' ').takeIf { it.isNotBlank() }).joinToString(" • "), style = MaterialTheme.typography.bodyMedium)
-        Text(t("Пассажир даёт ${r.priceSom} сом", "Жүргүнчү ${r.priceSom} сом берет"), color = DriverGreenDark, fontWeight = FontWeight.SemiBold)
+        Text(t("Пассажир даёт ${r.priceSom} сом", "Жүргүнчү ${r.priceSom} сом берет"), color = (if (com.example.ui.components.LocalDarkCards.current) com.example.ui.components.DriverGreenBright else DriverGreenDark), fontWeight = FontWeight.SemiBold)
         val o = offer
                     if (o != null && o.status == RideOffer.PENDING) {
                         Text(t("Ваше предложение: ${o.priceSom} сом. Ждём ответа пассажира.", "Сиздин сунушуңуз: ${o.priceSom} сом. Жүргүнчүнүн жообун күтөбүз."), style = MaterialTheme.typography.bodyMedium)

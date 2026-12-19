@@ -115,11 +115,11 @@ internal fun DeleteAccountDialog(state: KgTaxiUiState, viewModel: KgTaxiViewMode
     )
 }
 
-private fun statusText(s: String) = when (s) {
+private fun statusText(s: String, expired: Boolean = false) = when (s) {
     RideStatus.COMPLETED -> t("Выполнен", "Аткарылды")
     RideStatus.CANCELLED -> t("Отменён", "Жокко чыгарылды")
     RideStatus.BOOKED -> t("Предзаказ принят", "Алдын ала буйрутма кабыл алынды")
-    RideStatus.SEARCHING -> t("Ищем водителя", "Айдоочу изделүүдө")
+    RideStatus.SEARCHING -> if (expired) t("Время прошло", "Убакыты өттү") else t("Ищем водителя", "Айдоочу изделүүдө")
     else -> t("В пути", "Жолдо")
 }
 
@@ -140,7 +140,7 @@ private fun RideRow(ride: SharedRide, onRepeat: () -> Unit, onComplain: () -> Un
                 overflow = TextOverflow.Ellipsis
             )
             Text(
-                listOfNotNull(statusText(ride.status), ride.driverName?.takeIf { it.isNotBlank() }, ride.driverCar?.takeIf { it.isNotBlank() })
+                listOfNotNull(statusText(ride.status, ride.isExpired), ride.driverName?.takeIf { it.isNotBlank() }, ride.driverCar?.takeIf { it.isNotBlank() })
                     .joinToString(" • "),
                 style = MaterialTheme.typography.bodySmall,
                 color = if (ride.status == RideStatus.CANCELLED) Color(0xFFC62828) else MaterialTheme.colorScheme.primary

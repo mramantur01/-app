@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -223,42 +224,49 @@ private fun PassengerControlSheet(
     // The map is on top of the taxi order; it gives its place to the suggestions while "Куда" is typed.
     var destinationFocused by remember { mutableStateOf(false) }
     val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
+    val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
     val searching = destinationFocused || state.searchQuery.isNotBlank()
     val showMap = state.activeRide == null && state.serviceType == ServiceType.TAXI && !searching
     androidx.activity.compose.BackHandler(enabled = state.activeRide == null && destinationFocused) { focusManager.clearFocus() }
     LaunchedEffect(state.dropoffAddress) { focusManager.clearFocus() }
     // Pulled up, the panel shows the rest of the order options; the map gives up its space.
-    var panelUp by remember { mutableStateOf(false) }
+    // Pushed down, only the handle stays and the map takes the screen.
+    var panelLevel by remember { androidx.compose.runtime.mutableIntStateOf(0) }
     val panelMaxHeight = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * 0.5f).dp
 
     // The panel is easy to put away: back, a touch on the map, or a swipe down anywhere on it.
-    androidx.activity.compose.BackHandler(enabled = showMap && panelUp) { panelUp = false }
-    val panel = com.example.ui.components.rememberPanelDrag(panelUp) { panelUp = it }
+    androidx.activity.compose.BackHandler(enabled = showMap && panelLevel == 1) { panelLevel = 0 }
+    val panel = com.example.ui.components.rememberPanelDrag(panelLevel) { panelLevel = it }
     // Heights with the panel closed; the panel may then grow by what the map gives up.
     var closedPanelPx by remember { androidx.compose.runtime.mutableIntStateOf(0) }
     var closedMapPx by remember { androidx.compose.runtime.mutableIntStateOf(0) }
     val density = androidx.compose.ui.platform.LocalDensity.current
     panel.range = (closedMapPx - with(density) { 130.dp.toPx() }).coerceAtLeast(1f)
     // At rest and closed the panel keeps its natural height; while moving or open it gets an exact one.
-    val closed = !panelUp && panel.progress == 0f
-    LaunchedEffect(panelUp) { if (!panelUp) scrollState.animateScrollTo(0) }
+    val closed = panelLevel == 0 && panel.progress == 0f
+    panel.lowRange = closedPanelPx.coerceAtLeast(1).toFloat()
+    LaunchedEffect(panelLevel) { if (panelLevel != 1) scrollState.animateScrollTo(0) }
 
     Column(modifier = modifier.navigationBarsPadding()) {
-    if (showMap) OrderRouteMap(state, onBack = viewModel::backToPassengerHome, onLocate = { viewModel.locateMyGps() }, modifier = Modifier.weight(1f).fillMaxWidth().onSizeChanged { if (!panelUp && panel.progress == 0f) closedMapPx = it.height }.pointerInput(Unit) {
+    // While an address is typed the map only shrinks to nothing: building it again each time froze slow phones.
+    val mapBuilt = state.activeRide == null && state.serviceType == ServiceType.TAXI
+    if (mapBuilt) OrderRouteMap(state, onBack = viewModel::backToPassengerHome, onLocate = { viewModel.locateMyGps() }, modifier = (if (showMap) Modifier.weight(1f) else Modifier.height(0.dp).clipToBounds()).fillMaxWidth().onSizeChanged { if (showMap && panelLevel == 0 && panel.progress == 0f) closedMapPx = it.height }.pointerInput(Unit) {
         awaitPointerEventScope {
             while (true) {
                 val event = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
-                if (event.type == androidx.compose.ui.input.pointer.PointerEventType.Press) panelUp = false
+                if (event.type == androidx.compose.ui.input.pointer.PointerEventType.Press && panelLevel == 1) panelLevel = 0
             }
         }
     })
-    if (showMap) PanelHandle(up = panelUp, panel = panel, onChange = { panelUp = it })
+    if (showMap) PanelHandle(level = panelLevel, panel = panel, onChange = { panelLevel = it })
     Column(
         // Without the map it takes what is left, so the order button below keeps its size.
         modifier = (when {
             !showMap -> Modifier.weight(1f)
-            closed || closedPanelPx == 0 -> Modifier.heightIn(max = panelMaxHeight).onSizeChanged { if (!panelUp && panel.progress == 0f) closedPanelPx = it.height }
-            else -> Modifier.height(with(density) { (closedPanelPx + panel.range * panel.progress).toDp() })
+            closed || closedPanelPx == 0 -> Modifier.heightIn(max = panelMaxHeight).onSizeChanged { if (panelLevel == 0 && panel.progress == 0f) closedPanelPx = it.height }
+            else -> Modifier.height(with(density) {
+                (if (panel.progress >= 0f) closedPanelPx + panel.range * panel.progress else closedPanelPx * (1f + panel.progress)).toDp()
+            })
         })
             .fillMaxWidth()
             .then(if (showMap) Modifier.nestedScroll(panel.nested) else Modifier)
@@ -294,11 +302,12 @@ private fun PassengerControlSheet(
         }
 
         // My pre-orders: the first thing on the screen, in a bright colour.
-        if (state.passengerPreorders.isNotEmpty()) {
+        // Hidden while an address is typed, so the suggestions are not pushed under the keyboard.
+        if (state.passengerPreorders.isNotEmpty() && !searching) {
             PassengerPreordersCard(
                 preorders = state.passengerPreorders,
                 onCancel = viewModel::cancelPreorder,
-                onRaisePrice = viewModel::raisePreorderPrice
+                onEdit = viewModel::editPreorder
             )
         }
 
@@ -500,7 +509,12 @@ private fun PassengerControlSheet(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clickable { viewModel.selectDestinationPlace(place) }
+                                    .clickable {
+                                        // The place is chosen: the keyboard goes away first.
+                                        keyboard?.hide()
+                                        focusManager.clearFocus(force = true)
+                                        viewModel.selectDestinationPlace(place)
+                                    }
                                     .padding(start = 24.dp, top = 8.dp, bottom = 8.dp)
                                     .testTag("landmark_${place.id}"),
                                 verticalAlignment = Alignment.CenterVertically,
@@ -736,7 +750,7 @@ private fun PassengerControlSheet(
                     }
                 }
 
-                TariffStrip(state, viewModel::selectTariff, asList = showMap && panelUp)
+                TariffStrip(state, viewModel::selectTariff, asList = showMap && panelLevel == 1)
 
                 // Carpool / Share Mode ("Попутчик • Вместе -30%")
                 if (FeatureFlags.DEMO_EXTRAS) {
@@ -1248,11 +1262,11 @@ private fun PriceRow(label: String, value: String, valueColor: Color = MaterialT
 internal fun PassengerPreordersCard(
     preorders: List<com.example.data.firebase.SharedRide>,
     onCancel: (String) -> Unit,
-    onRaisePrice: (String, Int) -> Unit
+    onEdit: (com.example.data.firebase.SharedRide, PreorderChange) -> Unit
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
     var confirmId by remember { mutableStateOf<String?>(null) }
-    var raiseFor by remember { mutableStateOf<com.example.data.firebase.SharedRide?>(null) }
+    var editing by remember { mutableStateOf<com.example.data.firebase.SharedRide?>(null) }
     val onAccent = Color.White
     val chipColor = onAccent.copy(alpha = 0.2f)
     Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth().testTag("passenger_preorders_card")) {
@@ -1266,14 +1280,15 @@ internal fun PassengerPreordersCard(
                         Text(t("Мой предзаказ", "Менин алдын ала буйрутмам"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                         Surface(shape = RoundedCornerShape(10.dp), color = chipColor, contentColor = onAccent) {
                             Text(
-                                if (booked) t("водитель найден", "айдоочу табылды") else t("ищем водителя", "айдоочу изделүүдө"),
+                                if (booked) t("водитель найден", "айдоочу табылды") else if (r.isExpired) t("время прошло", "убакыты өттү") else t("ищем водителя", "айдоочу изделүүдө"),
                                 style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                             )
                         }
                     }
                     Text("${r.city} → ${r.dropoffAddress}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     Text(listOf(whenText, what, t("${r.priceSom} сом", "${r.priceSom} сом")).filter { it.isNotBlank() }.joinToString(" • "), style = MaterialTheme.typography.bodyMedium)
-                    if (!booked && r.serviceType == "INTERCITY") PreorderOffersView(r) { }
+                    if (r.isExpired) Text(t("Водители этот заказ уже не видят. Нажмите «Изменить» и выберите новое время.", "Айдоочулар бул буйрутманы көрбөйт. «Өзгөртүү» баскычын басып, жаңы убакытты тандаңыз."), style = MaterialTheme.typography.bodySmall)
+                    if (!booked && !r.isExpired && r.serviceType == "INTERCITY") PreorderOffersView(r) { }
                     if (booked) Text(
                         "${r.driverName.orEmpty()} • ${r.driverCar.orEmpty()} ${r.driverPlate.orEmpty()}".trim(),
                         style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold
@@ -1284,8 +1299,8 @@ internal fun PassengerPreordersCard(
                                 runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_DIAL, android.net.Uri.parse("tel:${r.driverPayPhone}"))) }
                             }) { Text(t("Позвонить", "Чалуу"), modifier = Modifier.padding(vertical = 9.dp).fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Center, style = MaterialTheme.typography.labelLarge) }
                         }
-                        if (!booked && r.serviceType != "INTERCITY") Surface(shape = RoundedCornerShape(10.dp), color = chipColor, contentColor = onAccent, modifier = Modifier.weight(1f).clickable { raiseFor = r }) {
-                            Text(t("Поднять цену", "Бааны көтөрүү"), modifier = Modifier.padding(vertical = 9.dp).fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Center, style = MaterialTheme.typography.labelLarge)
+                        if (!booked) Surface(shape = RoundedCornerShape(10.dp), color = chipColor, contentColor = onAccent, modifier = Modifier.weight(1f).clickable { editing = r }) {
+                            Text(t("Изменить", "Өзгөртүү"), modifier = Modifier.padding(vertical = 9.dp).fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Center, style = MaterialTheme.typography.labelLarge)
                         }
                         Surface(shape = RoundedCornerShape(10.dp), color = chipColor, contentColor = onAccent, modifier = Modifier.weight(1f).clickable {
                             val text = t("Еду $whenText: ${r.city} → ${r.dropoffAddress}. KG Taxi", "$whenText барам: ${r.city} → ${r.dropoffAddress}. KG Taxi")
@@ -1301,22 +1316,8 @@ internal fun PassengerPreordersCard(
             }
         }
     }
-    raiseFor?.let { r ->
-        val options = listOf(100, 200, 300).map { r.priceSom + it }.filter { it <= r.priceSom * 2 }
-        AlertDialog(
-            onDismissRequest = { raiseFor = null },
-            title = { Text(t("Поднять цену?", "Бааны көтөрөсүзбү?")) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(t("Сейчас ${r.priceSom} сом. Водители увидят новую цену.", "Азыр ${r.priceSom} сом. Айдоочулар жаңы баасын көрөт."))
-                    options.forEach { p ->
-                        OutlinedButton(onClick = { onRaisePrice(r.id, p); raiseFor = null }, modifier = Modifier.fillMaxWidth()) { Text("$p сом") }
-                    }
-                }
-            },
-            confirmButton = {},
-            dismissButton = { TextButton(onClick = { raiseFor = null }) { Text(t("Закрыть", "Жабуу")) } }
-        )
+    editing?.let { r ->
+        PreorderEditDialog(r, onSave = { change -> editing = null; onEdit(r, change) }, onDismiss = { editing = null })
     }
     confirmId?.let { id ->
         AlertDialog(

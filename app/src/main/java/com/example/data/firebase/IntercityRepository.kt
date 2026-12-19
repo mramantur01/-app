@@ -37,6 +37,8 @@ data class IntercityTrip(
 ) {
     companion object {
         const val OPEN = "open"
+        /** The driver has set off with the passengers. */
+        const val STARTED = "started"
         const val CANCELLED = "cancelled"
         const val COMPLETED = "completed"
 
@@ -62,6 +64,14 @@ data class IntercityTrip(
         }
     }
 }
+
+/** "Поехали" is offered: it is nearly time, or every seat is taken. */
+fun IntercityTrip.canStart(now: Long = System.currentTimeMillis()): Boolean =
+    status == IntercityTrip.OPEN && (seatsLeft == 0 || departureMillis < now + 60 * 60 * 1000L)
+
+/** The time to leave has passed (within a day) and there are still free seats. */
+fun IntercityTrip.isLate(now: Long = System.currentTimeMillis()): Boolean =
+    status == IntercityTrip.OPEN && seatsLeft > 0 && departureMillis <= now && departureMillis > now - 24 * 60 * 60 * 1000L
 
 /** A driver's offer for an open intercity pre-order: the price for the whole order. */
 data class RideOffer(
@@ -139,13 +149,21 @@ class IntercityRepository(
     /** Open trips that have not left yet, nearest departure first. */
     fun observeOpenTrips(): Flow<List<IntercityTrip>> =
         trips.whereEqualTo("status", IntercityTrip.OPEN).limit(200).snapshots()
-            .map { qs -> qs.documents.mapNotNull { IntercityTrip.from(it) }.upcoming() }
+            .map { qs -> qs.documents.mapNotNull { IntercityTrip.from(it) }.upcoming()
+                // A car that has left cannot be booked (the database refuses it), so it is not offered.
+                .filter { it.departureMillis > System.currentTimeMillis() } }
             .catch { emit(emptyList()) }
 
     fun observeMyDriverTrips(driverId: String): Flow<List<IntercityTrip>> =
         trips.whereEqualTo("driverId", driverId).limit(100).snapshots()
-            .map { qs -> qs.documents.mapNotNull { IntercityTrip.from(it) }.filter { it.status == IntercityTrip.OPEN || it.status == IntercityTrip.COMPLETED }.upcoming() }
+            .map { qs -> qs.documents.mapNotNull { IntercityTrip.from(it) }.filter { it.status != IntercityTrip.CANCELLED }.upcoming() }
             .catch { emit(emptyList()) }
+
+    /** One read of my trips, for the background booking check. */
+    suspend fun fetchMyDriverTrips(): List<IntercityTrip> {
+        val me = uid ?: return emptyList()
+        return trips.whereEqualTo("driverId", me).limit(100).get().await().documents.mapNotNull { IntercityTrip.from(it) }.upcoming()
+    }
 
     /** Every trip of the driver, past ones too: used to count the commission. */
     fun observeAllDriverTrips(driverId: String): Flow<List<IntercityTrip>> =
@@ -163,6 +181,9 @@ class IntercityRepository(
     private fun List<IntercityTrip>.upcoming(): List<IntercityTrip> =
         filter {
             it.departureMillis > System.currentTimeMillis() - 3 * 60 * 60 * 1000L ||
+                // Not set off yet: the driver has a day to move it to a new time or to leave.
+                (it.status == IntercityTrip.OPEN && it.departureMillis > System.currentTimeMillis() - 24 * 60 * 60 * 1000L) ||
+                (it.status == IntercityTrip.STARTED && it.departureMillis > System.currentTimeMillis() - 48 * 60 * 60 * 1000L) ||
                 (it.status == IntercityTrip.COMPLETED && it.departureMillis > System.currentTimeMillis() - 48 * 60 * 60 * 1000L)
         }.sortedBy { it.departureMillis }
 
@@ -244,6 +265,12 @@ class IntercityRepository(
         Unit
     }
 
+    /** The driver sets off: the trip leaves the public list. */
+    suspend fun startTrip(tripId: String): Result<Unit> = runCatching {
+        trips.document(tripId).update(mapOf("status" to IntercityTrip.STARTED, "updatedAt" to FieldValue.serverTimestamp())).await()
+        Unit
+    }
+
     /** The driver finishes the trip: the passengers can rate it from now on. */
     suspend fun completeTrip(tripId: String): Result<Unit> = runCatching {
         trips.document(tripId).update(mapOf("status" to IntercityTrip.COMPLETED, "updatedAt" to FieldValue.serverTimestamp())).await()
@@ -288,6 +315,7 @@ class IntercityRepository(
             val taken = (snap.get("takenSeats") as? List<*>)?.mapNotNull { (it as? Number)?.toInt() }.orEmpty()
             val seats = seatIds.size
             val pricePerSeat = snap.getLong("pricePerSeat")?.toInt() ?: 0
+            check(snap.getString("status") != IntercityTrip.STARTED) { "Машина уже выехала" }
             check(snap.getString("status") == IntercityTrip.OPEN) { "Поездка отменена" }
             check(seats in 1..left) { "Свободных мест осталось: $left" }
             check(seatIds.none { it in taken }) { "Это место уже занято, выберите другое" }

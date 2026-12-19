@@ -74,11 +74,14 @@ fun PassengerHomeMenu(
         MyRidesSheet(state = state, viewModel = viewModel, recent = recent, onDismiss = { showMyRides = false })
     }
     var showIntercity by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+    var intercityTab by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(0) }
     if (showIntercity) {
         IntercityTripsScreen(
             state = state,
-            onDismiss = { showIntercity = false },
+            onDismiss = { showIntercity = false; intercityTab = 0 },
+            startTab = intercityTab,
             onCancelOrder = viewModel::cancelPreorder,
+            onEditOrder = viewModel::editPreorder,
             onOrderCar = { route -> showIntercity = false; route?.let(viewModel::selectIntercityRoute); viewModel.openPassengerOrder(ServiceType.INTERCITY) }
         )
     }
@@ -324,7 +327,10 @@ fun PassengerHomeMenu(
                     title = "${r.city} → ${r.dropoffAddress}",
                     subtitle = (r.scheduledAtMillis?.let { com.example.util.formatDeparture(it) } ?: "") +
                         if (r.status == RideStatus.BOOKED) t(" • водитель найден", " • айдоочу табылды") else t(" • ищем водителя", " • айдоочу изделүүдө"),
-                    onClick = { viewModel.openPassengerOrder(ServiceType.INTERCITY) }
+                    onClick = {
+                        // An intercity order opens with its details and offers; a city one on the taxi page.
+                        if (r.serviceType == "INTERCITY") { intercityTab = 1; showIntercity = true } else viewModel.openPassengerOrder(ServiceType.TAXI)
+                    }
                 )
             }
         }
@@ -540,7 +546,7 @@ private fun RideHistoryRow(ride: com.example.data.firebase.SharedRide, onRepeat:
         RideStatus.COMPLETED -> t("Выполнен", "Аткарылды")
         RideStatus.CANCELLED -> t("Отменён", "Жокко чыгарылды")
         RideStatus.BOOKED -> t("Предзаказ принят", "Алдын ала буйрутма кабыл алынды")
-        RideStatus.SEARCHING -> t("Ищем водителя", "Айдоочу изделүүдө")
+        RideStatus.SEARCHING -> if (ride.isExpired) t("Время прошло", "Убакыты өттү") else t("Ищем водителя", "Айдоочу изделүүдө")
         else -> t("В пути", "Жолдо")
     }
     Surface(onClick = onOpen, shape = RoundedCornerShape(14.dp), color = tealBg, border = androidx.compose.foundation.BorderStroke(1.dp, tealLight), modifier = Modifier.fillMaxWidth()) {

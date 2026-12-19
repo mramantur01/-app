@@ -164,9 +164,16 @@ object SoundAndNotificationManager {
         NotificationManagerCompat.from(context).cancel(NEW_ORDER_ID)
     }
 
-    private fun openApp(context: Context): PendingIntent = PendingIntent.getActivity(
-        context, 0,
-        Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+    const val EXTRA_INTERCITY_ORDER = "intercity_order"
+    const val EXTRA_MY_TRIPS = "my_trips"
+
+    private fun openApp(context: Context, intercityOrderId: String? = null, myTrips: Boolean = false): PendingIntent = PendingIntent.getActivity(
+        context, intercityOrderId?.hashCode() ?: if (myTrips) 1 else 0,
+        Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            .apply {
+                if (intercityOrderId != null) putExtra(EXTRA_INTERCITY_ORDER, intercityOrderId)
+                if (myTrips) putExtra(EXTRA_MY_TRIPS, true)
+            },
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
     )
 
@@ -175,7 +182,9 @@ object SoundAndNotificationManager {
         title: String,
         body: String,
         isHighPriority: Boolean = true,
-        notificationId: Int? = null
+        notificationId: Int? = null,
+        intercityOrderId: String? = null,
+        myTrips: Boolean = false
     ) {
         // The passenger can turn off trip notifications in the settings.
         if (isHighPriority && !context.getSharedPreferences("app_settings", Context.MODE_PRIVATE).getBoolean("trip_notifications", true)) return
@@ -196,7 +205,7 @@ object SoundAndNotificationManager {
                 .setStyle(NotificationCompat.BigTextStyle().bigText(body))
                 .setPriority(if (isHighPriority) NotificationCompat.PRIORITY_HIGH else NotificationCompat.PRIORITY_DEFAULT)
                 .setAutoCancel(true)
-                .setContentIntent(openApp(context))
+                .setContentIntent(openApp(context, intercityOrderId, myTrips))
 
             NotificationManagerCompat.from(context).notify(notificationId ?: nextNotificationId++, builder.build())
         } catch (e: SecurityException) {

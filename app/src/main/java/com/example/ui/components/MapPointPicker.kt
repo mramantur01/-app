@@ -33,6 +33,13 @@ fun MapPointPickerDialog(
     onDismiss: () -> Unit
 ) {
     var center by remember { mutableStateOf(start) }
+    // The map covers the screen: the keyboard of the field behind it must not stay on top of it.
+    val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+    val focus = androidx.compose.ui.platform.LocalFocusManager.current
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        focus.clearFocus(force = true)
+        keyboard?.hide()
+    }
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(color = Color.White, modifier = Modifier.fillMaxSize().testTag("map_point_picker")) {
             Box(modifier = Modifier.fillMaxSize()) {

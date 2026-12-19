@@ -2,8 +2,8 @@
 // The system offers the order to one driver only: among those standing about equally close, the best rated.
 // Not taken in time, it moves to the next. The driver app reads only the orders that list it in `offeredTo`.
 
-// The app counts 7 seconds down on the offer; the rest is for the order to reach the phone.
-const OFFER_MS = 9 * 1000;
+// The app counts 10 seconds down on the offer; the rest is for the order to reach the phone.
+const OFFER_MS = 12 * 1000;
 // Drivers this much farther than the closest one still count as "standing next to each other".
 const SAME_PLACE_KM = 0.5;
 // Nobody left to ask: after this long, start again from the closest.

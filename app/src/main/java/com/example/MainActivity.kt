@@ -1,5 +1,7 @@
 package com.example
 
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectTapGestures
 import com.example.i18n.t
 import android.Manifest
 import android.app.Activity
@@ -54,6 +56,7 @@ class MainActivity : ComponentActivity() {
         // STEP 1 (MANDATORY): Configure Firebase App Check with launch intent BEFORE UI or ViewModels
         configureAppCheck(this, intent)
         showOverLockIfNewOrder(intent)
+        openTappedOrder(intent)
         // Crash reports say which of the two apps crashed.
         runCatching {
             com.google.firebase.crashlytics.FirebaseCrashlytics.getInstance()
@@ -62,14 +65,31 @@ class MainActivity : ComponentActivity() {
 
         enableEdgeToEdge()
         setContent {
-            KgTaxiAppRoot()
+            // A touch on an empty place puts the keyboard away, on every page. Buttons and fields take their own touches.
+            val focus = androidx.compose.ui.platform.LocalFocusManager.current
+            androidx.compose.foundation.layout.Box(
+                androidx.compose.ui.Modifier.pointerInput(Unit) { detectTapGestures { focus.clearFocus() } },
+                propagateMinConstraints = true
+            ) { KgTaxiAppRoot() }
         }
+    }
+
+    /** A tap on an intercity pre-order notification opens that order. */
+    private fun openTappedOrder(intent: android.content.Intent?) {
+        if (intent?.getBooleanExtra(com.example.util.SoundAndNotificationManager.EXTRA_MY_TRIPS, false) == true) {
+            intent.removeExtra(com.example.util.SoundAndNotificationManager.EXTRA_MY_TRIPS)
+            com.example.util.DriverNav.myTrips = true
+        }
+        val id = intent?.getStringExtra(com.example.util.SoundAndNotificationManager.EXTRA_INTERCITY_ORDER) ?: return
+        intent.removeExtra(com.example.util.SoundAndNotificationManager.EXTRA_INTERCITY_ORDER)
+        com.example.util.DriverNav.intercityOrderId = id
     }
 
     override fun onNewIntent(intent: android.content.Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
         showOverLockIfNewOrder(intent)
+        openTappedOrder(intent)
     }
 
     /** A new order for the driver: show the app over the lock screen, only for this alert. */

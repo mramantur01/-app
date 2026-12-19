@@ -29,7 +29,7 @@ object DriverWorkPrefs {
     }
 
     /** Off by default: once "Поехали" is on, the passenger can no longer cancel. */
-    fun autoArrive(c: Context): Boolean = p(c).getBoolean("auto_arrive", false)
+    fun autoArrive(c: Context): Boolean = p(c).getBoolean("auto_arrive", true)
     fun setAutoArrive(c: Context, on: Boolean) = p(c).edit().putBoolean("auto_arrive", on).apply()
     fun autoStart(c: Context): Boolean = p(c).getBoolean("auto_start", false)
     fun setAutoStart(c: Context, on: Boolean) = p(c).edit().putBoolean("auto_start", on).apply()

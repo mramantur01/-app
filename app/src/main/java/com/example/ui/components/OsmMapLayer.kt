@@ -83,10 +83,7 @@ fun OsmMapLayer(
     val pinHandler by rememberUpdatedState(onPinClick)
 
     val mapView = remember {
-        Configuration.getInstance().apply {
-            load(context, context.getSharedPreferences("osmdroid", Context.MODE_PRIVATE))
-            userAgentValue = context.packageName
-        }
+        setUpMaps(context)
         MapView(context).apply {
             setTileSource(mapTiles(darkTheme))
             setMultiTouchControls(true)
@@ -356,6 +353,18 @@ private class RussianCityLabels(private val dark: Boolean, private val density: 
             canvas.drawRoundRect(pt.x - w / 2, pt.y - h / 2, pt.x + w / 2, pt.y + h / 2, h / 2, h / 2, bg)
             canvas.drawText(c.name, pt.x.toFloat(), pt.y - (text.descent() + text.ascent()) / 2, text)
         }
+    }
+}
+
+/** The map library looks through the phone's storage when set up: once is enough. */
+private var mapsSetUp = false
+
+private fun setUpMaps(context: Context) {
+    if (mapsSetUp) return
+    mapsSetUp = true
+    Configuration.getInstance().apply {
+        load(context.applicationContext, context.getSharedPreferences("osmdroid", Context.MODE_PRIVATE))
+        userAgentValue = context.packageName
     }
 }
 
