@@ -712,7 +712,8 @@ service cloud.firestore {
     match /driver_car_photos/{uid} {
       allow get: if isSignedIn();
       allow list: if false;
-      allow write: if (isAdmin() || (isOwner(uid) && hasRole('driver'))) &&
+      allow delete: if isAdmin() || isOwner(uid);
+      allow create, update: if (isAdmin() || (isOwner(uid) && hasRole('driver'))) &&
                       incoming().keys().hasOnly(['data', 'updatedAt']) &&
                       incoming().data is string && incoming().data.size() > 100 && incoming().data.size() < 900000;
     }
@@ -721,7 +722,8 @@ service cloud.firestore {
       allow get: if isSignedIn();
       allow list: if false;
       // A driver may replace their own photo; the app checks the face before saving it.
-      allow write: if (isAdmin() || (isOwner(uid) && hasRole('driver'))) &&
+      allow delete: if isAdmin() || isOwner(uid);
+      allow create, update: if (isAdmin() || (isOwner(uid) && hasRole('driver'))) &&
                       incoming().keys().hasOnly(['data', 'updatedAt']) &&
                       incoming().data is string && incoming().data.size() > 100 && incoming().data.size() < 900000;
     }

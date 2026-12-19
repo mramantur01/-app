@@ -128,7 +128,7 @@ private fun RideRow(ride: SharedRide, onRepeat: () -> Unit, onComplain: () -> Un
     val date = remember(ride.createdAtMillis) {
         if (ride.createdAtMillis > 0) SimpleDateFormat("dd.MM HH:mm", Locale.US).format(Date(ride.createdAtMillis)) else ""
     }
-    Surface(onClick = onOpen, shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
+    Surface(onClick = onOpen, shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(date, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))

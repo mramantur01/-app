@@ -226,6 +226,20 @@ class RegistrationRepository(
         return runCatchingFs("registrations/$id/photos/${kind.id}") { savePhotos(id, mapOf(kind to data)) }
     }
 
+    /** Deletes a driver's photo; the copy passengers see goes first, so nothing stays on show. */
+    suspend fun deletePhoto(kind: RegPhoto): Result<Unit> {
+        val id = uid ?: return Result.failure(IllegalStateException("Войдите в аккаунт"))
+        return runCatchingFs("registrations/$id/photos/${kind.id} delete") {
+            val shown = when (kind) {
+                RegPhoto.DRIVER_FACE -> "driver_avatars"
+                RegPhoto.CAR_FRONT -> "driver_car_photos"
+                else -> null
+            }
+            if (shown != null) db.collection(shown).document(id).delete().await()
+            db.collection("registrations").document(id).collection("photos").document(kind.id).delete().await()
+        }
+    }
+
     suspend fun registerPassenger(
         fullName: String,
         phone: String,

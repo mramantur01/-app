@@ -200,7 +200,7 @@ fun RegistrationScreen(
                         RegField(phone, { phone = it.filter { c -> c.isDigit() || c == '+' } }, t("Телефон", "Телефон"), "reg_phone", KeyboardType.Phone)
                         RegField(passport, { passport = it.uppercase().take(20) }, t("Номер паспорта (ID-карты)", "Паспорттун (ID-картанын) номери"), "reg_passport")
                         CameraOnlyNote()
-                        RegPhoto.PASSENGER.forEach { k -> PhotoSlot(k, photos[k]) { photos[k] = it } }
+                        RegPhoto.PASSENGER.forEach { k -> PhotoSlot(k, photos[k], { photos.remove(k) }) { photos[k] = it } }
                     }
 
                     RegStep.COURIER_DOCS -> {
@@ -221,7 +221,7 @@ fun RegistrationScreen(
                         ChipRow(COURIER_TRANSPORT, courierTransport, ::choiceLabel) { courierTransport = it }
                         RegField(passport, { passport = it.uppercase().take(20) }, t("Номер паспорта (ID-карты)", "Паспорттун (ID-картанын) номери"), "reg_passport")
                         CameraOnlyNote()
-                        RegPhoto.PASSENGER.forEach { k -> PhotoSlot(k, photos[k]) { photos[k] = it } }
+                        RegPhoto.PASSENGER.forEach { k -> PhotoSlot(k, photos[k], { photos.remove(k) }) { photos[k] = it } }
                         RegField(payPhone, { payPhone = it.filter { c -> c.isDigit() || c == '+' } }, t("Номер для переводов (MBank / O!Деньги), необязательно", "Которуу номери (MBank / O!Деньги), милдеттүү эмес"), "reg_pay_phone", KeyboardType.Phone)
                     }
 
@@ -242,7 +242,7 @@ fun RegistrationScreen(
                         Text(t("Город работы", "Иштөө шаары"), fontWeight = FontWeight.SemiBold, color = KgInk)
                         ChipRow(KgGeoCatalog.cities.map { it.name }, city) { city = it }
                         CameraOnlyNote()
-                        PhotoSlot(RegPhoto.DRIVER_FACE, photos[RegPhoto.DRIVER_FACE]) { photos[RegPhoto.DRIVER_FACE] = it }
+                        PhotoSlot(RegPhoto.DRIVER_FACE, photos[RegPhoto.DRIVER_FACE], { photos.remove(RegPhoto.DRIVER_FACE) }) { photos[RegPhoto.DRIVER_FACE] = it }
                         RegField(payPhone, { payPhone = it.filter { c -> c.isDigit() || c == '+' } }, t("Номер для переводов (MBank / O!Деньги), необязательно", "Которуу номери (MBank / O!Деньги), милдеттүү эмес"), "reg_pay_phone", KeyboardType.Phone)
                     }
 
@@ -291,7 +291,7 @@ fun RegistrationScreen(
                             color = KgInk.copy(alpha = 0.75f)
                         )
                         RegPhoto.CAR.forEach { kind ->
-                            PhotoSlot(kind, photos[kind]) { photos[kind] = it }
+                            PhotoSlot(kind, photos[kind], { photos.remove(kind) }) { photos[kind] = it }
                         }
                     }
 
@@ -641,7 +641,7 @@ private fun CameraOnlyNote() {
 }
 
 @Composable
-internal fun PhotoSlot(kind: RegPhoto, uri: Uri?, onPicked: (Uri) -> Unit) {
+internal fun PhotoSlot(kind: RegPhoto, uri: Uri?, onRemove: (() -> Unit)? = null, onPicked: (Uri) -> Unit) {
     val context = LocalContext.current
     val camera = com.example.ui.components.rememberFrameCamera(onPicked)
     var preview by remember(uri) { mutableStateOf<ImageBitmap?>(null) }
@@ -692,6 +692,9 @@ internal fun PhotoSlot(kind: RegPhoto, uri: Uri?, onPicked: (Uri) -> Unit) {
                         Icon(Icons.Default.PhotoCamera, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(4.dp))
                         Text(if (uri == null) t("Снять", "Тартуу") else t("Переснять", "Кайра тартуу"))
+                    }
+                    if (uri != null && onRemove != null) androidx.compose.material3.IconButton(onClick = onRemove, modifier = Modifier.testTag("reg_photo_delete_${kind.id}")) {
+                        Icon(Icons.Default.Delete, contentDescription = t("Удалить фото", "Сүрөттү өчүрүү"), tint = KgInk)
                     }
                 }
             }

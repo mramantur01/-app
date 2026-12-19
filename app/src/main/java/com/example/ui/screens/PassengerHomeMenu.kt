@@ -107,6 +107,18 @@ fun PassengerHomeMenu(
         )
 
         var locateTaps by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
+        var mapStart by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<com.example.data.model.GeoPoint?>(null) }
+        mapStart?.let { start ->
+            com.example.ui.components.MapPointPickerDialog(
+                title = t("Куда едем?", "Кайда барабыз?"),
+                start = start,
+                pinColor = com.example.ui.theme.UberRed,
+                onPicked = { p -> mapStart = null; viewModel.openPassengerOrder(ServiceType.TAXI); viewModel.setDestinationFromMap(p) },
+                onDismiss = { mapStart = null }
+            )
+        }
+        var fillHome by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<Boolean?>(null) }
+        fillHome?.let { home -> SavedAddressDialog(home, state, viewModel) { fillHome = null } }
         // Compact map with "where I am" right under the greeting.
         Box(
             modifier = Modifier
@@ -131,7 +143,7 @@ fun PassengerHomeMenu(
                     routeColor = 0xFF0097A7.toInt(),
                     darkTheme = com.example.ui.theme.isAppDark(),
                     fitTo = emptyList(),
-                    onTap = { viewModel.openPassengerOrder(ServiceType.TAXI) },
+                    onTap = { mapStart = it },
                     zoom = myZoom,
                     recenterTick = locateTaps,
                     recenterTo = me,
@@ -191,7 +203,7 @@ fun PassengerHomeMenu(
                 tag = "home_quick_home",
                 modifier = Modifier.weight(1f)
             ) {
-                viewModel.goToSavedAddress(t("Дом", "Үй"), state.profile.homeAddress)
+                if (state.profile.homeAddress.isBlank()) fillHome = true else viewModel.goToSavedAddress(t("Дом", "Үй"), state.profile.homeAddress)
             }
             QuickPlaceChip(
                 icon = Icons.Default.Work,
@@ -200,7 +212,7 @@ fun PassengerHomeMenu(
                 tag = "home_quick_work",
                 modifier = Modifier.weight(1f)
             ) {
-                viewModel.goToSavedAddress(t("Работа", "Жумуш"), state.profile.workAddress)
+                if (state.profile.workAddress.isBlank()) fillHome = false else viewModel.goToSavedAddress(t("Работа", "Жумуш"), state.profile.workAddress)
             }
         }
 
@@ -397,7 +409,10 @@ private fun HomeTile(
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(18.dp),
-        color = if (highlighted) KgTurquoise else tealLight,
+        color = if (highlighted) KgTurquoise else paper,
+        // A white card with a turquoise edge: every section is seen as clearly as «Такси».
+        border = if (highlighted) null else androidx.compose.foundation.BorderStroke(1.5.dp, KgTurquoise.copy(alpha = 0.55f)),
+        shadowElevation = 2.dp,
         modifier = modifier.heightIn(min = 108.dp).testTag(tag)
     ) {
         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -784,6 +799,6 @@ private fun InviteFriendCard(code: String, percent: Int) {
 
 // Home colours that follow the day/night theme (the screen used fixed light colours).
 private val ink: Color @androidx.compose.runtime.Composable get() = if (com.example.ui.theme.isAppDark()) Color(0xFFE6F0F1) else Color(0xFF1F2D30)
-private val tealLight: Color @androidx.compose.runtime.Composable get() = if (com.example.ui.theme.isAppDark()) Color(0xFF17383B) else Color(0xFFE0F5F6)
-private val tealBg: Color @androidx.compose.runtime.Composable get() = if (com.example.ui.theme.isAppDark()) Color(0xFF142A2C) else com.example.ui.theme.KgTurquoiseBg
+private val tealLight: Color @androidx.compose.runtime.Composable get() = if (com.example.ui.theme.isAppDark()) Color(0xFF17383B) else com.example.ui.theme.KgTurquoiseLight
+private val tealBg: Color @androidx.compose.runtime.Composable get() = if (com.example.ui.theme.isAppDark()) Color(0xFF142A2C) else Color.White
 private val paper: Color @androidx.compose.runtime.Composable get() = if (com.example.ui.theme.isAppDark()) Color(0xFF1E2426) else Color.White

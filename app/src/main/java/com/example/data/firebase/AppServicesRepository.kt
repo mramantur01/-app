@@ -116,13 +116,23 @@ class PaymentRepository(context: Context) {
                 emit(false)
             }
 
-    /** Last digits of the passenger's linked card, or null when no card is linked. */
-    fun observeMyCard(uid: String): Flow<String?> =
+    /** The passenger's linked cards (last digits only); the chosen one is marked. */
+    fun observeMyCards(uid: String): Flow<List<com.example.data.model.SavedCard>> =
         switch.firestore.collection("passenger_cards").document(uid).snapshots()
-            .map { if (it.exists()) it.getString("mask").orEmpty() else null }
+            .map { doc ->
+                if (!doc.exists()) return@map emptyList<com.example.data.model.SavedCard>()
+                val active = doc.getString("active")
+                val list = (doc.get("cards") as? List<*>).orEmpty().mapNotNull { raw ->
+                    val card = raw as? Map<*, *> ?: return@mapNotNull null
+                    val id = card["id"] as? String ?: return@mapNotNull null
+                    com.example.data.model.SavedCard(id, card["mask"] as? String ?: "", id == active)
+                }
+                // A card linked before several were possible.
+                list.ifEmpty { listOf(com.example.data.model.SavedCard("c1", doc.getString("mask").orEmpty(), true)) }
+            }
             .catch { e ->
                 if (e is CancellationException) throw e
-                emit(null)
+                emit(emptyList())
             }
 
     private suspend fun ask(name: String, data: Map<String, Any>): Map<*, *>? =
@@ -145,7 +155,11 @@ class PaymentRepository(context: Context) {
         link
     }
 
-    suspend fun unbindCard(): Result<Unit> = attempt { ask("unbindCard", emptyMap()); Unit }
+    /** Removes one card, or all of them when [cardId] is null. */
+    suspend fun unbindCard(cardId: String? = null): Result<Unit> =
+        attempt { ask("unbindCard", if (cardId == null) emptyMap() else mapOf("cardId" to cardId)); Unit }
+
+    suspend fun selectCard(cardId: String): Result<Unit> = attempt { ask("selectCard", mapOf("cardId" to cardId)); Unit }
 
     /** Takes the price of the ride from the linked card. */
     suspend fun payWithLinkedCard(rideId: String): Result<String> =

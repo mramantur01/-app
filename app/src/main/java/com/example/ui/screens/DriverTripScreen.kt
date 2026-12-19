@@ -29,6 +29,7 @@ import com.example.data.firebase.SharedRide
 import com.example.data.model.KgGeoCatalog
 import com.example.data.model.SharedTrip
 import com.example.i18n.t
+import com.example.ui.components.swipeSideways
 import com.example.ui.KgTaxiUiState
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -50,6 +51,7 @@ fun DriverTripScreen(
     val myTrips by remember { repo.uid?.let { repo.observeMyDriverTrips(it) } ?: kotlinx.coroutines.flow.flowOf(emptyList<IntercityTrip>()) }
         .collectAsState(initial = emptyList<IntercityTrip>())
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.swipeSideways(onRight = onDismiss), propagateMinConstraints = true) {
         DriverTripPage(
             state = state, anchor = anchor, myTrips = myTrips,
             onPublish = { toCity, seats, price ->
@@ -69,6 +71,7 @@ fun DriverTripScreen(
             onBook = onBook, onRelease = onRelease, onStartSingle = onStartSingle,
             onStartTrip = onStartTrip, onStep = onStep, onDismiss = onDismiss
         )
+        }
     }
 }
 

@@ -16,6 +16,9 @@ enum class PickupSpeed(val multiplier: Double, val flatDeltaSom: Int) {
     PRIORITY(1.0, 30)
 }
 
+/** One linked card: only the last digits are on the phone. */
+data class SavedCard(val id: String, val mask: String, val active: Boolean)
+
 enum class PaymentMethod(val code: String, val displayName: String, val badge: String) {
     CASH("CASH", "Наличные", "KGS"),
     MBANK("MBANK", "MBank", "QR / Счёт"),
@@ -245,7 +248,14 @@ data class RidePreferences(
     val quietRide: Boolean = false,
     val climateAc: Boolean = true,
     val luggageHelp: Boolean = false,
-    val petFriendly: Boolean = false
+    val petFriendly: Boolean = false,
+    val noSmoking: Boolean = false,
+    val childSeat: Boolean = false,
+    val noCall: Boolean = false,
+    val femaleDriver: Boolean = false,
+    val stroller: Boolean = false,
+    /** WhatsApp or a second number; the driver gets it with the order. */
+    val secondPhone: String = ""
 )
 
 data class ActiveRideState(

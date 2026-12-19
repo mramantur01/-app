@@ -61,7 +61,7 @@ fun PanelHandle(level: Int, panel: com.example.ui.components.PanelDrag, onChange
 }
 
 @Composable
-fun OrderRouteMap(state: KgTaxiUiState, onBack: () -> Unit, onLocate: () -> Unit, modifier: Modifier = Modifier) {
+fun OrderRouteMap(state: KgTaxiUiState, onBack: () -> Unit, onLocate: () -> Unit, modifier: Modifier = Modifier, onTapMap: ((com.example.data.model.GeoPoint) -> Unit)? = null) {
     // A tap on "my location" brings the map back to A even when the point has not moved.
     var recenter by remember { androidx.compose.runtime.mutableIntStateOf(0) }
     // Taps by turns: the first shows where you are, the second comes close to the exact spot. A new destination starts over.
@@ -97,7 +97,7 @@ fun OrderRouteMap(state: KgTaxiUiState, onBack: () -> Unit, onLocate: () -> Unit
             darkTheme = com.example.ui.theme.isAppDark(),
             // After a tap on "my location" the route no longer holds the map.
             fitTo = remember(pickup, dropoff, hasDestination, taps > 0) { if (hasDestination && taps == 0) listOf(pickup, dropoff) else emptyList() },
-            onTap = null,
+            onTap = onTapMap,
             zoom = myZoom,
             recenterTick = recenter,
             recenterTo = pickup,
@@ -174,7 +174,7 @@ fun TariffStrip(state: KgTaxiUiState, onSelect: (String) -> Unit, asList: Boolea
                 Surface(
                     onClick = { onSelect(tariff.id) },
                     shape = RoundedCornerShape(14.dp),
-                    color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
+                    color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
                     border = if (selected) androidx.compose.foundation.BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null,
                     modifier = Modifier.fillMaxWidth().testTag("tariff_${tariff.id}")
                 ) {

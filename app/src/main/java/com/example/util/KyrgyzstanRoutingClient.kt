@@ -127,12 +127,41 @@ object KyrgyzstanRoutingClient {
         offlineMode: Boolean,
         cityCenter: GeoPoint? = null
     ): List<KgPlace> = withContext(Dispatchers.IO) {
-        val q = query.trim()
+        // The map calls markets «базар»: «Ошский рынок» is «Ош базар» there.
+        val q = marketName(query.trim())
         if (offlineMode || q.length < 2) return@withContext emptyList()
         val photon = searchPhoton(q, cityName, cityCenter)
-        if (photon.isNotEmpty() || q.length < 5) return@withContext photon
-        val nominatim = searchNominatim(q, cityName)
-        (photon + nominatim)
+        val house = houseNumber(q)
+        // Photon guesses by similar letters: "Киевская 95" may give "Кызыл-Кийская 95". Ask the second search then.
+        val exact = photon.any { matchesStreet(q, it) && (house == null || hasHouse(it, house)) }
+        if (exact || q.length < 5 || (house == null && photon.isNotEmpty())) return@withContext rankPlaces(q, photon)
+        rankPlaces(q, searchNominatim(q, cityName) + photon)
+    }
+
+    internal fun marketName(query: String): String =
+        query.replace("ошский рынок", "Ош базар", ignoreCase = true).replace("рынок", "базар", ignoreCase = true)
+
+    private val streetWords = setOf("улица", "ул", "проспект", "пр", "переулок", "пер", "дом", "микрорайон", "мкр", "кочосу", "көчөсү", "бишкек")
+
+    private fun words(text: String): List<String> =
+        text.lowercase().replace('ё', 'е').split(Regex("[^\\p{L}\\p{N}]+")).filter { it.isNotBlank() }
+
+    internal fun houseNumber(query: String): String? = words(query).drop(1).lastOrNull { it.first().isDigit() }
+
+    /** Every typed word of the street begins some word of the found place. */
+    internal fun matchesStreet(query: String, place: KgPlace): Boolean {
+        val found = words(place.name + " " + place.address)
+        val typed = words(query).filter { it.length >= 3 && !it.first().isDigit() && it !in streetWords }
+        return typed.all { t -> found.any { it.startsWith(t.take(6)) } }
+    }
+
+    private fun hasHouse(place: KgPlace, house: String) = house in words(place.name + " " + place.address)
+
+    /** The typed street first, with the typed house before the rest; other streets only when nothing fits. */
+    internal fun rankPlaces(query: String, found: List<KgPlace>): List<KgPlace> {
+        val house = houseNumber(query)
+        val street = found.filter { matchesStreet(query, it) }.ifEmpty { found }
+        return (if (house == null) street else street.sortedByDescending { hasHouse(it, house) })
             .distinctBy { "%.4f,%.4f".format(java.util.Locale.US, it.point.lat, it.point.lng) }
             .take(8)
     }
@@ -206,8 +235,11 @@ object KyrgyzstanRoutingClient {
                     val lat = item.optString("lat").toDoubleOrNull() ?: continue
                     val lng = item.optString("lon").toDoubleOrNull() ?: continue
                     val displayName = item.optString("display_name").ifBlank { continue }
-                    val shortName = displayName.substringBefore(",").trim()
-                    val cleanAddr = displayName.split(",").take(3).joinToString(", ").trim()
+                    val parts = displayName.split(",").map { it.trim() }
+                    // A house comes as "95, Киевская улица, …": say the street first.
+                    val isHouse = parts.size > 1 && parts[0].firstOrNull()?.isDigit() == true && parts[0].length <= 6
+                    val shortName = if (isHouse) "${parts[1]} ${parts[0]}" else parts[0]
+                    val cleanAddr = (listOf(shortName) + parts.drop(if (isHouse) 2 else 1).take(2)).joinToString(", ")
                     results += KgPlace(
                         id = "nom_${item.optString("place_id", "$i")}",
                         name = shortName,

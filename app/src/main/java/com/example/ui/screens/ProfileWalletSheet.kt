@@ -212,42 +212,22 @@ fun ProfileWalletOverlay(
 
                 if (section == "addresses") {
                     var editKind by remember { mutableStateOf<String?>(null) }
-                    var editText by remember { mutableStateOf("") }
                     Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.fillMaxWidth()) {
                         Column {
                             AddressRow(Icons.Default.Home, strings.home, state.profile.homeAddress, Modifier.testTag("address_home")) {
-                                editKind = "home"; editText = state.profile.homeAddress
+                                editKind = "home"
                             }
                             HorizontalDivider()
                             AddressRow(Icons.Default.BusinessCenter, strings.work, state.profile.workAddress, Modifier.testTag("address_work")) {
-                                editKind = "work"; editText = state.profile.workAddress
+                                editKind = "work"
                             }
                         }
                     }
-                    if (editKind != null) {
-                        AlertDialog(
-                            onDismissRequest = { editKind = null },
-                            title = { Text(if (editKind == "home") strings.home else strings.work) },
-                            text = {
-                                OutlinedTextField(
-                                    value = editText, onValueChange = { editText = it },
-                                    label = { Text(t("Адрес", "Дарек")) }, singleLine = true,
-                                    modifier = Modifier.fillMaxWidth().testTag("address_edit_field")
-                                )
-                            },
-                            confirmButton = {
-                                Button(onClick = {
-                                    val v = editText.trim()
-                                    viewModel.updateProfile { if (editKind == "home") it.copy(homeAddress = v) else it.copy(workAddress = v) }
-                                    editKind = null
-                                }) { Text(strings.save) }
-                            },
-                            dismissButton = { TextButton(onClick = { editKind = null }) { Text(t("Отмена", "Жокко чыгаруу")) } }
-                        )
-                    }
+                    editKind?.let { kind -> SavedAddressDialog(kind == "home", state, viewModel) { editKind = null } }
                 }
 
-                if (section == "me") {
+                if (section == "me" && !com.example.util.AppKind.isDriver) MyDataSection(state = state, viewModel = viewModel, saveLabel = strings.save)
+                if (section == "me" && com.example.util.AppKind.isDriver) {
                     Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.fillMaxWidth()) {
                         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             OutlinedTextField(value = nameInput, onValueChange = { nameInput = it }, label = { Text(t("Имя", "Аты")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
@@ -296,7 +276,7 @@ fun ProfileWalletOverlay(
                 }
 
                 if (section == "payment" && state.cardPayOn && state.isSignedIn) {
-                    MyCardSection(mask = state.cardMask, onLink = viewModel::linkCard, onUnlink = viewModel::unlinkCard)
+                    MyCardSection(cards = state.myCards, onLink = viewModel::linkCard, onSelect = viewModel::selectCard, onRemove = { viewModel.unlinkCard(it) })
                 }
 
                 if (section == "payment") {
@@ -703,7 +683,10 @@ private fun PassengerProfileMenu(state: KgTaxiUiState, onOpen: (String) -> Unit,
         val name = state.profile.displayName.ifBlank { if (driver) t("Водитель", "Айдоочу") else t("Пассажир", "Жүргүнчү") }
         Surface(shape = androidx.compose.foundation.shape.CircleShape, color = KgTurquoiseLight, modifier = Modifier.size(92.dp)) {
             Box(contentAlignment = Alignment.Center) {
-                Text(name.take(1).uppercase(), style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold, color = KgTurquoiseDark)
+                val myPhoto = if (driver) null else rememberMyPhoto()
+                if (myPhoto != null) androidx.compose.foundation.Image(myPhoto, contentDescription = null, contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize().clip(androidx.compose.foundation.shape.CircleShape))
+                else Text(name.take(1).uppercase(), style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold, color = KgTurquoiseDark)
             }
         }
         Spacer(Modifier.height(10.dp))
@@ -733,10 +716,16 @@ private fun PassengerProfileMenu(state: KgTaxiUiState, onOpen: (String) -> Unit,
                     !steps[2] || !steps[3] -> t("Добавьте адрес дома и работы", "Үй жана иш дарегин кошуңуз")
                     else -> t("Добавьте близких для безопасной поездки", "Коопсуз сапар үчүн жакындарды кошуңуз")
                 }
-                Surface(shape = RoundedCornerShape(14.dp), color = KgTurquoiseLight, modifier = Modifier.fillMaxWidth().testTag("profile_completeness")) {
+                // A tap opens the page that is still empty.
+                val target = when {
+                    !steps[0] || !steps[1] -> "me"
+                    !steps[2] || !steps[3] -> "addresses"
+                    else -> "family"
+                }
+                Surface(onClick = { onOpen(target) }, shape = RoundedCornerShape(14.dp), color = KgTurquoiseLight, modifier = Modifier.fillMaxWidth().testTag("profile_completeness")) {
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(t("Профиль заполнен на ${done * 100 / steps.size}%", "Профиль ${done * 100 / steps.size}% толтурулган"), fontWeight = FontWeight.Medium, color = KgTurquoiseDark)
-                        LinearProgressIndicator(progress = { done / steps.size.toFloat() }, modifier = Modifier.fillMaxWidth())
+                        LinearProgressIndicator(progress = { done / steps.size.toFloat() }, color = com.example.ui.theme.KgTurquoise, trackColor = KgTurquoiseDark.copy(alpha = 0.2f), modifier = Modifier.fillMaxWidth())
                         Text(next, style = MaterialTheme.typography.bodySmall, color = KgTurquoiseDark)
                     }
                 }
@@ -752,7 +741,7 @@ private fun PassengerProfileMenu(state: KgTaxiUiState, onOpen: (String) -> Unit,
         Spacer(Modifier.height(18.dp))
         if (!driver) {
         ProfileMenuGroup {
-            ProfileMenuItem(Icons.Default.Person, t("Мои данные", "Менин маалыматым"), t("Имя и телефон", "Аты жана телефону")) { onOpen("me") }
+            ProfileMenuItem(Icons.Default.Person, t("Мои данные", "Менин маалыматым"), t("Фото, контакты, пожелания", "Сүрөт, байланыш, каалоолор")) { onOpen("me") }
             ProfileMenuItem(Icons.Default.CardGiftcard, t("Скидки и промокод", "Арзандатуу жана промокод"), t("Ввести промокод, пригласить друга", "Промокод киргизүү, дос чакыруу")) { onOpen("promo") }
             ProfileMenuItem(Icons.Default.Payments, t("Способы оплаты", "Төлөө жолдору"), if (state.cardPayOn && state.cardMask != null) t("Карта •••• ${state.cardMask}", "Карта •••• ${state.cardMask}") else t("Наличные или QR", "Накталай же QR")) { onOpen("payment") }
         }
@@ -812,32 +801,43 @@ private fun ProfileMenuItem(icon: androidx.compose.ui.graphics.vector.ImageVecto
 
 /** The linked card. The card number is typed on the bank's page and never reaches us. */
 @Composable
-private fun MyCardSection(mask: String?, onLink: () -> Unit, onUnlink: () -> Unit) {
-    var asking by remember { mutableStateOf(false) }
+private fun MyCardSection(cards: List<com.example.data.model.SavedCard>, onLink: () -> Unit, onSelect: (String) -> Unit, onRemove: (String) -> Unit) {
+    var asking by remember { mutableStateOf<com.example.data.model.SavedCard?>(null) }
     Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(t("Моя карта", "Менин картам"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            if (mask == null) {
+            Text(t("Мои карты", "Менин карталарым"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            if (cards.isEmpty()) {
                 Text(t("Карта ещё не привязана", "Карта али байлана элек"), style = MaterialTheme.typography.bodyMedium)
-                Button(onClick = onLink, modifier = Modifier.fillMaxWidth().testTag("my_card_link")) {
-                    Text(t("Привязать карту", "Карта байлоо"), fontWeight = FontWeight.Bold)
+            }
+            // A tap chooses which card pays.
+            cards.forEach { card ->
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().testTag("my_card_${card.id}")
+                    .clickable { if (!card.active) onSelect(card.id) }) {
+                    RadioButton(selected = card.active, onClick = { if (!card.active) onSelect(card.id) })
+                    Text("•••• ${card.mask}", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                    IconButton(onClick = { asking = card }, modifier = Modifier.testTag("my_card_remove_${card.id}")) {
+                        Icon(Icons.Default.Delete, contentDescription = t("Отвязать карту", "Картаны ажыратуу"))
+                    }
                 }
-                Text(t("Номер карты вводится на странице банка.", "Картанын номери банктын барагына жазылат."), style = MaterialTheme.typography.bodySmall)
-            } else {
-                Text("•••• $mask", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            }
+            Button(onClick = onLink, modifier = Modifier.fillMaxWidth().testTag("my_card_link")) {
+                Text(if (cards.isEmpty()) t("Привязать карту", "Карта байлоо") else t("Добавить карту", "Карта кошуу"), fontWeight = FontWeight.Bold)
+            }
+            Text(t("Номер карты вводится на странице банка.", "Картанын номери банктын барагына жазылат."), style = MaterialTheme.typography.bodySmall)
+            if (cards.isNotEmpty()) {
                 Text(t("Платите картой, это удобно. Деньги списываются при заказе, при отмене возвращаются.", "Карта менен төлөңүз, бул ыңгайлуу. Акча буйрутма берерде алынат, жокко чыгарсаңыз кайтарылат."), style = MaterialTheme.typography.bodySmall)
-                TextButton(onClick = { asking = true }, modifier = Modifier.testTag("my_card_unlink")) {
-                    Text(t("Отвязать карту", "Картаны ажыратуу"), color = MaterialTheme.colorScheme.error)
-                }
             }
         }
     }
-    if (asking) AlertDialog(
-        onDismissRequest = { asking = false },
-        title = { Text(t("Отвязать карту?", "Картаны ажыратасызбы?")) },
-        confirmButton = { TextButton(onClick = { asking = false; onUnlink() }) { Text(t("Отвязать", "Ажыратуу")) } },
-        dismissButton = { TextButton(onClick = { asking = false }) { Text(t("Отмена", "Жокко чыгаруу")) } }
-    )
+    asking?.let { card ->
+        AlertDialog(
+            onDismissRequest = { asking = null },
+            title = { Text(t("Отвязать карту?", "Картаны ажыратасызбы?")) },
+            text = { Text("•••• ${card.mask}") },
+            confirmButton = { TextButton(onClick = { asking = null; onRemove(card.id) }) { Text(t("Отвязать", "Ажыратуу")) } },
+            dismissButton = { TextButton(onClick = { asking = null }) { Text(t("Отмена", "Жокко чыгаруу")) } }
+        )
+    }
 }
 
 /** Promo code, my discounts (bonuses and history) and the code to invite a friend. */
@@ -950,7 +950,7 @@ private fun SafetySection(state: KgTaxiUiState, onOpenFamily: () -> Unit, onOpen
             Icons.Default.Sos to t("Кнопка SOS в поездке: быстрый звонок 112 и сигнал диспетчеру.", "Сапардагы SOS баскычы: 112ге тез чалуу жана диспетчерге белги.")
         ).forEach { (icon, text) ->
             Row(verticalAlignment = Alignment.Top) {
-                Icon(icon, contentDescription = null, tint = KgTurquoiseDark, modifier = Modifier.size(22.dp))
+                Icon(icon, contentDescription = null, tint = com.example.ui.components.inkTurquoise(), modifier = Modifier.size(22.dp))
                 Spacer(Modifier.width(12.dp))
                 Text(text, style = MaterialTheme.typography.bodyMedium)
             }
@@ -1041,7 +1041,7 @@ private fun SupportThreadView(tk: com.example.data.firebase.MyTicket, state: KgT
         Row(verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = onBack) { Text(t("← Назад", "← Артка")) }
             Spacer(Modifier.weight(1f))
-            Text(label, style = MaterialTheme.typography.labelLarge, color = KgTurquoiseDark)
+            Text(label, style = MaterialTheme.typography.labelLarge, color = com.example.ui.components.inkTurquoise())
         }
         SupportBubble(fromSupport = false, text = tk.text, whenMs = tk.createdAtMillis)
         state.supportThread.forEach { SupportBubble(it.fromSupport, it.text, it.createdAtMillis) }
@@ -1153,6 +1153,7 @@ private fun GeneralSettingsSection(state: KgTaxiUiState, viewModel: KgTaxiViewMo
                 Text(t("Звуки в приложении", "Тиркемедеги үндөр"), modifier = Modifier.weight(1f))
                 Switch(checked = state.soundEnabled, onCheckedChange = { viewModel.toggleSound() })
             }
+            com.example.ui.components.SoundChoices(driver = com.example.util.AppKind.isDriver)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(t("Акции и скидки", "Акциялар жана арзандатуулар"))

@@ -82,6 +82,22 @@ fun DriverFaceAvatar(initial: String) {
         }
     }
 
+    var deleting by remember { mutableStateOf(false) }
+    if (deleting) DeletePhotoQuestion(
+        onNo = { deleting = false },
+        onYes = {
+            deleting = false
+            if (repo != null) scope.launch {
+                checking = true
+                message = if (repo.deletePhoto(RegPhoto.DRIVER_FACE).isSuccess) {
+                    face = null
+                    t("Фото удалено.", "Сүрөт өчүрүлдү.")
+                } else t("Не удалось удалить фото. Проверьте интернет.", "Сүрөт өчүрүлбөй калды. Интернетти текшериңиз.")
+                checking = false
+            }
+        }
+    )
+
     if (open) AlertDialog(
         onDismissRequest = { if (!checking) open = false },
         title = { Text(t("Фото водителя", "Айдоочунун сүрөтү")) },
@@ -94,6 +110,9 @@ fun DriverFaceAvatar(initial: String) {
                     Text(t("Проверяем фото…", "Сүрөт текшерилүүдө…"))
                 }
                 message?.let { Text(it, fontWeight = FontWeight.SemiBold, modifier = Modifier.testTag("driver_face_message")) }
+                if (face != null) TextButton(enabled = !checking, modifier = Modifier.testTag("driver_face_delete"), onClick = { deleting = true }) {
+                    Text(t("Удалить фото", "Сүрөттү өчүрүү"), color = MaterialTheme.colorScheme.error)
+                }
             }
         },
         confirmButton = {

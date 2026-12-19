@@ -36,6 +36,7 @@ import com.example.data.firebase.RegPhoto
 import com.example.data.model.AppThemeMode
 import com.example.i18n.AppLanguage
 import com.example.i18n.t
+import com.example.ui.components.swipeSideways
 import com.example.ui.KgTaxiUiState
 import com.example.ui.KgTaxiViewModel
 import com.example.ui.components.DriverChoiceChip
@@ -55,7 +56,7 @@ internal fun DriverFullPage(title: String, onClose: () -> Unit, content: @Compos
     val hidden = com.example.ui.components.dialogHiddenBottom()
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         DriverPageTheme(darkCards = true) {
-            Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {
+            Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize().swipeSideways(onRight = onClose)) {
                 Column(Modifier.fillMaxSize().padding(bottom = hidden)) {
                     Row(Modifier.padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
                         IconButton(onClick = onClose, modifier = Modifier.testTag("driver_page_back")) {
@@ -480,6 +481,7 @@ internal fun DriverSettingsPage(state: KgTaxiUiState, viewModel: KgTaxiViewModel
             Text(t("Звук уведомлений", "Билдирүү үнү"), Modifier.weight(1f))
             Switch(checked = state.soundEnabled, onCheckedChange = { viewModel.toggleSound() }, modifier = Modifier.testTag("setting_sound"))
         }
+        LineCard { com.example.ui.components.SoundChoices(driver = true) }
         SectionTitle(t("Навигация", "Навигация"))
         Text(t("Навигатор во время заказа", "Буйрутма учурундагы навигатор"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -501,6 +503,7 @@ internal fun DriverSettingsPage(state: KgTaxiUiState, viewModel: KgTaxiViewModel
 
 /** What changed in each version, newest first. */
 private fun versionHistory() = listOf(
+    "3.61" to t("Мелодии на выбор и вибрация. «Мои данные», фото, дом и работа. «Еду по делам» для водителя. Уведомления о заказах, свайп назад, дата и время на межгород.", "Обондорду тандоо жана дирилдөө. «Менин маалыматтарым», сүрөт, үй жана жумуш. Айдоочуга «Жумуш боюнча баратам». Буйрутма билдирмелери, артка сүрүү, шаар аралыкка күн жана убакыт."),
     "3.60" to t("Поездка на межгород: «Поехали» и смена времени. Заказ по городу: 10 секунд, чтобы взять. Водителю: чистый доход за месяц, бензин, напоминания. Исправления клавиатуры и кнопок.", "Шаар аралык сапар: «Кеттик» жана убакытты өзгөртүү. Шаар ичиндеги буйрутма: алууга 10 секунд. Айдоочуга: айлык таза киреше, бензин, эскертмелер. Клавиатура жана баскычтар оңдолду."),
     "3.59" to t("Все города и районы в выборе направления. Заказ не исчезает после вашего предложения.", "Багыт тандоодо бардык шаарлар жана райондор. Сунуштан кийин буйрутма жоголбойт."),
     "3.58" to t("Межгород: вкладки, свёрнутые карточки. Предзаказы: по городу и межгород.", "Шаар аралык: бөлүмдөр, жыйылган карточкалар. Алдын ала буйрутмалар: шаар ичинде жана шаар аралык."),

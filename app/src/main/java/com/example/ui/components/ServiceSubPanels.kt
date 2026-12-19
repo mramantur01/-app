@@ -175,6 +175,19 @@ fun CourierPanel(
         }
     }
 
+    var shot by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
+    val takePhoto = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { taken ->
+        if (taken) shot?.let { onAttachParcelPhoto(it) }
+    }
+    val openCamera = {
+        val dir = java.io.File(context.cacheDir, "delivery").apply { mkdirs() }
+        val file = java.io.File(dir, "parcel_${System.currentTimeMillis()}.jpg")
+        val uri = androidx.core.content.FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+        shot = uri.toString()
+        takePhoto.launch(uri)
+    }
+    val askCamera = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted -> if (granted) openCamera() }
+
     var parcelThumb by remember { mutableStateOf<ImageBitmap?>(null) }
     LaunchedEffect(state.courierParcelPhotoUri) {
         val rawUri = state.courierParcelPhotoUri
@@ -255,6 +268,16 @@ fun CourierPanel(
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    IconButton(
+                        onClick = {
+                            val allowed = androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.CAMERA) ==
+                                android.content.pm.PackageManager.PERMISSION_GRANTED
+                            if (allowed) openCamera() else askCamera.launch(android.Manifest.permission.CAMERA)
+                        },
+                        modifier = Modifier.testTag("courier_camera_button")
+                    ) {
+                        Icon(Icons.Default.PhotoCamera, contentDescription = t("Снять на камеру", "Камерага тартуу"))
+                    }
                     FilledTonalButton(
                         onClick = {
                             photoPickerLauncher.launch(
@@ -267,7 +290,7 @@ fun CourierPanel(
                     }
                     if (state.courierParcelPhotoUri != null) {
                         IconButton(onClick = { onAttachParcelPhoto(null) }) {
-                            Icon(Icons.Default.Close, contentDescription = "Remove photo", modifier = Modifier.size(18.dp))
+                            Icon(Icons.Default.Delete, contentDescription = t("Удалить фото", "Сүрөттү өчүрүү"), modifier = Modifier.size(18.dp))
                         }
                     }
                 }
@@ -334,11 +357,14 @@ fun IntercitySeatPickerPanel(
     val opts = state.intercityOptions
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         val cur = state.selectedIntercityRoute
-        // Any two places of the country; the price follows the chosen direction.
-        com.example.ui.screens.CityField(t("Откуда", "Кайдан"), cur.fromCity, cur.fromCity, "order_from") { name ->
-            if (name.isNotBlank() && name != cur.toCity) onSelectRoute(KgGeoCatalog.routeFor(name, cur.toCity))
+        // "From" is the pickup card on top; here only the destination.
+        androidx.compose.runtime.LaunchedEffect(state.pickupPoint) {
+            val from = com.example.data.model.pickupTown(state.pickupPoint) ?: return@LaunchedEffect
+            if (from == cur.fromCity) return@LaunchedEffect
+            val to = if (from != cur.toCity) cur.toCity else if (from == "Бишкек") "Ош" else "Бишкек"
+            onSelectRoute(KgGeoCatalog.routeFor(from, to))
         }
-        com.example.ui.screens.CityField(t("Куда", "Кайда"), cur.toCity, cur.toCity, "order_to") { name ->
+        com.example.ui.screens.CityField(t("Куда поедем", "Кайда барабыз"), cur.toCity, cur.toCity, "order_to", card = true) { name ->
             if (name.isNotBlank() && name != cur.fromCity) onSelectRoute(KgGeoCatalog.routeFor(cur.fromCity, name))
         }
         Text(t("${state.pricedRoute(cur).seatPriceSom} сом за место", "бир орун ${state.pricedRoute(cur).seatPriceSom} сом"), fontWeight = FontWeight.Bold)
@@ -602,79 +628,59 @@ private fun IntercityPriceAndWishes(state: KgTaxiUiState, onOptions: ((Intercity
     }
 }
 
-/** "Когда ехать": now, or a day (today / tomorrow / day after) and an hour. */
+/** "Когда ехать": now, or any date (calendar) and time (clock), up to 14 days ahead. */
 @Composable
 private fun IntercityDeparturePicker(
     departureMillis: Long?,
     onSetDeparture: (Long?) -> Unit
 ) {
+    val context = androidx.compose.ui.platform.LocalContext.current
     val now = System.currentTimeMillis()
-    val dayNames = listOf(t("Сегодня", "Бүгүн"), t("Завтра", "Эртең"), t("Послезавтра", "Бүрсүгүнү"))
-    // Which day is selected: -1 = now.
-    val selectedDay = departureMillis?.let { d ->
-        (0..2).firstOrNull { day ->
-            d >= com.example.util.departureMillis(day, 0, now) && d < com.example.util.departureMillis(day + 1, 0, now)
-        }
-    } ?: -1
-    val selectedHour = departureMillis?.let {
-        java.util.Calendar.getInstance().apply { timeInMillis = it }.get(java.util.Calendar.HOUR_OF_DAY)
+    val earliest = now + 30 * 60_000L
+    val latest = now + 14L * 24 * 60 * 60_000L - 60 * 60_000L
+    // What the dialogs open with: the chosen time, or tomorrow at 8:00.
+    fun current(): java.util.Calendar = java.util.Calendar.getInstance().apply {
+        timeInMillis = departureMillis ?: com.example.util.departureMillis(1, 8, now)
     }
-    // First hour bookable today: at least an hour from now.
-    fun hoursFor(day: Int): List<Int> = (5..23).filter { h ->
-        com.example.util.departureMillis(day, h, now) > now + 60 * 60_000L
+    fun choose(c: java.util.Calendar) {
+        if (c.timeInMillis < earliest) android.widget.Toast.makeText(context, t("Выберите время минимум через 30 минут", "Кеминде 30 мүнөттөн кийинки убакытты тандаңыз"), android.widget.Toast.LENGTH_LONG).show()
+        else onSetDeparture(c.timeInMillis.coerceAtMost(latest))
+    }
+    fun pickTime(c: java.util.Calendar) {
+        android.app.TimePickerDialog(context, { _, h, min ->
+            c.set(java.util.Calendar.HOUR_OF_DAY, h); c.set(java.util.Calendar.MINUTE, min); choose(c)
+        }, c.get(java.util.Calendar.HOUR_OF_DAY), c.get(java.util.Calendar.MINUTE), true).show()
+    }
+    fun pickDate() {
+        val c = current()
+        android.app.DatePickerDialog(context, { _, y, m, d -> c.set(y, m, d); choose(c) },
+            c.get(java.util.Calendar.YEAR), c.get(java.util.Calendar.MONTH), c.get(java.util.Calendar.DAY_OF_MONTH))
+            .apply { datePicker.minDate = now - 1000; datePicker.maxDate = latest }
+            .show()
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(t("Когда ехать", "Качан жөнөйбүз"), style = MaterialTheme.typography.titleSmall)
-        Row(
-            modifier = Modifier.horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            FilterChip(
-                selected = selectedDay == -1,
-                onClick = { onSetDeparture(null) },
-                label = { Text(t("Сейчас", "Азыр")) },
-                modifier = Modifier.testTag("intercity_when_now")
-            )
-            dayNames.forEachIndexed { day, name ->
-                val hours = hoursFor(day)
-                FilterChip(
-                    selected = selectedDay == day,
-                    enabled = hours.isNotEmpty(),
-                    onClick = {
-                        val keepHour = selectedHour?.takeIf { it in hours } ?: hours.firstOrNull { it >= 8 } ?: hours.first()
-                        onSetDeparture(com.example.util.departureMillis(day, keepHour, now))
-                    },
-                    label = { Text("$name ${com.example.util.dayMonth(com.example.util.departureMillis(day, 12, now))}") },
-                    modifier = Modifier.testTag("intercity_when_day_$day")
-                )
+        FilterChip(
+            selected = departureMillis == null,
+            onClick = { onSetDeparture(null) },
+            label = { Text(t("Сейчас", "Азыр")) },
+            modifier = Modifier.testTag("intercity_when_now")
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = ::pickDate, modifier = Modifier.weight(1f).testTag("intercity_date")) {
+                Text(departureMillis?.let { com.example.util.dayMonth(it) } ?: t("Выбрать дату", "Күндү тандоо"))
+            }
+            OutlinedButton(onClick = { pickTime(current()) }, modifier = Modifier.weight(1f).testTag("intercity_time")) {
+                Text(departureMillis?.let { java.text.SimpleDateFormat("HH:mm", java.util.Locale.US).format(it) } ?: t("Выбрать время", "Убакытты тандоо"))
             }
         }
-        if (selectedDay >= 0) {
-            Row(
-                modifier = Modifier.horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                hoursFor(selectedDay).forEach { h ->
-                    FilterChip(
-                        selected = selectedHour == h,
-                        onClick = { onSetDeparture(com.example.util.departureMillis(selectedDay, h, now)) },
-                        label = { Text(String.format(java.util.Locale.US, "%02d:00", h)) }
-                    )
-                }
-            }
-            Text(
-                t("Предзаказ на ${departureMillis?.let { com.example.util.formatDeparture(it) }.orEmpty()}. Водители увидят его заранее, вы получите уведомление, когда кто-то возьмёт заказ.", "Алдын ала буйрутма: ${departureMillis?.let { com.example.util.formatDeparture(it) }.orEmpty()}. Айдоочулар аны алдын ала көрөт, кимдир бирөө алганда билдирүү келет."),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        } else {
-            Text(
-                t("Ищем водителя прямо сейчас.", "Айдоочуну азыр эле издейбиз."),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
+        Text(
+            if (departureMillis != null) t("Предзаказ на ${com.example.util.formatDeparture(departureMillis)}. Водители увидят его заранее, вы получите уведомление, когда кто-то возьмёт заказ.", "Алдын ала буйрутма: ${com.example.util.formatDeparture(departureMillis)}. Айдоочулар аны алдын ала көрөт, кимдир бирөө алганда билдирүү келет.")
+            else t("Ищем водителя прямо сейчас.", "Айдоочуну азыр эле издейбиз."),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
     }
 }
 

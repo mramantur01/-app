@@ -7,7 +7,7 @@
  * - paymentNotify: the bank reports a payment -> the driver's account grows by itself.
  * - createTopupQr: the driver app asks for a QR to pay into its own account.
  * - createRidePayment: the passenger app asks for the bank's card page for a ride.
- * - bindCard / unbindCard / payRideWithCard: a passenger's linked card, charged when ordering.
+ * - bindCard / unbindCard / selectCard / payRideWithCard: a passenger's linked card, charged when ordering.
  * - settleRidePayment: returns or tops up that money when the order is cancelled or its price changes.
  * - requestPayout: a driver takes out card earnings.
  * - requestParkPayout: a taxi park's director takes out the park's share.
@@ -23,6 +23,7 @@ const { initializeApp } = require("firebase-admin/app");
 const { getFirestore, FieldValue } = require("firebase-admin/firestore");
 const { getMessaging } = require("firebase-admin/messaging");
 const { creditPayment } = require("./payments");
+const cards = require("./cards");
 const cardpay = require("./cardpay");
 const { providers, NotConnected } = require("./providers");
 const { onSchedule } = require("firebase-functions/v2/scheduler");
@@ -266,8 +267,7 @@ exports.paymentNotify = onRequest({ secrets: [PAYMENT_SECRET] }, async (req, res
   if (!payment) return res.json({ result: "ignored" });
   if (payment.cardFor) {
     if (!/^[A-Za-z0-9_-]{1,128}$/.test(payment.cardFor)) return res.status(400).json({ result: "bad_request" });
-    await db.doc(`card_tokens/${payment.cardFor}`).set({ token: payment.token, createdAt: FieldValue.serverTimestamp() });
-    await db.doc(`passenger_cards/${payment.cardFor}`).set({ mask: payment.mask, createdAt: FieldValue.serverTimestamp() });
+    await cards.addCard(db, payment.cardFor, payment.token, payment.mask, writes);
     return res.json({ result: "card_saved" });
   }
   const result = await creditPayment(db, { provider: name, ...payment }, {
@@ -491,8 +491,21 @@ exports.bindCard = onCall({ secrets: [PAYMENT_SECRET] }, async (request) => {
 exports.unbindCard = onCall(async (request) => {
   const uid = request.auth && request.auth.uid;
   if (!uid) throw new HttpsError("unauthenticated", "Войдите в аккаунт");
-  await Promise.all([db.doc(`card_tokens/${uid}`).delete(), db.doc(`passenger_cards/${uid}`).delete()]);
+  const cardId = String((request.data && request.data.cardId) || "");
+  if (cardId) await cards.removeCard(db, uid, cardId, writes);
+  // No card named (the account is being deleted): all of them go.
+  else await Promise.all([db.doc(`card_tokens/${uid}`).delete(), db.doc(`passenger_cards/${uid}`).delete()]);
   return { result: "removed" };
+});
+
+// Which of the linked cards pays from now on.
+exports.selectCard = onCall(async (request) => {
+  const uid = request.auth && request.auth.uid;
+  if (!uid) throw new HttpsError("unauthenticated", "Войдите в аккаунт");
+  if (!(await cards.selectCard(db, uid, String((request.data && request.data.cardId) || ""), writes))) {
+    throw new HttpsError("not-found", "Такой карты нет");
+  }
+  return { result: "selected" };
 });
 
 // Takes the price of the passenger's own order from the linked card.

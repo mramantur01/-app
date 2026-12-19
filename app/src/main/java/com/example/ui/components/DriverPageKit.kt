@@ -259,3 +259,13 @@ fun DriverPageTheme(darkCards: Boolean = false, content: @Composable () -> Unit)
         content = { androidx.compose.runtime.CompositionLocalProvider(LocalDarkCards provides darkCards, content = content) }
     )
 }
+
+/** Coloured text that stays readable on a white page, on the dark green page and at night. */
+@Composable
+fun inkGreen(): Color = if (onDark()) DriverGreenBright else DriverGreenDark
+
+@Composable
+fun inkTurquoise(): Color = if (LocalDarkCards.current) DriverGreenBright else if (onDark()) Color(0xFF4DD0E1) else com.example.ui.theme.KgTurquoiseDark
+
+@Composable
+private fun onDark(): Boolean = LocalDarkCards.current || MaterialTheme.colorScheme.background.luminance() < 0.5f

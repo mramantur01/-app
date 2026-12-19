@@ -2,9 +2,11 @@
 
 package com.example.ui.screens
 
+import com.example.ui.components.inkGreen
 import kotlinx.coroutines.launch
 import com.example.i18n.tripsWordRu
 import com.example.i18n.t
+import com.example.ui.components.swipeSideways
 import com.example.ui.components.DriverGreen
 import com.example.ui.components.DriverGreenDark
 import androidx.compose.foundation.Canvas
@@ -104,7 +106,10 @@ fun DriverCabinScreen(
 
     Column(modifier = modifier.fillMaxSize()) {
         // Main Tab Content Area
-        Box(modifier = Modifier.weight(1f).fillMaxWidth().background(MaterialTheme.colorScheme.background)) {
+        val tabOrder = listOf(DriverCabinTab.LINE, DriverCabinTab.INTERCITY, DriverCabinTab.EARNINGS, DriverCabinTab.VEHICLE, DriverCabinTab.PRO)
+        val at = tabOrder.indexOf(activeTab)
+        Box(modifier = Modifier.weight(1f).fillMaxWidth().background(MaterialTheme.colorScheme.background)
+            .swipeSideways(onRight = tabOrder.getOrNull(at - 1)?.let { { activeTab = it } }, onLeft = tabOrder.getOrNull(at + 1)?.let { { activeTab = it } })) {
             when (activeTab) {
                 DriverCabinTab.LINE -> DriverLineMapCockpit(
                     strings = strings,
@@ -147,6 +152,8 @@ fun DriverCabinScreen(
                     onSetRadius = viewModel::setDriverPickupRadius,
                     onSetVoice = viewModel::setDriverVoice,
                     onSetHome = viewModel::setDriverHome,
+                    onStartErrand = viewModel::startDriverErrand,
+                    onSearchPlaces = viewModel::searchPlacesForPhoneOrder,
                     onSetMinRating = viewModel::setDriverMinPassengerRating,
                     onSetMinTripKm = viewModel::setDriverMinTripKm,
                     onSetDeaf = viewModel::setDriverDeafMode,
@@ -683,7 +690,7 @@ private fun RideDetailsDialog(ride: com.example.data.firebase.SharedRide, commis
     }
     AlertDialog(
         onDismissRequest = onClose,
-        confirmButton = { TextButton(onClick = onClose) { Text(t("Закрыть", "Жабуу"), color = DriverGreenDark) } },
+        confirmButton = { TextButton(onClick = onClose) { Text(t("Закрыть", "Жабуу"), color = inkGreen()) } },
         title = { Text(t("Детали поездки", "Сапардын чоо-жайы")) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.verticalScroll(rememberScrollState()).testTag("driver_ride_details")) {
@@ -714,7 +721,7 @@ private fun RideDetailsDialog(ride: com.example.data.firebase.SharedRide, commis
                 line(t("Цена", "Баасы"), "${ride.priceSom} сом")
                 if (done) {
                     line(t("Комиссия", "Комиссия"), "−${ride.priceSom - split.driverNetSom} сом ($commission%)")
-                    line(t("Вам", "Сизге"), "${split.driverNetSom} сом", color = DriverGreenDark, bold = true)
+                    line(t("Вам", "Сизге"), "${split.driverNetSom} сом", color = inkGreen(), bold = true)
                 }
                 if (!com.example.data.model.DemoExamples.isDemo(ride.id)) {
                     HorizontalDivider()
@@ -726,7 +733,7 @@ private fun RideDetailsDialog(ride: com.example.data.firebase.SharedRide, commis
                                 Text(
                                     if (n <= given) "★" else "☆",
                                     fontSize = 28.sp,
-                                    color = DriverGreenDark,
+                                    color = inkGreen(),
                                     modifier = Modifier.clickable(enabled = ride.passengerRating == null && given == 0) { given = n; onRate(ride.id, n) }.padding(2.dp).testTag("driver_rate_$n")
                                 )
                             }
@@ -947,31 +954,19 @@ private fun DriverCarCard(state: KgTaxiUiState, viewModel: KgTaxiViewModel) {
         androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia()
     ) { uri -> if (uri != null) viewModel.uploadDriverDocPhoto(com.example.data.firebase.RegPhoto.CAR_FRONT, uri) }
     var choosing by remember { mutableStateOf(false) }
-    if (choosing) androidx.compose.material3.AlertDialog(
-        onDismissRequest = { choosing = false },
-        title = { Text(t("Фото машины", "Унаанын сүрөтү")) },
-        text = {
-            Column {
-                com.example.ui.components.DriverCard(gap = 0.dp) {
-                    DriverMenuRow(Icons.Default.PhotoCamera, t("Снять на камеру", "Камерага тартуу"), modifier = Modifier.testTag("car_photo_camera"),
-                        onClick = { choosing = false; camera(com.example.data.firebase.RegPhoto.CAR_FRONT) })
-                    HorizontalDivider()
-                    DriverMenuRow(Icons.Default.PhotoLibrary, t("Выбрать из галереи", "Галереядан тандоо"), modifier = Modifier.testTag("car_photo_gallery"),
-                        onClick = {
-                            choosing = false
-                            gallery.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly))
-                        })
-                }
-            }
-        },
-        confirmButton = { androidx.compose.material3.TextButton(onClick = { choosing = false }) { Text(t("Отмена", "Жокко чыгаруу")) } }
-    )
     val busy = state.driverDocSending == com.example.data.firebase.RegPhoto.CAR_FRONT.id
     // Read again after a new photo is sent.
     val photo by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, state.driverPhotoCheckSending, state.driverDocPhotos, state.driverDocSending) {
-        val data = viewModel.driverCarPhoto() ?: return@produceState
-        value = com.example.util.PhotoDecode.sampledAsync(data, 900)
+        val data = viewModel.driverCarPhoto()
+        value = data?.let { com.example.util.PhotoDecode.sampledAsync(it, 900) }
     }
+    if (choosing) com.example.ui.components.PhotoActionsDialog(
+        title = t("Фото машины", "Унаанын сүрөтү"),
+        onCamera = { camera(com.example.data.firebase.RegPhoto.CAR_FRONT) },
+        onGallery = { gallery.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+        onDelete = if (photo != null) ({ viewModel.deleteDriverPhoto(com.example.data.firebase.RegPhoto.CAR_FRONT) }) else null,
+        onDismiss = { choosing = false }
+    )
     val daysLeft = state.registration?.takeIf { it.type == "driver" }?.photoCheckAt?.let {
         Math.floorDiv(it + com.example.ui.PHOTO_CHECK_DAYS * 24 * 3600_000L - System.currentTimeMillis(), 24 * 3600_000L).toInt()
     }
@@ -1055,19 +1050,30 @@ private fun DriverDocsCard(state: KgTaxiUiState, viewModel: KgTaxiViewModel) {
     }
 }
 
-/** One document: the driver takes a photo with the camera; the taxi park checks it. */
+/** One document: a photo from the camera or the gallery; the taxi park checks it. */
 @Composable
 private fun DriverDocPhotoRow(kind: com.example.data.firebase.RegPhoto, title: String, state: KgTaxiUiState, viewModel: KgTaxiViewModel) {
     val camera = com.example.ui.components.rememberFrameCamera { viewModel.uploadDriverDocPhoto(kind, it) }
     val sent = kind.id in state.driverDocPhotos
     val busy = state.driverDocSending == kind.id
+    val gallery = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia()
+    ) { uri -> if (uri != null) viewModel.uploadDriverDocPhoto(kind, uri) }
+    var choosing by remember { mutableStateOf(false) }
+    if (choosing) com.example.ui.components.PhotoActionsDialog(
+        title = title,
+        onCamera = { camera(kind) },
+        onGallery = { gallery.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+        onDelete = if (sent) ({ viewModel.deleteDriverPhoto(kind) }) else null,
+        onDismiss = { choosing = false }
+    )
     DriverMenuRow(
         Icons.Default.Description, title,
         note = if (kind.id in com.example.util.DriverPriority.DOCS && !sent) t("По желанию: +${com.example.util.DriverPriority.POINTS[kind.id]} баллов приоритета", "Каалооңуз боюнча: артыкчылыкка +${com.example.util.DriverPriority.POINTS[kind.id]} балл")
-            else if (sent) t("Отправлено. Нажмите, чтобы переснять", "Жөнөтүлдү. Кайра тартуу үчүн басыңыз") else t("Нажмите, чтобы снять камерой", "Камера менен тартуу үчүн басыңыз"),
+            else if (sent) t("Отправлено. Нажмите, чтобы заменить или удалить", "Жөнөтүлдү. Алмаштыруу же өчүрүү үчүн басыңыз") else t("Нажмите: камера или галерея", "Басыңыз: камера же галерея"),
         trailing = { DriverBadge(if (busy) t("отправка…", "жөнөтүлүүдө…") else if (sent) t("добавлен", "кошулду") else t("добавить", "кошуу"), if (sent) BadgeKind.OK else BadgeKind.WARN) },
         modifier = Modifier.testTag("doc_photo_${kind.id}"),
-        onClick = { camera(kind) }
+        onClick = { if (!busy) choosing = true }
     )
 }
 
@@ -1277,6 +1283,8 @@ private fun DriverProStatusTabContent(
             onSetRadius = viewModel::setDriverPickupRadius,
             onSetVoice = viewModel::setDriverVoice,
             onSetHome = viewModel::setDriverHome,
+            onStartErrand = viewModel::startDriverErrand,
+            onSearchPlaces = viewModel::searchPlacesForPhoneOrder,
             onSetMinRating = viewModel::setDriverMinPassengerRating,
             onSetMinTripKm = viewModel::setDriverMinTripKm,
             onSetDeaf = viewModel::setDriverDeafMode,
@@ -1696,7 +1704,7 @@ private fun DriverHelpCard(sending: Boolean, onSend: (String) -> Unit) {
     Surface(shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.fillMaxWidth().testTag("driver_help_card")) {
         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Default.HelpOutline, contentDescription = null, tint = DriverGreenDark)
+                Icon(Icons.Default.HelpOutline, contentDescription = null, tint = inkGreen())
                 Spacer(Modifier.width(8.dp))
                 Text(t("Помощь водителю", "Айдоочуга жардам"), fontWeight = FontWeight.Bold)
             }
@@ -1810,7 +1818,7 @@ internal fun DriverPhotoCheckDialog(
                     if (kind == face) {
                         if (checking) Text(t("Проверяем фото…", "Сүрөт текшерилүүдө…"), fontWeight = FontWeight.SemiBold)
                         faceProblem?.let { Text(it, color = UberRed, fontWeight = FontWeight.SemiBold) }
-                        if (faceData != null) Text(t("Проверка пройдена.", "Текшерүүдөн өттү."), color = DriverGreen, fontWeight = FontWeight.SemiBold)
+                        if (faceData != null) Text(t("Проверка пройдена.", "Текшерүүдөн өттү."), color = inkGreen(), fontWeight = FontWeight.SemiBold)
                     }
                 }
                 Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {

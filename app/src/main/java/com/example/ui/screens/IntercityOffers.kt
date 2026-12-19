@@ -101,6 +101,11 @@ internal fun rememberMyOffers(orders: List<SharedRide>, myUid: String?, repo: In
 /** Two big tabs at the top of a page. */
 @Composable
 internal fun TwoTabs(first: String, second: String, selected: Int, color: Color, padded: Boolean = true, secondNew: Int = 0, onSelect: (Int) -> Unit) {
+    val swipe = com.example.ui.components.LocalSwipeTabs.current
+    androidx.compose.runtime.SideEffect {
+        swipe?.right = if (selected == 1) ({ onSelect(0) }) else null
+        swipe?.left = if (selected == 0) ({ onSelect(1) }) else null
+    }
     Row(Modifier.fillMaxWidth().padding(horizontal = if (padded) 16.dp else 0.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         listOf(first, second).forEachIndexed { i, label ->
             Surface(

@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import com.example.ui.components.inkTurquoise
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.input.pointer.pointerInput
@@ -57,7 +58,7 @@ fun PassengerHomeScreen(
 ) {
     // Home menu first (search, tiles, recent); the map and tariffs open after a choice.
     if (state.passengerHome && state.activeRide == null) {
-        PassengerHomeMenu(state = state, viewModel = viewModel, onOpenMyRides = onOpenMyRides, onRequestGps = onRequestGps, modifier = modifier)
+        PassengerHomeMenu(state = state, viewModel = viewModel, onOpenMyRides = onOpenMyRides, onRequestGps = onRequestGps, modifier = modifier.swipeSideways(onRight = null, onLeft = { viewModel.openPassengerOrder(state.serviceType) }))
         return
     }
     androidx.activity.compose.BackHandler(enabled = state.activeRide == null) { viewModel.backToPassengerHome() }
@@ -177,6 +178,8 @@ private fun PassengerControlSheet(
     }
     var pickStopOnMap by remember { mutableStateOf(false) }
     var pickStopOnMapForDest by remember { mutableStateOf(false) }
+    // Where the passenger tapped the map: the picker opens there.
+    var tappedForDest by remember { mutableStateOf<com.example.data.model.GeoPoint?>(null) }
     // Exact pickup spot marked with the pin next to point A.
     var pinPickupOnMap by remember { mutableStateOf(false) }
     var pickupPinned by remember { mutableStateOf(false) }
@@ -203,10 +206,10 @@ private fun PassengerControlSheet(
         com.example.ui.components.MapPointPickerDialog(
             title = t("Куда едем?", "Кайда барабыз?"),
             // No destination yet: open the map where the passenger is, not at an old default point.
-            start = if (state.dropoffAddress.isBlank()) state.pickupPoint else state.dropoffPoint,
+            start = tappedForDest ?: if (state.dropoffAddress.isBlank()) state.pickupPoint else state.dropoffPoint,
             pinColor = UberRed,
-            onPicked = { p -> pickStopOnMapForDest = false; viewModel.setDestinationFromMap(p) },
-            onDismiss = { pickStopOnMapForDest = false }
+            onPicked = { p -> pickStopOnMapForDest = false; tappedForDest = null; viewModel.setDestinationFromMap(p) },
+            onDismiss = { pickStopOnMapForDest = false; tappedForDest = null }
         )
     }
     if (pickStopOnMap) {
@@ -250,7 +253,7 @@ private fun PassengerControlSheet(
     Column(modifier = modifier.navigationBarsPadding()) {
     // While an address is typed the map only shrinks to nothing: building it again each time froze slow phones.
     val mapBuilt = state.activeRide == null && state.serviceType == ServiceType.TAXI
-    if (mapBuilt) OrderRouteMap(state, onBack = viewModel::backToPassengerHome, onLocate = { viewModel.locateMyGps() }, modifier = (if (showMap) Modifier.weight(1f) else Modifier.height(0.dp).clipToBounds()).fillMaxWidth().onSizeChanged { if (showMap && panelLevel == 0 && panel.progress == 0f) closedMapPx = it.height }.pointerInput(Unit) {
+    if (mapBuilt) OrderRouteMap(state, onBack = viewModel::backToPassengerHome, onLocate = { viewModel.locateMyGps() }, onTapMap = if (state.activeRide == null && state.serviceType == ServiceType.TAXI) ({ p -> tappedForDest = p; pickStopOnMapForDest = true }) else null, modifier = (if (showMap) Modifier.weight(1f) else Modifier.height(0.dp).clipToBounds()).fillMaxWidth().onSizeChanged { if (showMap && panelLevel == 0 && panel.progress == 0f) closedMapPx = it.height }.pointerInput(Unit) {
         awaitPointerEventScope {
             while (true) {
                 val event = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
@@ -955,7 +958,7 @@ private fun PassengerControlSheet(
             }
             PaymentMethodRow(
                 selected = state.ridePayment, onSelect = viewModel::setRidePayment,
-                cardOn = state.cardPayOn, cardMask = state.cardMask, onLink = viewModel::linkCard, onUnlink = viewModel::unlinkCard,
+                cardOn = state.cardPayOn, cards = state.myCards, onLink = viewModel::linkCard, onSelectCard = viewModel::selectCard,
                 modifier = Modifier.weight(1f).height(48.dp)
             )
         }
@@ -1437,9 +1440,9 @@ private fun PaymentMethodRow(
     selected: String,
     onSelect: (String) -> Unit,
     cardOn: Boolean,
-    cardMask: String?,
+    cards: List<com.example.data.model.SavedCard>,
     onLink: () -> Unit,
-    onUnlink: () -> Unit,
+    onSelectCard: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
     var open by remember { mutableStateOf(false) }
@@ -1463,20 +1466,28 @@ private fun PaymentMethodRow(
                         enabled = true,
                         tag = "payment_cash"
                     ) { onSelect("CASH"); open = false }
-                    PaymentOption(
+                    // Every linked card is its own choice; with none, one row offers to link the first.
+                    cards.takeIf { cardOn }.orEmpty().forEach { card ->
+                        PaymentOption(
+                            icon = Icons.Default.CreditCard,
+                            title = t("Карта •••• ${card.mask}", "Карта •••• ${card.mask}"),
+                            subtitle = t("Снимем сразу при заказе", "Буйрутма берерде дароо алынат"),
+                            selected = isCard && card.active,
+                            enabled = true,
+                            tag = "payment_card_${card.id}"
+                        ) { if (!card.active) onSelectCard(card.id); onSelect("CARD"); open = false }
+                    }
+                    if (!cardOn || cards.isEmpty()) PaymentOption(
                         icon = Icons.Default.CreditCard,
                         title = com.example.i18n.t("Банковская карта", "Банк картасы"),
-                        subtitle = when {
-                            !cardOn -> t("Привязка карты появится после подключения платёжной системы", "Картаны байлоо төлөм системасы туташкандан кийин пайда болот")
-                            cardMask == null -> t("Привяжите карту один раз на странице банка", "Картаны банктын барагында бир жолу байлаңыз")
-                            else -> t("Карта •••• $cardMask. Снимем сразу при заказе", "Карта •••• $cardMask. Буйрутма берерде дароо алынат")
-                        },
-                        selected = isCard,
+                        subtitle = if (!cardOn) t("Привязка карты появится после подключения платёжной системы", "Картаны байлоо төлөм системасы туташкандан кийин пайда болот")
+                        else t("Привяжите карту один раз на странице банка", "Картаны банктын барагында бир жолу байлаңыз"),
+                        selected = false,
                         enabled = cardOn,
                         tag = "payment_card"
-                    ) { if (cardMask == null) onLink() else onSelect("CARD"); open = false }
-                    if (cardOn && cardMask != null) TextButton(onClick = { onUnlink(); open = false }, modifier = Modifier.testTag("unlink_card")) {
-                        Text(t("Отвязать карту", "Картаны ажыратуу"))
+                    ) { onLink(); open = false }
+                    else TextButton(onClick = { onLink(); open = false }, modifier = Modifier.testTag("payment_add_card")) {
+                        Text(t("Добавить карту", "Карта кошуу"))
                     }
                 }
             },
@@ -1556,7 +1567,7 @@ private fun ScheduleRow(scheduled: Long?, onSet: (Long?) -> Unit) {
         modifier = Modifier.fillMaxWidth().testTag("schedule_row")
     ) {
         Row(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Default.Schedule, contentDescription = null, tint = KgTurquoiseDark)
+            Icon(Icons.Default.Schedule, contentDescription = null, tint = inkTurquoise())
             Spacer(Modifier.width(10.dp))
             Text(
                 if (scheduled == null) t("Когда: сейчас", "Качан: азыр") else t("Когда: ${com.example.util.formatDeparture(scheduled)}", "Качан: ${com.example.util.formatDeparture(scheduled)}"),
@@ -1564,7 +1575,7 @@ private fun ScheduleRow(scheduled: Long?, onSet: (Long?) -> Unit) {
                 modifier = Modifier.weight(1f)
             )
             if (scheduled != null) TextButton(onClick = { onSet(null) }) { Text(t("Сейчас", "Азыр")) }
-            else Text(t("Запланировать", "Пландоо"), color = KgTurquoiseDark, fontWeight = FontWeight.Bold)
+            else Text(t("Запланировать", "Пландоо"), color = inkTurquoise(), fontWeight = FontWeight.Bold)
         }
     }
 }

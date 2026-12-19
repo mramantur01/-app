@@ -25,7 +25,7 @@ class IntercityOptionsTest {
     @Test fun ownPriceStaysInsideTheFairRange() {
         val seats = IntercityOptions(ownPriceSom = 100)
         assertEquals(1500, seats.total(route, setOf(2)))
-        assertEquals(6000 * 2, IntercityOptions(ownPriceSom = 90000).total(route, setOf(2, 3)))
+        assertEquals(20000 * 2, IntercityOptions(ownPriceSom = 90000).total(route, setOf(2, 3)))
         assertEquals(1900, IntercityOptions(ownPriceSom = 1900).total(route, setOf(2)))
         val whole = IntercityOptions(car7 = false, wholeCabin = true, ownPriceSom = 7000)
         assertEquals(7000, whole.total(route, whole.allSeats()))

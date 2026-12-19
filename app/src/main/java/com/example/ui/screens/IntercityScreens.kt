@@ -1,8 +1,10 @@
 package com.example.ui.screens
 
+import com.example.ui.components.inkTurquoise
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.ExpandLess
 import com.example.i18n.t
+import com.example.ui.components.swipeSideways
 import android.app.DatePickerDialog
 import android.app.TimePickerDialog
 import android.content.Context
@@ -96,14 +98,17 @@ private val LocalAsTab = staticCompositionLocalOf { false }
 private fun FullPage(title: String, tag: String, onDismiss: () -> Unit, backArrow: Boolean = false, bottom: @Composable (ColumnScope.() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
     val asTab = LocalAsTab.current
     val page: @Composable () -> Unit = {
-        Surface(modifier = Modifier.fillMaxSize().testTag(tag), color = MaterialTheme.colorScheme.background) {
+        val tabs = remember { com.example.ui.components.SwipeTabs() }
+        Surface(modifier = Modifier.fillMaxSize().testTag(tag).swipeSideways(onRight = if (asTab) null else onDismiss), color = MaterialTheme.colorScheme.background) {
             Column(Modifier.fillMaxSize()) {
                 Row(Modifier.fillMaxWidth().then(if (asTab) Modifier else Modifier.statusBarsPadding()).padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (asTab && !backArrow) Spacer(Modifier.width(8.dp))
                     else IconButton(onClick = onDismiss) { Icon(Icons.Default.ArrowBack, contentDescription = t("Назад", "Артка")) }
                     Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 }
-                Column(Modifier.weight(1f).fillMaxWidth(), content = content)
+                CompositionLocalProvider(com.example.ui.components.LocalSwipeTabs provides tabs) {
+                    Column(Modifier.weight(1f).fillMaxWidth().swipeSideways(tabs.right, tabs.left), content = content)
+                }
                 if (bottom != null) Surface(shadowElevation = 8.dp) {
                     Column(Modifier.fillMaxWidth().then(if (asTab) Modifier else Modifier.navigationBarsPadding()).padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = if (asTab) 12.dp else 80.dp), content = bottom)
                 }
@@ -119,9 +124,19 @@ private fun FullPage(title: String, tag: String, onDismiss: () -> Unit, backArro
  * [regions]: a whole region can be chosen too (for filtering).
  */
 @Composable
-internal fun CityField(label: String, value: String, emptyText: String, tag: String, regions: Boolean = false, filled: Boolean = false, onPick: (String) -> Unit) {
+internal fun CityField(label: String, value: String, emptyText: String, tag: String, regions: Boolean = false, filled: Boolean = false, card: Boolean = false, onPick: (String) -> Unit) {
     var open by remember { mutableStateOf(false) }
-    OutlinedButton(onClick = { open = true }, shape = RoundedCornerShape(12.dp), colors = if (filled) filledField() else ButtonDefaults.outlinedButtonColors(), modifier = Modifier.fillMaxWidth().height(50.dp).testTag(tag)) {
+    // The same look as the pickup card above it.
+    if (card) Surface(onClick = { open = true }, shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.fillMaxWidth().testTag(tag)) {
+        Row(Modifier.padding(horizontal = 12.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Icon(Icons.Default.TripOrigin, contentDescription = null, tint = inkTurquoise(), modifier = Modifier.size(16.dp))
+            Column(Modifier.weight(1f)) {
+                Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(com.example.i18n.regionShown(value.ifBlank { emptyText }), maxLines = 1)
+            }
+            Icon(Icons.Default.ArrowDropDown, contentDescription = null)
+        }
+    } else OutlinedButton(onClick = { open = true }, shape = RoundedCornerShape(12.dp), colors = if (filled) filledField() else ButtonDefaults.outlinedButtonColors(), modifier = Modifier.fillMaxWidth().height(50.dp).testTag(tag)) {
         Text("$label: ${value.ifBlank { emptyText }.let { com.example.i18n.regionShown(it) }}", modifier = Modifier.weight(1f), maxLines = 1)
         Icon(Icons.Default.ArrowDropDown, contentDescription = null)
     }
@@ -141,7 +156,7 @@ internal fun CityField(label: String, value: String, emptyText: String, tag: Str
                     OutlinedTextField(value = query, onValueChange = { query = it }, singleLine = true, placeholder = { Text(t("Поиск", "Издөө")) }, modifier = Modifier.fillMaxWidth().testTag("city_search"))
                     LazyColumn(Modifier.heightIn(max = 420.dp)) {
                         if (q.isEmpty()) item {
-                            Text(emptyText, modifier = Modifier.fillMaxWidth().clickable { onPick(""); open = false }.padding(vertical = 12.dp), color = KgTurquoiseDark)
+                            Text(emptyText, modifier = Modifier.fillMaxWidth().clickable { onPick(""); open = false }.padding(vertical = 12.dp), color = inkTurquoise())
                         }
                         items(shownAreas) { area ->
                             Text(com.example.i18n.regionShown(area), fontWeight = FontWeight.Bold, modifier = Modifier.fillMaxWidth().clickable { onPick(area); open = false }.padding(vertical = 12.dp))
@@ -185,14 +200,14 @@ internal fun TripCard(
             Column(if (open == null) Modifier.fillMaxWidth() else Modifier.fillMaxWidth().clickable(onClick = onToggle).testTag("trip_fold_header"), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("${trip.fromCity} → ${trip.toCity}", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                    if (badge != null) Text(badge, color = KgTurquoiseDark, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.labelMedium)
+                    if (badge != null) Text(badge, color = inkTurquoise(), fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.labelMedium)
                     if (open != null) Icon(if (open) Icons.Default.ExpandLess else Icons.Default.ExpandMore, contentDescription = null)
                 }
                 Text(t("${tripTime(trip.departureMillis)} • свободно ${trip.seatsLeft} из ${trip.seatsTotal}", "${tripTime(trip.departureMillis)} • бош орун ${trip.seatsLeft}/${trip.seatsTotal}"))
                 NewsChips(news)
             }
             if (open != false) {
-                Text(t("${trip.pricePerSeat} сом за место", "бир орун ${trip.pricePerSeat} сом"), fontWeight = FontWeight.Bold, color = KgTurquoiseDark)
+                Text(t("${trip.pricePerSeat} сом за место", "бир орун ${trip.pricePerSeat} сом"), fontWeight = FontWeight.Bold, color = inkTurquoise())
                 if (trip.comment.isNotBlank()) Text(trip.comment, style = MaterialTheme.typography.bodySmall)
                 extra()
             }
@@ -255,7 +270,7 @@ fun IntercityTripsScreen(
             // One field, as for the driver: where to.
             item { CityField(t("Направление", "Багыт"), to, t("любое", "каалаган"), "trips_to", regions = true) { to = it } }
             }
-            message?.let { m -> item { Text(m, color = KgTurquoiseDark) } }
+            message?.let { m -> item { Text(m, color = inkTurquoise()) } }
             if (tab == 1) {
                 if (myCarOrders.isNotEmpty()) item { PassengerPreordersCard(myCarOrders, onCancel = onCancelOrder, onEdit = onEditOrder) }
                 if (booked.isEmpty() && myCarOrders.isEmpty()) item { Text(t("У вас пока нет заказов на межгород.", "Азырынча шаар аралык буйрутмаңыз жок."), color = MaterialTheme.colorScheme.onSurfaceVariant) }
@@ -282,10 +297,10 @@ fun IntercityTripsScreen(
                             }
                         } else if (trip.status == IntercityTrip.STARTED) Text(
                             t("Водитель выехал. Хорошей дороги! Спасибо, что ездите с KG Taxi.", "Айдоочу жолго чыкты. Жолуңуз шыдыр болсун! KG Taxi менен жүргөнүңүзгө рахмат."),
-                            color = KgTurquoiseDark, fontWeight = FontWeight.SemiBold, modifier = Modifier.testTag("trip_started_note")
+                            color = inkTurquoise(), fontWeight = FontWeight.SemiBold, modifier = Modifier.testTag("trip_started_note")
                         ) else if (trip.status == IntercityTrip.OPEN && trip.departureMillis < System.currentTimeMillis()) Text(
                             t("Время выезда прошло. Если машины ещё нет, позвоните водителю.", "Жолго чыгуу убактысы өттү. Унаа жок болсо, айдоочуга чалыңыз."),
-                            color = KgTurquoiseDark, fontWeight = FontWeight.SemiBold, modifier = Modifier.testTag("trip_left_note")
+                            color = inkTurquoise(), fontWeight = FontWeight.SemiBold, modifier = Modifier.testTag("trip_left_note")
                         )
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             val p = phone
@@ -507,7 +522,7 @@ internal fun TripTile(trip: IntercityTrip, photo: @Composable () -> Unit, chip: 
             }
             Text("${trip.fromCity} → ${trip.toCity}", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall, maxLines = 2, minLines = 2)
             Text(tripTime(trip.departureMillis), style = MaterialTheme.typography.bodySmall, maxLines = 2, minLines = 2)
-            Text(t("${trip.pricePerSeat} сом за место", "бир орун ${trip.pricePerSeat} сом"), fontWeight = FontWeight.Bold, color = KgTurquoiseDark, style = MaterialTheme.typography.bodyMedium, maxLines = 1)
+            Text(t("${trip.pricePerSeat} сом за место", "бир орун ${trip.pricePerSeat} сом"), fontWeight = FontWeight.Bold, color = inkTurquoise(), style = MaterialTheme.typography.bodyMedium, maxLines = 1)
             Text(t("свободно ${trip.seatsLeft} из ${trip.seatsTotal}", "бош ${trip.seatsLeft}/${trip.seatsTotal}"), style = MaterialTheme.typography.bodySmall)
             Text("${trip.driverName} • ${trip.driverCar}".trim(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, minLines = 2)
             // The chip place is always there, so tiles with and without a request are equal.

@@ -99,6 +99,8 @@ fun DriverLineMapCockpit(
     onSetRadius: (Int) -> Unit = {},
     onSetVoice: (Boolean) -> Unit = {},
     onSetHome: (GeoPoint) -> Unit = {},
+    onStartErrand: (GeoPoint) -> Unit = {},
+    onSearchPlaces: suspend (String, String) -> List<com.example.data.model.KgPlace> = { _, _ -> emptyList() },
     onSetMinRating: (Double) -> Unit = {},
     onSetMinTripKm: (Int) -> Unit = {},
     onSetDeaf: (Boolean) -> Unit = {},
@@ -168,6 +170,7 @@ fun DriverLineMapCockpit(
     // Live 10-second offer countdown timer (paused during Coffee Break)
     var offerSecondsLeft by remember(currentOffer?.id, state.driverOnline, state.driverCoffeeBreakActive) { mutableIntStateOf(OFFER_SECONDS) }
     val offerLifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    val offerContext = androidx.compose.ui.platform.LocalContext.current
     LaunchedEffect(currentOffer?.id, state.driverOnline, state.driverAcceptedOrder?.id, state.driverAutoAccept, state.driverCoffeeBreakActive) {
         // The countdown runs only while the driver can see the offer: with the screen off it must not skip it.
         offerLifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
@@ -178,6 +181,8 @@ fun DriverLineMapCockpit(
                 return@repeatOnLifecycle
             }
             offerSecondsLeft = OFFER_SECONDS
+            // The next order after a skipped one starts shaking with its own countdown.
+            if (com.example.util.DriverWorkPrefs.orderVibration(offerContext) || !state.soundEnabled) com.example.util.SoundAndNotificationManager.startOrderVibration(offerContext, currentOffer.id)
             while (offerSecondsLeft > 0) {
                 delay(1000)
                 if ("accept" !in com.example.util.Busy) offerSecondsLeft -= 1
@@ -830,6 +835,8 @@ fun DriverLineMapCockpit(
             onSetRadius = onSetRadius,
             onSetVoice = onSetVoice,
             onSetHome = onSetHome,
+            onStartErrand = onStartErrand,
+            onSearchPlaces = onSearchPlaces,
             onSetMinRating = onSetMinRating,
             onSetMinTripKm = onSetMinTripKm,
             onSetDeaf = onSetDeaf,
@@ -2150,6 +2157,8 @@ internal fun DriverLineSettingsSheet(
     onSetRadius: (Int) -> Unit = {},
     onSetVoice: (Boolean) -> Unit = {},
     onSetHome: (GeoPoint) -> Unit = {},
+    onStartErrand: (GeoPoint) -> Unit = {},
+    onSearchPlaces: suspend (String, String) -> List<com.example.data.model.KgPlace> = { _, _ -> emptyList() },
     onSetMinRating: (Double) -> Unit = {},
     onSetMinTripKm: (Int) -> Unit = {},
     onSetDeaf: (Boolean) -> Unit = {},
@@ -2219,6 +2228,24 @@ internal fun DriverLineSettingsSheet(
         ) {
             DriverPageTitle(t("Настройки заказов", "Буйрутма жөндөөлөрү"))
 
+            var askErrand by remember { mutableStateOf(false) }
+            if (askErrand) ErrandDialog(
+                city = state.selectedCity.name,
+                start = state.driverGpsPoint ?: state.selectedCity.center,
+                search = onSearchPlaces,
+                onPick = { p -> askErrand = false; onStartErrand(p); onDismiss() },
+                onDismiss = { askErrand = false }
+            )
+            DriverCard(gap = 0.dp) {
+                DriverMenuRow(
+                    Icons.Default.Work, t("Еду по делам", "Жумуш боюнча баратам"),
+                    note = if (state.driverErrandOn) state.driverHomeAddress else t("Укажите адрес: заказы только в ту сторону", "Даректи көрсөтүңүз: ошол тарапка гана буйрутмалар"),
+                    modifier = Modifier.testTag("line_errand"),
+                    onClick = { askErrand = true },
+                    trailing = { Switch(checked = state.driverErrandOn, onCheckedChange = { if (state.driverErrandOn) onToggleHomeMode() else askErrand = true }) }
+                )
+            }
+
             if (showFilters) DriverOrderFilterCard(state, onSetRadius, onSetMinTripKm, onSetMinRating)
 
             if (onOpenIntercity != null && com.example.FeatureFlags.REAL_RIDES) DriverCard(gap = 0.dp) {
@@ -2253,6 +2280,7 @@ internal fun DriverLineSettingsSheet(
                 DriverMenuRow(
                     Icons.Default.Home, t("Еду домой", "Үйгө баратам"),
                     note = when {
+                        state.driverErrandOn -> t("Сейчас включено «По делам»", "Азыр «Жумуш боюнча» күйүк")
                         state.driverHomePoint == null -> t("Нажмите и укажите адрес дома", "Басып, үйдүн дарегин көрсөтүңүз")
                         !state.driverHomeModeOn && state.driverHomeUsesLeft <= 0 -> t("${state.driverHomeAddress}. Сегодня уже включали 2 раза.", "${state.driverHomeAddress}. Бүгүн 2 жолу күйгүздүңүз.")
                         else -> t("${state.driverHomeAddress}. Осталось раз: ${state.driverHomeUsesLeft}", "${state.driverHomeAddress}. Калганы: ${state.driverHomeUsesLeft}")
@@ -2260,7 +2288,7 @@ internal fun DriverLineSettingsSheet(
                     modifier = Modifier.testTag("line_set_home"),
                     onClick = { pickHome = true },
                     // Without a home address the switch asks for it, instead of silently staying off.
-                    trailing = { Switch(checked = state.driverHomeModeOn, enabled = state.driverHomeModeOn || state.driverHomeUsesLeft > 0, onCheckedChange = { if (state.driverHomePoint == null) pickHome = true else onToggleHomeMode() }, modifier = Modifier.testTag("driver_home_mode")) }
+                    trailing = { Switch(checked = state.driverHomeModeOn && !state.driverErrandOn, enabled = state.driverHomeModeOn || state.driverHomeUsesLeft > 0, onCheckedChange = { if (state.driverHomePoint == null) pickHome = true else onToggleHomeMode() }, modifier = Modifier.testTag("driver_home_mode")) }
                 )
                 HorizontalDivider()
                 DriverMenuRow(

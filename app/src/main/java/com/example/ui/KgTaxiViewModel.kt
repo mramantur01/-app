@@ -211,6 +211,8 @@ data class KgTaxiUiState(
     /** Grows each time the driver taps "my location": the map moves to the car. */
     val driverLocateTick: Int = 0,
     val driverHomePoint: GeoPoint? = null,
+    /** "Еду по делам": [driverHomePoint] is then the errand, not the saved home. */
+    val driverErrandOn: Boolean = false,
     val driverHomeAddress: String = "",
     /** "Домой": only orders that bring the driver closer to home. */
     val driverHomeModeOn: Boolean = false,
@@ -238,7 +240,7 @@ data class KgTaxiUiState(
     val payoutKeepSom: Int = 200,
     /** Passenger: card payment is switched on, and the last digits of the linked card (null = none). */
     val cardPayOn: Boolean = false,
-    val cardMask: String? = null,
+    val myCards: List<com.example.data.model.SavedCard> = emptyList(),
     /** Where passengers are waiting for a car right now (demand map). */
     val driverDemandPoints: List<GeoPoint> = emptyList(),
     val driverShowDemand: Boolean = false,
@@ -398,6 +400,9 @@ data class KgTaxiUiState(
     ),
     val ownerPayoutBusy: Boolean = false
 ) {
+    /** Last digits of the card that pays, or null when none is linked. */
+    val cardMask: String? get() = myCards.firstOrNull { it.active }?.mask
+
     val referralCode: String
         get() {
             val clean = profile.displayName.uppercase().filter { it in 'A'..'Z' || it in '0'..'9' }.take(4).ifBlank { "KG" }
@@ -621,6 +626,10 @@ class KgTaxiViewModel(
         }
         _uiState.update { it.copy(passengerPeople = com.example.util.PassengerPeople.load(appContext)) }
         SoundAndNotificationManager.ensureChannels(appContext)
+        // Background notifications need to know about the sound button; the first value is only the default.
+        viewModelScope.launch {
+            _uiState.map { it.soundEnabled }.distinctUntilChanged().drop(1).collect { SoundAndNotificationManager.setSoundOn(appContext, it) }
+        }
         DriverWorkPrefs.closeStaleShift(appContext)
         seedAndObserveLocalDatabase()
         observePreferences()
@@ -1161,8 +1170,26 @@ class KgTaxiViewModel(
 
     // --- INTERCITY PRE-ORDERS ---
 
+    private val MAX_OPEN_PREORDERS = 3
+
+    private var ordersJob: kotlinx.coroutines.Job? = null
+
+    /** Looks for news every minute while the app runs, and every 15 minutes when it is closed. */
+    private fun startNews() {
+        if (!FeatureFlags.REAL_RIDES) return
+        com.example.util.NewsAlerts.schedule(appContext)
+        ordersJob?.cancel()
+        ordersJob = viewModelScope.launch {
+            while (true) {
+                runCatching { com.example.util.NewsAlerts.check(appContext) }
+                kotlinx.coroutines.delay(60_000L)
+            }
+        }
+    }
+
     /** Passenger: watches own pre-orders; when the driver starts one, it opens like a normal trip. */
     private fun startPassengerPreorders() {
+        startNews()
         if (!FeatureFlags.REAL_RIDES) return
         passengerPreordersJob?.cancel()
         passengerPreordersJob = viewModelScope.launch {
@@ -1176,7 +1203,7 @@ class KgTaxiViewModel(
                     if (known[r.id] == RideStatus.SEARCHING && r.status == RideStatus.BOOKED) {
                         val text = "${r.driverName ?: "Водитель"} • ${r.driverCar.orEmpty()} ${r.driverPlate.orEmpty()}".trim()
                         SoundAndNotificationManager.playCue(SoundCue.DRIVER_ASSIGNED, _uiState.value.soundEnabled)
-                        SoundAndNotificationManager.postNotification(appContext, t("Водитель взял ваш предзаказ", "Айдоочу алдын ала буйрутмаңызды алды"), text)
+                        com.example.util.NewsAlerts.publish(appContext, com.example.util.NewsAlerts.passengerRides(listOf(r), emptyMap(), emptySet()))
                         _uiState.update { it.copy(statusBanner = t("Водитель взял ваш предзаказ: $text", "Айдоочу алдын ала буйрутмаңызды алды: $text")) }
                     }
                 }
@@ -1193,6 +1220,15 @@ class KgTaxiViewModel(
                         )
                     },
                     passenger = true
+                )
+                com.example.util.PreorderReminder.syncLate(
+                    appContext,
+                    waiting.filter { r -> r.scheduledAtMillis != null }.map { r ->
+                        com.example.util.PreorderReminder.Booked(
+                            r.id, r.scheduledAtMillis!!, "${r.city} → ${r.dropoffAddress}",
+                            driverFound = r.status == RideStatus.BOOKED
+                        )
+                    }
                 )
                 // Bring back an unfinished order after the app restarts (or a pre-order the driver started).
                 val started = list.firstOrNull {
@@ -1347,6 +1383,7 @@ class KgTaxiViewModel(
         // A seat booked on my trip is announced wherever I am in the app; closed, a background check does it.
         driverBookingsJob?.cancel()
         _uiState.value.signedInUid?.let { me ->
+            startNews()
             com.example.util.BookingAlerts.schedule(appContext)
             driverBookingsJob = viewModelScope.launch {
                 com.example.data.firebase.IntercityRepository(appContext).observeMyDriverTrips(me).collectLatest { mine ->
@@ -1713,6 +1750,7 @@ class KgTaxiViewModel(
 
     /** Take one more order while on a trip: it starts right after the current one ("цепочка"). */
     fun acceptNextDriverOrder(order: DriverIncomingOrder) {
+        SoundAndNotificationManager.stopOrderVibration(appContext)
         if (driverRideId == null || _uiState.value.driverAcceptedOrder == null) {
             acceptDriverOrder(order)
             return
@@ -1784,8 +1822,8 @@ class KgTaxiViewModel(
                 driverAcceptancePercent = DriverWorkPrefs.acceptanceRate(c),
                 driverVoiceAnnounce = DriverWorkPrefs.voice(c),
                 driverArea = DriverWorkPrefs.area(c),
-                driverHomePoint = home?.first,
-                driverHomeAddress = home?.second.orEmpty(),
+                driverHomePoint = if (it.driverErrandOn) it.driverHomePoint else home?.first,
+                driverHomeAddress = if (it.driverErrandOn) it.driverHomeAddress else home?.second.orEmpty(),
                 driverHomeUsesLeft = DriverWorkPrefs.homeUsesLeft(c),
                 driverOnlineMinutes24h = DriverWorkPrefs.onlineMinutes24h(c),
                 driverRestUntil = DriverWorkPrefs.restUntil(c)
@@ -1874,6 +1912,29 @@ class KgTaxiViewModel(
         }
     }
 
+    /** The driver removes one of their photos (car page and documents). */
+    fun deleteDriverPhoto(kind: com.example.data.firebase.RegPhoto) {
+        _uiState.update { it.copy(driverDocSending = kind.id) }
+        viewModelScope.launch {
+            val ok = registrationRepo.deletePhoto(kind).isSuccess
+            val uid = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid
+            if (ok) {
+                if (kind == com.example.data.firebase.RegPhoto.CAR_FRONT) com.example.data.firebase.IntercityRepository(appContext).forgetCarPhoto()
+                if (uid != null) {
+                    val left = docPhotoPrefs().getStringSet("sent_$uid", emptySet()).orEmpty() - kind.id
+                    docPhotoPrefs().edit().putStringSet("sent_$uid", left).apply()
+                }
+            }
+            _uiState.update {
+                it.copy(
+                    driverDocSending = null,
+                    driverDocPhotos = if (ok) it.driverDocPhotos - kind.id else it.driverDocPhotos,
+                    statusBanner = if (ok) t("Фото удалено.", "Сүрөт өчүрүлдү.") else t("Не удалось удалить фото. Проверьте интернет.", "Сүрөт өчүрүлбөй калды. Интернетти текшериңиз.")
+                )
+            }
+        }
+    }
+
     fun submitDriverPhotoCheck(photos: Map<com.example.data.firebase.RegPhoto, android.net.Uri>, checkedFace: String? = null, full: Boolean = true) {
         _uiState.update { it.copy(driverPhotoCheckSending = true) }
         viewModelScope.launch {
@@ -1949,7 +2010,7 @@ class KgTaxiViewModel(
         viewModelScope.launch {
             val address = LocationAndVoiceHelper.reverseGeocode(appContext, _uiState.value.selectedCity, point)
             DriverWorkPrefs.setHome(appContext, point, address)
-            _uiState.update { it.copy(driverHomePoint = point, driverHomeAddress = address, statusBanner = t("Домашний адрес сохранён", "Үй дареги сакталды")) }
+            _uiState.update { it.copy(driverErrandOn = false, driverHomePoint = point, driverHomeAddress = address, statusBanner = t("Домашний адрес сохранён", "Үй дареги сакталды")) }
             // The route home appears at once.
             if (_uiState.value.driverHomeModeOn) buildHomeLine()
             else if (DriverWorkPrefs.homeUsesLeft(appContext) > 0) toggleDriverHomeMode()
@@ -1974,9 +2035,41 @@ class KgTaxiViewModel(
         }
     }
 
+    /** "Еду по делам": the same filter as "Домой", to any address; the saved home stays. Shares the 2 uses a day. */
+    fun startDriverErrand(point: GeoPoint) {
+        val s = _uiState.value
+        if (!s.driverHomeModeOn && DriverWorkPrefs.homeUsesLeft(appContext) <= 0) {
+            val text = t("Сегодня уже включали 2 раза. Попробуйте завтра.", "Бүгүн 2 жолу күйгүздүңүз. Эртең аракет кылыңыз.")
+            android.widget.Toast.makeText(appContext, text, android.widget.Toast.LENGTH_LONG).show()
+            return
+        }
+        viewModelScope.launch {
+            val address = LocationAndVoiceHelper.reverseGeocode(appContext, _uiState.value.selectedCity, point)
+            if (!_uiState.value.driverHomeModeOn) DriverWorkPrefs.useHome(appContext)
+            _uiState.update {
+                it.copy(
+                    driverErrandOn = true, driverHomeModeOn = true, driverHomePoint = point, driverHomeAddress = address,
+                    driverHomeUsesLeft = DriverWorkPrefs.homeUsesLeft(appContext),
+                    statusBanner = t("«По делам»: заказы в сторону $address", "«Жумуш боюнча»: $address тарапка буйрутмалар")
+                )
+            }
+            buildHomeLine()
+            generateDriverIncomingOrders(_uiState.value.selectedCity)
+        }
+    }
+
     fun toggleDriverHomeMode() {
         val s = _uiState.value
-        if (s.driverHomeModeOn) {
+        if (s.driverErrandOn) {
+            val home = DriverWorkPrefs.home(appContext)
+            _uiState.update {
+                it.copy(
+                    driverErrandOn = false, driverHomeModeOn = false, driverHomeLine = emptyList(),
+                    driverHomePoint = home?.first, driverHomeAddress = home?.second.orEmpty(),
+                    statusBanner = t("«По делам» выключен", "«Жумуш боюнча» өчүрүлдү")
+                )
+            }
+        } else if (s.driverHomeModeOn) {
             _uiState.update { it.copy(driverHomeModeOn = false, driverHomeLine = emptyList(), statusBanner = t("Режим «Домой» выключен", "«Үйгө» режими өчүрүлдү")) }
         } else {
             when {
@@ -2169,6 +2262,7 @@ class KgTaxiViewModel(
                 driverRatingAvg = _uiState.value.driverRatingAvg,
                 driverTrips = _uiState.value.driverHistory.count { it.status == RideStatus.COMPLETED }
             )
+            if (res.isSuccess) com.example.util.NewsAlerts.mine(appContext, rideId)
             _uiState.update {
                 it.copy(
                     statusBanner = res.fold(
@@ -2291,10 +2385,12 @@ class KgTaxiViewModel(
     private fun watchPassengerCard() {
         cardJob?.cancel()
         cardJob = viewModelScope.launch {
+            _uiState.update { it.copy(preferences = com.example.util.MyData.preferences(appContext)) }
             launch { payments.observeCardOn().collect { on -> _uiState.update { it.copy(cardPayOn = on) } } }
             val uid = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid ?: return@launch
-            payments.observeMyCard(uid).collect { mask ->
-                _uiState.update { it.copy(cardMask = mask, ridePayment = if (mask == null && it.ridePayment == "CARD") "CASH" else it.ridePayment) }
+            payments.observeMyCards(uid).collect { cards ->
+                val byCard = com.example.util.MyData.payByCard(appContext)
+                _uiState.update { it.copy(myCards = cards, ridePayment = if (cards.isEmpty()) "CASH" else if (byCard) "CARD" else it.ridePayment) }
             }
         }
     }
@@ -2321,9 +2417,18 @@ class KgTaxiViewModel(
         if (_uiState.value.cardMask != null) chargeLinkedCard(id) else openBankPage(id)
     }
 
-    fun unlinkCard() {
+    fun selectCard(id: String) {
         viewModelScope.launch {
-            val res = payments.unbindCard()
+            if (payments.selectCard(id).isFailure) {
+                _uiState.update { it.copy(statusBanner = t("Не получилось. Проверьте интернет.", "Болбой калды. Интернетти текшериңиз.")) }
+            }
+        }
+    }
+
+    /** Removes one card: the chosen one unless another is named. */
+    fun unlinkCard(id: String? = _uiState.value.myCards.firstOrNull { it.active }?.id) {
+        viewModelScope.launch {
+            val res = payments.unbindCard(id)
             _uiState.update {
                 it.copy(statusBanner = if (res.isSuccess) t("Карта отвязана", "Карта ажыратылды") else t("Не получилось. Проверьте интернет.", "Болбой калды. Интернетти текшериңиз."))
             }
@@ -2631,7 +2736,7 @@ class KgTaxiViewModel(
             taxiScheduledMillis = if (off(opt.SCHEDULE)) null else taxiScheduledMillis,
             passengerComment = if (off(opt.COMMENT)) "" else passengerComment,
             pickupSpeed = if (off(opt.SPEED)) PickupSpeed.STANDARD else pickupSpeed,
-            preferences = if (off(opt.PREFS)) preferences.copy(quietRide = false, climateAc = true, luggageHelp = false, petFriendly = false) else preferences,
+            preferences = if (off(opt.PREFS)) RidePreferences() else preferences,
             bookingForOther = if (off(opt.OTHER)) false else bookingForOther,
             waypoints = if (off(opt.STOP)) emptyList() else waypoints
         )
@@ -3200,7 +3305,13 @@ class KgTaxiViewModel(
         setMapLayerStyle(next)
     }
 
-    fun toggleSound() = updateProfile { it.copy(soundEnabled = !it.soundEnabled) }
+    fun toggleSound() {
+        val on = !_uiState.value.soundEnabled
+        SoundAndNotificationManager.setSoundOn(appContext, on)
+        // Switching the sound off answers with a buzz: from now on this is how the app calls.
+        if (!on) SoundAndNotificationManager.buzz(appContext)
+        updateProfile { it.copy(soundEnabled = on) }
+    }
 
     fun clearBanner() = _uiState.update { it.copy(statusBanner = null) }
 
@@ -3419,6 +3530,14 @@ class KgTaxiViewModel(
         }
     }
 
+    /** Home or work marked on the map. */
+    fun saveAddressFromMap(home: Boolean, point: GeoPoint) {
+        viewModelScope.launch {
+            val address = LocationAndVoiceHelper.reverseGeocode(appContext, _uiState.value.selectedCity, point)
+            updateProfile { if (home) it.copy(homeAddress = address) else it.copy(workAddress = address) }
+        }
+    }
+
     fun setRatingFilter(minRating: Double) = _uiState.update { it.copy(filterMinRating = minRating) }
     fun setPriceLevelFilter(maxLevel: Int) = _uiState.update { it.copy(filterMaxPriceLevel = maxLevel) }
 
@@ -3535,8 +3654,10 @@ class KgTaxiViewModel(
         _uiState.update { it.copy(pickupSpeed = speed) }
     }
 
-    fun updatePreferences(transform: (RidePreferences) -> RidePreferences) =
+    fun updatePreferences(transform: (RidePreferences) -> RidePreferences) {
         _uiState.update { it.copy(preferences = transform(it.preferences)) }
+        com.example.util.MyData.savePreferences(appContext, _uiState.value.preferences)
+    }
 
     fun setPromoInput(code: String) = _uiState.update { it.copy(promoCodeInput = code) }
 
@@ -3633,7 +3754,7 @@ class KgTaxiViewModel(
         if (FeatureFlags.REAL_RIDES) {
             // "Offer your price": the order goes to drivers with the passenger's price; no made-up bids.
             val base = _uiState.value.priceBreakdown.finalTotalSom
-            requestRealRide(offerSom.coerceIn(max(60, (base * 0.6).roundToInt()), base * 2))
+            requestRealRide(offerSom.coerceIn(max(60, (base * 0.6).roundToInt()), minOf(base * 10, 100_000)))
             return
         }
         val base = _uiState.value.priceBreakdown.finalTotalSom
@@ -3670,6 +3791,10 @@ class KgTaxiViewModel(
         _uiState.update { it.copy(cargoVehicle = vehicle, cargoLoaders = loaders.coerceIn(0, 4)) }
 
     fun selectIntercityRoute(route: IntercityRoute) {
+        if (com.example.data.model.pickupTown(_uiState.value.pickupPoint) != route.fromCity) {
+            val start = com.example.data.model.KgSettlements.byName(route.fromCity)?.point ?: KgGeoCatalog.cityByName(route.fromCity).center
+            _uiState.update { it.copy(pickupPoint = start, pickupAddress = route.fromCity, pickupConfirmed = false) }
+        }
         _uiState.update {
             it.copy(
                 selectedIntercityRoute = route,
@@ -4085,7 +4210,13 @@ class KgTaxiViewModel(
                 "тихая поездка".takeIf { s.preferences.quietRide },
                 "без кондиционера".takeIf { !s.preferences.climateAc },
                 "помочь с багажом".takeIf { s.preferences.luggageHelp },
-                "с животным".takeIf { s.preferences.petFriendly }
+                "с животным".takeIf { s.preferences.petFriendly },
+                "не курить в машине".takeIf { s.preferences.noSmoking },
+                "нужно детское кресло".takeIf { s.preferences.childSeat },
+                "не звонить, писать".takeIf { s.preferences.noCall },
+                "женщина-водитель, если можно".takeIf { s.preferences.femaleDriver },
+                "нужно место для коляски".takeIf { s.preferences.stroller },
+                s.preferences.secondPhone.takeIf { it.isNotBlank() }?.let { "второй номер $it" }
             ).takeIf { it.isNotEmpty() }?.joinToString(", ", prefix = "Пожелания: "),
             com.example.util.ACCESSIBILITY_OPTIONS.filter { it.first in s.passengerAccessibility }.map { it.second.lowercase() }
                 .takeIf { it.isNotEmpty() }?.joinToString(", ", prefix = "Нужна помощь: "),
@@ -4099,6 +4230,13 @@ class KgTaxiViewModel(
         val departure = if (isIntercity) s.intercityDepartureMillis else s.taxiScheduledMillis
         // An intercity car order is never a "now" ride: it waits on the drivers' «Межгород» page, they offer a price, the passenger picks.
         if (isIntercity || (departure != null && departure > System.currentTimeMillis() + 30 * 60_000L)) {
+            // One passenger holds a few cars at most, so drivers are not flooded with orders.
+            if (s.passengerPreorders.count { !it.isExpired } >= MAX_OPEN_PREORDERS) {
+                val text = t("У вас уже $MAX_OPEN_PREORDERS заказа машины. Отмените лишний, чтобы заказать новый.", "Сизде $MAX_OPEN_PREORDERS унаа буйрутмасы бар. Жаңысын берүү үчүн бирөөнү жокко чыгарыңыз.")
+                android.widget.Toast.makeText(appContext, text, android.widget.Toast.LENGTH_LONG).show()
+                _uiState.update { it.copy(statusBanner = text) }
+                return
+            }
             // The database wants a time in the future, so "as soon as possible" is five minutes from now.
             val leaveAt = departure ?: (System.currentTimeMillis() + 5 * 60_000L)
             _uiState.update { it.copy(statusBanner = t("Отправляем предзаказ водителям…", "Алдын ала буйрутма айдоочуларга жөнөтүлүүдө…")) }
@@ -4538,7 +4676,7 @@ class KgTaxiViewModel(
             rides.observeMessages(rideId).collect { list ->
                 val ui = list.map { it.toUi(passengerSide = true) }
                 if (seen >= 0 && list.size > seen && !list.last().isMine(passengerSide = true)) {
-                    SoundAndNotificationManager.postNotification(appContext, t("Сообщение от водителя", "Айдоочудан билдирүү"), list.last().text)
+                    SoundAndNotificationManager.postNotification(appContext, t("Сообщение от водителя", "Айдоочудан билдирүү"), list.last().text, message = true)
                 }
                 seen = list.size
                 _uiState.update { it.copy(driverChatMessages = ui) }
@@ -4554,7 +4692,7 @@ class KgTaxiViewModel(
             rides.observeMessages(rideId).collect { list ->
                 val ui = list.map { it.toUi(passengerSide = false) }
                 if (seen >= 0 && list.size > seen && !list.last().isMine(passengerSide = false)) {
-                    SoundAndNotificationManager.postNotification(appContext, t("Сообщение от пассажира", "Жүргүнчүдөн билдирүү"), list.last().text)
+                    SoundAndNotificationManager.postNotification(appContext, t("Сообщение от пассажира", "Жүргүнчүдөн билдирүү"), list.last().text, message = true)
                 }
                 seen = list.size
                 _uiState.update { it.copy(driverActiveOrderMessages = ui) }
@@ -4953,9 +5091,9 @@ class KgTaxiViewModel(
                 knownIds = orders.map { it.id }.toSet()
                 _uiState.update { it.copy(driverIncomingOrders = orders.filterNot { o -> o.id == queuedRideId }, driverRadarOrders = orders.filterNot { o -> o.id == queuedRideId }) }
                 if (fresh.isNotEmpty() && _uiState.value.driverAcceptedOrder == null) {
-                    SoundAndNotificationManager.playCue(SoundCue.DRIVER_ASSIGNED, _uiState.value.soundEnabled)
-                    if (DriverWorkPrefs.orderVibration(appContext)) SoundAndNotificationManager.vibrateNewOrder(appContext)
                     val first = orders.firstOrNull { it.id in fresh }
+                    SoundAndNotificationManager.playCue(SoundCue.DRIVER_ASSIGNED, _uiState.value.soundEnabled)
+                    first?.let { vibrateForOffer(it.id) }
                     if (voiceOn() && first != null) {
                         VoiceAnnouncer.speak(appContext, "Новый заказ. Подача ${first.pickupEtaMin} минут. ${first.grossFareSom} сом.")
                     }
@@ -5150,6 +5288,7 @@ class KgTaxiViewModel(
     }
 
     fun acceptDriverOrder(order: DriverIncomingOrder) {
+        SoundAndNotificationManager.stopOrderVibration(appContext)
         if (!FeatureFlags.REAL_RIDES) {
             applyAcceptedDriverOrder(order)
             return
@@ -5221,7 +5360,13 @@ class KgTaxiViewModel(
     /** Orders this driver skipped or did not take in time, and when. */
     private val skippedOffers = mutableMapOf<String, Long>()
 
+    /** A new order shakes the phone until it is taken, skipped, gone or the ten seconds end. */
+    fun vibrateForOffer(orderId: String) {
+        if (DriverWorkPrefs.orderVibration(appContext) || !_uiState.value.soundEnabled) SoundAndNotificationManager.startOrderVibration(appContext, orderId)
+    }
+
     fun skipDriverOrder(order: DriverIncomingOrder) {
+        SoundAndNotificationManager.stopOrderVibration(appContext)
         skippedOffers[order.id] = android.os.SystemClock.elapsedRealtime()
         DriverWorkPrefs.countOffer(appContext, accepted = false)
         _uiState.update { it.copy(driverAcceptancePercent = DriverWorkPrefs.acceptanceRate(appContext)) }
@@ -6263,7 +6408,7 @@ class KgTaxiViewModel(
             val city = activeRide?.city ?: s.selectedCity.name
 
             // 2. SMS with location to trusted contacts (family members in the profile).
-            val contactPhones = _uiState.value.familyMembers.map { it.phone }
+            val contactPhones = (_uiState.value.familyMembers.map { it.phone } + com.example.util.MyData.text(appContext, "sos_phone")).filter { it.isNotBlank() }.distinct()
             val smsOpened = EmergencyHelper.openSmsToContacts(
                 appContext,
                 contactPhones,

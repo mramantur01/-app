@@ -138,7 +138,7 @@ data class TripRequest(
 private val carPhotoCache = java.util.concurrent.ConcurrentHashMap<String, String>()
 
 class IntercityRepository(
-    context: Context,
+    private val context: Context,
     private val auth: FirebaseAuth = Firebase.auth
 ) {
     private val db = FirebaseFirestore.getInstance(context.applicationContext.getString(R.string.firestore_database_id))
@@ -163,6 +163,22 @@ class IntercityRepository(
     suspend fun fetchMyDriverTrips(): List<IntercityTrip> {
         val me = uid ?: return emptyList()
         return trips.whereEqualTo("driverId", me).limit(100).get().await().documents.mapNotNull { IntercityTrip.from(it) }.upcoming()
+    }
+
+    suspend fun fetchMyBookedTrips(): List<IntercityTrip> {
+        val me = uid ?: return emptyList()
+        return trips.whereArrayContains("bookedIds", me).limit(50).get().await().documents.mapNotNull { IntercityTrip.from(it) }.upcoming()
+    }
+
+    suspend fun fetchOffers(rideId: String): List<RideOffer> =
+        offers(rideId).get().await().documents.mapNotNull { RideOffer.from(it) }.filter { it.status == RideOffer.PENDING }
+
+    suspend fun fetchRequests(tripId: String): List<TripRequest> =
+        trips.document(tripId).collection("requests").get().await().documents.mapNotNull { TripRequest.from(it) }.filter { it.status == TripRequest.PENDING }
+
+    suspend fun fetchMyRequest(tripId: String): TripRequest? {
+        val me = uid ?: return null
+        return TripRequest.from(trips.document(tripId).collection("requests").document(me).get().await())
     }
 
     /** Every trip of the driver, past ones too: used to count the commission. */
@@ -499,6 +515,7 @@ class IntercityRepository(
                 "createdAt" to FieldValue.serverTimestamp(), "updatedAt" to FieldValue.serverTimestamp()
             )
         ).await()
+        com.example.util.NewsAlerts.watchRequest(context, tripId)
         Unit
     }
 
@@ -525,6 +542,11 @@ class IntercityRepository(
             val data = db.collection("registrations").document(me).collection("photos").document("car_front").get().await().getString("data") ?: return
             pub.set(mapOf("data" to data, "updatedAt" to FieldValue.serverTimestamp())).await()
         }
+    }
+
+    /** Forget a deleted car photo, so this phone stops showing it. */
+    fun forgetCarPhoto() {
+        uid?.let { carPhotoCache.remove(it) }
     }
 
     /** The car photo of a driver as base64 (null when the driver has not added one). */

@@ -392,6 +392,14 @@ class RideRepository(
             }
     }
 
+    /** One read of my orders, for the background news check. */
+    suspend fun fetchMyRides(asDriver: Boolean): List<SharedRide> {
+        val me = currentUid ?: return emptyList()
+        return rides.whereEqualTo(if (asDriver) "driverId" else "passengerId", me)
+            .orderBy("createdAt", Query.Direction.DESCENDING).limit(30).get().await()
+            .documents.mapNotNull { SharedRide.from(it) }
+    }
+
     suspend fun cancelAsPassenger(rideId: String, reason: String? = null): Result<Unit> =
         run {
             val data = mutableMapOf<String, Any>("status" to RideStatus.CANCELLED, "updatedAt" to FieldValue.serverTimestamp())

@@ -25,6 +25,7 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import com.example.ui.components.swipeSideways
 import androidx.credentials.CredentialManager
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -67,8 +68,11 @@ class MainActivity : ComponentActivity() {
         setContent {
             // A touch on an empty place puts the keyboard away, on every page. Buttons and fields take their own touches.
             val focus = androidx.compose.ui.platform.LocalFocusManager.current
+            val back = androidx.activity.compose.LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
             androidx.compose.foundation.layout.Box(
-                androidx.compose.ui.Modifier.pointerInput(Unit) { detectTapGestures { focus.clearFocus() } },
+                androidx.compose.ui.Modifier.pointerInput(Unit) { detectTapGestures { focus.clearFocus() } }
+                    // Only where there is somewhere to go back to: a swipe never closes the app.
+                    .swipeSideways(onRight = { if (back?.hasEnabledCallbacks() == true) back.onBackPressed() }),
                 propagateMinConstraints = true
             ) { KgTaxiAppRoot() }
         }
