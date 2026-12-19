@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.ExpandLess
 import com.example.i18n.t
 import android.app.DatePickerDialog
 import android.app.TimePickerDialog
@@ -144,22 +146,38 @@ internal fun CityField(label: String, value: String, emptyText: String, tag: Str
 }
 
 @Composable
-internal fun TripCard(trip: IntercityTrip, top: (@Composable ColumnScope.() -> Unit)? = null, extra: @Composable ColumnScope.() -> Unit) {
+internal fun TripCard(
+    trip: IntercityTrip, top: (@Composable ColumnScope.() -> Unit)? = null,
+    /** Driver's list: null = always open; otherwise the card folds and a tap on the header toggles it. */
+    open: Boolean? = null, onToggle: () -> Unit = {}, badge: String? = null,
+    extra: @Composable ColumnScope.() -> Unit
+) {
     Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.fillMaxWidth().testTag("trip_card")) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             top?.invoke(this)
-            Text("${trip.fromCity} → ${trip.toCity}", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
-            Text(t("${tripTime(trip.departureMillis)} • свободно ${trip.seatsLeft} из ${trip.seatsTotal}", "${tripTime(trip.departureMillis)} • бош орун ${trip.seatsLeft}/${trip.seatsTotal}"))
-            Text(t("${trip.pricePerSeat} сом за место", "бир орун ${trip.pricePerSeat} сом"), fontWeight = FontWeight.Bold, color = KgTurquoiseDark)
-            if (trip.comment.isNotBlank()) Text(trip.comment, style = MaterialTheme.typography.bodySmall)
-            extra()
+            Column(if (open == null) Modifier.fillMaxWidth() else Modifier.fillMaxWidth().clickable(onClick = onToggle).testTag("trip_fold_header"), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("${trip.fromCity} → ${trip.toCity}", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                    if (badge != null) Text(badge, color = KgTurquoiseDark, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.labelMedium)
+                    if (open != null) Icon(if (open) Icons.Default.ExpandLess else Icons.Default.ExpandMore, contentDescription = null)
+                }
+                Text(t("${tripTime(trip.departureMillis)} • свободно ${trip.seatsLeft} из ${trip.seatsTotal}", "${tripTime(trip.departureMillis)} • бош орун ${trip.seatsLeft}/${trip.seatsTotal}"))
+            }
+            if (open != false) {
+                Text(t("${trip.pricePerSeat} сом за место", "бир орун ${trip.pricePerSeat} сом"), fontWeight = FontWeight.Bold, color = KgTurquoiseDark)
+                if (trip.comment.isNotBlank()) Text(trip.comment, style = MaterialTheme.typography.bodySmall)
+                extra()
+            }
         }
     }
 }
 
 /** Passenger: trips published by drivers; book seats, call the driver, cancel. */
 @Composable
-fun IntercityTripsScreen(state: KgTaxiUiState, onDismiss: () -> Unit, onOrderCar: (com.example.data.model.IntercityRoute?) -> Unit) {
+fun IntercityTripsScreen(
+    state: KgTaxiUiState, onDismiss: () -> Unit, onOrderCar: (com.example.data.model.IntercityRoute?) -> Unit,
+    onCancelOrder: (String) -> Unit = {}
+) {
     val context = LocalContext.current
     val repo = remember { IntercityRepository(context) }
     val scope = rememberCoroutineScope()
@@ -192,11 +210,26 @@ fun IntercityTripsScreen(state: KgTaxiUiState, onDismiss: () -> Unit, onOrderCar
             }
         }
     ) {
+        var tab by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableIntStateOf(0) }
+        // My orders of a whole car (with the drivers' offers) and the seats I booked.
+        val myCarOrders = state.passengerPreorders.filter { it.serviceType == "INTERCITY" }
+        Column(Modifier.fillMaxSize()) {
+        TwoTabs(
+            t("Поездки водителей", "Айдоочулардын сапарлары"),
+            t("Мои заказы", "Менин буйрутмаларым") + " · ${booked.size + myCarOrders.size}",
+            tab, KgTurquoiseDark
+        ) { tab = it }
         LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (tab == 0) {
             item { CityField(t("Откуда", "Кайдан"), from, t("любой город", "каалаган шаар"), "trips_from") { from = it } }
             item { CityField(t("Куда", "Кайда"), to, t("все направления", "бардык багыттар"), "trips_to") { to = it } }
+            }
             message?.let { m -> item { Text(m, color = KgTurquoiseDark) } }
-            if (booked.isNotEmpty()) {
+            if (tab == 1) {
+                if (myCarOrders.isNotEmpty()) item { PassengerPreordersCard(myCarOrders, onCancel = onCancelOrder, onRaisePrice = { _, _ -> }) }
+                if (booked.isEmpty() && myCarOrders.isEmpty()) item { Text(t("У вас пока нет заказов на межгород.", "Азырынча шаар аралык буйрутмаңыз жок."), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            }
+            if (tab == 1 && booked.isNotEmpty()) {
                 item { Text(t("Ваши брони", "Сиздин брондор"), fontWeight = FontWeight.Bold) }
                 items(booked, key = { "b" + it.id }) { trip ->
                     var phone by remember(trip.id) { mutableStateOf<String?>(null) }
@@ -231,8 +264,7 @@ fun IntercityTripsScreen(state: KgTaxiUiState, onDismiss: () -> Unit, onOrderCar
                     }
                 }
             }
-            item { Text(t("Поездки водителей", "Айдоочулардын сапарлары"), fontWeight = FontWeight.Bold) }
-            when {
+            if (tab == 0) when {
                 open == null -> item { Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() } }
                 list.isEmpty() && com.example.data.model.DemoExamples.ON -> items(com.example.data.model.DemoExamples.intercityTrips(from = from, to = to), key = { it.id }) { trip ->
                     TripCard(trip) {
@@ -260,6 +292,7 @@ fun IntercityTripsScreen(state: KgTaxiUiState, onDismiss: () -> Unit, onOrderCar
                 }
             }
             item { Spacer(Modifier.height(8.dp)) }
+        }
         }
     }
 
@@ -532,18 +565,28 @@ fun DriverIntercityScreen(state: KgTaxiUiState, viewModel: KgTaxiViewModel, onDi
             ) { Text(t("Новая поездка", "Жаңы сапар"), fontWeight = FontWeight.Bold) }
         }
     ) {
+        val allOrders by remember { com.example.data.firebase.RideRepository(context).observeOpenIntercityOrders() }.collectAsState(initial = emptyList<com.example.data.firebase.SharedRide>())
+        val myOffers = rememberMyOffers(allOrders, me, repo)
+        val booked = state.driverBookedPreorders.filter { it.serviceType == "INTERCITY" }
+        val offered = allOrders.count { myOffers[it.id] != null }
+        var tab by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableIntStateOf(0) }
+        Column(Modifier.fillMaxSize()) {
+        TwoTabs(
+            t("Заказы пассажиров", "Жүргүнчү буйрутмалары") + " · ${allOrders.size - offered}",
+            t("Мои заказы", "Менин буйрутмаларым") + " · ${booked.size + offered + mine.size}",
+            tab, DriverGreen
+        ) { tab = it }
         LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             message?.let { m -> item { Text(m, color = DriverGreenDark) } }
             item {
-                Text(t("Заказы пассажиров", "Жүргүнчүлөрдүн буйрутмалары"), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
-                val allOrders by remember { com.example.data.firebase.RideRepository(context).observeOpenIntercityOrders() }.collectAsState(initial = emptyList<com.example.data.firebase.SharedRide>())
                 DriverPassengerOrders(
                     orders = allOrders, myUid = me, myCar = state.driverCar, myPlate = state.driverPlate,
                     repo = repo, onOffer = { id, p -> viewModel.offerOnPreorder(id, p) }, onMessage = { message = it },
-                    booked = state.driverBookedPreorders, onStart = viewModel::startDriverPreorder
+                    booked = booked, onStart = viewModel::startDriverPreorder, myOffers = myOffers, mineTab = tab == 1
                 )
             }
-            item { Text(t("Мои поездки", "Менин сапарларым"), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp)) }
+            if (tab == 1) {
+            item { Text(t("Мои рейсы", "Менин рейстерим") + " · ${mine.size}", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp)) }
             if (mine.isEmpty()) {
                 item {
                     com.example.ui.components.DriverEmptyState(
@@ -556,7 +599,15 @@ fun DriverIntercityScreen(state: KgTaxiUiState, viewModel: KgTaxiViewModel, onDi
             items(mine, key = { it.id }) { trip ->
                 val bookings by remember(trip.id) { repo.observeBookings(trip.id) }.collectAsState(initial = emptyList<SeatBooking>())
                 val requests by remember(trip.id) { repo.observeRequests(trip.id) }.collectAsState(initial = emptyList<TripRequest>())
-                TripCard(trip) {
+                var expanded by androidx.compose.runtime.saveable.rememberSaveable(trip.id) { mutableStateOf(false) }
+                TripCard(
+                    trip, open = expanded, onToggle = { expanded = !expanded },
+                    badge = when {
+                        trip.status == IntercityTrip.COMPLETED -> t("завершён", "аяктады")
+                        requests.isNotEmpty() -> t("просят скидку", "арзандатуу сурашат")
+                        else -> null
+                    }
+                ) {
                     val names = bookings.flatMap { b -> b.seatIds.map { it to b.name.substringBefore(' ').ifBlank { b.name } } }.toMap()
                     TripSeatMap(total = trip.seatsTotal, taken = trip.takenSeats.toSet(), names = names)
                     val unplaced = (trip.seatsTotal - trip.seatsLeft) - trip.takenSeats.size
@@ -612,7 +663,9 @@ fun DriverIntercityScreen(state: KgTaxiUiState, viewModel: KgTaxiViewModel, onDi
                 }
             }
         }
-    }
+            }
+        }
+        }
     cancelling?.let { trip ->
         AlertDialog(
             onDismissRequest = { cancelling = null },

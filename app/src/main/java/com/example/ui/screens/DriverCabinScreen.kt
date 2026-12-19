@@ -131,6 +131,7 @@ fun DriverCabinScreen(
                     onBookPreorder = viewModel::bookDriverPreorder,
                     onReleasePreorder = viewModel::releaseDriverPreorder,
                     onStartPreorder = viewModel::startDriverPreorder,
+                    onOfferPreorder = viewModel::offerOnPreorder,
                     onStartTrip = viewModel::startDriverTrip,
                     onTripStep = viewModel::stepDriverTrip,
                     onToggleAlertDay = viewModel::toggleDriverPreorderAlertDay,

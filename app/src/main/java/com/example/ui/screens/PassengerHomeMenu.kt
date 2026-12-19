@@ -78,6 +78,7 @@ fun PassengerHomeMenu(
         IntercityTripsScreen(
             state = state,
             onDismiss = { showIntercity = false },
+            onCancelOrder = viewModel::cancelPreorder,
             onOrderCar = { route -> showIntercity = false; route?.let(viewModel::selectIntercityRoute); viewModel.openPassengerOrder(ServiceType.INTERCITY) }
         )
     }

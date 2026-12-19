@@ -561,6 +561,20 @@ private fun english3() = arrayOf(
     "Заказать машину целиком", "Book the whole car",
     "Заказать машину", "Book a car",
     "Какая машина", "Which car",
+    "По городу", "In the city",
+    "Здесь будут заказы, где вы предложили цену.", "Orders you offered a price on will appear here.",
+    "Мои заказы", "My orders",
+    "У вас пока нет заказов на межгород.", "You have no intercity orders yet.",
+    "Мои заявки", "My requests",
+    "Мои рейсы", "My trips",
+    "Новые заказы", "New orders",
+    "вас выбрали", "you were chosen",
+    "отказ", "declined",
+    "просит скидку", "asks for a discount",
+    "ждём ответа", "waiting",
+    "ваша цена {1} сом", "your price {1} KGS",
+    "завершён", "finished",
+    "просят скидку", "discount asked",
     "Счёт пуст. Пополните счёт, чтобы предлагать цену.", "Your account is empty. Top up to offer a price.",
     "{1} → {2} • {3} сом. Откройте Межгород → Заказы пассажиров.", "{1} → {2} • {3} KGS. Open Intercity → Passenger orders.",
     "QR пока недоступен. Пополните по номеру лицевого счёта.", "QR is not available yet. Top up using your account number.",
@@ -2024,6 +2038,7 @@ private fun english17() = arrayOf(
 )
 
 private fun english18() = arrayOf(
+    "Межгород: вкладки, свёрнутые карточки. Предзаказы: по городу и межгород.", "Intercity: tabs and folded cards. Pre-orders: city and intercity.",
     "Небольшие исправления и улучшения стабильности.", "Small fixes and stability improvements.",
     "Межгород: заказ машины виден водителям на странице «Заказы пассажиров», завершение рейса и оценка, карта идёт до города назначения.", "Intercity: a car order shows to drivers on the passenger orders page, finishing a trip and rating, the map goes to the destination city.",
     "Чаты переводят сообщения сами, плашки подсказок сверху, панели водителя и пассажира опускаются сами, фото грузятся без зависаний.", "Chats translate messages automatically, hint banners show on top, driver and passenger panels lower themselves, photos load without freezes.",

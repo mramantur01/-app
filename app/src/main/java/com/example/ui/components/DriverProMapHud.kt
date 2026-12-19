@@ -88,6 +88,7 @@ fun DriverLineMapCockpit(
     onReleasePreorder: (String) -> Unit = {},
     onToggleAlertDay: (Int) -> Unit = {},
     onStartPreorder: (com.example.data.firebase.SharedRide) -> Unit = {},
+    onOfferPreorder: (String, Int) -> Unit = { _, _ -> },
     onStartTrip: (List<com.example.data.firebase.SharedRide>) -> Unit = {},
     onTripStep: (com.example.data.firebase.SharedRide) -> Unit = {},
     onCancelWithReason: (String) -> Unit = { onCancelAcceptedOrder() },
@@ -769,6 +770,8 @@ fun DriverLineMapCockpit(
             state = state,
             onBook = onBookPreorder,
             onRelease = onReleasePreorder,
+            onOffer = onOfferPreorder,
+            onStartIntercity = { ride -> showPreorders = false; onStartPreorder(ride) },
             onOpenTrip = { ride ->
                 showPreorders = false
                 tripRideId = ride.id
@@ -1799,17 +1802,24 @@ private fun DriverPreordersSidePanel(
     state: KgTaxiUiState,
     onBook: (String) -> Unit,
     onRelease: (String) -> Unit,
+    onOffer: (String, Int) -> Unit,
+    onStartIntercity: (com.example.data.firebase.SharedRide) -> Unit,
     onOpenTrip: (com.example.data.firebase.SharedRide) -> Unit,
     onToggleAlertDay: (Int) -> Unit,
     onDismiss: () -> Unit
 ) {
     com.example.ui.components.DriverPageTheme {
     val context = LocalContext.current
-    // 0 = free orders, 1 = mine. Open "mine" first when the driver already has some.
+    // 0 = city, 1 = intercity. Both show the free orders and mine, one under the other.
     var tab by remember { mutableIntStateOf(0) }
-    // Intercity trips are on the Межгород tab; here are only the city pre-orders.
     val booked = state.driverBookedPreorders.filter { it.serviceType != "INTERCITY" }
-    LaunchedEffect(visible) { if (visible) tab = if (booked.isNotEmpty() && state.driverOpenPreorders.isEmpty()) 1 else 0 }
+    val interBooked = state.driverBookedPreorders.filter { it.serviceType == "INTERCITY" }
+    val repo = remember { com.example.data.firebase.IntercityRepository(context) }
+    val interOpen by remember { com.example.data.firebase.RideRepository(context).observeOpenIntercityOrders() }.collectAsState(initial = emptyList<com.example.data.firebase.SharedRide>())
+    val myOffers = com.example.ui.screens.rememberMyOffers(interOpen, state.signedInUid, repo)
+    val interMine = interBooked.size + interOpen.count { myOffers[it.id] != null }
+    val interFree = interOpen.count { myOffers[it.id] == null }
+    var message by remember { mutableStateOf<String?>(null) }
     if (visible) androidx.activity.compose.BackHandler(onBack = onDismiss)
     Box(modifier = Modifier.fillMaxSize()) {
         androidx.compose.animation.AnimatedVisibility(
@@ -1847,27 +1857,23 @@ private fun DriverPreordersSidePanel(
                         IconButton(onClick = onDismiss) { Icon(Icons.Default.Close, contentDescription = t("Закрыть", "Жабуу")) }
                     }
 
-                    // Two tabs instead of one long list.
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                        listOf(
-                            t("Свободные", "Бош") + " · ${state.driverOpenPreorders.size}",
-                            t("Мои", "Меники") + " · ${booked.size}"
-                        ).forEachIndexed { i, label ->
-                            val on = tab == i
-                            Surface(
-                                onClick = { tab = i },
-                                shape = RoundedCornerShape(50),
-                                color = if (on) DriverGreen else MaterialTheme.colorScheme.surfaceVariant,
-                                modifier = Modifier.weight(1f).height(42.dp).testTag("preorders_tab_$i")
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Text(label, fontWeight = FontWeight.SemiBold, color = if (on) Color.White else MaterialTheme.colorScheme.onSurface)
-                                }
-                            }
-                        }
-                    }
+                    com.example.ui.screens.TwoTabs(
+                        t("По городу", "Шаар ичинде") + " · ${state.driverOpenPreorders.size + booked.size}",
+                        t("Межгород", "Шаар аралык") + " · ${interFree + interMine}",
+                        tab, DriverGreen, padded = false
+                    ) { tab = it }
+                    message?.let { Text(it, color = DriverGreenDark) }
 
                     if (tab == 0) {
+                        com.example.data.model.SharedTrip.running(state.driverHistory)?.let { run ->
+                            Button(
+                                onClick = { onOpenTrip(run) },
+                                colors = ButtonDefaults.buttonColors(containerColor = DriverGreen),
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.fillMaxWidth().testTag("preorder_running_trip")
+                            ) { Text(t("Открыть текущий рейс", "Учурдагы рейсти ачуу"), fontWeight = FontWeight.Bold) }
+                        }
+                        PanelHeader(t("Свободные", "Бош") + " · ${state.driverOpenPreorders.size}")
                         if (state.driverOpenPreorders.isEmpty()) {
                             DriverEmptyState(
                                 Icons.Default.EventAvailable,
@@ -1885,24 +1891,9 @@ private fun DriverPreordersSidePanel(
                                 ) { Text(t("Взять", "Алуу"), fontWeight = FontWeight.Bold) }
                             }
                         }
-                    } else {
-                        com.example.data.model.SharedTrip.running(state.driverHistory)?.let { run ->
-                            Button(
-                                onClick = { onOpenTrip(run) },
-                                colors = ButtonDefaults.buttonColors(containerColor = DriverGreen),
-                                shape = RoundedCornerShape(12.dp),
-                                modifier = Modifier.fillMaxWidth().testTag("preorder_running_trip")
-                            ) { Text(t("Открыть текущий рейс", "Учурдагы рейсти ачуу"), fontWeight = FontWeight.Bold) }
-                        }
-                        if (booked.isEmpty()) {
-                            DriverEmptyState(
-                                Icons.Default.Event,
-                                t("Вы ещё не взяли предзаказ", "Сиз алдын ала буйрутма ала элексиз"),
-                                t("Возьмите заказ во вкладке «Свободные». За час до подачи напомним.", "«Бош» бөлүмүнөн буйрутма алыңыз. Бир саат калганда эскертебиз."),
-                                button = t("Смотреть свободные", "Бош буйрутмаларды көрүү"),
-                                onButton = { tab = 0 }
-                            )
-                        }
+                        PanelDivider()
+                        PanelHeader(t("Мои", "Меники") + " · ${booked.size}")
+                        if (booked.isEmpty()) Text(t("Вы ещё не взяли предзаказ", "Сиз алдын ала буйрутма ала элексиз"), color = MaterialTheme.colorScheme.onSurfaceVariant)
                         booked.forEach { r ->
                             PreorderRow(r) {
                                 Button(
@@ -1919,6 +1910,20 @@ private fun DriverPreordersSidePanel(
                                 TextButton(enabled = "preorder:${r.id}" !in com.example.util.Busy, onClick = { onRelease(r.id) }) { Text(t("Отказаться", "Баш тартуу"), color = UberRed) }
                             }
                         }
+                    } else {
+                        PanelHeader(t("Свободные", "Бош") + " · $interFree")
+                        com.example.ui.screens.DriverPassengerOrders(
+                            orders = interOpen, myUid = state.signedInUid, myCar = state.driverCar, myPlate = state.driverPlate,
+                            repo = repo, onOffer = onOffer, onMessage = { message = it }, myOffers = myOffers
+                        )
+                        PanelDivider()
+                        PanelHeader(t("Мои", "Меники") + " · $interMine")
+                        if (interMine == 0) Text(t("Здесь будут заказы, где вы предложили цену.", "Баа сунуштаган буйрутмаларыңыз ушул жерде болот."), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        else com.example.ui.screens.DriverPassengerOrders(
+                            orders = interOpen, myUid = state.signedInUid, myCar = state.driverCar, myPlate = state.driverPlate,
+                            repo = repo, onOffer = onOffer, onMessage = { message = it }, myOffers = myOffers,
+                            booked = interBooked, onStart = onStartIntercity, mineTab = true, titled = false
+                        )
                     }
 
                     // Alert days: a notification comes when a pre-order for one of these days appears.
@@ -1948,6 +1953,17 @@ private fun DriverPreordersSidePanel(
         }
     }
     }
+}
+
+@Composable
+private fun PanelHeader(text: String) {
+    Text(text, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+}
+
+/** The line between the free orders and mine. */
+@Composable
+private fun PanelDivider() {
+    androidx.compose.material3.HorizontalDivider(thickness = 2.dp, color = DriverGreen, modifier = Modifier.padding(vertical = 4.dp).testTag("preorders_divider"))
 }
 
 @Composable

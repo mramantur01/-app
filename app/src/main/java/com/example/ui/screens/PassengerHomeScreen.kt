@@ -1245,7 +1245,7 @@ private fun PriceRow(label: String, value: String, valueColor: Color = MaterialT
 
 /** "Мой предзаказ": a bright card at the top with the departure, status and the actions. */
 @Composable
-private fun PassengerPreordersCard(
+internal fun PassengerPreordersCard(
     preorders: List<com.example.data.firebase.SharedRide>,
     onCancel: (String) -> Unit,
     onRaisePrice: (String, Int) -> Unit
