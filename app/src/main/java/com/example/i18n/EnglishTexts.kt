@@ -2013,6 +2013,7 @@ private fun english17() = arrayOf(
 )
 
 private fun english18() = arrayOf(
+    "Чаты переводят сообщения сами, плашки подсказок сверху, панели водителя и пассажира опускаются сами, фото грузятся без зависаний.", "Chats translate messages automatically, hint banners show on top, driver and passenger panels lower themselves, photos load without freezes.",
     "Межгород: водитель видит заказы пассажиров из всех городов, выбранное направление сразу видно в заказе.", "Intercity: drivers see passenger orders from all cities, the chosen direction is shown at once in the order.",
     "Межгород: заказы пассажиров и предложения водителей, выбор мест на схеме, скидки, чат без телефонов до брони, фото машины в плитках.", "Intercity: passengers' orders and drivers' offers, seats chosen on a map, discounts, chat without phone numbers before booking, car photos in tiles.",
     "Межгород: выбор машины на 4 или 7 мест, места с названиями, весь салон, своя цена и пожелания. В аптеках больше разных фото.", "Intercity: a car of 4 or 7 seats, named seats, the whole cabin, your own price and wishes. More different pictures for pharmacies.",
