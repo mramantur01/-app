@@ -49,6 +49,7 @@ import com.google.firebase.auth.auth
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        com.example.util.AnrReport.sendLastIfAny(applicationContext)
 
         // STEP 1 (MANDATORY): Configure Firebase App Check with launch intent BEFORE UI or ViewModels
         configureAppCheck(this, intent)
