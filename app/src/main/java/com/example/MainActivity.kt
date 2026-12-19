@@ -402,7 +402,7 @@ fun KgTaxiAppRoot() {
             val bannerText = state.statusBanner
             if (!bannerText.isNullOrBlank()) {
                 LaunchedEffect(bannerText) {
-                    kotlinx.coroutines.delay(3500)
+                    kotlinx.coroutines.delay(3000)
                     viewModel.clearBanner()
                 }
                 Surface(
@@ -410,9 +410,10 @@ fun KgTaxiAppRoot() {
                     color = MaterialTheme.colorScheme.primary,
                     shadowElevation = 6.dp,
                     modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .padding(horizontal = 16.dp, vertical = 72.dp)
-                        .navigationBarsPadding()
+                        // On top, under the header, so it never covers the buttons at the bottom.
+                        .align(Alignment.TopCenter)
+                        .statusBarsPadding()
+                        .padding(start = 16.dp, end = 16.dp, top = 76.dp)
                 ) {
                     Text(
                         text = bannerText,
