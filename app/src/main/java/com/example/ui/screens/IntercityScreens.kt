@@ -203,7 +203,18 @@ fun IntercityTripsScreen(state: KgTaxiUiState, onDismiss: () -> Unit, onOrderCar
                         if (trip.status == IntercityTrip.CANCELLED) Text(t("Водитель отменил поездку", "Айдоочу сапарды жокко чыгарды"), color = Color(0xFFC62828), fontWeight = FontWeight.Bold)
                         if (departureChanged(context, trip)) Text(t("Водитель изменил время выезда", "Айдоочу жолго чыгуу убактысын өзгөрттү"), color = Color(0xFFC62828), fontWeight = FontWeight.Bold)
                         Text("${trip.driverName} • ${trip.driverCar} ${trip.driverPlate}".trim(), style = MaterialTheme.typography.bodySmall)
-                        if (trip.status != IntercityTrip.CANCELLED && trip.departureMillis < System.currentTimeMillis()) Text(
+                        if (trip.status == IntercityTrip.COMPLETED && me != null) {
+                            val mine by remember(trip.id, me) { repo.observeMyRating(trip.id, me) }.collectAsState(initial = null)
+                            if (mine != null) Text(t("Ваша оценка водителю: ${"★".repeat(mine!!)}", "Айдоочуга берген баа: ${"★".repeat(mine!!)}"), fontWeight = FontWeight.SemiBold)
+                            else Column {
+                                Text(t("Рейс завершён. Оцените водителя:", "Рейс аяктады. Айдоочуга баа бериңиз:"), fontWeight = FontWeight.SemiBold)
+                                Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    (1..5).forEach { n ->
+                                        TextButton(onClick = { scope.launch { repo.rateTrip(trip.id, n).onSuccess { message = t("Спасибо за оценку!", "Баа бергениңизге рахмат!") }.onFailure { message = t("Не удалось отправить оценку: ${it.message}", "Баа жөнөтүлгөн жок: ${it.message}") } } }, contentPadding = PaddingValues(horizontal = 8.dp), modifier = Modifier.testTag("trip_rate_$n")) { Text("★$n") }
+                                    }
+                                }
+                            }
+                        } else if (trip.status == IntercityTrip.OPEN && trip.departureMillis < System.currentTimeMillis()) Text(
                             t("Рейс отправился. Хорошей дороги! Спасибо, что ездите с KG Taxi.", "Рейс жөнөдү. Жолуңуз шыдыр болсун! KG Taxi менен жүргөнүңүзгө рахмат."),
                             color = KgTurquoiseDark, fontWeight = FontWeight.SemiBold, modifier = Modifier.testTag("trip_left_note")
                         )
@@ -593,8 +604,21 @@ fun DriverIntercityScreen(state: KgTaxiUiState, viewModel: KgTaxiViewModel, onDi
                             if (b.phone.isNotBlank()) TextButton(onClick = { dial(context, b.phone) }, modifier = Modifier.testTag("trip_call_passenger")) { Text(t("Позвонить", "Чалуу")) }
                         }
                     }
+                    if (trip.status == IntercityTrip.COMPLETED) {
+                        val stars by remember(trip.id) { repo.observeRatings(trip.id) }.collectAsState(initial = emptyList<Int>())
+                        Text(
+                            t("Рейс завершён", "Рейс аяктады") + if (stars.isEmpty()) "" else t(" • оценок: ${stars.size} • ★ ${"%.1f".format(java.util.Locale.US, stars.average())}", " • баа: ${stars.size} • ★ ${"%.1f".format(java.util.Locale.US, stars.average())}"),
+                            color = DriverGreenDark, fontWeight = FontWeight.Bold, modifier = Modifier.testTag("trip_completed_note")
+                        )
+                    } else if (trip.departureMillis < System.currentTimeMillis() + 60 * 60_000L) {
+                        Button(
+                            onClick = { scope.launch { repo.completeTrip(trip.id).onSuccess { message = t("Рейс завершён. Пассажиры могут поставить оценку.", "Рейс аяктады. Жүргүнчүлөр баа бере алат.") }.onFailure { message = t("Не удалось завершить: ${it.message}", "Аяктоо ишке ашкан жок: ${it.message}") } } },
+                            colors = ButtonDefaults.buttonColors(containerColor = DriverGreen, contentColor = Color.White),
+                            shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth().testTag("driver_complete_trip")
+                        ) { Text(t("Завершить рейс", "Рейсти аяктоо"), fontWeight = FontWeight.Bold) }
+                    }
                     DriverTripActions(
-                        upcoming = trip.departureMillis > System.currentTimeMillis(),
+                        upcoming = trip.departureMillis > System.currentTimeMillis() && trip.status == IntercityTrip.OPEN,
                         onEdit = { editing = trip },
                         onShare = { shareTrip(context, trip) },
                         onRepeat = { template = TripDraft.again(trip, back = false) },

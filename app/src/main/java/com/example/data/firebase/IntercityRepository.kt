@@ -38,6 +38,7 @@ data class IntercityTrip(
     companion object {
         const val OPEN = "open"
         const val CANCELLED = "cancelled"
+        const val COMPLETED = "completed"
 
         fun from(d: DocumentSnapshot): IntercityTrip? {
             if (!d.exists()) return null
@@ -143,7 +144,7 @@ class IntercityRepository(
 
     fun observeMyDriverTrips(driverId: String): Flow<List<IntercityTrip>> =
         trips.whereEqualTo("driverId", driverId).limit(100).snapshots()
-            .map { qs -> qs.documents.mapNotNull { IntercityTrip.from(it) }.filter { it.status == IntercityTrip.OPEN }.upcoming() }
+            .map { qs -> qs.documents.mapNotNull { IntercityTrip.from(it) }.filter { it.status == IntercityTrip.OPEN || it.status == IntercityTrip.COMPLETED }.upcoming() }
             .catch { emit(emptyList()) }
 
     /** Every trip of the driver, past ones too: used to count the commission. */
@@ -160,7 +161,10 @@ class IntercityRepository(
 
     /** Keeps trips that left less than 3 hours ago. */
     private fun List<IntercityTrip>.upcoming(): List<IntercityTrip> =
-        filter { it.departureMillis > System.currentTimeMillis() - 3 * 60 * 60 * 1000L }.sortedBy { it.departureMillis }
+        filter {
+            it.departureMillis > System.currentTimeMillis() - 3 * 60 * 60 * 1000L ||
+                (it.status == IntercityTrip.COMPLETED && it.departureMillis > System.currentTimeMillis() - 48 * 60 * 60 * 1000L)
+        }.sortedBy { it.departureMillis }
 
     fun observeBookings(tripId: String): Flow<List<SeatBooking>> =
         trips.document(tripId).collection("bookings").snapshots()
@@ -239,6 +243,30 @@ class IntercityRepository(
         }.await()
         Unit
     }
+
+    /** The driver finishes the trip: the passengers can rate it from now on. */
+    suspend fun completeTrip(tripId: String): Result<Unit> = runCatching {
+        trips.document(tripId).update(mapOf("status" to IntercityTrip.COMPLETED, "updatedAt" to FieldValue.serverTimestamp())).await()
+        Unit
+    }
+
+    /** A passenger of a finished trip gives the driver 1..5 stars (once). */
+    suspend fun rateTrip(tripId: String, stars: Int): Result<Unit> = runCatching {
+        val me = uid ?: error("Войдите в аккаунт")
+        trips.document(tripId).collection("ratings").document(me)
+            .set(mapOf("stars" to stars.coerceIn(1, 5), "createdAt" to FieldValue.serverTimestamp())).await()
+        Unit
+    }
+
+    /** My own stars for this trip (null = not rated yet). */
+    fun observeMyRating(tripId: String, passengerId: String): Flow<Int?> =
+        trips.document(tripId).collection("ratings").document(passengerId).snapshots()
+            .map { it.getLong("stars")?.toInt() }.catch { emit(null) }
+
+    /** The driver: all stars of this trip. */
+    fun observeRatings(tripId: String): Flow<List<Int>> =
+        trips.document(tripId).collection("ratings").snapshots()
+            .map { qs -> qs.documents.mapNotNull { it.getLong("stars")?.toInt() } }.catch { emit(emptyList()) }
 
     suspend fun cancelTrip(tripId: String): Result<Unit> = runCatching {
         trips.document(tripId).update(mapOf("status" to IntercityTrip.CANCELLED, "updatedAt" to FieldValue.serverTimestamp())).await()

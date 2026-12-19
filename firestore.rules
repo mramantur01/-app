@@ -1321,6 +1321,12 @@ service cloud.firestore {
          existing().departureAt > request.time &&
          incoming().status == 'cancelled' &&
          onlyChanged(['status', 'updatedAt'])) ||
+        // The driver finishes the trip once it is time to leave (from an hour before the departure on).
+        (existing().driverId == request.auth.uid &&
+         existing().status == 'open' &&
+         existing().departureAt < request.time + duration.value(1, 'h') &&
+         incoming().status == 'completed' &&
+         onlyChanged(['status', 'updatedAt'])) ||
         // A passenger books (older apps, no seat numbers): the seats taken must match the new booking.
         (onlyChanged(['seatsLeft', 'bookedIds', 'updatedAt']) &&
          existing().status == 'open' && existing().departureAt > request.time &&
@@ -1387,6 +1393,18 @@ service cloud.firestore {
                          get(tripPath(tripId)).data.seatsLeft - getAfter(tripPath(tripId)).data.seatsLeft == incoming().seats;
         allow delete: if isSignedIn() && passengerId == request.auth.uid &&
                          getAfter(tripPath(tripId)).data.seatsLeft - get(tripPath(tripId)).data.seatsLeft == existing().seats;
+      }
+
+      // After the trip is finished, a passenger who rode gives the driver 1 to 5 stars (once, no changes).
+      match /ratings/{passengerId} {
+        allow read: if isSignedIn() &&
+                       (passengerId == request.auth.uid || get(tripPath(tripId)).data.driverId == request.auth.uid || isDispatcher());
+        allow create: if isSignedIn() && passengerId == request.auth.uid &&
+                         get(tripPath(tripId)).data.status == 'completed' &&
+                         request.auth.uid in get(tripPath(tripId)).data.bookedIds &&
+                         incoming().keys().hasOnly(['stars', 'createdAt']) &&
+                         incoming().stars is int && incoming().stars >= 1 && incoming().stars <= 5 &&
+                         isValidTimestamp(incoming().createdAt);
       }
 
       // A passenger asks the trip's driver for a discount; the driver answers with the agreed total or refuses.
