@@ -68,6 +68,12 @@ fun ActiveTripCard(
     hasLinkedCard: Boolean = false
 ) {
     val context = LocalContext.current
+    var open by remember { mutableStateOf(true) }
+    LaunchedEffect(ride.status) {
+        open = true
+        kotlinx.coroutines.delay(6000)
+        open = false
+    }
     var showEditDestDialog by remember { mutableStateOf(false) }
     var showRouteChange by remember { mutableStateOf(false) }
     var showCancelDialog by remember { mutableStateOf(false) }
@@ -158,7 +164,7 @@ fun ActiveTripCard(
 
             // Status Header + 4-Digit Safety PIN
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().clickable { open = !open }.testTag("trip_card_header"),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -211,6 +217,8 @@ fun ActiveTripCard(
                 }
             }
 
+            // Everything below the header goes down by itself after a few seconds; tap the header to open it again.
+            if (open) Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             // How the PIN check works, so both sides understand it the same way.
             if (ride.status == TripStatus.ASSIGNED || ride.status == TripStatus.ARRIVED) {
                 Text(
@@ -764,6 +772,7 @@ fun ActiveTripCard(
                     }
                 }
             }
+        }
         }
     }
 
