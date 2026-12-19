@@ -39,10 +39,29 @@ fun DriverChatOverlay(
     onDismiss: () -> Unit,
     /** Where the ride is now, shown above the messages ("Водитель едет к вам"). */
     status: com.example.data.model.TripStatus? = null,
-    etaMin: Int = 0
+    etaMin: Int = 0,
+    translate: suspend (String, String) -> String? = { _, _ -> null }
 ) {
     BackHandler { onDismiss() }
     var input by remember { mutableStateOf("") }
+
+    // Same as the driver's chat: incoming texts are translated at once into the language I read in
+    // (the app language until I pick another chip); my own texts show how they read for the driver.
+    val appLang = if (com.example.i18n.Lang.kg) "KG" else if (com.example.i18n.Lang.en) "EN" else "RU"
+    var readLang by remember(appLang) { mutableStateOf(appLang) }
+    val driverLang = messages.lastOrNull { !it.fromPassenger }?.let { chatLangOf(it.originalText) }
+    fun targetFor(m: DriverChatMessage): String? {
+        val target = if (!m.fromPassenger) readLang else driverLang
+        return target?.takeIf { it != chatLangOf(m.originalText) }
+    }
+    val done = remember { mutableStateMapOf<String, String>() }
+    LaunchedEffect(messages.map { it.id }, readLang, driverLang) {
+        messages.forEach { m ->
+            val target = targetFor(m) ?: return@forEach
+            val key = m.id + "|" + target
+            if (key !in done) done[key] = translate(m.originalText, target).orEmpty()
+        }
+    }
 
     val quickPhrases = listOf(
         t("Выхожу через 2 мин", "2 мүнөттөн кийин чыгам"),
@@ -92,15 +111,6 @@ fun DriverChatOverlay(
                         )
                     }
                 }
-                FilledTonalButton(
-                    onClick = onTranslateAll,
-                    enabled = !isTranslating,
-                    modifier = Modifier.testTag("chat_ai_translate_button")
-                ) {
-                    Icon(Icons.Default.Translate, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text(if (isTranslating) "..." else t("ИИ → $translateTargetLang", "ИИ → $translateTargetLang"))
-                }
             }
 
             // Target Language Selector Strip (RU / KG / EN)
@@ -112,11 +122,11 @@ fun DriverChatOverlay(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Text(t("Автоперевод чата:", "Чатты автоматтык которуу:"), style = MaterialTheme.typography.labelMedium)
+                Text(t("Перевести на:", "Которуу:"), style = MaterialTheme.typography.labelMedium)
                 listOf("RU", "KG", "EN").forEach { code ->
                     FilterChip(
-                        selected = translateTargetLang == code,
-                        onClick = { onSelectTranslateLang(code); onTranslateAll() },
+                        selected = readLang == code,
+                        onClick = { readLang = code; onSelectTranslateLang(code) },
                         label = { Text(code) },
                         modifier = Modifier.testTag("chat_lang_$code")
                     )
@@ -170,21 +180,17 @@ fun DriverChatOverlay(
                                 fontWeight = FontWeight.Bold,
                                 color = Color.White.copy(alpha = 0.8f)
                             )
-                            Text(
-                                text = msg.originalText,
-                                color = Color.White,
-                                style = MaterialTheme.typography.bodyMedium
-                            )
-                            if (!msg.translatedText.isNullOrBlank()) {
-                                HorizontalDivider(
-                                    color = if (msg.fromPassenger) Color.White.copy(alpha = 0.25f) else MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)
-                                )
-                                Text(
-                                    text = t("ИИ-перевод: ${msg.translatedText}", "ИИ котормосу: ${msg.translatedText}"),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = Color(0xFFE3F2FD),
-                                    fontWeight = FontWeight.Medium
-                                )
+                            val target = targetFor(msg)
+                            val translated = target?.let { done[msg.id + "|" + it] }
+                            if (!msg.fromPassenger && !translated.isNullOrBlank()) {
+                                Text(text = translated, color = Color.White, style = MaterialTheme.typography.bodyLarge)
+                                Text(t("оригинал: ${msg.originalText}", "түпнуска: ${msg.originalText}"), style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.75f))
+                            } else {
+                                Text(text = msg.originalText, color = Color.White, style = MaterialTheme.typography.bodyLarge)
+                                if (target != null && translated == null) Text(t("перевожу…", "которуп жатам…"), style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.7f))
+                                if (msg.fromPassenger && !translated.isNullOrBlank()) {
+                                    Text(t("на ${langName(target!!)}: $translated", "${langName(target!!)}: $translated"), style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.8f))
+                                }
                             }
                             Text(
                                 text = msg.timeLabel,
@@ -197,11 +203,9 @@ fun DriverChatOverlay(
             }
 
             // Quick Phrases Strip
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState())
-                    .padding(horizontal = 12.dp, vertical = 6.dp),
+            @OptIn(ExperimentalLayoutApi::class)
+            FlowRow(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 quickPhrases.forEach { phrase ->

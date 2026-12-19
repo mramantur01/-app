@@ -505,7 +505,14 @@ fun driverQuickPhrases(waiting: Boolean): List<String> = if (waiting) listOf(
     t("Задержусь из-за пробки", "Тыгындан улам кечигем")
 )
 
-private fun langName(code: String): String = when (code) {
+/** Which language a short chat text is written in (by its letters). */
+internal fun chatLangOf(text: String): String = when {
+    text.any { it in "өүңӨҮҢ" } -> "KG"
+    text.any { it in 'А'..'я' || it == 'ё' || it == 'Ё' } -> "RU"
+    else -> "EN"
+}
+
+internal fun langName(code: String): String = when (code) {
     "KG" -> t("кыргызском", "кыргызча")
     "EN" -> t("английском", "англисче")
     else -> t("русском", "орусча")
@@ -536,11 +543,7 @@ fun DriverSidePassengerChatOverlay(
     // The language I read in: the app language until I pick another one with the chips.
     var readLang by remember(appLang) { mutableStateOf(appLang) }
     val myLang = readLang
-    fun langOf(text: String): String = when {
-        text.any { it in "өүңӨҮҢ" } -> "KG"
-        text.any { it in 'А'..'я' || it == 'ё' || it == 'Ё' } -> "RU"
-        else -> "EN"
-    }
+    fun langOf(text: String): String = chatLangOf(text)
     val passengerLang = messages.lastOrNull { it.fromPassenger }?.let { langOf(it.originalText) }
     fun targetFor(m: DriverChatMessage): String? {
         val target = if (m.fromPassenger) myLang else passengerLang

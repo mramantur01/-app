@@ -462,7 +462,8 @@ fun KgTaxiAppRoot() {
                     onSendMessage = viewModel::sendDriverChatMessage,
                     onDismiss = { showDriverChat = false },
                     status = activeRideForChat.status,
-                    etaMin = activeRideForChat.driverEtaMin
+                    etaMin = activeRideForChat.driverEtaMin,
+                    translate = viewModel::translateChatText
                 )
             }
 
