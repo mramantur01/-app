@@ -1107,7 +1107,7 @@ private fun DriverIncomingOfferSheet(
 /** The card of the accepted order: pull the handle down to see more of the map. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun DriverActiveOrderExecutionSheet(
+internal fun DriverActiveOrderExecutionSheet(
     order: DriverIncomingOrder,
     stage: DriverOrderStage,
     waitingSeconds: Int,
@@ -1130,7 +1130,7 @@ private fun DriverActiveOrderExecutionSheet(
     val advanceNow by androidx.compose.runtime.rememberUpdatedState(onAdvanceStage)
     val photoNow by androidx.compose.runtime.rememberUpdatedState(onDeliveryPhoto)
     val photoFile = remember { java.io.File(java.io.File(context.cacheDir, "delivery").apply { mkdirs() }, "delivery.jpg") }
-    val photoUri = remember { androidx.core.content.FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", photoFile) }
+    val photoUri = remember { runCatching { androidx.core.content.FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", photoFile) }.getOrDefault(android.net.Uri.EMPTY) }
     val takePhoto = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.TakePicture()) { taken ->
         if (taken) photoNow(photoUri) { advanceNow() }
     }
@@ -2533,7 +2533,7 @@ private fun DriverOfferFlash(key: String) {
 
 /** The "you have arrived" banner goes away by itself after 2 seconds; manoeuvre banners stay. */
 @Composable
-private fun DriverNavBannerAuto(nav: com.example.util.NavGuidance, stage: DriverOrderStage) {
+internal fun DriverNavBannerAuto(nav: com.example.util.NavGuidance, stage: DriverOrderStage) {
     var show by remember(nav.arrived, stage) { mutableStateOf(true) }
     LaunchedEffect(nav.arrived, stage) {
         if (nav.arrived) { kotlinx.coroutines.delay(2000); show = false }
