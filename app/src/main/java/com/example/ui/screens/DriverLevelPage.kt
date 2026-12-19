@@ -67,6 +67,7 @@ internal fun levelStatus(state: KgTaxiUiState): LevelStatus {
 }
 
 /** How far to the next level, what each level gives, and where the points came from. */
+@Suppress("SuspiciousIndentation")
 @Composable
 internal fun ColumnScope.LevelDetails(state: KgTaxiUiState) {
     val status = levelStatus(state)
