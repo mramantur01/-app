@@ -333,23 +333,15 @@ fun IntercitySeatPickerPanel(
 ) {
     val opts = state.intercityOptions
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        val routes = KgGeoCatalog.intercityRoutes
         val cur = state.selectedIntercityRoute
-        var toMenu by remember { mutableStateOf(false) }
-        Box {
-            OutlinedButton(onClick = { toMenu = true }, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth().height(50.dp)) {
-                Text(t("Куда: ", "Кайда: ") + cur.toCity + " • ${state.pricedRoute(cur).seatPriceSom} ${strings.currencySom}", modifier = Modifier.weight(1f), maxLines = 1)
-                Icon(androidx.compose.material.icons.Icons.Default.ArrowDropDown, contentDescription = null)
-            }
-            DropdownMenu(expanded = toMenu, onDismissRequest = { toMenu = false }) {
-                routes.filter { it.fromCity == cur.fromCity }.forEach { r ->
-                    DropdownMenuItem(
-                        text = { Text("${r.toCity} • ${state.pricedRoute(r).seatPriceSom} ${strings.currencySom}") },
-                        onClick = { toMenu = false; onSelectRoute(r) }
-                    )
-                }
-            }
+        // Any two places of the country; the price follows the chosen direction.
+        com.example.ui.screens.CityField(t("Откуда", "Кайдан"), cur.fromCity, cur.fromCity, "order_from") { name ->
+            if (name.isNotBlank() && name != cur.toCity) onSelectRoute(KgGeoCatalog.routeFor(name, cur.toCity))
         }
+        com.example.ui.screens.CityField(t("Куда", "Кайда"), cur.toCity, cur.toCity, "order_to") { name ->
+            if (name.isNotBlank() && name != cur.fromCity) onSelectRoute(KgGeoCatalog.routeFor(cur.fromCity, name))
+        }
+        Text(t("${state.pricedRoute(cur).seatPriceSom} сом за место", "бир орун ${state.pricedRoute(cur).seatPriceSom} сом"), fontWeight = FontWeight.Bold)
 
         IntercityDeparturePicker(
             departureMillis = state.intercityDepartureMillis,

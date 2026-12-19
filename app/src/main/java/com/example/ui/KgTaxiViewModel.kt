@@ -3447,7 +3447,7 @@ class KgTaxiViewModel(
     private fun syncIntercityDestination() {
         val s = _uiState.value
         if (s.serviceType != ServiceType.INTERCITY) return
-        val to = KgGeoCatalog.cities.firstOrNull { it.name == s.selectedIntercityRoute.toCity }?.center ?: return
+        val to = KgGeoCatalog.cityByName(s.selectedIntercityRoute.toCity).center
         if (s.dropoffPoint == to && s.dropoffAddress == s.selectedIntercityRoute.toCity) return
         _uiState.update { it.copy(dropoffPoint = to, dropoffAddress = s.selectedIntercityRoute.toCity) }
         refreshLiveRoadRoute()
@@ -4054,7 +4054,7 @@ class KgTaxiViewModel(
                     favoriteDrivers = com.example.data.model.DriverMarks.ids(s.favoriteDrivers),
                     passengerName = s.profile.displayName,
                     serviceType = s.serviceType.name,
-                    city = s.selectedCity.name,
+                    city = if (isIntercity) s.selectedIntercityRoute.fromCity else s.selectedCity.name,
                     pickupAddress = s.pickupAddress,
                     dropoffAddress = dropLabel,
                     pickupLat = s.pickupPoint.lat,

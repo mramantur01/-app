@@ -1272,7 +1272,7 @@ internal fun PassengerPreordersCard(
                         }
                     }
                     Text("${r.city} → ${r.dropoffAddress}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    Text(listOf(whenText, what, "${r.priceSom} сом").filter { it.isNotBlank() }.joinToString(" • "), style = MaterialTheme.typography.bodyMedium)
+                    Text(listOf(whenText, what, t("${r.priceSom} сом", "${r.priceSom} сом")).filter { it.isNotBlank() }.joinToString(" • "), style = MaterialTheme.typography.bodyMedium)
                     if (!booked && r.serviceType == "INTERCITY") PreorderOffersView(r) { }
                     if (booked) Text(
                         "${r.driverName.orEmpty()} • ${r.driverCar.orEmpty()} ${r.driverPlate.orEmpty()}".trim(),

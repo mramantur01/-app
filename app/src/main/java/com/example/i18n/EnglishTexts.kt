@@ -561,6 +561,7 @@ private fun english3() = arrayOf(
     "Заказать машину целиком", "Book the whole car",
     "Заказать машину", "Book a car",
     "Какая машина", "Which car",
+    "свободно {1} из {2}", "{1} of {2} free",
     "По городу", "In the city",
     "Здесь будут заказы, где вы предложили цену.", "Orders you offered a price on will appear here.",
     "Мои заказы", "My orders",
@@ -890,7 +891,7 @@ private fun english4() = arrayOf(
     "Поднять цену", "Raise the price",
     "водитель найден", "driver found",
     "Мой предзаказ", "My pre-order",
-    "{1} мест.", "{1} seats",
+    "{1} мест.", "seats: {1}",
     "Водитель: {1} • {2} {3}", "Driver: {1} • {2} {3}",
     "Ищем водителя…", "Looking for a driver…",
     "Отменить предзаказ?", "Cancel the pre-order?",
@@ -2038,6 +2039,7 @@ private fun english17() = arrayOf(
 )
 
 private fun english18() = arrayOf(
+    "Все города и районы в выборе направления. Заказ не исчезает после вашего предложения.", "All towns and districts in the direction list. An order stays after you offer a price.",
     "Межгород: вкладки, свёрнутые карточки. Предзаказы: по городу и межгород.", "Intercity: tabs and folded cards. Pre-orders: city and intercity.",
     "Небольшие исправления и улучшения стабильности.", "Small fixes and stability improvements.",
     "Межгород: заказ машины виден водителям на странице «Заказы пассажиров», завершение рейса и оценка, карта идёт до города назначения.", "Intercity: a car order shows to drivers on the passenger orders page, finishing a trip and rating, the map goes to the destination city.",

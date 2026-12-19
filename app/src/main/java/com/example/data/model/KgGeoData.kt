@@ -385,6 +385,23 @@ object KgGeoCatalog {
         FlightInfo("S7 5557", "OSS", "Новосибирск (OVB)", "17:30", "По расписанию")
     )
 
+    /**
+     * The route between any two places. The fixed intercity routes keep their prices (both ways);
+     * for the others the seat price is estimated from the road distance, about 3 som per km.
+     */
+    fun routeFor(from: String, to: String): IntercityRoute {
+        intercityRoutes.firstOrNull { it.fromCity == from && it.toCity == to }?.let { return it }
+        intercityRoutes.firstOrNull { it.fromCity == to && it.toCity == from }?.let { return it.copy(fromCity = from, toCity = to) }
+        val km = haversineKm(cityByName(from).center, cityByName(to).center)
+        val seat = max(250, (km * 3.0 / 50.0).roundToInt() * 50)
+        val front = max(50, (seat * 0.2 / 50.0).roundToInt() * 50)
+        return IntercityRoute("any_${from}_$to", from, to, km, max(20, (km / 65.0 * 60).roundToInt()), seat, front)
+    }
+
+    /** A direction filter: empty = any; a region name = every place of that region. */
+    fun placeMatches(filter: String, place: String): Boolean =
+        filter.isBlank() || place == filter || KgSettlements.byName(place)?.region == filter
+
     fun cityByName(name: String): KgCity =
         cities.firstOrNull { it.name.equals(name, ignoreCase = true) || it.nameEn.equals(name, ignoreCase = true) }
             ?: KgSettlements.byName(name)?.let { KgSettlements.cityFor(it) }

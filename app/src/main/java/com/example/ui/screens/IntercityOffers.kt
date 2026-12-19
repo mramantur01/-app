@@ -38,21 +38,20 @@ internal fun DriverPassengerOrders(
     titled: Boolean = true
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
-    var route by remember { mutableStateOf("") }
-    var menu by remember { mutableStateOf(false) }
+    var from by remember { mutableStateOf("") }
+    var to by remember { mutableStateOf("") }
     val all = orders.filter { it.serviceType == "INTERCITY" }
     val mine = booked.filter { it.serviceType == "INTERCITY" }
     val offered = all.filter { myOffers[it.id] != null }
-    val fresh = all.filter { myOffers[it.id] == null }
-    val routes = fresh.map { "${it.city} → ${it.dropoffAddress}" }.distinct().sorted()
-    val shown = fresh.filter { route.isBlank() || "${it.city} → ${it.dropoffAddress}" == route }
+    // An order I offered on stays in the list: other drivers offer too, and it leaves only when the passenger chooses.
+    val shown = all.filter { com.example.data.model.KgGeoCatalog.placeMatches(from, it.city) && com.example.data.model.KgGeoCatalog.placeMatches(to, it.dropoffAddress) }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth().testTag("driver_passenger_orders")) {
         if (mineTab && (mine.isNotEmpty() || offered.isNotEmpty())) {
             if (titled) SectionTitle(t("Мои заявки", "Менин арыздарым") + " · ${mine.size + offered.size}")
             mine.forEach { r ->
                 key(r.id) {
                     FoldCard(
-                        title = "${r.city} → ${r.dropoffAddress}", summary = listOfNotNull(r.scheduledAtMillis?.let { com.example.util.formatDeparture(it) }, "${r.priceSom} сом").joinToString(" • "),
+                        title = "${r.city} → ${r.dropoffAddress}", summary = listOfNotNull(r.scheduledAtMillis?.let { com.example.util.formatDeparture(it) }, t("${r.priceSom} сом", "${r.priceSom} сом")).joinToString(" • "),
                         badge = t("вас выбрали", "сизди тандашты"), tag = "driver_booked_order"
                     ) {
                         Text(t("${r.seats ?: 1} мест.", "${r.seats ?: 1} орун"), style = MaterialTheme.typography.bodyMedium)
@@ -75,20 +74,12 @@ internal fun DriverPassengerOrders(
             offered.forEach { r -> key(r.id) { OrderCard(r, myOffers[r.id], myCar, myPlate, repo, onOffer, onMessage) } }
         }
         if (mineTab) return@Column
-        if (routes.size > 1 || route.isNotBlank()) Box {
-            OutlinedButton(onClick = { menu = true }, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth().height(50.dp).testTag("orders_route")) {
-                Text(t("Направление: ", "Багыт: ") + route.ifBlank { t("любое", "каалаган") }, modifier = Modifier.weight(1f), maxLines = 1)
-                Icon(androidx.compose.material.icons.Icons.Default.ArrowDropDown, contentDescription = null)
-            }
-            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                DropdownMenuItem(text = { Text(t("Любое направление", "Каалаган багыт")) }, onClick = { route = ""; menu = false })
-                routes.forEach { r -> DropdownMenuItem(text = { Text(r) }, onClick = { route = r; menu = false }) }
-            }
-        }
+        CityField(t("Откуда", "Кайдан"), from, t("любой город", "каалаган шаар"), "orders_from", regions = true) { from = it }
+        CityField(t("Куда", "Кайда"), to, t("все направления", "бардык багыттар"), "orders_to", regions = true) { to = it }
         if (shown.isEmpty()) {
             Text(t("Пока нет заказов пассажиров", "Азырынча жүргүнчүлөрдүн буйрутмалары жок"), style = MaterialTheme.typography.bodyMedium)
         }
-        shown.forEach { r -> key(r.id) { OrderCard(r, null, myCar, myPlate, repo, onOffer, onMessage) } }
+        shown.forEach { r -> key(r.id) { OrderCard(r, myOffers[r.id], myCar, myPlate, repo, onOffer, onMessage) } }
     }
 }
 
@@ -155,7 +146,7 @@ private fun OrderCard(
     val time = r.scheduledAtMillis?.let { com.example.util.formatDeparture(it) }
     FoldCard(
         title = "${r.city} → ${r.dropoffAddress}",
-        summary = listOfNotNull(time, if (offer?.status == RideOffer.PENDING) t("ваша цена ${offer.priceSom} сом", "сиздин баа ${offer.priceSom} сом") else "${r.priceSom} сом").joinToString(" • "),
+        summary = listOfNotNull(time, if (offer?.status == RideOffer.PENDING) t("ваша цена ${offer.priceSom} сом", "сиздин баа ${offer.priceSom} сом") else t("${r.priceSom} сом", "${r.priceSom} сом")).joinToString(" • "),
         badge = when {
             offer == null -> null
             offer.status != RideOffer.PENDING -> t("отказ", "баш тартты")

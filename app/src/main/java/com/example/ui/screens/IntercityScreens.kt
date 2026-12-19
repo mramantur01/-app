@@ -112,30 +112,46 @@ private fun FullPage(title: String, tag: String, onDismiss: () -> Unit, backArro
     else Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) { page() }
 }
 
-/** Button-like field that opens a searchable list of every city and settlement of Kyrgyzstan. */
+/**
+ * Button-like field that opens a searchable list of every city, district centre and settlement of Kyrgyzstan.
+ * [regions]: a whole region can be chosen too (for filtering).
+ */
 @Composable
-internal fun CityField(label: String, value: String, emptyText: String, tag: String, onPick: (String) -> Unit) {
+internal fun CityField(label: String, value: String, emptyText: String, tag: String, regions: Boolean = false, onPick: (String) -> Unit) {
     var open by remember { mutableStateOf(false) }
     OutlinedButton(onClick = { open = true }, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth().height(50.dp).testTag(tag)) {
-        Text("$label: ${value.ifBlank { emptyText }}", modifier = Modifier.weight(1f), maxLines = 1)
+        Text("$label: ${value.ifBlank { emptyText }.let { com.example.i18n.regionShown(it) }}", modifier = Modifier.weight(1f), maxLines = 1)
         Icon(Icons.Default.ArrowDropDown, contentDescription = null)
     }
     if (open) {
         var query by remember { mutableStateOf("") }
-        val names = remember { KgSettlements.all.map { it.name }.distinct() }
-        val shown = remember(query) { names.filter { it.contains(query.trim(), ignoreCase = true) } }
+        // Bishkek and Osh first, then A to Я.
+        val places = remember { KgSettlements.all.distinctBy { it.name }.sortedWith(compareBy({ it.name != "Бишкек" }, { it.name != "Ош" }, { it.name })) }
+        val areas = remember { if (regions) KgSettlements.regions.map { it.name }.filter { !it.startsWith("город ") } else emptyList() }
+        val q = query.trim()
+        val shownAreas = areas.filter { it.contains(q, ignoreCase = true) || com.example.i18n.regionShown(it).contains(q, ignoreCase = true) }
+        val shown = remember(q) { places.filter { it.name.contains(q, ignoreCase = true) || it.district.contains(q, ignoreCase = true) || it.region.contains(q, ignoreCase = true) } }
         AlertDialog(
             onDismissRequest = { open = false },
             title = { Text(label) },
             text = {
                 Column {
                     OutlinedTextField(value = query, onValueChange = { query = it }, singleLine = true, placeholder = { Text(t("Поиск", "Издөө")) }, modifier = Modifier.fillMaxWidth().testTag("city_search"))
-                    LazyColumn(Modifier.heightIn(max = 320.dp)) {
-                        if (query.isBlank()) item {
+                    LazyColumn(Modifier.heightIn(max = 420.dp)) {
+                        if (q.isEmpty()) item {
                             Text(emptyText, modifier = Modifier.fillMaxWidth().clickable { onPick(""); open = false }.padding(vertical = 12.dp), color = KgTurquoiseDark)
                         }
-                        items(shown) { name ->
-                            Text(name, modifier = Modifier.fillMaxWidth().clickable { onPick(name); open = false }.padding(vertical = 12.dp))
+                        items(shownAreas) { area ->
+                            Text(com.example.i18n.regionShown(area), fontWeight = FontWeight.Bold, modifier = Modifier.fillMaxWidth().clickable { onPick(area); open = false }.padding(vertical = 12.dp))
+                        }
+                        items(shown) { place ->
+                            Column(Modifier.fillMaxWidth().clickable { onPick(place.name); open = false }.padding(vertical = 8.dp)) {
+                                Text(place.name)
+                                val type = if (place.districtCenter && place.type != com.example.data.model.SettlementType.DISTRICT_CENTER)
+                                    t("${com.example.i18n.settlementTypeShown(place.type.label)}, районный центр", "${com.example.i18n.settlementTypeShown(place.type.label)}, район борбору")
+                                else com.example.i18n.settlementTypeShown(place.type.label)
+                                Text("$type • ${com.example.i18n.regionShown(place.region)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
                         }
                     }
                 }
@@ -192,7 +208,7 @@ fun IntercityTripsScreen(
     var message by remember { mutableStateOf<String?>(null) }
 
     val list = open.orEmpty().filter {
-        (from.isBlank() || it.fromCity == from) && (to.isBlank() || it.toCity == to) && it.seatsLeft > 0 && me !in it.bookedIds
+        com.example.data.model.KgGeoCatalog.placeMatches(from, it.fromCity) && com.example.data.model.KgGeoCatalog.placeMatches(to, it.toCity) && it.seatsLeft > 0 && me !in it.bookedIds
     }
 
     FullPage(
@@ -201,10 +217,11 @@ fun IntercityTripsScreen(
         onDismiss = onDismiss,
         bottom = {
             // The order opens on the direction chosen here, not on the last one used.
-            val start = from.ifBlank { state.selectedCity.name }
-            val chosen = com.example.data.model.KgGeoCatalog.intercityRoutes.firstOrNull { r ->
-                to.isNotBlank() && ((r.fromCity == start && r.toCity == to) || (r.fromCity == to && r.toCity == start))
-            }
+            // A whole region is only a filter: the order needs a place.
+            val places = com.example.data.model.KgSettlements
+            val start = from.takeIf { places.byName(it) != null } ?: state.selectedCity.name
+            val end = to.takeIf { places.byName(it) != null && it != start } ?: if (start == "Бишкек") "Чолпон-Ата" else "Бишкек"
+            val chosen = com.example.data.model.KgGeoCatalog.routeFor(start, end)
             Button(onClick = { onOrderCar(chosen) }, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp).testTag("intercity_order_car")) {
                 Text(t("Заказать машину", "Унаа буйрутма кылуу"), fontWeight = FontWeight.Bold)
             }
@@ -221,8 +238,8 @@ fun IntercityTripsScreen(
         ) { tab = it }
         LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (tab == 0) {
-            item { CityField(t("Откуда", "Кайдан"), from, t("любой город", "каалаган шаар"), "trips_from") { from = it } }
-            item { CityField(t("Куда", "Кайда"), to, t("все направления", "бардык багыттар"), "trips_to") { to = it } }
+            item { CityField(t("Откуда", "Кайдан"), from, t("любой город", "каалаган шаар"), "trips_from", regions = true) { from = it } }
+            item { CityField(t("Куда", "Кайда"), to, t("все направления", "бардык багыттар"), "trips_to", regions = true) { to = it } }
             }
             message?.let { m -> item { Text(m, color = KgTurquoiseDark) } }
             if (tab == 1) {
@@ -572,7 +589,7 @@ fun DriverIntercityScreen(state: KgTaxiUiState, viewModel: KgTaxiViewModel, onDi
         var tab by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableIntStateOf(0) }
         Column(Modifier.fillMaxSize()) {
         TwoTabs(
-            t("Заказы пассажиров", "Жүргүнчү буйрутмалары") + " · ${allOrders.size - offered}",
+            t("Заказы пассажиров", "Жүргүнчү буйрутмалары") + " · ${allOrders.size}",
             t("Мои заказы", "Менин буйрутмаларым") + " · ${booked.size + offered + mine.size}",
             tab, DriverGreen
         ) { tab = it }

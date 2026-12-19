@@ -1818,7 +1818,6 @@ private fun DriverPreordersSidePanel(
     val interOpen by remember { com.example.data.firebase.RideRepository(context).observeOpenIntercityOrders() }.collectAsState(initial = emptyList<com.example.data.firebase.SharedRide>())
     val myOffers = com.example.ui.screens.rememberMyOffers(interOpen, state.signedInUid, repo)
     val interMine = interBooked.size + interOpen.count { myOffers[it.id] != null }
-    val interFree = interOpen.count { myOffers[it.id] == null }
     var message by remember { mutableStateOf<String?>(null) }
     if (visible) androidx.activity.compose.BackHandler(onBack = onDismiss)
     Box(modifier = Modifier.fillMaxSize()) {
@@ -1859,7 +1858,7 @@ private fun DriverPreordersSidePanel(
 
                     com.example.ui.screens.TwoTabs(
                         t("По городу", "Шаар ичинде") + " · ${state.driverOpenPreorders.size + booked.size}",
-                        t("Межгород", "Шаар аралык") + " · ${interFree + interMine}",
+                        t("Межгород", "Шаар аралык") + " · ${interOpen.size + interBooked.size}",
                         tab, DriverGreen, padded = false
                     ) { tab = it }
                     message?.let { Text(it, color = DriverGreenDark) }
@@ -1911,7 +1910,7 @@ private fun DriverPreordersSidePanel(
                             }
                         }
                     } else {
-                        PanelHeader(t("Свободные", "Бош") + " · $interFree")
+                        PanelHeader(t("Свободные", "Бош") + " · ${interOpen.size}")
                         com.example.ui.screens.DriverPassengerOrders(
                             orders = interOpen, myUid = state.signedInUid, myCar = state.driverCar, myPlate = state.driverPlate,
                             repo = repo, onOffer = onOffer, onMessage = { message = it }, myOffers = myOffers
