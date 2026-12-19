@@ -561,6 +561,7 @@ private fun english3() = arrayOf(
     "Заказать машину целиком", "Book the whole car",
     "Заказать машину", "Book a car",
     "Какая машина", "Which car",
+    "Заказ создан. Водители увидят его в разделе «Межгород» и предложат цену.", "Order created. Drivers will see it in the Intercity section and offer a price.",
     "пишет на {1}", "writes in {1}",
     "оригинал: {1}", "original: {1}",
     "перевожу…", "translating…",

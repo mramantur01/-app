@@ -1307,7 +1307,7 @@ class KgTaxiViewModel(
         driverPreordersJob = viewModelScope.launch {
             rides.observeOpenRides(city).collect { open ->
                 val pre = if (accountEmpty()) emptyList() else open.filter { r -> r.scheduledAtMillis != null }.sortedBy { r -> r.scheduledAtMillis ?: 0L }
-                val demand = open.filter { r -> !r.isFuturePreorder && r.pickupLat != 0.0 }.map { r -> GeoPoint(r.pickupLat, r.pickupLng) }
+                val demand = open.filter { r -> !r.isFuturePreorder && r.serviceType != "INTERCITY" && r.pickupLat != 0.0 }.map { r -> GeoPoint(r.pickupLat, r.pickupLng) }
                 _uiState.update { it.copy(driverOpenPreorders = pre, driverDemandPoints = demand) }
                 com.example.util.PreorderAlerts.check(appContext, pre)
             }
@@ -4038,7 +4038,10 @@ class KgTaxiViewModel(
         val comment = listOfNotNull(commentBody.take(380).takeIf { it.isNotBlank() }, "PIN $pin").joinToString(" • ")
 
         val departure = if (isIntercity) s.intercityDepartureMillis else s.taxiScheduledMillis
-        if (departure != null && departure > System.currentTimeMillis() + 30 * 60_000L) {
+        // An intercity car order is never a "now" ride: it waits on the drivers' «Межгород» page, they offer a price, the passenger picks.
+        if (isIntercity || (departure != null && departure > System.currentTimeMillis() + 30 * 60_000L)) {
+            // The database wants a time in the future, so "as soon as possible" is five minutes from now.
+            val leaveAt = departure ?: (System.currentTimeMillis() + 5 * 60_000L)
             _uiState.update { it.copy(statusBanner = t("Отправляем предзаказ водителям…", "Алдын ала буйрутма айдоочуларга жөнөтүлүүдө…")) }
             viewModelScope.launch {
                 val created = rides.createRide(
@@ -4056,7 +4059,7 @@ class KgTaxiViewModel(
                     priceSom = price,
                     comment = comment,
                     passengerPhone = s.profile.phone,
-                    scheduledAtMillis = departure,
+                    scheduledAtMillis = leaveAt,
                     seats = if (isIntercity) s.selectedIntercitySeats.size.coerceIn(1, 7) else null,
                     tariffId = if (isIntercity) null else s.selectedTariff.id,
                     tariffName = if (isIntercity) "Межгород" else s.selectedTariff.nameRu,
@@ -4067,7 +4070,7 @@ class KgTaxiViewModel(
                 if (s.ridePayment == "CARD") created.onSuccess { chargeLinkedCard(it) }
                 _uiState.update {
                     created.fold(
-                        { _ -> it.copy(intercityDepartureMillis = null, taxiScheduledMillis = null, statusBanner = t("Заказ на ${formatDeparture(departure)} создан. Сообщим, когда водитель его возьмёт.", "${formatDeparture(departure)} убактысына буйрутма түзүлдү. Айдоочу алганда кабарлайбыз.")) },
+                        { _ -> it.copy(intercityDepartureMillis = null, taxiScheduledMillis = null, statusBanner = if (departure == null) t("Заказ создан. Водители увидят его в разделе «Межгород» и предложат цену.", "Буйрутма түзүлдү. Айдоочулар аны «Шаар аралык» бөлүмүндө көрүп, баа сунуштайт.") else t("Заказ на ${formatDeparture(departure)} создан. Сообщим, когда водитель его возьмёт.", "${formatDeparture(departure)} убактысына буйрутма түзүлдү. Айдоочу алганда кабарлайбыз.")) },
                         { e -> it.copy(statusBanner = t("Не удалось создать предзаказ: ${e.message ?: t("нет интернета", "интернет жок")}", "Алдын ала буйрутма түзүлбөй калды: ${e.message ?: t("нет интернета", "интернет жок")}")) }
                     )
                 }
@@ -4842,7 +4845,7 @@ class KgTaxiViewModel(
                     com.example.util.DriverLevels.headStartMs(com.example.util.DriverLevels.level(trips, System.currentTimeMillis()))).coerceAtLeast(0L)
                 val myTariffs = _uiState.value.driverEnabledTariffs
                 val blockedPassengers = DriverWorkPrefs.blockedPassengers(appContext)
-                val open = all.filterNot { it.isFuturePreorder }.filter { it.passengerId !in blockedPassengers }
+                val open = all.filterNot { it.isFuturePreorder || it.serviceType == "INTERCITY" }.filter { it.passengerId !in blockedPassengers }
                     .filter { r -> r.serviceType == "INTERCITY" || r.tariffId == null || r.tariffId in myTariffs }
                 val offeredToMe = open.filter { rides.currentUid in it.offeredTo }.map { it.id }.toSet()
                 val myPoint = driverFix ?: _uiState.value.pickupPoint
