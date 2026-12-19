@@ -340,7 +340,7 @@ fun DriverLineMapCockpit(
 
             // Turn-by-turn: the next manoeuvre, distance to it, and what is left to the target.
             val nav = state.driverNav
-            if (state.driverAcceptedOrder != null && nav != null) DriverNavBanner(nav, state.driverOrderStage)
+            if (state.driverAcceptedOrder != null && nav != null) DriverNavBannerAuto(nav, state.driverOrderStage)
             if (state.driverAcceptedOrder != null) Column(
                 Modifier.fillMaxWidth(),
                 horizontalAlignment = Alignment.End,
@@ -1147,6 +1147,8 @@ private fun DriverActiveOrderExecutionSheet(
     if (askCode) DeliveryCodeDialog(order.passengerPin, onDismiss = { askCode = false }) { askCode = false; handOver() }
     var open by rememberSaveable(order.id, stage) { mutableStateOf(true) }
     var dragged by remember { mutableStateOf(0f) }
+    // The panel lowers itself a few seconds after a new step starts; a touch on the handle lifts it again.
+    LaunchedEffect(order.id, stage) { kotlinx.coroutines.delay(6000); open = false }
     val touchesAtStart = remember(order.id, stage) { mapTouches }
     LaunchedEffect(mapTouches) { if (mapTouches != touchesAtStart) open = false }
     var showNavigators by remember(order.id, stage) { mutableStateOf(false) }
@@ -1192,7 +1194,12 @@ private fun DriverActiveOrderExecutionSheet(
                 Box(Modifier.size(width = 32.dp, height = 4.dp).clip(CircleShape).background(MaterialTheme.colorScheme.onSurfaceVariant))
             }
 
-            Column(
+            if (!open) Text(
+                (if (toPickup) order.pickupAddress else order.dropoffAddress) + (if (toPickup && pickupNote.isNotBlank()) " • $pickupNote" else ""),
+                style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).clickable { open = true }.testTag("driver_order_summary")
+            )
+            if (open) Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(max = (LocalConfiguration.current.screenHeightDp * 0.46f).dp)
@@ -2523,6 +2530,16 @@ private fun DriverOfferFlash(key: String) {
     }
 }
 
+
+/** The "you have arrived" banner goes away by itself after 2 seconds; manoeuvre banners stay. */
+@Composable
+private fun DriverNavBannerAuto(nav: com.example.util.NavGuidance, stage: DriverOrderStage) {
+    var show by remember(nav.arrived, stage) { mutableStateOf(true) }
+    LaunchedEffect(nav.arrived, stage) {
+        if (nav.arrived) { kotlinx.coroutines.delay(2000); show = false }
+    }
+    if (show) DriverNavBanner(nav, stage)
+}
 
 /** Navigation banner: arrow, "250 м", "Поверните направо", street, and km/min left. */
 @Composable
