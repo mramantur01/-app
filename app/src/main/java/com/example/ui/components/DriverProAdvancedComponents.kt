@@ -505,6 +505,12 @@ fun driverQuickPhrases(waiting: Boolean): List<String> = if (waiting) listOf(
     t("Задержусь из-за пробки", "Тыгындан улам кечигем")
 )
 
+private fun langName(code: String): String = when (code) {
+    "KG" -> t("кыргызском", "кыргызча")
+    "EN" -> t("английском", "англисче")
+    else -> t("русском", "орусча")
+}
+
 /**
  * Driver-side Chat with Passenger inside Active Order (quick Russian/Kyrgyz/English templates + AI translate).
  */
@@ -517,11 +523,37 @@ fun DriverSidePassengerChatOverlay(
     onSelectTranslateLang: (String) -> Unit,
     onTranslateAll: () -> Unit,
     onSendDriverMessage: (String) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    translate: suspend (String, String) -> String? = { _, _ -> null }
 ) {
     BackHandler { onDismiss() }
     var input by remember { mutableStateOf("") }
     val driverTemplates = driverQuickPhrases(waiting = false) + driverQuickPhrases(waiting = true)
+
+    // Everyone reads in the app language: incoming texts are translated at once, the original stays small underneath.
+    // My own texts show how they read in the passenger's language (taken from what the passenger writes).
+    val appLang = if (com.example.i18n.Lang.kg) "KG" else if (com.example.i18n.Lang.en) "EN" else "RU"
+    // The language I read in: the app language until I pick another one with the chips.
+    var readLang by remember(appLang) { mutableStateOf(appLang) }
+    val myLang = readLang
+    fun langOf(text: String): String = when {
+        text.any { it in "өүңӨҮҢ" } -> "KG"
+        text.any { it in 'А'..'я' || it == 'ё' || it == 'Ё' } -> "RU"
+        else -> "EN"
+    }
+    val passengerLang = messages.lastOrNull { it.fromPassenger }?.let { langOf(it.originalText) }
+    fun targetFor(m: DriverChatMessage): String? {
+        val target = if (m.fromPassenger) myLang else passengerLang
+        return target?.takeIf { it != langOf(m.originalText) }
+    }
+    val done = remember { mutableStateMapOf<String, String>() }
+    LaunchedEffect(messages.map { it.id }, myLang, passengerLang) {
+        messages.forEach { m ->
+            val target = targetFor(m) ?: return@forEach
+            val key = m.id + "|" + target
+            if (key !in done) done[key] = translate(m.originalText, target).orEmpty()
+        }
+    }
 
     Surface(
         modifier = Modifier.fillMaxSize(),
@@ -547,10 +579,12 @@ fun DriverSidePassengerChatOverlay(
                     }
                     Column {
                         Text(t("Чат с пассажиром", "Жүргүнчү менен чат"), color = MaterialTheme.colorScheme.onPrimary, fontWeight = FontWeight.Bold)
-                        Text(passengerName, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.8f))
+                        Text(
+                            passengerName + (passengerLang?.let { " • " + t("пишет на ${langName(it)}", "${langName(it)} жазат") } ?: ""),
+                            style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.8f)
+                        )
                     }
                 }
-                if (isTranslating) androidx.compose.material3.CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimary)
             }
 
             Row(
@@ -564,8 +598,8 @@ fun DriverSidePassengerChatOverlay(
                 Text(t("Перевести на:", "Которуу:"), style = MaterialTheme.typography.labelSmall)
                 listOf("RU", "KG", "EN").forEach { code ->
                     FilterChip(
-                        selected = translateTargetLang == code,
-                        onClick = { onSelectTranslateLang(code); onTranslateAll() },
+                        selected = readLang == code,
+                        onClick = { readLang = code; onSelectTranslateLang(code) },
                         label = { Text(code, style = MaterialTheme.typography.labelSmall) }
                     )
                 }
@@ -593,17 +627,17 @@ fun DriverSidePassengerChatOverlay(
                                     fontWeight = FontWeight.Bold,
                                     color = Color.White.copy(alpha = 0.8f)
                                 )
-                                Text(
-                                    text = msg.originalText,
-                                    color = Color.White
-                                )
-                                if (!msg.translatedText.isNullOrBlank()) {
-                                    Text(
-                                        text = "AI: ${msg.translatedText}",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = Color(0xFFE3F2FD),
-                                        fontWeight = FontWeight.SemiBold
-                                    )
+                                val target = targetFor(msg)
+                                val translated = target?.let { done[msg.id + "|" + it] }
+                                if (msg.fromPassenger && !translated.isNullOrBlank()) {
+                                    Text(text = translated, color = Color.White, style = MaterialTheme.typography.bodyLarge)
+                                    Text(t("оригинал: ${msg.originalText}", "түпнуска: ${msg.originalText}"), style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.75f))
+                                } else {
+                                    Text(text = msg.originalText, color = Color.White, style = MaterialTheme.typography.bodyLarge)
+                                    if (target != null && translated == null) Text(t("перевожу…", "которуп жатам…"), style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.7f))
+                                    if (!msg.fromPassenger && !translated.isNullOrBlank()) {
+                                        Text(t("на ${langName(target!!)}: $translated", "${langName(target!!)}: $translated"), style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.8f))
+                                    }
                                 }
                             }
                         }
@@ -612,11 +646,9 @@ fun DriverSidePassengerChatOverlay(
             }
 
             // 1-Tap Driver Quick Replies
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState())
-                    .padding(horizontal = 12.dp, vertical = 4.dp),
+            @OptIn(ExperimentalLayoutApi::class)
+            FlowRow(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 driverTemplates.forEach { tpl ->

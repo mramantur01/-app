@@ -412,7 +412,8 @@ fun DriverCabinScreen(
             onSelectTranslateLang = viewModel::setChatTranslateLang,
             onTranslateAll = viewModel::translateDriverSideChat,
             onSendDriverMessage = viewModel::sendDriverSideChatMessage,
-            onDismiss = { showDriverPassengerChat = false }
+            onDismiss = { showDriverPassengerChat = false },
+            translate = viewModel::translateChatText
         )
     }
 }

@@ -5508,6 +5508,10 @@ class KgTaxiViewModel(
         }
     }
 
+    /** One chat text into RU / KG / EN (null if it did not work). */
+    suspend fun translateChatText(text: String, lang: String): String? =
+        aiAssistant.translateChatMessageOrNull(text, lang, _uiState.value.offlineMode)
+
     fun translateDriverSideChat() {
         val target = _uiState.value.chatTranslateTargetLang
         val offline = _uiState.value.offlineMode
