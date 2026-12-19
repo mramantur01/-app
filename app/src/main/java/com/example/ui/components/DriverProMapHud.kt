@@ -1212,11 +1212,9 @@ internal fun DriverActiveOrderExecutionSheet(
                     // On the way with the passenger: nothing but the navigator, so the road stays visible.
                 } else if (!open) {
                     // Closed: only where the driver is going now.
-                    if (toPickup) DriverPickupBlock(order.pickupAddress, pickupNote, sentPhrases, onQuickMessage)
-                    else DriverPointRow(t("Б", "Б"), order.dropoffAddress, dropoffNote)
+                    if (!toPickup) DriverPointRow(t("Б", "Б"), order.dropoffAddress, dropoffNote)
                 } else {
-                    if (toPickup) DriverPickupBlock(order.pickupAddress, pickupNote, sentPhrases, onQuickMessage)
-                    else DriverPointRow(t("А", "А"), order.pickupAddress, pickupNote)
+                    DriverPointRow(t("А", "А"), order.pickupAddress, pickupNote)
                     DriverPointRow(t("Б", "Б"), order.dropoffAddress, dropoffNote)
                     DriverInfoRow(
                         Icons.Default.Payments,
