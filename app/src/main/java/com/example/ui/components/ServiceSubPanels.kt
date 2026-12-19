@@ -335,22 +335,7 @@ fun IntercitySeatPickerPanel(
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         val routes = KgGeoCatalog.intercityRoutes
         val cur = state.selectedIntercityRoute
-        var fromMenu by remember { mutableStateOf(false) }
         var toMenu by remember { mutableStateOf(false) }
-        Box {
-            OutlinedButton(onClick = { fromMenu = true }, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth().height(50.dp)) {
-                Text(t("Откуда: ", "Кайдан: ") + cur.fromCity, modifier = Modifier.weight(1f), maxLines = 1)
-                Icon(androidx.compose.material.icons.Icons.Default.ArrowDropDown, contentDescription = null)
-            }
-            DropdownMenu(expanded = fromMenu, onDismissRequest = { fromMenu = false }) {
-                routes.map { it.fromCity }.distinct().forEach { c ->
-                    DropdownMenuItem(text = { Text(c) }, onClick = {
-                        fromMenu = false
-                        routes.firstOrNull { it.fromCity == c && it.toCity == cur.toCity }?.let(onSelectRoute) ?: routes.firstOrNull { it.fromCity == c }?.let(onSelectRoute)
-                    })
-                }
-            }
-        }
         Box {
             OutlinedButton(onClick = { toMenu = true }, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth().height(50.dp)) {
                 Text(t("Куда: ", "Кайда: ") + cur.toCity + " • ${state.pricedRoute(cur).seatPriceSom} ${strings.currencySom}", modifier = Modifier.weight(1f), maxLines = 1)
