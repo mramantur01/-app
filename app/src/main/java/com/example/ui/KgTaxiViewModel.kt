@@ -1308,7 +1308,8 @@ class KgTaxiViewModel(
             rides.observeOpenRides(city).collect { open ->
                 val pre = if (accountEmpty()) emptyList() else open.filter { r -> r.scheduledAtMillis != null }.sortedBy { r -> r.scheduledAtMillis ?: 0L }
                 val demand = open.filter { r -> !r.isFuturePreorder && r.serviceType != "INTERCITY" && r.pickupLat != 0.0 }.map { r -> GeoPoint(r.pickupLat, r.pickupLng) }
-                _uiState.update { it.copy(driverOpenPreorders = pre, driverDemandPoints = demand) }
+                _uiState.update { // Intercity orders live on the Межгород tab («Заказы пассажиров»), not among the city pre-orders.
+                it.copy(driverOpenPreorders = pre.filter { r -> r.serviceType != "INTERCITY" }, driverDemandPoints = demand) }
                 com.example.util.PreorderAlerts.check(appContext, pre)
             }
         }
@@ -2075,6 +2076,10 @@ class KgTaxiViewModel(
 
     /** The driver offers himself for a passenger's pre-order at [priceSom] for the whole order. */
     fun offerOnPreorder(rideId: String, priceSom: Int) {
+        if (accountEmpty()) {
+            _uiState.update { it.copy(statusBanner = t("Счёт пуст. Пополните счёт, чтобы предлагать цену.", "Эсеп бош. Баа сунуштоо үчүн эсепти толуктаңыз.")) }
+            return
+        }
         com.example.util.Busy.launch(viewModelScope, "offer:$rideId") {
             val res = com.example.data.firebase.IntercityRepository(appContext).sendOffer(
                 rideId = rideId, name = _uiState.value.profile.displayName, car = verifiedDriverCar, plate = verifiedDriverPlate,

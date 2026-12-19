@@ -561,6 +561,8 @@ private fun english3() = arrayOf(
     "Заказать машину целиком", "Book the whole car",
     "Заказать машину", "Book a car",
     "Какая машина", "Which car",
+    "Счёт пуст. Пополните счёт, чтобы предлагать цену.", "Your account is empty. Top up to offer a price.",
+    "{1} → {2} • {3} сом. Откройте Межгород → Заказы пассажиров.", "{1} → {2} • {3} KGS. Open Intercity → Passenger orders.",
     "QR пока недоступен. Пополните по номеру лицевого счёта.", "QR is not available yet. Top up using your account number.",
     "Рейс завершён", "Trip finished",
     "Завершить рейс", "Finish the trip",

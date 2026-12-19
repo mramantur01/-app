@@ -1758,7 +1758,7 @@ private fun DriverOfflineGo(state: KgTaxiUiState, onGoOnline: () -> Unit) {
 @Composable
 private fun DriverPreordersFab(state: KgTaxiUiState, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val free = state.driverOpenPreorders.size
-    val mine = state.driverBookedPreorders.size
+    val mine = state.driverBookedPreorders.count { it.serviceType != "INTERCITY" }
     Box(modifier = modifier) {
         Surface(
             onClick = onClick,
@@ -1807,7 +1807,9 @@ private fun DriverPreordersSidePanel(
     val context = LocalContext.current
     // 0 = free orders, 1 = mine. Open "mine" first when the driver already has some.
     var tab by remember { mutableIntStateOf(0) }
-    LaunchedEffect(visible) { if (visible) tab = if (state.driverBookedPreorders.isNotEmpty() && state.driverOpenPreorders.isEmpty()) 1 else 0 }
+    // Intercity trips are on the Межгород tab; here are only the city pre-orders.
+    val booked = state.driverBookedPreorders.filter { it.serviceType != "INTERCITY" }
+    LaunchedEffect(visible) { if (visible) tab = if (booked.isNotEmpty() && state.driverOpenPreorders.isEmpty()) 1 else 0 }
     if (visible) androidx.activity.compose.BackHandler(onBack = onDismiss)
     Box(modifier = Modifier.fillMaxSize()) {
         androidx.compose.animation.AnimatedVisibility(
@@ -1849,7 +1851,7 @@ private fun DriverPreordersSidePanel(
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                         listOf(
                             t("Свободные", "Бош") + " · ${state.driverOpenPreorders.size}",
-                            t("Мои", "Меники") + " · ${state.driverBookedPreorders.size}"
+                            t("Мои", "Меники") + " · ${booked.size}"
                         ).forEachIndexed { i, label ->
                             val on = tab == i
                             Surface(
@@ -1892,7 +1894,7 @@ private fun DriverPreordersSidePanel(
                                 modifier = Modifier.fillMaxWidth().testTag("preorder_running_trip")
                             ) { Text(t("Открыть текущий рейс", "Учурдагы рейсти ачуу"), fontWeight = FontWeight.Bold) }
                         }
-                        if (state.driverBookedPreorders.isEmpty()) {
+                        if (booked.isEmpty()) {
                             DriverEmptyState(
                                 Icons.Default.Event,
                                 t("Вы ещё не взяли предзаказ", "Сиз алдын ала буйрутма ала элексиз"),
@@ -1901,7 +1903,7 @@ private fun DriverPreordersSidePanel(
                                 onButton = { tab = 0 }
                             )
                         }
-                        state.driverBookedPreorders.forEach { r ->
+                        booked.forEach { r ->
                             PreorderRow(r) {
                                 Button(
                                     onClick = { onOpenTrip(r) }, enabled = "preorder:${r.id}" !in com.example.util.Busy,

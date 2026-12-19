@@ -166,7 +166,8 @@ fun IntercityTripsScreen(state: KgTaxiUiState, onDismiss: () -> Unit, onOrderCar
     val me = state.signedInUid
     val open by remember { repo.observeOpenTrips() }.collectAsState(initial = null)
     val booked by remember(me) { me?.let { repo.observeMyBookedTrips(it) } ?: kotlinx.coroutines.flow.flowOf(emptyList()) }.collectAsState(initial = emptyList())
-    var from by remember { mutableStateOf(state.selectedCity.name) }
+    // Every trip the drivers published is listed; the passenger narrows it by city if needed.
+    var from by remember { mutableStateOf("") }
     var to by remember { mutableStateOf("") }
     var booking by remember { mutableStateOf<IntercityTrip?>(null) }
     var chatTrip by remember { mutableStateOf<IntercityTrip?>(null) }
@@ -182,8 +183,9 @@ fun IntercityTripsScreen(state: KgTaxiUiState, onDismiss: () -> Unit, onOrderCar
         onDismiss = onDismiss,
         bottom = {
             // The order opens on the direction chosen here, not on the last one used.
+            val start = from.ifBlank { state.selectedCity.name }
             val chosen = com.example.data.model.KgGeoCatalog.intercityRoutes.firstOrNull { r ->
-                from.isNotBlank() && to.isNotBlank() && ((r.fromCity == from && r.toCity == to) || (r.fromCity == to && r.toCity == from))
+                to.isNotBlank() && ((r.fromCity == start && r.toCity == to) || (r.fromCity == to && r.toCity == start))
             }
             Button(onClick = { onOrderCar(chosen) }, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp).testTag("intercity_order_car")) {
                 Text(t("Заказать машину", "Унаа буйрутма кылуу"), fontWeight = FontWeight.Bold)
@@ -509,32 +511,16 @@ fun DriverIntercityScreen(state: KgTaxiUiState, viewModel: KgTaxiViewModel, onDi
     var cancelling by remember { mutableStateOf<IntercityTrip?>(null) }
     var chat by remember { mutableStateOf<Pair<IntercityTrip, com.example.data.firebase.TripChatThread>?>(null) }
     var message by remember { mutableStateOf<String?>(null) }
-    var ordersOpen by remember { mutableStateOf(false) }
 
     chat?.let { (trip, th) -> TripChatDialog(trip, th.passengerId, th.name, iAmDriver = true, repo = repo, onDismiss = { chat = null }) }
-    if (ordersOpen) {
-        androidx.activity.compose.BackHandler(onBack = { ordersOpen = false })
-        FullPage(title = t("Заказы пассажиров", "Жүргүнчүлөрдүн буйрутмалары"), tag = "driver_passenger_orders_page", onDismiss = { ordersOpen = false }) {
-            LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                message?.let { m -> item { Text(m, color = DriverGreenDark) } }
-                item {
-                    val allOrders by remember { com.example.data.firebase.RideRepository(context).observeOpenIntercityOrders() }.collectAsState(initial = emptyList())
-                    DriverPassengerOrders(
-                        orders = allOrders, myUid = me, myCar = state.driverCar, myPlate = state.driverPlate,
-                        repo = repo, onOffer = { id, p -> viewModel.offerOnPreorder(id, p) }, onMessage = { message = it },
-                        booked = state.driverBookedPreorders, onStart = viewModel::startDriverPreorder
-                    )
-                }
-            }
-        }
-    } else if (creating || editing != null || template != null) {
+    if (creating || editing != null || template != null) {
         val close = { creating = false; editing = null; template = null }
         // Back closes the form first, not the whole tab.
         androidx.activity.compose.BackHandler(onBack = close)
         NewTripScreen(state, viewModel, repo, editing, template, onDone = { close(); message = it }, onDismiss = close)
     } else {
     FullPage(
-        title = t("Мои межгород поездки", "Менин шаар аралык сапарларым"),
+        title = t("Межгород", "Шаар аралык"),
         tag = "driver_intercity_screen",
         onDismiss = onDismiss,
         bottom = {
@@ -549,17 +535,15 @@ fun DriverIntercityScreen(state: KgTaxiUiState, viewModel: KgTaxiViewModel, onDi
         LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             message?.let { m -> item { Text(m, color = DriverGreenDark) } }
             item {
-                val n by remember { com.example.data.firebase.RideRepository(context).observeOpenIntercityOrders() }.collectAsState(initial = emptyList<com.example.data.firebase.SharedRide>()).let { s -> derivedStateOf { s.value.size } }
-                Surface(onClick = { ordersOpen = true }, shape = RoundedCornerShape(14.dp), color = DriverGreen, contentColor = Color.White, modifier = Modifier.fillMaxWidth().testTag("driver_open_orders")) {
-                    Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text(t("Заказы пассажиров", "Жүргүнчүлөрдүн буйрутмалары"), fontWeight = FontWeight.Bold)
-                            Text(t("Выберите заказ и предложите свою цену", "Буйрутманы тандап, өз бааңызды сунуштаңыз"), style = MaterialTheme.typography.bodySmall)
-                        }
-                        Text("$n", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge)
-                    }
-                }
+                Text(t("Заказы пассажиров", "Жүргүнчүлөрдүн буйрутмалары"), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                val allOrders by remember { com.example.data.firebase.RideRepository(context).observeOpenIntercityOrders() }.collectAsState(initial = emptyList<com.example.data.firebase.SharedRide>())
+                DriverPassengerOrders(
+                    orders = allOrders, myUid = me, myCar = state.driverCar, myPlate = state.driverPlate,
+                    repo = repo, onOffer = { id, p -> viewModel.offerOnPreorder(id, p) }, onMessage = { message = it },
+                    booked = state.driverBookedPreorders, onStart = viewModel::startDriverPreorder
+                )
             }
+            item { Text(t("Мои поездки", "Менин сапарларым"), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp)) }
             if (mine.isEmpty()) {
                 item {
                     com.example.ui.components.DriverEmptyState(
