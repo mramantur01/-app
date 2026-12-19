@@ -25,8 +25,11 @@ import kotlinx.coroutines.launch
 @Composable
 internal fun DriverPassengerOrders(
     orders: List<SharedRide>, myUid: String?, myCar: String, myPlate: String,
-    repo: IntercityRepository, onOffer: (String, Int) -> Unit, onMessage: (String) -> Unit
+    repo: IntercityRepository, onOffer: (String, Int) -> Unit, onMessage: (String) -> Unit,
+    /** Orders where a passenger already took my offer: the trip is mine now. */
+    booked: List<SharedRide> = emptyList(), onStart: (SharedRide) -> Unit = {}
 ) {
+    val context = androidx.compose.ui.platform.LocalContext.current
     var route by remember { mutableStateOf("") }
     var menu by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
@@ -34,6 +37,34 @@ internal fun DriverPassengerOrders(
     val routes = all.map { "${it.city} → ${it.dropoffAddress}" }.distinct().sorted()
     val shown = all.filter { route.isBlank() || "${it.city} → ${it.dropoffAddress}" == route }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth().testTag("driver_passenger_orders")) {
+        val mine = booked.filter { it.serviceType == "INTERCITY" }
+        if (mine.isNotEmpty()) {
+            Text(t("Ваши заказы: пассажир выбрал вас", "Сиздин буйрутмаларыңыз: жүргүнчү сизди тандады"), fontWeight = FontWeight.Bold, color = DriverGreenDark)
+            mine.forEach { r ->
+                Surface(shape = RoundedCornerShape(14.dp), color = DriverGreen.copy(alpha = 0.14f), modifier = Modifier.fillMaxWidth().testTag("driver_booked_order")) {
+                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("${r.city} → ${r.dropoffAddress}", fontWeight = FontWeight.Bold)
+                        Text(
+                            listOfNotNull(r.scheduledAtMillis?.let { com.example.util.formatDeparture(it) }, t("${r.seats ?: 1} мест.", "${r.seats ?: 1} орун"), "${r.priceSom} сом").joinToString(" • "),
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                        Text(r.pickupAddress, style = MaterialTheme.typography.bodySmall)
+                        Text(r.passengerName.ifBlank { t("Пассажир", "Жүргүнчү") }, fontWeight = FontWeight.SemiBold)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                            if (r.passengerPhone.isNotBlank()) OutlinedButton(
+                                onClick = { runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_DIAL, android.net.Uri.parse("tel:${r.passengerPhone}"))) } },
+                                modifier = Modifier.weight(1f)
+                            ) { Text(t("Позвонить", "Чалуу")) }
+                            Button(
+                                onClick = { onStart(r) },
+                                colors = ButtonDefaults.buttonColors(containerColor = DriverGreen, contentColor = Color.White),
+                                modifier = Modifier.weight(1f).testTag("driver_booked_start")
+                            ) { Text(t("Начать поездку", "Сапарды баштоо")) }
+                        }
+                    }
+                }
+            }
+        }
         Box {
             OutlinedButton(onClick = { menu = true }, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth().height(50.dp).testTag("orders_route")) {
                 Text(t("Направление: ", "Багыт: ") + route.ifBlank { t("любое", "каалаган") }, modifier = Modifier.weight(1f), maxLines = 1)

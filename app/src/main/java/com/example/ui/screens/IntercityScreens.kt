@@ -506,7 +506,8 @@ fun DriverIntercityScreen(state: KgTaxiUiState, viewModel: KgTaxiViewModel, onDi
                     val allOrders by remember { com.example.data.firebase.RideRepository(context).observeOpenIntercityOrders() }.collectAsState(initial = emptyList())
                     DriverPassengerOrders(
                         orders = allOrders, myUid = me, myCar = state.driverCar, myPlate = state.driverPlate,
-                        repo = repo, onOffer = { id, p -> viewModel.offerOnPreorder(id, p) }, onMessage = { message = it }
+                        repo = repo, onOffer = { id, p -> viewModel.offerOnPreorder(id, p) }, onMessage = { message = it },
+                        booked = state.driverBookedPreorders, onStart = viewModel::startDriverPreorder
                     )
                 }
             }
