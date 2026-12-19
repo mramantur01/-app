@@ -2022,6 +2022,7 @@ private fun english17() = arrayOf(
 )
 
 private fun english18() = arrayOf(
+    "Небольшие исправления и улучшения стабильности.", "Small fixes and stability improvements.",
     "Межгород: заказ машины виден водителям на странице «Заказы пассажиров», завершение рейса и оценка, карта идёт до города назначения.", "Intercity: a car order shows to drivers on the passenger orders page, finishing a trip and rating, the map goes to the destination city.",
     "Чаты переводят сообщения сами, плашки подсказок сверху, панели водителя и пассажира опускаются сами, фото грузятся без зависаний.", "Chats translate messages automatically, hint banners show on top, driver and passenger panels lower themselves, photos load without freezes.",
     "Межгород: водитель видит заказы пассажиров из всех городов, выбранное направление сразу видно в заказе.", "Intercity: drivers see passenger orders from all cities, the chosen direction is shown at once in the order.",
