@@ -346,6 +346,11 @@ service cloud.firestore {
               parkCan(parkOf(uid), 'earnings', true));
     }
 
+    // The park the owner asked to look at a new driver's documents.
+    function parkLooksAt(app) {
+      return app.get('checkParkId', '') != '' && isParkStaff(app.checkParkId) && parkCan(app.checkParkId, 'verify', true);
+    }
+
     match /parks/{parkId} {
       allow get: if isSignedIn();
       allow list: if isAdmin();
@@ -432,6 +437,26 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    // A park's talk with the owner: each writes under its own name, nothing is edited later.
+    match /park_chat/{parkId}/messages/{messageId} {
+      allow read: if isAdmin() || isParkStaff(parkId);
+      allow create: if ((incoming().from == 'owner' && isAdmin()) || (incoming().from == 'park' && isParkStaff(parkId))) &&
+                       incoming().keys().hasOnly(['from', 'text', 'createdAt']) &&
+                       incoming().text is string && incoming().text.size() >= 1 && incoming().text.size() <= 500 &&
+                       incoming().createdAt == request.time;
+      allow delete: if isAdmin();
+    }
+
+    // A park's weekly goal for its drivers: so many trips earn so much, paid by the park itself.
+    match /park_bonus/{parkId} {
+      allow get: if isAdmin() || isParkStaff(parkId);
+      allow create, update: if (isAdmin() || isParkStaff(parkId)) &&
+                               incoming().keys().hasOnly(['trips', 'som', 'updatedAt']) &&
+                               incoming().trips is int && incoming().trips >= 0 && incoming().trips <= 999 &&
+                               incoming().som is int && incoming().som >= 0 && incoming().som <= 999999;
+      allow delete: if isAdmin();
+    }
+
     // The last digits of the passenger's linked card. The bank's token is kept where only the server reads.
     match /passenger_cards/{uid} {
       allow get: if isOwner(uid);
@@ -457,8 +482,9 @@ service cloud.firestore {
       allow get: if isAdmin() || isParkStaff(parkId);
       allow list: if isAdmin();
       allow create, update: if (isAdmin() || (isParkStaff(parkId) && parkCan(parkId, 'candidates', true))) &&
-                               incoming().keys().hasOnly(['phones', 'updatedAt']) &&
-                               incoming().phones is list && incoming().phones.size() <= 200;
+                               incoming().keys().hasOnly(['phones', 'cards', 'updatedAt']) &&
+                               incoming().phones is list && incoming().phones.size() <= 200 &&
+                               (!('cards' in incoming()) || (incoming().cards is list && incoming().cards.size() <= 200));
     }
 
     // Roles are given only by the owner (admin) from the owner panel.
@@ -484,7 +510,7 @@ service cloud.firestore {
 
       // A park changes its own driver only in the ways the owner has ticked.
       function parkMayBlock() {
-        return parkCan(existing().parkId, 'block', false) &&
+        return parkCan(existing().parkId, 'block', true) &&
                onlyChanged(['role', 'blocked', 'blockedByPark']) &&
                ((existing().role == 'driver' && incoming().role == 'driver_blocked' &&
                  incoming().blocked == true && incoming().blockedByPark == existing().parkId) ||
@@ -815,7 +841,9 @@ service cloud.firestore {
       allow delete: if isOwner(uid);
 
       match /photos/{kind} {
-        allow read: if isOwner(uid) || isAdmin();
+        allow read: if isOwner(uid) || isAdmin() ||
+                       (exists(/databases/$(database)/documents/driver_applications/$(uid)) &&
+                        parkLooksAt(get(/databases/$(database)/documents/driver_applications/$(uid)).data));
         allow create, update: if isOwner(uid) &&
                                  kind in ['passport', 'passport_back', 'selfie_passport', 'license', 'license_back', 'tech_passport', 'insurance', 'taxi_license', 'no_criminal', 'driver_face', 'car_front', 'car_back', 'car_left', 'car_right', 'car_interior', 'car_back_seats', 'car_trunk'] &&
                                  incoming().keys().hasOnly(['kind', 'data', 'createdAt']) &&
@@ -868,8 +896,8 @@ service cloud.firestore {
     // Driver applications: a person applies once (and may correct it while pending);
     // the owner reviews it and gives the role in roles/{uid}.
     match /driver_applications/{uid} {
-      allow get: if isOwner(uid) || isDispatcher();
-      allow list: if isDispatcher();
+      allow get: if isOwner(uid) || isDispatcher() || parkLooksAt(resource.data);
+      allow list: if isDispatcher() || parkLooksAt(resource.data);
       allow create, update: if isOwner(uid) &&
                                (resource == null || existing().status in ['pending', 'rejected']) &&
                                incoming().keys().hasOnly(['userId', 'fullName', 'phone', 'city', 'car', 'plate',
@@ -899,6 +927,19 @@ service cloud.firestore {
                        incoming().status in ['approved', 'rejected'] &&
                        onlyChanged(['status', 'rejectReason', 'reviewedAt']) &&
                        (!('rejectReason' in incoming()) || (incoming().rejectReason is string && incoming().rejectReason.size() <= 200));
+      // The owner hands the application to the driver's park to look at first.
+      allow update: if isAdmin() &&
+                       incoming().status == existing().status &&
+                       onlyChanged(['checkParkId']) &&
+                       incoming().checkParkId is string && incoming().checkParkId.size() <= 40;
+      // The park says whether the documents are in order; the owner still approves.
+      allow update: if resource != null && parkLooksAt(resource.data) && existing().status == 'pending' &&
+                       onlyChanged(['parkCheck']) &&
+                       incoming().parkCheck is map &&
+                       incoming().parkCheck.keys().hasOnly(['ok', 'note', 'at']) &&
+                       incoming().parkCheck.ok is bool &&
+                       incoming().parkCheck.note is string && incoming().parkCheck.note.size() <= 200 &&
+                       incoming().parkCheck.at == request.time;
       // The user may withdraw the application or delete it with the account.
       allow delete: if isOwner(uid);
     }
