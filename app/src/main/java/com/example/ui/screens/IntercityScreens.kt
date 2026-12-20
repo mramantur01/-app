@@ -648,7 +648,11 @@ fun DriverIntercityScreen(state: KgTaxiUiState, viewModel: KgTaxiViewModel, onDi
         onDismiss = onDismiss,
         bottom = {
             Button(
-                onClick = { creating = true },
+                onClick = {
+                    // Only an approved driver may offer a trip.
+                    if (com.example.util.AppKind.isDriver && com.example.data.model.AppRole.DRIVER !in state.allowedRoles) viewModel.offerDriverRegistration()
+                    else creating = true
+                },
                 colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = com.example.ui.components.DriverPageGreen),
                 shape = RoundedCornerShape(14.dp),
                 modifier = Modifier.fillMaxWidth().height(52.dp).testTag("driver_new_trip")

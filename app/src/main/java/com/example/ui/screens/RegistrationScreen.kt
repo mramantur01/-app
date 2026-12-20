@@ -51,7 +51,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 
-private enum class RegStep { CHOICE, PASSENGER, COURIER_DOCS, DRIVER_DOCS, DRIVER_CAR, DRIVER_PHOTOS, DRIVER_STATUS }
+private val DRIVER_ID_PHOTOS = listOf(RegPhoto.PASSPORT, RegPhoto.PASSPORT_BACK, RegPhoto.LICENSE, RegPhoto.LICENSE_BACK)
+
+private enum class RegStep { CHOICE, PASSENGER, COURIER_DOCS, DRIVER_DOCS, DRIVER_ID, DRIVER_PARK, DRIVER_CAR, DRIVER_TECH, DRIVER_PHOTOS, DRIVER_STATUS }
+
+private val DRIVER_STEPS = listOf(RegStep.DRIVER_DOCS, RegStep.DRIVER_ID, RegStep.DRIVER_PARK, RegStep.DRIVER_CAR, RegStep.DRIVER_TECH, RegStep.DRIVER_PHOTOS)
 
 /** A courier delivers food and groceries: only a passport is needed, no licence and no car. */
 const val MIN_COURIER_AGE = 18
@@ -87,50 +91,81 @@ fun RegistrationScreen(
     onClose: () -> Unit
 ) {
     val driverStatus = registration?.driverStatus
+    val appContext = androidx.compose.ui.platform.LocalContext.current
+    val draft = remember { com.example.util.RegistrationDraft.load(appContext) }
+    val savedStep = DRIVER_STEPS.firstOrNull { it.name == draft["step"] }
     var step by rememberSaveable {
         mutableStateOf(
             when {
-                startAsDriver && (driverStatus == "pending" || driverStatus == "approved") -> RegStep.DRIVER_STATUS
+                startAsDriver && (driverStatus == "pending" || driverStatus == "approved" || driverStatus == "rejected") -> RegStep.DRIVER_STATUS
+                startAsDriver && savedStep != null -> savedStep
                 startAsDriver -> RegStep.CHOICE
                 else -> RegStep.CHOICE
             }
         )
     }
 
-    val appContext = androidx.compose.ui.platform.LocalContext.current
-
     // Shared form state (kept across steps).
-    var fullName by rememberSaveable { mutableStateOf(defaultName.takeIf { it != "Пассажир" && it != "Гость" }.orEmpty()) }
-    var phone by rememberSaveable { mutableStateOf(defaultPhone) }
+    var fullName by rememberSaveable { mutableStateOf(draft["fullName"] ?: defaultName.takeIf { it != "Пассажир" && it != "Гость" }.orEmpty()) }
+    var phone by rememberSaveable { mutableStateOf(draft["phone"] ?: defaultPhone) }
     var passport by rememberSaveable { mutableStateOf("") }
     var license by rememberSaveable { mutableStateOf("") }
-    var experience by rememberSaveable { mutableStateOf("") }
-    var birthDate by rememberSaveable { mutableStateOf("") }
-    var workType by rememberSaveable { mutableStateOf("Самозанятый") }
+    var experience by rememberSaveable { mutableStateOf(draft["experience"].orEmpty()) }
+    var birthDate by rememberSaveable { mutableStateOf(draft["birthDate"].orEmpty()) }
+    var workType by rememberSaveable { mutableStateOf(draft["workType"] ?: "Самозанятый") }
     var insuranceUntil by rememberSaveable { mutableStateOf("") }
     var taxiLicenseUntil by rememberSaveable { mutableStateOf("") }
-    var payPhone by rememberSaveable { mutableStateOf("") }
-    var city by rememberSaveable { mutableStateOf(defaultCity) }
-    var vehicleType by rememberSaveable { mutableStateOf(com.example.data.model.VehicleType.CAR) }
-    var childSeat by rememberSaveable { mutableStateOf(false) }
-    var ladyDriver by rememberSaveable { mutableStateOf(false) }
-    var soberDriver by rememberSaveable { mutableStateOf(false) }
-    var courier by rememberSaveable { mutableStateOf(false) }
-    var wheelchair by rememberSaveable { mutableStateOf(false) }
-    var loaders by rememberSaveable { mutableStateOf(false) }
+    var payPhone by rememberSaveable { mutableStateOf(draft["payPhone"].orEmpty()) }
+    var parkName by rememberSaveable { mutableStateOf(draft["parkName"].orEmpty()) }
+    var city by rememberSaveable { mutableStateOf(draft["city"] ?: defaultCity) }
+    var vehicleType by rememberSaveable { mutableStateOf(com.example.data.model.VehicleType.entries.firstOrNull { it.name == draft["vehicleType"] } ?: com.example.data.model.VehicleType.CAR) }
+    var childSeat by rememberSaveable { mutableStateOf(draft["childSeat"] == "true") }
+    var ladyDriver by rememberSaveable { mutableStateOf(draft["ladyDriver"] == "true") }
+    var soberDriver by rememberSaveable { mutableStateOf(draft["soberDriver"] == "true") }
+    var courier by rememberSaveable { mutableStateOf(draft["courier"] == "true") }
+    var wheelchair by rememberSaveable { mutableStateOf(draft["wheelchair"] == "true") }
+    var loaders by rememberSaveable { mutableStateOf(draft["loaders"] == "true") }
     var courierTransport by rememberSaveable { mutableStateOf(COURIER_TRANSPORT.first()) }
-    var make by rememberSaveable { mutableStateOf("") }
-    var model by rememberSaveable { mutableStateOf("") }
-    var year by rememberSaveable { mutableStateOf<Int?>(null) }
-    var color by rememberSaveable { mutableStateOf("") }
-    var plate by rememberSaveable { mutableStateOf("") }
-    val photos = remember { mutableStateMapOf<RegPhoto, Uri>() }
+    var make by rememberSaveable { mutableStateOf(draft["make"].orEmpty()) }
+    var model by rememberSaveable { mutableStateOf(draft["model"].orEmpty()) }
+    var year by rememberSaveable { mutableStateOf<Int?>(draft["year"]?.toIntOrNull()) }
+    var color by rememberSaveable { mutableStateOf(draft["color"].orEmpty()) }
+    var plate by rememberSaveable { mutableStateOf(draft["plate"].orEmpty()) }
+    val photos = remember {
+        mutableStateMapOf<RegPhoto, Uri>().apply {
+            // Only shots whose file is still there; the system may have cleared the cache.
+            RegPhoto.entries.forEach { kind ->
+                val uri = draft["photo_${kind.id}"]?.let(Uri::parse) ?: return@forEach
+                if (runCatching { appContext.contentResolver.openInputStream(uri)?.close() }.isSuccess) put(kind, uri)
+            }
+        }
+    }
+
+    // Every change in the driver steps is kept, so the driver can close the app and go on later.
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        androidx.compose.runtime.snapshotFlow {
+            if (step !in DRIVER_STEPS) null else buildMap<String, String> {
+                put("step", step.name)
+                put("fullName", fullName); put("phone", phone); put("experience", experience)
+                put("birthDate", birthDate); put("workType", workType); put("payPhone", payPhone)
+                put("parkName", parkName); put("city", city); put("vehicleType", vehicleType.name)
+                put("make", make); put("model", model); year?.let { put("year", it.toString()) }
+                put("color", color); put("plate", plate)
+                put("childSeat", childSeat.toString()); put("ladyDriver", ladyDriver.toString()); put("soberDriver", soberDriver.toString())
+                put("courier", courier.toString()); put("wheelchair", wheelchair.toString()); put("loaders", loaders.toString())
+                photos.forEach { (kind, uri) -> put("photo_${kind.id}", uri.toString()) }
+            }
+        }.collect { values -> if (values != null) com.example.util.RegistrationDraft.save(appContext, values) }
+    }
 
     val back: () -> Unit = {
         step = when (step) {
             RegStep.PASSENGER, RegStep.DRIVER_DOCS, RegStep.COURIER_DOCS -> RegStep.CHOICE
-            RegStep.DRIVER_CAR -> RegStep.DRIVER_DOCS
-            RegStep.DRIVER_PHOTOS -> RegStep.DRIVER_CAR
+            RegStep.DRIVER_ID -> RegStep.DRIVER_DOCS
+            RegStep.DRIVER_PARK -> RegStep.DRIVER_ID
+            RegStep.DRIVER_CAR -> RegStep.DRIVER_PARK
+            RegStep.DRIVER_TECH -> RegStep.DRIVER_CAR
+            RegStep.DRIVER_PHOTOS -> RegStep.DRIVER_TECH
             RegStep.CHOICE, RegStep.DRIVER_STATUS -> { onClose(); step }
         }
     }
@@ -155,9 +190,12 @@ fun RegistrationScreen(
                         RegStep.CHOICE -> t("Регистрация", "Катталуу")
                         RegStep.PASSENGER -> t("Регистрация пассажира", "Жүргүнчүнү каттоо")
                         RegStep.COURIER_DOCS -> t("Регистрация курьера", "Курьерди каттоо")
-                        RegStep.DRIVER_DOCS -> t("Водитель • 1 из 3: о вас", "Айдоочу • 1/3: сиз жөнүндө")
-                        RegStep.DRIVER_CAR -> t("Водитель • 2 из 3: автомобиль", "Айдоочу • 2/3: унаа")
-                        RegStep.DRIVER_PHOTOS -> t("Водитель • 3 из 3: фотоконтроль", "Айдоочу • 3/3: фотоконтроль")
+                        RegStep.DRIVER_DOCS -> t("Водитель • 1 из 6: о вас", "Айдоочу • 1/6: сиз жөнүндө")
+                        RegStep.DRIVER_ID -> t("Водитель • 2 из 6: паспорт и права", "Айдоочу • 2/6: паспорт жана күбөлүк")
+                        RegStep.DRIVER_PARK -> t("Водитель • 3 из 6: таксопарк", "Айдоочу • 3/6: таксопарк")
+                        RegStep.DRIVER_CAR -> t("Водитель • 4 из 6: автомобиль", "Айдоочу • 4/6: унаа")
+                        RegStep.DRIVER_TECH -> t("Водитель • 5 из 6: техпаспорт", "Айдоочу • 5/6: техпаспорт")
+                        RegStep.DRIVER_PHOTOS -> t("Водитель • 6 из 6: фотоконтроль", "Айдоочу • 6/6: фотоконтроль")
                         RegStep.DRIVER_STATUS -> t("Заявка водителя", "Айдоочунун арызы")
                     },
                     style = MaterialTheme.typography.titleMedium,
@@ -165,8 +203,8 @@ fun RegistrationScreen(
                     color = KgInk
                 )
             }
-            if (step in listOf(RegStep.DRIVER_DOCS, RegStep.DRIVER_CAR, RegStep.DRIVER_PHOTOS)) {
-                val progress = when (step) { RegStep.DRIVER_DOCS -> 1f / 3; RegStep.DRIVER_CAR -> 2f / 3; else -> 1f }
+            if (step in DRIVER_STEPS) {
+                val progress = (DRIVER_STEPS.indexOf(step) + 1f) / DRIVER_STEPS.size
                 LinearProgressIndicator(
                     progress = { progress },
                     color = KgTurquoise,
@@ -227,7 +265,7 @@ fun RegistrationScreen(
 
                     RegStep.DRIVER_DOCS -> {
                         Text(
-                            t("Расскажите о себе. Документы пока не нужны.", "Өзүңүз жөнүндө жазыңыз. Документтер азырынча керек эмес."),
+                            t("Расскажите о себе. Дальше понадобятся паспорт, права и техпаспорт.", "Өзүңүз жөнүндө жазыңыз. Андан кийин паспорт, күбөлүк жана техпаспорт керек болот."),
                             color = KgInk.copy(alpha = 0.75f)
                         )
                         RegField(fullName, { fullName = it }, t("ФИО (как в паспорте)", "Аты-жөнү (паспорттогудай)"), "reg_full_name")
@@ -237,13 +275,29 @@ fun RegistrationScreen(
                         if (birthDate.length == 10 && (age == null || age < MIN_DRIVER_AGE)) {
                             Text(t("Водителем можно стать с $MIN_DRIVER_AGE лет", "Айдоочу болууга $MIN_DRIVER_AGE жаштан тартып болот"), color = Color(0xFFC62828), style = MaterialTheme.typography.bodySmall)
                         }
-                        Text(t("Как вы работаете", "Кантип иштейсиз"), fontWeight = FontWeight.SemiBold, color = KgInk)
-                        ChipRow(listOf("Самозанятый", "ИП", "Через таксопарк"), workType, ::choiceLabel) { workType = it }
                         Text(t("Город работы", "Иштөө шаары"), fontWeight = FontWeight.SemiBold, color = KgInk)
                         ChipRow(KgGeoCatalog.cities.map { it.name }, city) { city = it }
                         CameraOnlyNote()
                         PhotoSlot(RegPhoto.DRIVER_FACE, photos[RegPhoto.DRIVER_FACE], { photos.remove(RegPhoto.DRIVER_FACE) }) { photos[RegPhoto.DRIVER_FACE] = it }
                         RegField(payPhone, { payPhone = it.filter { c -> c.isDigit() || c == '+' } }, t("Номер для переводов (MBank / O!Деньги), необязательно", "Которуу номери (MBank / O!Деньги), милдеттүү эмес"), "reg_pay_phone", KeyboardType.Phone)
+                    }
+
+                    RegStep.DRIVER_ID -> {
+                        CameraOnlyNote()
+                        DRIVER_ID_PHOTOS.forEach { k -> PhotoSlot(k, photos[k], { photos.remove(k) }) { photos[k] = it } }
+                    }
+
+                    RegStep.DRIVER_PARK -> {
+                        Text(t("Как вы работаете", "Кантип иштейсиз"), fontWeight = FontWeight.SemiBold, color = KgInk)
+                        ChipRow(listOf("Самозанятый", "ИП", "Через таксопарк"), workType, ::choiceLabel) { workType = it }
+                        if (workType == "Через таксопарк") {
+                            RegField(parkName, { parkName = it.take(24) }, t("Название таксопарка", "Таксопарктын аты"), "reg_park")
+                        }
+                    }
+
+                    RegStep.DRIVER_TECH -> {
+                        CameraOnlyNote()
+                        PhotoSlot(RegPhoto.TECH_PASSPORT, photos[RegPhoto.TECH_PASSPORT], { photos.remove(RegPhoto.TECH_PASSPORT) }) { photos[RegPhoto.TECH_PASSPORT] = it }
                     }
 
                     RegStep.DRIVER_CAR -> {
@@ -312,6 +366,9 @@ fun RegistrationScreen(
                 RegStep.DRIVER_DOCS -> fullName.trim().length >= 3 && phone.count { it.isDigit() } >= 9 &&
                     (ageFromRuDate(birthDate) ?: 0) >= MIN_DRIVER_AGE &&
                     photos[RegPhoto.DRIVER_FACE] != null
+                RegStep.DRIVER_ID -> DRIVER_ID_PHOTOS.all { photos[it] != null }
+                RegStep.DRIVER_PARK -> workType != "Через таксопарк" || parkName.trim().length >= 2
+                RegStep.DRIVER_TECH -> photos[RegPhoto.TECH_PASSPORT] != null
                 RegStep.DRIVER_CAR -> make.isNotBlank() && model.isNotBlank() && year != null && color.isNotBlank() &&
                     plate.length >= 5 && CarCatalog.tariffsFor(make, model, year ?: 0, vehicleType, com.example.data.model.DriverOptions(childSeat, ladyDriver, soberDriver && (experience.toIntOrNull() ?: 0) >= 5, courier, wheelchair, loaders)).isNotEmpty()
                 RegStep.DRIVER_PHOTOS -> RegPhoto.CAR.all { photos[it] != null }
@@ -322,10 +379,13 @@ fun RegistrationScreen(
                         if (!canContinue && !sending) {
                             Text(
                                 when (step) {
-                                    RegStep.DRIVER_PHOTOS -> t("Нужны все 5 фото", "5 сүрөттүн баары керек")
+                                    RegStep.DRIVER_PHOTOS -> t("Нужны все 7 фото", "7 сүрөттүн баары керек")
                                     RegStep.PASSENGER -> t("Заполните поля и снимите паспорт с двух сторон и селфи с паспортом", "Талааларды толтуруп, паспортту эки тарабынан жана паспорт кармаган селфини тартыңыз")
                                     RegStep.COURIER_DOCS -> t("Нужно: возраст от $MIN_COURIER_AGE лет, паспорт с двух сторон и селфи с паспортом", "Керек: $MIN_COURIER_AGE жаштан өйдө, паспорттун эки тарабы жана паспорт менен селфи")
                                     RegStep.DRIVER_DOCS -> t("Нужно: имя, телефон, возраст от $MIN_DRIVER_AGE лет и ваше фото", "Керек: аты-жөнү, телефон, $MIN_DRIVER_AGE жаштан өйдө жана сиздин сүрөтүңүз")
+                                    RegStep.DRIVER_ID -> t("Снимите паспорт и права с двух сторон", "Паспорт менен күбөлүктү эки тарабынан тартыңыз")
+                                    RegStep.DRIVER_PARK -> t("Напишите название таксопарка", "Таксопарктын атын жазыңыз")
+                                    RegStep.DRIVER_TECH -> t("Снимите техпаспорт", "Техпаспортту тартыңыз")
                                     RegStep.DRIVER_CAR -> t("Выберите марку, модель, год, цвет и введите номер", "Марканы, моделди, жылды, түстү тандап, номерди жазыңыз")
                                     else -> t("Заполните все поля и добавьте фото документов", "Бардык талааларды толтуруп, документтердин сүрөтүн кошуңуз")
                                 },
@@ -359,8 +419,11 @@ fun RegistrationScreen(
                                         ),
                                         RegPhoto.PASSENGER.associateWith { photos.getValue(it) }
                                     )
-                                    RegStep.DRIVER_DOCS -> step = RegStep.DRIVER_CAR
-                                    RegStep.DRIVER_CAR -> step = RegStep.DRIVER_PHOTOS
+                                    RegStep.DRIVER_DOCS -> step = RegStep.DRIVER_ID
+                                    RegStep.DRIVER_ID -> step = RegStep.DRIVER_PARK
+                                    RegStep.DRIVER_PARK -> step = RegStep.DRIVER_CAR
+                                    RegStep.DRIVER_CAR -> step = RegStep.DRIVER_TECH
+                                    RegStep.DRIVER_TECH -> step = RegStep.DRIVER_PHOTOS
                                     RegStep.DRIVER_PHOTOS -> onRegisterDriver(
                                         DriverRegistration(
                                             fullName = fullName,
@@ -377,7 +440,8 @@ fun RegistrationScreen(
                                             plate = plate,
                                             tariffs = CarCatalog.tariffsFor(make, model, year ?: 0, vehicleType, com.example.data.model.DriverOptions(childSeat, ladyDriver, soberDriver && (experience.toIntOrNull() ?: 0) >= 5, courier, wheelchair, loaders)),
                                             birthDate = birthDate,
-                                            workType = workType,
+                                            // The server takes up to 30 characters.
+                                            workType = if (workType == "Через таксопарк") "Парк: ${parkName.trim()}".take(30) else workType,
                                             insuranceUntil = "",
                                             taxiLicenseUntil = ""
                                         ),
@@ -443,7 +507,7 @@ private fun ChoiceStep(onPassenger: () -> Unit, onDriver: () -> Unit, onCourier:
     RoleCard(
         icon = Icons.Default.DirectionsCar,
         title = com.example.i18n.t("Водитель", "Айдоочу"),
-        subtitle = t("Зарабатываю на своём авто.\nНужны паспорт, ВУ и фото машины.", "Өз унаам менен акча табам.\nПаспорт, күбөлүк жана унаанын сүрөтү керек."),
+        subtitle = t("Зарабатываю на своём авто.\nНужны паспорт, права и фото машины.", "Өз унаам менен акча табам.\nПаспорт, күбөлүк жана унаанын сүрөтү керек."),
         filled = false,
         tag = "reg_choice_driver",
         onClick = onDriver

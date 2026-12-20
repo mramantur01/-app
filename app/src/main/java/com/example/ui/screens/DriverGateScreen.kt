@@ -64,7 +64,7 @@ fun DriverGateScreen(
         ) {
             Text(
                 when {
-                    !isSignedIn -> t("Войти через Google", "Google аркылуу кирүү")
+                    !isSignedIn -> t("Войти", "Кирүү")
                     status == "pending" -> t("Посмотреть заявку", "Арызды көрүү")
                     else -> t("Стать водителем", "Айдоочу болуу")
                 },

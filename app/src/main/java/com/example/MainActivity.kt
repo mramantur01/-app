@@ -342,7 +342,7 @@ fun KgTaxiAppRoot() {
                     onToggleSound = viewModel::toggleSound,
                     onToggleTheme = viewModel::toggleDarkTheme,
                     onOpenProfile = {
-                        if (state.role == AppRole.DRIVER) openDriverProfile = true
+                        if (state.role == AppRole.DRIVER || (com.example.util.AppKind.isDriver && state.isSignedIn)) openDriverProfile = true
                         else if (!com.example.util.AppKind.isDriver && (!state.isSignedIn || (authUser?.isAnonymous == true && com.example.ui.components.normalizeKgPhone(state.profile.phone) == null))) {
                             // The profile is for people with an account: sign in or register first.
                             signInStartMode = "choice"
@@ -355,9 +355,38 @@ fun KgTaxiAppRoot() {
                 )
                 }
 
+                if (com.example.util.RegistrationDraft.askToRegister) {
+                    androidx.compose.material3.AlertDialog(
+                        onDismissRequest = { com.example.util.RegistrationDraft.askToRegister = false },
+                        title = { androidx.compose.material3.Text(t("Пройдите регистрацию", "Каттоодон өтүңүз")) },
+                        text = { androidx.compose.material3.Text(t("Заказы будут доступны после регистрации.", "Буйрутмалар каттоодон кийин жеткиликтүү болот.")) },
+                        confirmButton = {
+                            androidx.compose.material3.Button(onClick = { com.example.util.RegistrationDraft.askToRegister = false; viewModel.setRole(AppRole.DRIVER) }) {
+                                androidx.compose.material3.Text(t("Начать", "Баштоо"))
+                            }
+                        },
+                        dismissButton = {
+                            androidx.compose.material3.TextButton(onClick = { com.example.util.RegistrationDraft.askToRegister = false }) {
+                                androidx.compose.material3.Text(t("Позже", "Кийинчерээк"))
+                            }
+                        }
+                    )
+                }
+
                 Box(modifier = Modifier.weight(1f).fillMaxWidth().clipToBounds()) {
                     when (state.role) {
-                        AppRole.PASSENGER -> if (com.example.util.AppKind.isDriver) {
+                        // A signed-in driver who is not approved yet sees the app too; GO takes them through registration.
+                        AppRole.PASSENGER -> if (com.example.util.AppKind.isDriver && state.isSignedIn && authUser?.isAnonymous != true) {
+                            DriverCabinScreen(
+                                strings = strings,
+                                state = state,
+                                viewModel = viewModel,
+                                onRequestVoiceCommand = launchVoice,
+                                openProfile = openDriverProfile,
+                                onProfileOpened = { openDriverProfile = false },
+                                onSignOut = signOut
+                            )
+                        } else if (com.example.util.AppKind.isDriver) {
                             com.example.ui.screens.DriverGateScreen(
                                 isSignedIn = state.isSignedIn,
                                 status = state.registration?.driverStatus,

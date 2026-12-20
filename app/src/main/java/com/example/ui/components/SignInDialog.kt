@@ -254,7 +254,9 @@ fun SignInDialog(
 
             override fun onVerificationFailed(e: FirebaseException) {
                 busy = false
-                error = when (e) {
+                val notPaid = e.message?.let { "BILLING_NOT_ENABLED" in it || "OPERATION_NOT_ALLOWED" in it || "not allowed" in it } == true
+                error = if (notPaid) t("Вход по SMS пока не включён. Войдите через Google или почту.", "SMS менен кирүү азырынча иштебейт. Google же почта менен кириңиз.")
+                else when (e) {
                     is FirebaseTooManyRequestsException -> t("Слишком много попыток. Попробуйте позже.", "Аракет өтө көп болду. Кийинчерээк аракет кылыңыз.")
                     is FirebaseAuthInvalidCredentialsException -> t("Неверный номер телефона.", "Телефон номери туура эмес.")
                     else -> t("Не удалось отправить SMS: ${e.message ?: t("ошибка", "ката")}", "SMS жөнөтүү мүмкүн болгон жок: ${e.message ?: t("ошибка", "ката")}")
@@ -280,15 +282,60 @@ fun SignInDialog(
 
     AlertDialog(
         onDismissRequest = { if (!busy) onDismiss() },
-        title = { Text(if (verificationId != null) t("Код из SMS", "SMSтеги код") else if (orderWaiting) t("Войдите, чтобы заказать", "Буйрутма үчүн кириңиз") else if (driver) t("Вход для водителя", "Айдоочу үчүн кирүү") else t("Вход в KG Taxi", "KG Taxi'ге кирүү")) },
+        title = { Text(if (verificationId != null && !driver) t("Код из SMS", "SMSтеги код") else if (orderWaiting) t("Войдите, чтобы заказать", "Буйрутма үчүн кириңиз") else if (driver) t("Вход для водителя", "Айдоочу үчүн кирүү") else t("Вход в KG Taxi", "KG Taxi'ге кирүү")) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                if (verificationId == null && mode == "choice") {
-                    // Drivers sign in with an account; registering by phone number alone is for passengers.
-                    if (driver) Text(
-                        t("Войдите своим аккаунтом, чтобы принимать заказы.", "Буйрутма алуу үчүн аккаунтуңуз менен кириңиз."),
-                        style = MaterialTheme.typography.bodyMedium
-                    ) else {
+                if (driver && mode == "choice") {
+                    // Drivers see everything on one screen: SMS code by phone, or Google / e-mail.
+                    OutlinedTextField(
+                        value = phoneInput,
+                        onValueChange = { phoneInput = it.take(20); verificationId = null; codeInput = ""; error = null },
+                        label = { Text(t("Номер телефона", "Телефон номери")) },
+                        placeholder = { Text("0555 123 456") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                        modifier = Modifier.fillMaxWidth().testTag("phone_input")
+                    )
+                    Button(
+                        onClick = { sendCode(resend = verificationId != null) },
+                        enabled = !busy && phoneInput.isNotBlank(),
+                        modifier = Modifier.fillMaxWidth().testTag("send_sms_code")
+                    ) { Text(if (verificationId == null) t("Получить код по SMS", "SMS менен код алуу") else t("Отправить код ещё раз", "Кодду кайра жөнөтүү")) }
+                    OutlinedTextField(
+                        value = codeInput,
+                        onValueChange = { codeInput = it.filter { c -> c.isDigit() }.take(6); error = null },
+                        label = { Text(t("6 цифр из SMS", "SMSтеги 6 сан")) },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                        modifier = Modifier.fillMaxWidth().testTag("sms_code_input")
+                    )
+                    OutlinedButton(
+                        onClick = {
+                            val id = verificationId ?: return@OutlinedButton
+                            signInWith(PhoneAuthProvider.getCredential(id, codeInput))
+                        },
+                        enabled = !busy && verificationId != null && codeInput.length == 6,
+                        modifier = Modifier.fillMaxWidth().testTag("confirm_sms_code")
+                    ) { Text(t("Войти", "Кирүү")) }
+                    Text(
+                        t("или", "же"),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.fillMaxWidth(),
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        OutlinedButton(
+                            onClick = { onDismiss(); onSignInWithGoogle() },
+                            modifier = Modifier.weight(1f).testTag("sign_in_google")
+                        ) { Text("Google") }
+                        OutlinedButton(
+                            onClick = { mode = "email"; verificationId = null; error = null },
+                            modifier = Modifier.weight(1f).testTag("sign_in_email")
+                        ) { Text(t("Почта", "Почта")) }
+                    }
+                } else if (verificationId == null && mode == "choice") {
+                    // Passengers: registering by phone number, or an account.
                     Text(
                         if (orderWaiting) t("Ваш заказ сохранён: после входа мы сразу ищем машину. Так вы и водитель знаете друг друга, а чек и история поездок сохранятся.", "Буйрутмаңыз сакталды: киргенден кийин дароо унаа издейбиз. Чек жана сапарлар тарыхы сакталат.")
                         else t("Номер нужен, чтобы водитель мог вам позвонить. Так сохранятся ваши поездки, адреса и чеки.", "Айдоочу сизге чалышы үчүн номер керек. Сапарлар, даректер жана чектер сакталат."),
@@ -318,7 +365,6 @@ fun SignInDialog(
                         modifier = Modifier.fillMaxWidth(),
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center
                     )
-                    }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                         OutlinedButton(
                             onClick = { onDismiss(); onSignInWithGoogle() },

@@ -2553,6 +2553,7 @@ class KgTaxiViewModel(
             }
             val res = registrationRepo.registerDriver(reg, encoded)
             res.onSuccess {
+                com.example.util.RegistrationDraft.clear(appContext)
                 updateProfile { p -> p.copy(displayName = reg.fullName.trim(), phone = reg.phone.trim()) }
                 loadAccountNumber()
             }
@@ -3211,6 +3212,13 @@ class KgTaxiViewModel(
     }
 
     // --- HEADER & GLOBAL SETTINGS ---
+
+    /** Says why there are no orders yet; a sent application goes straight to its status. */
+    fun offerDriverRegistration() {
+        if (rolesLoaded && _uiState.value.registration?.driverStatus !in listOf("pending", "approved", "rejected")) {
+            com.example.util.RegistrationDraft.askToRegister = true
+        } else setRole(AppRole.DRIVER)
+    }
 
     fun setRole(role: AppRole) {
         if (role == AppRole.DRIVER && !AppKind.isDriver) {
@@ -4902,6 +4910,11 @@ class KgTaxiViewModel(
 
     fun toggleDriverOnline() {
         val goingOnline = !_uiState.value.driverOnline
+        // Not approved yet: GO leads through the registration steps, or shows that the check is under way.
+        if (goingOnline && AppKind.isDriver && FeatureFlags.REAL_RIDES && AppRole.DRIVER !in _uiState.value.allowedRoles) {
+            offerDriverRegistration()
+            return
+        }
         if (goingOnline) detectCityByGps()
         // An intercity trip may have left since the last update: count its commission before the debt check.
         if (goingOnline) recomputeDriverBalance()
