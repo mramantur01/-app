@@ -375,6 +375,63 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
+    // A taxi park asks to join from the site; the owner approves or rejects.
+    match /park_applications/{uid} {
+      allow get: if isOwner(uid) || isAdmin();
+      allow list: if isAdmin();
+      allow create, update: if isOwner(uid) &&
+                               (resource == null || resource.data.status in ['pending', 'rejected']) &&
+                               incoming().keys().hasOnly(['form', 'name', 'inn', 'okpo', 'address', 'cities', 'director',
+                                                          'phone', 'email', 'cars', 'about', 'bank', 'status', 'createdAt']) &&
+                               incoming().status == 'pending' &&
+                               incoming().email == request.auth.token.email.lower() &&
+                               incoming().form in ['ОсОО', 'ИП'] &&
+                               incoming().name is string && incoming().name.size() >= 2 && incoming().name.size() <= 80 &&
+                               incoming().inn is string && incoming().inn.size() == 14 &&
+                               incoming().okpo is string && incoming().okpo.size() <= 12 &&
+                               incoming().address is string && incoming().address.size() <= 160 &&
+                               incoming().cities is list && incoming().cities.size() >= 1 && incoming().cities.size() <= 80 &&
+                               incoming().director is string && incoming().director.size() <= 100 &&
+                               incoming().phone is string && incoming().phone.size() <= 20 &&
+                               incoming().cars is int && incoming().cars >= 0 && incoming().cars <= 10000 &&
+                               incoming().about is string && incoming().about.size() <= 500 &&
+                               (!('bank' in incoming()) || (incoming().bank is map && incoming().bank.size() <= 7)) &&
+                               incoming().createdAt == request.time;
+      allow update: if isAdmin() &&
+                       incoming().status in ['approved', 'rejected'] &&
+                       onlyChanged(['status', 'rejectReason', 'reviewedAt']);
+      allow delete: if isOwner(uid) || isAdmin();
+
+      match /docs/{kind} {
+        allow read: if isOwner(uid) || isAdmin();
+        allow create, update: if isOwner(uid) &&
+                                 kind in ['certificate', 'passport', 'license', 'contract'] &&
+                                 (kind == 'contract' ||
+                                  !exists(/databases/$(database)/documents/park_applications/$(uid)) ||
+                                  get(/databases/$(database)/documents/park_applications/$(uid)).data.status != 'approved') &&
+                                 incoming().keys().hasOnly(['data', 'createdAt']) &&
+                                 incoming().data is string && incoming().data.size() < 900000;
+        allow delete: if isOwner(uid) || isAdmin();
+      }
+    }
+
+    // Where the owner sends a park's share. A change by the park waits for the owner's confirmation.
+    match /park_bank/{parkId} {
+      allow get: if isAdmin() || isParkStaff(parkId);
+      allow list: if isAdmin();
+      allow create, update: if (isAdmin() || (isParkStaff(parkId) && incoming().confirmed == false)) &&
+                               incoming().keys().hasOnly(['kind', 'holder', 'inn', 'bank', 'account', 'bik', 'phone', 'confirmed', 'updatedAt']) &&
+                               incoming().kind in ['account', 'phone'] &&
+                               incoming().holder is string && incoming().holder.size() <= 120 &&
+                               incoming().inn is string && incoming().inn.size() <= 14 &&
+                               incoming().bank is string && incoming().bank.size() <= 80 &&
+                               incoming().account is string && incoming().account.size() <= 20 &&
+                               incoming().bik is string && incoming().bik.size() <= 12 &&
+                               incoming().phone is string && incoming().phone.size() <= 16 &&
+                               incoming().confirmed is bool;
+      allow delete: if isAdmin();
+    }
+
     // The last digits of the passenger's linked card. The bank's token is kept where only the server reads.
     match /passenger_cards/{uid} {
       allow get: if isOwner(uid);
