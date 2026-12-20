@@ -458,7 +458,7 @@ exports.requestParkPayout = onCall({ secrets: [PAYMENT_SECRET] }, async (request
   const { amountSom, phone, requestId } = payoutRequest(request.data);
   const parkId = (await db.doc(`park_invites/${token.email.toLowerCase()}`).get()).get("parkId");
   const park = parkId ? (await db.doc(`parks/${parkId}`).get()).data() : null;
-  if (!park || park.active !== true || (park.perms || {}).withdraw === false) {
+  if (!park || park.active !== true || (park.perms || {}).withdraw !== true) {
     throw new HttpsError("permission-denied", "Вывод закрыт. Напишите владельцу KG Taxi");
   }
   const provider = connectedBank();

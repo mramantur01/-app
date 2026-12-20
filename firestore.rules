@@ -358,7 +358,7 @@ service cloud.firestore {
 
     // The park the owner asked to look at a new driver's documents.
     function parkLooksAt(app) {
-      return app.get('checkParkId', '') != '' && isParkStaff(app.checkParkId) && parkCan(app.checkParkId, 'verify', true);
+      return app.get('checkParkId', '') != '' && isParkStaff(app.checkParkId) && parkCan(app.checkParkId, 'verify', false);
     }
 
     match /parks/{parkId} {
@@ -389,7 +389,7 @@ service cloud.firestore {
       allow list: if isAdmin() || (isSignedIn() && isParkStaff(resource.data.parkId) && parkRoleIs(['director']));
       allow write: if isAdmin();
       // The director lets a dispatcher or an accountant into their own park, and takes them out again.
-      allow create, update: if isSignedIn() && isParkStaff(incoming().parkId) && parkRoleIs(['director']) &&
+      allow create, update: if isSignedIn() && isParkStaff(incoming().parkId) && parkRoleIs(['director']) && parkCan(incoming().parkId, 'staff', false) &&
                                incoming().keys().hasOnly(['parkId', 'role']) &&
                                incoming().role in ['dispatcher', 'accountant'] &&
                                (resource == null || (resource.data.parkId == incoming().parkId && resource.data.get('role', 'director') != 'director'));
@@ -468,7 +468,7 @@ service cloud.firestore {
     match /park_payouts/{payoutId} {
       allow get, list: if isAdmin() || parkMoneyStaff(resource.data.parkId);
       allow create: if parkMoneyStaff(incoming().parkId) &&
-                       parkCan(incoming().parkId, 'earnings', true) && parkCan(incoming().parkId, 'withdraw', true) &&
+                       parkCan(incoming().parkId, 'earnings', true) && parkCan(incoming().parkId, 'withdraw', false) &&
                        incoming().keys().hasOnly(['parkId', 'amountSom', 'to', 'status', 'createdAt']) &&
                        incoming().status == 'pending' &&
                        incoming().amountSom is int && incoming().amountSom >= 100 && incoming().amountSom <= 1000000 &&
@@ -492,7 +492,7 @@ service cloud.firestore {
     // The park's own cars and the rent drivers pay for them. The accountant only records payments.
     match /park_cars/{carId} {
       allow get, list: if isAdmin() || isParkStaff(resource.data.parkId);
-      allow create, update: if isParkStaff(incoming().parkId) && parkRoleIs(['director', 'dispatcher']) &&
+      allow create, update: if isParkStaff(incoming().parkId) && parkRoleIs(['director', 'dispatcher']) && parkCan(incoming().parkId, 'cars', false) &&
                                incoming().keys().hasOnly(['parkId', 'name', 'plate', 'year', 'driverUid', 'rentPerDay', 'rentFrom',
                                                           'rentPaidSom', 'insuranceUntil', 'inspectionUntil', 'updatedAt']) &&
                                (resource == null || resource.data.parkId == incoming().parkId) &&
@@ -505,15 +505,15 @@ service cloud.firestore {
                                incoming().rentFrom is int && incoming().rentPaidSom is int && incoming().rentPaidSom >= 0 &&
                                incoming().insuranceUntil is string && incoming().insuranceUntil.size() <= 10 &&
                                incoming().inspectionUntil is string && incoming().inspectionUntil.size() <= 10;
-      allow update: if resource != null && isParkStaff(resource.data.parkId) && parkRoleIs(['accountant']) &&
+      allow update: if resource != null && isParkStaff(resource.data.parkId) && parkRoleIs(['accountant']) && parkCan(resource.data.parkId, 'cars', false) &&
                        onlyChanged(['rentPaidSom']) && incoming().rentPaidSom is int && incoming().rentPaidSom >= resource.data.rentPaidSom;
-      allow delete: if isParkStaff(resource.data.parkId) && parkRoleIs(['director', 'dispatcher']);
+      allow delete: if isParkStaff(resource.data.parkId) && parkRoleIs(['director', 'dispatcher']) && parkCan(resource.data.parkId, 'cars', false);
     }
 
     // A park's weekly goal for its drivers: so many trips earn so much, paid by the park itself.
     match /park_bonus/{parkId} {
       allow get: if isAdmin() || isParkStaff(parkId);
-      allow create, update: if (isAdmin() || isParkStaff(parkId)) &&
+      allow create, update: if (isAdmin() || (isParkStaff(parkId) && parkCan(parkId, 'bonus', false))) &&
                                incoming().keys().hasOnly(['trips', 'som', 'updatedAt']) &&
                                incoming().trips is int && incoming().trips >= 0 && incoming().trips <= 999 &&
                                incoming().som is int && incoming().som >= 0 && incoming().som <= 999999;
@@ -544,7 +544,7 @@ service cloud.firestore {
     match /park_candidates/{parkId} {
       allow get: if isAdmin() || isParkStaff(parkId);
       allow list: if isAdmin();
-      allow create, update: if (isAdmin() || (isParkStaff(parkId) && parkCan(parkId, 'candidates', true))) &&
+      allow create, update: if (isAdmin() || (isParkStaff(parkId) && parkCan(parkId, 'candidates', false))) &&
                                incoming().keys().hasOnly(['phones', 'cards', 'updatedAt']) &&
                                incoming().phones is list && incoming().phones.size() <= 200 &&
                                (!('cards' in incoming()) || (incoming().cards is list && incoming().cards.size() <= 200));
@@ -573,7 +573,7 @@ service cloud.firestore {
 
       // A park changes its own driver only in the ways the owner has ticked.
       function parkMayBlock() {
-        return parkCan(existing().parkId, 'block', true) &&
+        return parkCan(existing().parkId, 'block', false) &&
                onlyChanged(['role', 'blocked', 'blockedByPark']) &&
                ((existing().role == 'driver' && incoming().role == 'driver_blocked' &&
                  incoming().blocked == true && incoming().blockedByPark == existing().parkId) ||
