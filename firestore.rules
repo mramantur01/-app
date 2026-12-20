@@ -447,6 +447,31 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    // A park asks the owner to send part of its share to its confirmed details; the owner marks it paid.
+    match /park_payouts/{payoutId} {
+      allow get, list: if isAdmin() || isParkStaff(resource.data.parkId);
+      allow create: if isParkStaff(incoming().parkId) &&
+                       parkCan(incoming().parkId, 'earnings', true) && parkCan(incoming().parkId, 'withdraw', true) &&
+                       incoming().keys().hasOnly(['parkId', 'amountSom', 'to', 'status', 'createdAt']) &&
+                       incoming().status == 'pending' &&
+                       incoming().amountSom is int && incoming().amountSom >= 100 && incoming().amountSom <= 1000000 &&
+                       incoming().createdAt == request.time &&
+                       incoming().to is map && incoming().to.keys().hasOnly(['kind', 'holder', 'inn', 'bank', 'account', 'bik', 'phone']) &&
+                       exists(/databases/$(database)/documents/park_bank/$(incoming().parkId)) &&
+                       get(/databases/$(database)/documents/park_bank/$(incoming().parkId)).data.confirmed == true &&
+                       incoming().to.get('kind', '') == get(/databases/$(database)/documents/park_bank/$(incoming().parkId)).data.kind &&
+                       incoming().to.get('holder', '') == get(/databases/$(database)/documents/park_bank/$(incoming().parkId)).data.holder &&
+                       incoming().to.get('account', '') == get(/databases/$(database)/documents/park_bank/$(incoming().parkId)).data.account &&
+                       incoming().to.get('phone', '') == get(/databases/$(database)/documents/park_bank/$(incoming().parkId)).data.phone &&
+                       incoming().to.get('inn', '') == get(/databases/$(database)/documents/park_bank/$(incoming().parkId)).data.inn &&
+                       incoming().to.get('bank', '') == get(/databases/$(database)/documents/park_bank/$(incoming().parkId)).data.bank &&
+                       incoming().to.get('bik', '') == get(/databases/$(database)/documents/park_bank/$(incoming().parkId)).data.bik;
+      allow update: if isAdmin() && existing().status == 'pending' &&
+                       incoming().status in ['paid', 'rejected'] &&
+                       onlyChanged(['status', 'note', 'paidAt']) &&
+                       (!('note' in incoming()) || (incoming().note is string && incoming().note.size() <= 200));
+    }
+
     // A park's weekly goal for its drivers: so many trips earn so much, paid by the park itself.
     match /park_bonus/{parkId} {
       allow get: if isAdmin() || isParkStaff(parkId);
