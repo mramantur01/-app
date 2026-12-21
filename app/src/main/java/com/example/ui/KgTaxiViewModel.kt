@@ -2458,7 +2458,7 @@ class KgTaxiViewModel(
             val res = payments.payWithLinkedCard(rideId)
             val text = when (res.getOrNull()) {
                 "moved", "settled" -> t("Оплачено с карты", "Картадан төлөндү")
-                null -> res.exceptionOrNull()?.message ?: t("С карты снять не удалось. Оплатите наличными.", "Картадан алынган жок. Накталай төлөңүз.")
+                null -> res.exceptionOrNull()?.message ?: t("С карты снять не удалось. Оплата осталась наличными.", "Картадан алынган жок. Төлөм накталайча калды.")
                 else -> t("Оплата проверяется. Водителю пока не платите, напишите в поддержку.", "Төлөм текшерилүүдө. Айдоочуга азырынча төлөбөй, колдоо кызматына жазыңыз.")
             }
             _uiState.update { it.copy(statusBanner = text) }

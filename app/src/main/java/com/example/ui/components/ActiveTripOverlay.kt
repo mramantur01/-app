@@ -619,13 +619,13 @@ fun ActiveTripCard(
                                 )
                             }
                         }
-                        if (onPayCard != null && started && !paidByCard) {
+                        if (onPayCard != null && ride.status != TripStatus.COMPLETED && !paidByCard) {
                             Button(onClick = onPayCard, modifier = Modifier.fillMaxWidth().testTag("trip_pay_online")) {
                                 Text(t("Оплатить картой", "Карта менен төлөө"), fontWeight = FontWeight.Bold)
                             }
                         }
                         if (paidByCard) {
-                            Text(t("Водителю платить не нужно.", "Айдоочуга төлөөнүн кереги жок."), style = MaterialTheme.typography.bodySmall)
+                            Text(t("Водителю платить не нужно. Деньги списаны, способ оплаты уже не меняется.", "Айдоочуга төлөөнүн кереги жок. Акча алынды, төлөм ыкмасы өзгөрбөйт."), style = MaterialTheme.typography.bodySmall)
                         } else if (!transfer) {
                             Text(
                                 if (ride.serviceType == ServiceType.FOOD) t("Оплата наличными курьеру при получении.", "Алганда курьерге накталай төлөнөт.")

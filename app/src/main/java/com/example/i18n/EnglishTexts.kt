@@ -2057,6 +2057,8 @@ private fun english17() = arrayOf(
 )
 
 private fun english18() = arrayOf(
+    "Водителю платить не нужно. Деньги списаны, способ оплаты уже не меняется.", "No need to pay the driver. The money is taken, the payment method no longer changes.",
+    "С карты снять не удалось. Оплата осталась наличными.", "The card could not be charged. Payment stays cash.",
     "Добавить остановку", "Add a stop",
     "Или указать на карте", "Or pick on the map",
     "Остановку указать на карте", "Pick the stop on the map",
