@@ -1253,7 +1253,19 @@ private fun DriverPayQr(driverId: String) {
     var open by remember { mutableStateOf(false) }
     when {
         data == null -> Text(t("QR загружается…", "QR жүктөлүүдө…"), style = MaterialTheme.typography.bodySmall)
-        bitmap == null -> Text(t("Водитель не загрузил QR: платите наличными.", "Айдоочу QR жүктөгөн жок: накталай төлөңүз."), style = MaterialTheme.typography.bodySmall)
+        // The place for the QR is always on the card, so the passenger knows where it will be.
+        bitmap == null -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant,
+                modifier = Modifier.size(110.dp).testTag("driver_pay_qr_empty")
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(Icons.Default.QrCode2, contentDescription = null, modifier = Modifier.size(56.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f))
+                }
+            }
+            Text(t("QR водителя для оплаты. Водитель ещё не загрузил QR: платите наличными.", "Айдоочунун төлөм QR. Айдоочу QR жүктөгөн жок: накталай төлөңүз."), style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+        }
         else -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             androidx.compose.foundation.Image(
                 bitmap.asImageBitmap(), contentDescription = null,
