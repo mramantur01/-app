@@ -967,6 +967,15 @@ service cloud.firestore {
     }
 
     // The driver's car photo that passengers see on the intercity trip tile (a copy of registrations/{uid}/photos/car_front).
+    // More photos of the same car (sides, cabin, trunk): a copy of registrations/{uid}/photos/{kind}.
+    match /driver_car_photos/{uid}/shots/{kind} {
+      allow get, list: if isSignedIn();
+      allow delete: if isAdmin() || isOwner(uid);
+      allow create, update: if (isAdmin() || (isOwner(uid) && hasRole('driver'))) &&
+                      kind in ['car_front', 'car_back', 'car_left', 'car_right', 'car_interior', 'car_back_seats', 'car_trunk'] &&
+                      incoming().keys().hasOnly(['data', 'updatedAt']) &&
+                      incoming().data is string && incoming().data.size() > 100 && incoming().data.size() < 900000;
+    }
     match /driver_car_photos/{uid} {
       allow get: if isSignedIn();
       allow list: if false;
@@ -1262,6 +1271,11 @@ service cloud.firestore {
          (!('driverTags' in incoming()) || (incoming().driverTags is list && incoming().driverTags.size() <= 6)) &&
          incoming().driverRating is int && incoming().driverRating >= 1 && incoming().driverRating <= 5 &&
          (!('tipSom' in incoming()) || (incoming().tipSom is int && incoming().tipSom >= 0 && incoming().tipSom <= 100000))) ||
+        // The driver tells a booked passenger how many seats of the car are taken.
+        (existing().driverId == request.auth.uid &&
+         existing().status == 'BOOKED' &&
+         onlyChanged(['carSeatsTaken', 'updatedAt']) &&
+         incoming().carSeatsTaken is int && incoming().carSeatsTaken >= 0 && incoming().carSeatsTaken <= 7) ||
         // The driver rates the passenger once after the trip.
         (existing().driverId == request.auth.uid &&
          existing().status == 'COMPLETED' &&

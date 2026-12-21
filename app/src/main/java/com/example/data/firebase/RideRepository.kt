@@ -75,6 +75,8 @@ data class SharedRide(
     /** Departure time of an intercity pre-order, null for "right now" orders. */
     val scheduledAtMillis: Long? = null,
     val seats: Int? = null,
+    /** Seats taken in the driver's car on this trip (all passengers): the driver app writes it. */
+    val carSeatsTaken: Int? = null,
     val tariffId: String? = null,
     val tariffName: String? = null,
     /** "CASH" = cash or QR / transfer to the driver, "CARD" = card linked in the app. */
@@ -153,6 +155,7 @@ data class SharedRide(
                 cancelReason = snap.getString("cancelReason"),
                 scheduledAtMillis = snap.getTimestamp("scheduledAt")?.toDate()?.time,
                 seats = snap.getLong("seats")?.toInt(),
+                carSeatsTaken = snap.getLong("carSeatsTaken")?.toInt(),
                 tariffId = snap.getString("tariffId"),
                 tariffName = snap.getString("tariffName"),
                 paymentMethod = snap.getString("paymentMethod") ?: "CASH",
@@ -580,6 +583,12 @@ class RideRepository(
             }
             updateStamped(rideId, data, stamp)
         }
+
+    /** The driver tells every booked passenger how many seats of the car are taken. */
+    suspend fun setCarSeats(rideId: String, taken: Int): Result<Unit> = runCatching {
+        rides.document(rideId).update(mapOf("carSeatsTaken" to taken.coerceIn(0, 7), "updatedAt" to FieldValue.serverTimestamp())).await()
+        Unit
+    }
 
     /** Arrived at the pickup: remembers the time, so paid waiting can be checked. Falls back to the plain status. */
     suspend fun setArrived(rideId: String): Result<Unit> {

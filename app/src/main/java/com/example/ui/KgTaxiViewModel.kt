@@ -1110,6 +1110,15 @@ class KgTaxiViewModel(
                         com.example.util.PreorderReminder.Booked(r.id, r.scheduledAtMillis!!, "${r.pickupAddress} → ${r.dropoffAddress}")
                     }
                 )
+                // Every booked passenger of one trip sees how many seats of the car are taken.
+                list.filter { r -> r.status == RideStatus.BOOKED }.let { booked ->
+                    com.example.data.model.SharedTrip.run {
+                        booked.filter { it.serviceType == "INTERCITY" && it.scheduledAtMillis != null }.forEach { r ->
+                            val taken = seatsTaken(members(booked, r))
+                            if (r.carSeatsTaken != taken) viewModelScope.launch { rides.setCarSeats(r.id, taken) }
+                        }
+                    }
+                }
                 _uiState.update {
                     it.copy(
                         driverRatingAvg = if (rated.isEmpty()) null else rated.average(),
@@ -1170,7 +1179,8 @@ class KgTaxiViewModel(
 
     // --- INTERCITY PRE-ORDERS ---
 
-    private val MAX_OPEN_PREORDERS = 3
+    private val MAX_OPEN_PREORDERS = 1
+    private val MAX_OTHER_PREORDERS = 3
 
     private var ordersJob: kotlinx.coroutines.Job? = null
 
@@ -1897,6 +1907,7 @@ class KgTaxiViewModel(
             val res = registrationRepo.saveDocPhoto(kind, data)
             // Passengers see the front photo of the car on the intercity trip tile.
             if (res.isSuccess && kind == com.example.data.firebase.RegPhoto.CAR_FRONT) com.example.data.firebase.IntercityRepository(appContext).shareCarPhoto()
+            if (res.isSuccess && kind in com.example.data.firebase.RegPhoto.CAR) com.example.data.firebase.IntercityRepository(appContext).shareCarShot(kind)
             val uid = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid
             if (res.isSuccess && uid != null) {
                 val now = docPhotoPrefs().getStringSet("sent_$uid", emptySet()).orEmpty() + kind.id
@@ -4191,7 +4202,10 @@ class KgTaxiViewModel(
             showComingSoon("Эта услуга")
             return
         }
-        if (s.activeRide != null) return
+        if (s.activeRide != null) {
+            if (!s.bookingForOther) _uiState.update { it.copy(statusBanner = t("У вас уже есть заказ. Второй можно заказать только для другого человека.", "Сизде буйрутма бар. Экинчисин башка адамга гана буйрутма кылсаңыз болот.")) }
+            return
+        }
         if (!s.pickupConfirmed) {
             _uiState.update {
                 it.copy(pickupDialogOpen = true, statusBanner = t("Укажите точку подачи — где вас будет ждать водитель", "Отургузуу чекитин көрсөтүңүз — айдоочу кайда күтөт"))
@@ -4239,8 +4253,10 @@ class KgTaxiViewModel(
         // An intercity car order is never a "now" ride: it waits on the drivers' «Межгород» page, they offer a price, the passenger picks.
         if (isIntercity || (departure != null && departure > System.currentTimeMillis() + 30 * 60_000L)) {
             // One passenger holds a few cars at most, so drivers are not flooded with orders.
-            if (s.passengerPreorders.count { !it.isExpired } >= MAX_OPEN_PREORDERS) {
-                val text = t("У вас уже $MAX_OPEN_PREORDERS заказа машины. Отмените лишний, чтобы заказать новый.", "Сизде $MAX_OPEN_PREORDERS унаа буйрутмасы бар. Жаңысын берүү үчүн бирөөнү жокко чыгарыңыз.")
+            // A car for myself: one at a time. A car for another person may be ordered on top.
+            val ownOrders = s.passengerPreorders.count { !it.isExpired && it.comment?.contains("Для: ") != true }
+            if (if (s.bookingForOther) s.passengerPreorders.count { !it.isExpired } >= MAX_OTHER_PREORDERS else ownOrders >= MAX_OPEN_PREORDERS) {
+                val text = if (s.bookingForOther) t("Слишком много заказов. Отмените лишний.", "Буйрутма өтө көп. Ашыкчасын жокко чыгарыңыз.") else t("У вас уже есть заказ машины. Второй можно заказать только для другого человека.", "Сизде унаа буйрутмасы бар. Экинчисин башка адамга гана буйрутма кылсаңыз болот.")
                 android.widget.Toast.makeText(appContext, text, android.widget.Toast.LENGTH_LONG).show()
                 _uiState.update { it.copy(statusBanner = text) }
                 return

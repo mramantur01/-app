@@ -40,7 +40,12 @@ internal fun DriverPassengerOrders(
     openId: String? = null,
     /** A booked order was unfolded. */
     onSeen: (String) -> Unit = {},
-    unseen: (String) -> Boolean = { false }
+    unseen: (String) -> Boolean = { false },
+    /** Several booked passengers of one trip set off together. */
+    onStartAll: (List<SharedRide>) -> Unit = {},
+    /** «Взять ещё»: the order list of this direction. */
+    onTakeMore: (String) -> Unit = {},
+    presetTo: String? = null
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
     var to by remember { mutableStateOf("") }
@@ -48,31 +53,46 @@ internal fun DriverPassengerOrders(
     val mine = booked.filter { it.serviceType == "INTERCITY" }
     val offered = all.filter { myOffers[it.id] != null }
     androidx.compose.runtime.LaunchedEffect(openId) { if (openId != null) to = "" }
+    androidx.compose.runtime.LaunchedEffect(presetTo) { if (presetTo != null) to = presetTo }
     // An order I offered on stays in the list: other drivers offer too, and it leaves only when the passenger chooses.
     val shown = all.filter { com.example.data.model.KgGeoCatalog.placeMatches(to, it.dropoffAddress) }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth().testTag("driver_passenger_orders")) {
         if (mineTab && (mine.isNotEmpty() || offered.isNotEmpty())) {
             if (titled) SectionTitle(t("Мои заявки", "Менин арыздарым") + " · ${mine.size + offered.size}")
-            mine.sortedByDescending { it.id == openId }.forEach { r ->
-                key(r.id) {
+            groupBooked(mine).sortedByDescending { g -> g.any { it.id == openId } }.forEach { g ->
+                val first = g.first()
+                val taken = g.sumOf { it.seats ?: 1 }
+                key(g.joinToString { it.id }) {
                     FoldCard(
-                        forceOpen = r.id == openId,
-                        title = "${r.city} → ${r.dropoffAddress}", summary = listOfNotNull(r.scheduledAtMillis?.let { com.example.util.formatDeparture(it) }, t("${r.priceSom} сом", "${r.priceSom} сом")).joinToString(" • "),
-                        news = listOf(t("пассажир выбрал вас", "жүргүнчү сизди тандады")), tag = "driver_booked_order", onOpen = { onSeen(r.id) }, fresh = unseen(r.id)
+                        forceOpen = g.any { it.id == openId },
+                        title = "${first.city} → ${first.dropoffAddress}",
+                        summary = listOfNotNull(first.scheduledAtMillis?.let { com.example.util.formatDeparture(it) }, t("${g.sumOf { it.priceSom }} сом", "${g.sumOf { it.priceSom }} сом")).joinToString(" • "),
+                        badge = t("Забронировано", "Брондолду"),
+                        news = if (g.any { unseen(it.id) }) listOf(t("пассажир выбрал вас", "жүргүнчү сизди тандады")) else emptyList(),
+                        tag = "driver_booked_order", onOpen = { g.forEach { onSeen(it.id) } }, fresh = g.any { unseen(it.id) }
                     ) {
-                        Text(t("${r.seats ?: 1} мест.", "${r.seats ?: 1} орун"), style = MaterialTheme.typography.bodyMedium)
-                        Text(r.pickupAddress, style = MaterialTheme.typography.bodySmall)
-                        Text(r.passengerName.ifBlank { t("Пассажир", "Жүргүнчү") }, fontWeight = FontWeight.SemiBold)
+                        g.forEach { r ->
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(r.passengerName.ifBlank { t("Пассажир", "Жүргүнчү") } + " · " + t("${r.seats ?: 1} мест.", "${r.seats ?: 1} орун") + " · ${r.priceSom} " + t("сом", "сом"), fontWeight = FontWeight.SemiBold)
+                                Text(r.pickupAddress, style = MaterialTheme.typography.bodySmall)
+                                if (r.passengerPhone.isNotBlank()) OutlinedButton(
+                                    onClick = { runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_DIAL, android.net.Uri.parse("tel:${r.passengerPhone}"))) } },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) { Text(t("Позвонить", "Чалуу")) }
+                            }
+                        }
+                        Text(t("В машине занято $taken из $CAR_SEATS мест", "Унаада $taken / $CAR_SEATS орун ээленди"), style = MaterialTheme.typography.bodySmall)
+                        LinearProgressIndicator(progress = { (taken.toFloat() / CAR_SEATS).coerceIn(0f, 1f) }, color = DriverGreen, modifier = Modifier.fillMaxWidth().height(6.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                            if (r.passengerPhone.isNotBlank()) OutlinedButton(
-                                onClick = { runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_DIAL, android.net.Uri.parse("tel:${r.passengerPhone}"))) } },
-                                modifier = Modifier.weight(1f)
-                            ) { Text(t("Позвонить", "Чалуу")) }
+                            if (taken < CAR_SEATS) OutlinedButton(
+                                onClick = { onTakeMore(first.dropoffAddress) },
+                                modifier = Modifier.weight(1f).testTag("driver_take_more")
+                            ) { Text(t("Взять ещё пассажиров", "Дагы жүргүнчү алуу"), textAlign = androidx.compose.ui.text.style.TextAlign.Center) }
                             Button(
-                                onClick = { onStart(r) },
+                                onClick = { if (g.size > 1) onStartAll(g) else onStart(first) },
                                 colors = ButtonDefaults.buttonColors(containerColor = DriverGreen, contentColor = Color.White),
                                 modifier = Modifier.weight(1f).testTag("driver_booked_start")
-                            ) { Text(t("Начать поездку", "Сапарды баштоо")) }
+                            ) { Text(if (g.size > 1) t("Выехать со всеми", "Баары менен чыгуу") else t("Выехать", "Чыгуу")) }
                         }
                     }
                 }
@@ -87,6 +107,18 @@ internal fun DriverPassengerOrders(
         }
         shown.sortedByDescending { it.id == openId }.forEach { r -> key(r.id) { OrderCard(r, myOffers[r.id], myCar, myPlate, repo, onOffer, onMessage, r.id == openId) } }
     }
+}
+
+internal const val CAR_SEATS = com.example.data.model.SharedTrip.SEATS
+
+/** Booked passengers going the same way at about the same time are one trip. */
+internal fun groupBooked(list: List<SharedRide>): List<List<SharedRide>> {
+    val out = mutableListOf<MutableList<SharedRide>>()
+    for (r in list.sortedBy { it.scheduledAtMillis ?: Long.MAX_VALUE }) {
+        val g = out.firstOrNull { g -> com.example.data.model.SharedTrip.sameTrip(g.first(), r) }
+        if (g != null) g.add(r) else out.add(mutableListOf(r))
+    }
+    return out
 }
 
 /** My own offer for every open intercity order: it decides which tab the order is on. */

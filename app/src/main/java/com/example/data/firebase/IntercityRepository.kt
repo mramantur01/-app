@@ -445,6 +445,8 @@ class IntercityRepository(
                 "createdAt" to FieldValue.serverTimestamp(), "updatedAt" to FieldValue.serverTimestamp()
             )
         ).await()
+        shareCarPhoto(onlyIfMissing = true)
+        shareCarShots()
         Unit
     }
 
@@ -543,6 +545,33 @@ class IntercityRepository(
             pub.set(mapOf("data" to data, "updatedAt" to FieldValue.serverTimestamp())).await()
         }
     }
+
+    /** Copies one more photo of the car (a side, the cabin, the trunk) to where passengers can see it. Best effort. */
+    suspend fun shareCarShot(kind: RegPhoto) {
+        val me = uid ?: return
+        runCatching {
+            val data = db.collection("registrations").document(me).collection("photos").document(kind.id).get().await().getString("data") ?: return
+            db.collection("driver_car_photos").document(me).collection("shots").document(kind.id)
+                .set(mapOf("data" to data, "updatedAt" to FieldValue.serverTimestamp())).await()
+        }
+    }
+
+    /** All photos of the car, those not shared yet only. */
+    suspend fun shareCarShots() {
+        val me = uid ?: return
+        runCatching {
+            val shots = db.collection("driver_car_photos").document(me).collection("shots")
+            val have = shots.get().await().documents.map { it.id }.toSet()
+            RegPhoto.CAR.filter { it.id !in have }.forEach { shareCarShot(it) }
+        }
+    }
+
+    /** The photos of a driver's car for the gallery: sides, cabin, trunk. */
+    suspend fun fetchCarShots(driverId: String): List<Pair<RegPhoto, String>> = runCatching {
+        val byId = db.collection("driver_car_photos").document(driverId).collection("shots").get().await().documents
+            .mapNotNull { d -> d.getString("data")?.let { d.id to it } }.toMap()
+        RegPhoto.CAR.mapNotNull { k -> byId[k.id]?.let { k to it } }
+    }.getOrDefault(emptyList())
 
     /** Forget a deleted car photo, so this phone stops showing it. */
     fun forgetCarPhoto() {

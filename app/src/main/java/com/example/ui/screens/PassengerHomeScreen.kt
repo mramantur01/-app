@@ -1270,6 +1270,7 @@ internal fun PassengerPreordersCard(
     val context = androidx.compose.ui.platform.LocalContext.current
     var confirmId by remember { mutableStateOf<String?>(null) }
     var editing by remember { mutableStateOf<com.example.data.firebase.SharedRide?>(null) }
+    var opened by remember { mutableStateOf<com.example.data.firebase.SharedRide?>(null) }
     val onAccent = Color.White
     val chipColor = onAccent.copy(alpha = 0.2f)
     Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth().testTag("passenger_preorders_card")) {
@@ -1277,13 +1278,13 @@ internal fun PassengerPreordersCard(
             val booked = r.status == com.example.data.firebase.RideStatus.BOOKED
             val whenText = r.scheduledAtMillis?.let { com.example.util.formatDeparture(it) }.orEmpty()
             val what = if (r.serviceType == "INTERCITY") t("${r.seats ?: 1} мест.", "${r.seats ?: 1} орун") else r.tariffName.orEmpty()
-            Surface(shape = RoundedCornerShape(18.dp), color = Color(0xFF00838F), contentColor = onAccent, modifier = Modifier.fillMaxWidth()) {
+            Surface(shape = RoundedCornerShape(18.dp), color = Color(0xFF00838F), contentColor = onAccent, modifier = Modifier.fillMaxWidth().clickable(enabled = booked) { opened = r }.testTag(if (booked) "booked_preorder_card" else "open_preorder_card")) {
                 Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Text(t("Мой предзаказ", "Менин алдын ала буйрутмам"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                         Surface(shape = RoundedCornerShape(10.dp), color = chipColor, contentColor = onAccent) {
                             Text(
-                                if (booked) t("водитель найден", "айдоочу табылды") else if (r.isExpired) t("время прошло", "убакыты өттү") else t("ищем водителя", "айдоочу изделүүдө"),
+                                if (booked) t("забронировано", "брондолду") else if (r.isExpired) t("время прошло", "убакыты өттү") else t("ищем водителя", "айдоочу изделүүдө"),
                                 style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                             )
                         }
@@ -1292,10 +1293,19 @@ internal fun PassengerPreordersCard(
                     Text(listOf(whenText, what, t("${r.priceSom} сом", "${r.priceSom} сом")).filter { it.isNotBlank() }.joinToString(" • "), style = MaterialTheme.typography.bodyMedium)
                     if (r.isExpired) Text(t("Водители этот заказ уже не видят. Нажмите «Изменить» и выберите новое время.", "Айдоочулар бул буйрутманы көрбөйт. «Өзгөртүү» баскычын басып, жаңы убакытты тандаңыз."), style = MaterialTheme.typography.bodySmall)
                     if (!booked && !r.isExpired && r.serviceType == "INTERCITY") PreorderOffersView(r) { }
-                    if (booked) Text(
-                        "${r.driverName.orEmpty()} • ${r.driverCar.orEmpty()} ${r.driverPlate.orEmpty()}".trim(),
-                        style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold
-                    )
+                    if (booked) {
+                        untilDeparture(r.scheduledAtMillis)?.let { Text(it, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold) }
+                        r.carSeatsTaken?.let { n -> Text(t("Занято в машине: $n из ${com.example.data.model.SharedTrip.SEATS}", "Унаада $n / ${com.example.data.model.SharedTrip.SEATS} орун ээленди"), style = MaterialTheme.typography.bodySmall) }
+                        Text(t("Нажмите на карточку: схема мест и звонок водителю.", "Карточканы басыңыз: орундар схемасы жана айдоочуга чалуу."), style = MaterialTheme.typography.bodySmall)
+                    }
+                    if (booked) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text(
+                            "${r.driverName.orEmpty()} • ${r.driverCar.orEmpty()} ${r.driverPlate.orEmpty()}".trim(),
+                            style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f)
+                        )
+                        // The driver's car in the corner; a tap opens the card with all the photos.
+                        r.driverId?.let { CarCornerPhoto(it) }
+                    }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) {
                         if (booked && !r.driverPayPhone.isNullOrBlank()) {
                             Surface(shape = RoundedCornerShape(10.dp), color = chipColor, contentColor = onAccent, modifier = Modifier.weight(1f).clickable {
@@ -1319,6 +1329,7 @@ internal fun PassengerPreordersCard(
             }
         }
     }
+    opened?.let { BookedTripDialog(it, onDismiss = { opened = null }) }
     editing?.let { r ->
         PreorderEditDialog(r, onSave = { change -> editing = null; onEdit(r, change) }, onDismiss = { editing = null })
     }

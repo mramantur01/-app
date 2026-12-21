@@ -42,3 +42,19 @@ class SharedTripTest {
         assertNull(SharedTrip.running(listOf(ride("1", status = RideStatus.COMPLETED), ride("2"))))
     }
 }
+
+class BookedGroupTest {
+    private val hour = 60 * 60_000L
+    private fun ride(id: String, at: Long) = SharedRide(
+        id = id, passengerId = "p$id", passengerName = id, status = RideStatus.BOOKED, driverId = "d", driverName = null, driverCar = null,
+        driverPlate = null, driverPayPhone = null, serviceType = "INTERCITY", city = "Бишкек", pickupAddress = "a", dropoffAddress = "b",
+        pickupLat = 42.87, pickupLng = 74.6, dropoffLat = 40.5, dropoffLng = 72.8, priceSom = 750, comment = null,
+        driverLat = null, driverLng = null, scheduledAtMillis = at, seats = 1
+    )
+
+    @Test
+    fun passengersOfOneTripShareACard() {
+        val groups = com.example.ui.screens.groupBooked(listOf(ride("1", 100 * hour), ride("2", 100 * hour + 20 * 60_000L), ride("3", 110 * hour)))
+        assertEquals(listOf(listOf("1", "2"), listOf("3")), groups.map { g -> g.map { it.id } })
+    }
+}

@@ -413,7 +413,9 @@ internal fun TripCarPhoto(trip: IntercityTrip, repo: IntercityRepository) {
         val data = repo.fetchCarPhoto(trip.driverId) ?: return@produceState
         value = com.example.util.PhotoDecode.sampledAsync(data, 640)
     }
-    TripCarPhotoView(photo)
+    var gallery by remember { mutableStateOf(false) }
+    if (gallery) CarGalleryDialog(trip.driverId, onDismiss = { gallery = false })
+    Box(Modifier.clickable { gallery = true }) { TripCarPhotoView(photo) }
 }
 
 @Composable
@@ -666,6 +668,7 @@ fun DriverIntercityScreen(state: KgTaxiUiState, viewModel: KgTaxiViewModel, onDi
         var tab by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableIntStateOf(0) }
         // Opened from the pre-order list or a notification: show that order with all its details.
         var openId by remember { mutableStateOf<String?>(null) }
+        var presetTo by remember { mutableStateOf<String?>(null) }
         androidx.compose.runtime.LaunchedEffect(com.example.util.DriverNav.intercityOrderId) {
             com.example.util.DriverNav.intercityOrderId?.let { id ->
                 openId = id
@@ -697,11 +700,19 @@ fun DriverIntercityScreen(state: KgTaxiUiState, viewModel: KgTaxiViewModel, onDi
         ) { tab = it }
         LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             message?.let { m -> item { Text(m, color = (if (com.example.ui.components.LocalDarkCards.current) com.example.ui.components.DriverGreenBright else DriverGreenDark)) } }
+            val shotsDone = com.example.data.firebase.RegPhoto.CAR.count { it.id in state.driverDocPhotos }
+            if (shotsDone < com.example.data.firebase.RegPhoto.CAR.size) item {
+                Text(
+                    t("Пассажиры смотрят фото машины перед поездкой. Снято $shotsDone из ${com.example.data.firebase.RegPhoto.CAR.size}: добавьте остальные в «Профиль» → «Фото» → «Машина» (все стороны, салон, багажник).",
+                        "Жүргүнчүлөр сапардан мурун унаанын сүрөтүн карашат. Тартылды $shotsDone / ${com.example.data.firebase.RegPhoto.CAR.size}: калгандарын «Профиль» → «Сүрөттөр» → «Унаа» бөлүмүнөн кошуңуз."),
+                    style = MaterialTheme.typography.bodySmall, modifier = Modifier.testTag("car_photos_hint")
+                )
+            }
             item {
                 DriverPassengerOrders(
                     orders = allOrders, myUid = me, myCar = state.driverCar, myPlate = state.driverPlate,
                     repo = repo, onOffer = { id, p -> viewModel.offerOnPreorder(id, p) }, onMessage = { message = it },
-                    booked = booked, onStart = viewModel::startDriverPreorder, myOffers = myOffers, mineTab = tab == 1, openId = openId, unseen = { id -> looked.let { !seen.order(id) } }, onSeen = { id -> if (!seen.order(id)) { seen.markOrder(id); looked++ } }
+                    booked = booked, onStart = viewModel::startDriverPreorder, onStartAll = viewModel::startDriverTrip, onTakeMore = { presetTo = it; tab = 0 }, presetTo = presetTo, myOffers = myOffers, mineTab = tab == 1, openId = openId, unseen = { id -> looked.let { !seen.order(id) } }, onSeen = { id -> if (!seen.order(id)) { seen.markOrder(id); looked++ } }
                 )
             }
             if (tab == 1) {

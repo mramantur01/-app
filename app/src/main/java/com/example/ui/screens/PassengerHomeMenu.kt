@@ -13,6 +13,7 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
@@ -68,6 +69,22 @@ fun PassengerHomeMenu(
             .distinctBy { it.dropoffAddress }
             .take(4)
     }
+
+    // A section lights up while I have an order in it: turquoise while it waits, red once a driver took it.
+    val homeContext = androidx.compose.ui.platform.LocalContext.current
+    val seatTrips by remember(state.signedInUid) {
+        state.signedInUid?.let { com.example.data.firebase.IntercityRepository(homeContext).observeMyBookedTrips(it) } ?: kotlinx.coroutines.flow.flowOf(emptyList())
+    }.collectAsState(initial = emptyList<com.example.data.firebase.IntercityTrip>())
+    val seatTrip = seatTrips.firstOrNull { it.status == com.example.data.firebase.IntercityTrip.OPEN && it.departureMillis > System.currentTimeMillis() }
+    val bookedRide = state.passengerPreorders.firstOrNull { it.serviceType == ServiceType.INTERCITY.name && it.status == RideStatus.BOOKED }
+    val searchingPre = state.passengerPreorders.any { it.status == RideStatus.SEARCHING && !it.isExpired }
+    val takenPre = state.passengerPreorders.any { it.status == RideStatus.BOOKED && it.serviceType != ServiceType.INTERCITY.name }
+    val foodRide = state.passengerRides.firstOrNull { it.serviceType == ServiceType.FOOD.name && (it.status in RideStatus.ACTIVE || it.status == RideStatus.BOOKED) }
+
+    // One car order at a time: its tile opens that order, nothing else.
+    val myOrder = state.passengerPreorders.firstOrNull { !it.isExpired }
+    var showMyOrder by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+    if (showMyOrder && myOrder != null) MyOrderPage(myOrder, onDismiss = { showMyOrder = false }, onCancel = viewModel::cancelPreorder, onEdit = viewModel::editPreorder)
 
     var showMyRides by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
     if (showMyRides) {
@@ -256,6 +273,23 @@ fun PassengerHomeMenu(
             }
         }
 
+        // Pre-orders waiting for departure.
+        if (state.passengerPreorders.isNotEmpty()) {
+            Text(com.example.i18n.t("Ваши заказы", "Сиздин буйрутмаларыңыз"), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground)
+            state.passengerPreorders.forEach { r ->
+                RecentRow(
+                    icon = Icons.Default.Event,
+                    title = "${r.city} → ${r.dropoffAddress}",
+                    subtitle = (r.scheduledAtMillis?.let { com.example.util.formatDeparture(it) } ?: "") +
+                        if (r.status == RideStatus.BOOKED) t(" • забронировано, водитель найден", " • брондолду, айдоочу табылды") else t(" • ищем водителя", " • айдоочу изделүүдө"),
+                    onClick = {
+                        // An intercity order opens with its details and offers; a city one on the taxi page.
+                        if (r.serviceType == "INTERCITY") { intercityTab = 1; showIntercity = true } else viewModel.openPassengerOrder(ServiceType.TAXI)
+                    }
+                )
+            }
+        }
+
         // One tap to order the last trip again.
         val lastRide = remember(state.passengerRides) {
             state.passengerRides.firstOrNull { it.status == RideStatus.COMPLETED && it.serviceType == ServiceType.TAXI.name }
@@ -297,8 +331,9 @@ fun PassengerHomeMenu(
             HomeTile(
                 icon = Icons.Default.Restaurant,
                 title = com.example.i18n.t("Еда", "Тамак-аш"),
-                subtitle = com.example.i18n.t("кафе, продукты", "кафе, азык-түлүк"),
-                highlighted = false,
+                subtitle = if (foodRide == null) com.example.i18n.t("кафе, продукты", "кафе, азык-түлүк") else if (foodRide.status == RideStatus.SEARCHING) t("ждём ответа кафе", "кафенин жообун күтөбүз") else t("заказ принят", "буйрутма кабыл алынды"),
+                highlighted = foodRide != null,
+                taken = foodRide != null && foodRide.status != RideStatus.SEARCHING,
                 tag = "home_tile_food",
                 modifier = Modifier.weight(1f),
                 onClick = { showFood = true }
@@ -308,19 +343,23 @@ fun PassengerHomeMenu(
             HomeTile(
                 icon = Icons.Default.Event,
                 title = com.example.i18n.t("Предзаказ", "Алдын ала заказ"),
-                subtitle = com.example.i18n.t("межгород на завтра", "эртеңки шаар аралык"),
-                highlighted = false,
+                subtitle = if (takenPre) t("водитель найден", "айдоочу табылды") else if (searchingPre) t("ищем водителя", "айдоочуну издеп жатабыз") else com.example.i18n.t("межгород на завтра", "эртеңки шаар аралык"),
+                highlighted = searchingPre || takenPre,
+                taken = takenPre && !searchingPre,
                 tag = "home_tile_preorder",
                 modifier = Modifier.weight(1f)
-            ) { viewModel.openPassengerPreorder() }
+            ) { if (myOrder != null) showMyOrder = true else viewModel.openPassengerPreorder() }
             HomeTile(
                 icon = Icons.Default.Route,
                 title = com.example.i18n.t("Межгород", "Шаар аралык"),
-                subtitle = cheapestSeat?.let { t("от $it сом за место", "орун $it сомдон") } ?: com.example.i18n.t("места и машины", "орундар жана унаалар"),
-                highlighted = false,
+                subtitle = (if (bookedRide != null) "${bookedRide.city} → ${bookedRide.dropoffAddress}, ${bookedRide.scheduledAtMillis?.let { com.example.util.formatDeparture(it) }.orEmpty()}"
+                    else seatTrip?.let { "${it.fromCity} → ${it.toCity}, ${com.example.util.formatDeparture(it.departureMillis)}" })
+                    ?: cheapestSeat?.let { t("от $it сом за место", "орун $it сомдон") } ?: com.example.i18n.t("места и машины", "орундар жана унаалар"),
+                highlighted = bookedRide != null || seatTrip != null,
+                taken = bookedRide != null || seatTrip != null,
                 tag = "home_tile_intercity",
                 modifier = Modifier.weight(1f)
-            ) { showIntercity = true }
+            ) { if (myOrder != null && myOrder.serviceType == ServiceType.INTERCITY.name) showMyOrder = true else if (seatTrip != null) { intercityTab = 1; showIntercity = true } else showIntercity = true }
         }
         // "Мои поездки" moved from the tiles to a row under them.
         RecentRow(
@@ -329,23 +368,6 @@ fun PassengerHomeMenu(
             subtitle = if (state.passengerRides.isEmpty()) com.example.i18n.t("пока пусто", "азырынча бош") else com.example.i18n.t("история и повтор заказа", "тарых жана кайра заказ кылуу"),
             onClick = { showMyRides = true }
         )
-
-        // Pre-orders waiting for departure.
-        if (state.passengerPreorders.isNotEmpty()) {
-            Text(com.example.i18n.t("Ваши предзаказы", "Алдын ала заказдарыңыз"), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground)
-            state.passengerPreorders.forEach { r ->
-                RecentRow(
-                    icon = Icons.Default.Event,
-                    title = "${r.city} → ${r.dropoffAddress}",
-                    subtitle = (r.scheduledAtMillis?.let { com.example.util.formatDeparture(it) } ?: "") +
-                        if (r.status == RideStatus.BOOKED) t(" • водитель найден", " • айдоочу табылды") else t(" • ищем водителя", " • айдоочу изделүүдө"),
-                    onClick = {
-                        // An intercity order opens with its details and offers; a city one on the taxi page.
-                        if (r.serviceType == "INTERCITY") { intercityTab = 1; showIntercity = true } else viewModel.openPassengerOrder(ServiceType.TAXI)
-                    }
-                )
-            }
-        }
 
         // AI guide: stories about places of Kyrgyzstan (moved here from the intercity screen).
         if (com.example.FeatureFlags.AI_TOUR_GUIDE) {
@@ -404,12 +426,15 @@ private fun HomeTile(
     highlighted: Boolean,
     tag: String,
     modifier: Modifier = Modifier,
+    /** A driver took the order: red instead of turquoise. */
+    taken: Boolean = false,
     onClick: () -> Unit
 ) {
+    val fill = if (taken) Color(0xFFB3261E) else KgTurquoise
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(18.dp),
-        color = if (highlighted) KgTurquoise else paper,
+        color = if (highlighted) fill else paper,
         // A white card with a turquoise edge: every section is seen as clearly as «Такси».
         border = if (highlighted) null else androidx.compose.foundation.BorderStroke(1.5.dp, KgTurquoise.copy(alpha = 0.55f)),
         shadowElevation = 2.dp,

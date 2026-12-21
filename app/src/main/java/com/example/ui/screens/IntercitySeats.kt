@@ -79,7 +79,7 @@ internal fun TripSeatMap(
             else -> MaterialTheme.colorScheme.onSurface
         }
         val label = when {
-            isTaken && names[seat] != null -> "${names[seat]}"
+            names[seat] != null && (isTaken || isSelected) -> "${names[seat]}"
             seat == 1 -> t("Спереди", "Алдыда")
             else -> t("Место $seat\n${side(seat)}", "Орун $seat\n${side(seat)}")
         }
