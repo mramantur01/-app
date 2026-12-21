@@ -348,6 +348,8 @@ data class DriverIncomingOrder(
     val passengerTrips: Int = 0,
     /** Passenger's wishes and special needs (from the order comment). */
     val passengerWishes: String? = null,
+    /** Delivery from several venues: the ids of the second and later ones. */
+    val extraShops: List<String> = emptyList(),
     /** Who ordered (real rides only): needed to stop getting this passenger again. */
     val passengerId: String = "",
     /** This driver marked the passenger as a favorite. */

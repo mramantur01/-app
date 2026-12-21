@@ -541,6 +541,13 @@ const val FOOD_DELIVERY_FEE_SOM = 150
 /** Order marks in the ride comment (the driver sees them). */
 /** Starts the order number the courier names at the venue. */
 const val ORDER_MARK = "Заказ № "
+/** Each extra venue on the same trip adds this to the delivery fee. */
+const val EXTRA_VENUE_FEE_SOM = 50
+/** Hidden part of a delivery comment: ids of the second and later venues of one trip. */
+const val EXTRA_SHOPS_MARK = "Заведения: "
+
+/** One venue of a delivery: what to take there. */
+data class FoodPart(val shopId: String, val label: String, val items: String, val goodsSom: Int, val point: GeoPoint?)
 const val PRIORITY_MARK = "Приоритет: подача быстрее"
 const val PHONE_MARK = "По звонку"
 const val WAIT_SAVE_MARK = "Подождать: дешевле, подача позже"
@@ -4154,7 +4161,7 @@ class KgTaxiViewModel(
             stopPassengerRideObserver()
             viewModelScope.launch {
                 val res = rides.cancelAsPassenger(realId, reason)
-                if (res.isSuccess && wasFood) shopRepo.cancelOrder(realId)
+                if (res.isSuccess && wasFood) shopRepo.cancelOrder(realId, foodExtraShops)
                 if (res.isFailure) {
                     _uiState.update { it.copy(statusBanner = t("Не удалось отменить заказ: проверьте интернет", "Буйрутма жокко чыгарылбай калды: интернетти текшериңиз")) }
                 }
@@ -4376,10 +4383,13 @@ class KgTaxiViewModel(
      * Food and groceries: a courier (a driver who takes deliveries) buys what is listed and brings it.
      * The customer pays the courier for the goods and the delivery in cash or by QR.
      */
-    fun requestFoodOrder(kind: String, items: String, shop: String, goodsSom: Int, note: String, shopId: String? = null, shopPoint: GeoPoint? = null) {
+    /** Ids of the second and later venues of the delivery being ordered or followed; a cancel tells them too. */
+    private var foodExtraShops: List<String> = emptyList()
+
+    fun requestFoodOrder(kind: String, items: String, shop: String, goodsSom: Int, note: String, shopId: String? = null, shopPoint: GeoPoint? = null, more: List<FoodPart> = emptyList()) {
         val s = _uiState.value
         if (!isRegisteredUser()) {
-            pendingFood = { requestFoodOrder(kind, items, shop, goodsSom, note, shopId, shopPoint) }
+            pendingFood = { requestFoodOrder(kind, items, shop, goodsSom, note, shopId, shopPoint, more) }
             _uiState.update { it.copy(signInRequested = true, statusBanner = t("Войдите, и заказ отправится сам.", "Кириңиз, буйрутма өзү жөнөтүлөт.")) }
             return
         }
@@ -4392,15 +4402,19 @@ class KgTaxiViewModel(
             return
         }
         val km = shopPoint?.let { com.example.data.model.Delivery.km(it, s.pickupPoint) }
-        val fee = km?.let { com.example.data.model.Delivery.feeSom(it) } ?: FOOD_DELIVERY_FEE_SOM
+        // Another venue on the way costs a little more: the farthest one sets the fee.
+        val fee = (listOf(shopPoint) + more.map { it.point }).map { p -> p?.let { com.example.data.model.Delivery.feeSom(com.example.data.model.Delivery.km(it, s.pickupPoint)) } ?: FOOD_DELIVERY_FEE_SOM }.max() + EXTRA_VENUE_FEE_SOM * more.size
         val pin = (1000 + Random.nextInt(9000)).toString()
-        val shopLabel = shop.trim().ifBlank { "любой магазин рядом" }
+        val shopLabel = (listOf(shop.trim().ifBlank { "любой магазин рядом" }) + more.map { it.label }).joinToString(" + ").take(190)
+        val moreNumbers = more.associate { it.shopId to (1000 + Random.nextInt(9000)).toString() }
         // A partner venue gets the order too; the courier names this number when collecting it.
         val number = shopId?.let { (1000 + Random.nextInt(9000)).toString() }
         val comment = listOfNotNull(
             number?.let { "$ORDER_MARK$it" },
             "Купить ($kind): " + items.trim().lines().filter { it.isNotBlank() }.joinToString(", ").take(com.example.data.model.ShopCart.MAX_ITEMS_TEXT),
             "Где купить: " + shopLabel.take(60),
+            *more.map { "Ещё: ${it.label} (${ORDER_MARK.trim()} ${moreNumbers[it.shopId]}): " + it.items.trim().lines().filter { l -> l.isNotBlank() }.joinToString(", ").take(com.example.data.model.ShopCart.MAX_ITEMS_TEXT) }.toTypedArray(),
+            if (more.isNotEmpty()) EXTRA_SHOPS_MARK + more.joinToString(",") { it.shopId } else null,
             if (goodsSom > 0) "Покупки ≈ $goodsSom сом" else null,
             note.trim().takeIf { it.isNotBlank() }?.take(60),
             "PIN $pin"
@@ -4451,7 +4465,9 @@ class KgTaxiViewModel(
             )
             created.onSuccess { id ->
                 passengerRideId = id
-                if (shopId != null) shopRepo.placeOrder(shopId, id, rides.currentUid.orEmpty(), s.profile.displayName, number.orEmpty(), items.take(com.example.data.model.ShopCart.MAX_ITEMS_TEXT), goodsSom)
+                foodExtraShops = more.map { it.shopId }
+                if (shopId != null) shopRepo.placeOrder(shopId, id, rides.currentUid.orEmpty(), s.profile.displayName, number.orEmpty(), items.take(com.example.data.model.ShopCart.MAX_ITEMS_TEXT), goodsSom - more.sumOf { it.goodsSom })
+                more.forEach { m -> shopRepo.placeOrder(m.shopId, id, rides.currentUid.orEmpty(), s.profile.displayName, moreNumbers[m.shopId].orEmpty(), m.items.take(com.example.data.model.ShopCart.MAX_ITEMS_TEXT), m.goodsSom, extraVenue = true) }
                 startPassengerChat(id)
                 _uiState.update { st -> st.copy(activeRide = st.activeRide?.copy(tripId = id), statusBanner = t("Заказ отправлен. Ищем курьера рядом…", "Буйрутма жөнөтүлдү. Жакын жердеги курьер изделүүдө…")) }
                 observePassengerRide(id)
@@ -5217,10 +5233,11 @@ class KgTaxiViewModel(
             passengerId = passengerId,
             // Only a real airport meet-and-greet gives the long free waiting; other comments do not.
             meetAndGreetSign = comment?.split(" • ")?.firstOrNull { it.startsWith("Табличка: ") }?.removePrefix("Табличка: "),
+            extraShops = comment?.split(" • ")?.firstOrNull { it.startsWith(EXTRA_SHOPS_MARK) }?.removePrefix(EXTRA_SHOPS_MARK)?.split(",")?.map { it.trim() }?.filter { it.isNotBlank() }.orEmpty(),
             passengerWishes = comment?.split(" • ")?.filter {
                 it.startsWith("Комментарий:") || it.startsWith("Подъезд/место:") || it.startsWith("Для:") ||
                     it.startsWith("Пожелания:") || it.startsWith("Нужна помощь:") || it.startsWith("Остановки:") ||
-                    it.startsWith(ORDER_MARK) || it.startsWith("Купить") || it.startsWith("Где купить:") || it.startsWith("Покупки") ||
+                    it.startsWith(ORDER_MARK) || it.startsWith("Ещё:") || it.startsWith("Купить") || it.startsWith("Где купить:") || it.startsWith("Покупки") ||
                     it.startsWith(PRIORITY_MARK) || it.startsWith(WAIT_SAVE_MARK)
             }
                 ?.joinToString("\n")?.takeIf { it.isNotBlank() }
@@ -5495,7 +5512,7 @@ class KgTaxiViewModel(
                 _uiState.update { it.copy(statusBanner = t("Нет связи с сервером. Попробуйте ещё раз.", "Сервер менен байланыш жок. Кайра аракет кылыңыз.")) }
                 return@launch
             }
-            if (stage != DriverOrderStage.EN_ROUTE_TO_PICKUP && _uiState.value.driverAcceptedOrder?.serviceType == ServiceType.FOOD) shopRepo.onTheWay(id)
+            if (stage != DriverOrderStage.EN_ROUTE_TO_PICKUP && _uiState.value.driverAcceptedOrder?.serviceType == ServiceType.FOOD) shopRepo.onTheWay(id, _uiState.value.driverAcceptedOrder?.extraShops.orEmpty())
             applyDriverStageAdvance()
             if (added > 0) addWaitingFee(added)
         }
@@ -5637,7 +5654,7 @@ class KgTaxiViewModel(
                 _uiState.update { it.copy(statusBanner = t("Фото не получилось, снимите ещё раз", "Сүрөт чыкпай калды, кайра тартыңыз")) }
                 return@launch
             }
-            shopRepo.delivered(id, rides.currentUid.orEmpty(), photo)
+            shopRepo.delivered(id, rides.currentUid.orEmpty(), photo, _uiState.value.driverAcceptedOrder?.extraShops.orEmpty())
             onSaved()
         }
     }

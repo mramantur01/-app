@@ -23,8 +23,9 @@ class ShopRepository(context: Context) {
     private val orders = db.collection("shop_orders")
 
     /** The venue's copy of an order: what to cook and the courier's number for it, nothing about the customer. */
-    fun placeOrder(shopId: String, rideId: String, passengerId: String, passengerName: String, number: String, items: String, totalSom: Int) {
-        orders.document(rideId).set(
+    fun placeOrder(shopId: String, rideId: String, passengerId: String, passengerName: String, number: String, items: String, totalSom: Int, extraVenue: Boolean = false) {
+        // The first venue of a trip keeps the ride's id; the others add their own id.
+        orders.document(if (extraVenue) "${rideId}_$shopId" else rideId).set(
             mapOf(
                 "shopId" to shopId, "passengerId" to passengerId, "passengerName" to passengerName.trim().substringBefore(' ').take(30), "number" to number, "items" to items,
                 "totalSom" to totalSom, "status" to "new", "createdAt" to FieldValue.serverTimestamp()
@@ -89,20 +90,23 @@ class ShopRepository(context: Context) {
             }
 
     /** The courier has picked the order up. */
-    fun onTheWay(rideId: String) {
+    fun onTheWay(rideId: String, extraShops: List<String> = emptyList()) {
+        extraShops.forEach { orders.document("${rideId}_$it").update("status", "onway") }
         orders.document(rideId).update("status", "onway")
     }
 
     /** The courier's photo at the door; then the venue sees the order as delivered. Both wait for the network if there is none. */
-    fun delivered(rideId: String, driverId: String, photo: String) {
+    fun delivered(rideId: String, driverId: String, photo: String, extraShops: List<String> = emptyList()) {
         db.collection("delivery_photos").document(rideId)
             .set(mapOf("driverId" to driverId, "data" to photo, "createdAt" to FieldValue.serverTimestamp()))
         // Refused (and harmless) for a delivery that was not ordered from a venue.
+        extraShops.forEach { orders.document("${rideId}_$it").update("status", "delivered") }
         orders.document(rideId).update("status", "delivered")
     }
 
     /** Tells the venue not to cook. For a ride without a venue there is no such record and the write is refused. */
-    fun cancelOrder(rideId: String) {
+    fun cancelOrder(rideId: String, extraShops: List<String> = emptyList()) {
+        extraShops.forEach { orders.document("${rideId}_$it").update("status", "cancelled") }
         orders.document(rideId).update("status", "cancelled")
     }
 

@@ -2056,6 +2056,8 @@ private fun english17() = arrayOf(
 )
 
 private fun english18() = arrayOf(
+    "Добавить из другого заведения", "Add from another venue",
+    "Блюда и товары", "Dishes and goods",
     "Есть доставка. Готовы принять и сделать этот заказ?", "Delivery available. Ready to take and do this order?",
     "Все", "All",
     "Фильтры", "Filters",

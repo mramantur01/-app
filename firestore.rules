@@ -31,6 +31,12 @@ service cloud.firestore {
       return ts is timestamp && ts <= request.time;
     }
 
+    // A venue's copy of an order is named like the ride; the second and later venues of one trip add "_" and their id.
+    // Ride ids have no underscore.
+    function rideOf(id) {
+      return id.split('_')[0];
+    }
+
     // --- VALIDATION BLUEPRINTS ---
     function isValidUserProfile(data, userId) {
       return data.userId is string && data.userId == userId &&
@@ -828,7 +834,7 @@ service cloud.firestore {
                        incoming().passengerName is string && incoming().passengerName.size() <= 30 &&
                        incoming().totalSom is int && incoming().totalSom >= 0 && incoming().totalSom <= 100000 &&
                        incoming().createdAt == request.time &&
-                       get(/databases/$(database)/documents/rides/$(rideId)).data.passengerId == request.auth.uid &&
+                       get(/databases/$(database)/documents/rides/$(rideOf(rideId))).data.passengerId == request.auth.uid &&
                        get(/databases/$(database)/documents/shops/$(incoming().shopId)).data.approved == true;
       // The venue moves its order (with a cooking time or a reason to refuse), the customer only cancels,
       // the courier only reports "on the way" and "delivered".
@@ -841,7 +847,7 @@ service cloud.firestore {
                         incoming().get('reason', '') is string && incoming().get('reason', '').size() <= 60) ||
                        (resource.data.passengerId == request.auth.uid && onlyChanged(['status']) && incoming().status == 'cancelled') ||
                        (onlyChanged(['status']) && incoming().status in ['onway', 'delivered'] &&
-                        get(/databases/$(database)/documents/rides/$(rideId)).data.driverId == request.auth.uid));
+                        get(/databases/$(database)/documents/rides/$(rideOf(rideId))).data.driverId == request.auth.uid));
       allow delete: if false;
     }
 
