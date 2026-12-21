@@ -590,7 +590,6 @@ fun ActiveTripCard(
 
             // Payment: cash, or a direct transfer to the driver's MBank / O!Деньги number.
             if (ride.status != TripStatus.SEARCHING) {
-                val payPhone = ride.driverPayPhone
                 Surface(
                     shape = RoundedCornerShape(12.dp),
                     color = MaterialTheme.colorScheme.surfaceVariant,
@@ -636,30 +635,13 @@ fun ActiveTripCard(
                                 else t("Оплата наличными водителю после поездки.", "Сапардан кийин айдоочуга накталай төлөнөт."),
                                 style = MaterialTheme.typography.bodySmall
                             )
-                        } else if (payPhone.isNullOrBlank()) {
-                            Text(
-                                if (ride.serviceType == ServiceType.FOOD) t("Оплатите на карту курьера при получении. Номер спросите в чате.", "Алганда курьердин картасына төлөңүз. Номерин чаттан сураңыз.")
-                                else t("Оплатите на карту водителя после поездки. Номер спросите в чате.", "Сапардан кийин айдоочунун картасына төлөңүз. Номерин чаттан сураңыз."),
-                                style = MaterialTheme.typography.bodySmall
-                            )
                         } else {
                             Text(
-                                if (ride.serviceType == ServiceType.FOOD) t("Оплатите на карту курьера (MBank / O!Деньги) по номеру $payPhone", "Курьердин картасына $payPhone номери боюнча төлөңүз (MBank / O!Деньги)")
-                                else t("Оплатите на карту водителя (MBank / O!Деньги) по номеру $payPhone", "Айдоочунун картасына $payPhone номери боюнча төлөңүз (MBank / O!Деньги)"),
+                                if (ride.serviceType == ServiceType.FOOD) t("Оплата курьеру: наличными или переводом по его QR.", "Курьерге төлөм: накталай же анын QR боюнча которуу.")
+                                else t("Оплата водителю: наличными или переводом по его QR после поездки.", "Айдоочуга төлөм: накталай же сапардан кийин анын QR боюнча которуу."),
                                 style = MaterialTheme.typography.bodySmall
                             )
-                            val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
-                            TextButton(
-                                onClick = {
-                                    clipboard.setText(androidx.compose.ui.text.AnnotatedString(payPhone))
-                                    android.widget.Toast.makeText(context, t("Номер скопирован", "Номер көчүрүлдү"), android.widget.Toast.LENGTH_SHORT).show()
-                                },
-                                modifier = Modifier.testTag("copy_driver_pay_phone")
-                            ) {
-                                Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
-                                Spacer(Modifier.width(4.dp))
-                                Text(t("Скопировать номер", "Номерди көчүрүү"))
-                            }
+                            ride.driverId?.let { DriverPayQr(it) }
                         }
                     }
                 }
@@ -1261,3 +1243,60 @@ private fun cancelReasonKg(reason: String) = when (reason) {
     "Другая причина" -> "Башка себеп"
     else -> reason
 }
+
+
+/** The driver's bank QR in the order: a small picture; a tap enlarges it, and it can be saved to the gallery. */
+@Composable
+private fun DriverPayQr(driverId: String) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val data by produceState<String?>(null, driverId) { value = com.example.data.firebase.PayQrRepository(context).fetch(driverId) ?: "" }
+    val bitmap = remember(data) {
+        data?.takeIf { it.isNotEmpty() }?.let { runCatching { val b = android.util.Base64.decode(it, android.util.Base64.DEFAULT); android.graphics.BitmapFactory.decodeByteArray(b, 0, b.size) }.getOrNull() }
+    }
+    var open by remember { mutableStateOf(false) }
+    when {
+        data == null -> Text(t("QR загружается…", "QR жүктөлүүдө…"), style = MaterialTheme.typography.bodySmall)
+        bitmap == null -> Text(t("Водитель не загрузил QR: платите наличными.", "Айдоочу QR жүктөгөн жок: накталай төлөңүз."), style = MaterialTheme.typography.bodySmall)
+        else -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            androidx.compose.foundation.Image(
+                bitmap.asImageBitmap(), contentDescription = null,
+                modifier = Modifier.size(110.dp).clickable { open = true }.testTag("driver_pay_qr_small")
+            )
+            Text(t("QR водителя для оплаты. Нажмите, чтобы увеличить и сохранить.", "Айдоочунун төлөм QR. Чоңойтуу жана сактоо үчүн басыңыз."), style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+        }
+    }
+    if (open && bitmap != null) androidx.compose.material3.AlertDialog(
+        onDismissRequest = { open = false },
+        title = { Text(t("QR для оплаты", "Төлөм үчүн QR")) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                androidx.compose.foundation.Image(bitmap.asImageBitmap(), contentDescription = null, modifier = Modifier.fillMaxWidth())
+                Text(t("Отсканируйте в приложении банка или сохраните в галерею и выберите картинку в банке.", "Банк тиркемесинде сканерлеңиз же галереяга сактап, банктан сүрөттү тандаңыз."), style = MaterialTheme.typography.bodySmall)
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                val ok = savePayQr(context, bitmap)
+                android.widget.Toast.makeText(context, if (ok) t("QR сохранён в галерею", "QR галереяга сакталды") else t("Не получилось сохранить. Сделайте скриншот.", "Сактоо мүмкүн болгон жок. Скриншот тартыңыз."), android.widget.Toast.LENGTH_LONG).show()
+            }, modifier = Modifier.testTag("save_driver_pay_qr")) { Text(t("Сохранить в галерею", "Галереяга сактоо")) }
+        },
+        dismissButton = { TextButton(onClick = { open = false }) { Text(t("Закрыть", "Жабуу")) } }
+    )
+}
+
+private fun savePayQr(context: android.content.Context, bitmap: android.graphics.Bitmap): Boolean = runCatching {
+    val name = "KGTaxi-QR-${System.currentTimeMillis()}.jpg"
+    if (android.os.Build.VERSION.SDK_INT >= 29) {
+        val values = android.content.ContentValues().apply {
+            put(android.provider.MediaStore.Images.Media.DISPLAY_NAME, name)
+            put(android.provider.MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
+            put(android.provider.MediaStore.Images.Media.RELATIVE_PATH, "Pictures/KGTaxi")
+        }
+        val uri = context.contentResolver.insert(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values) ?: return@runCatching false
+        context.contentResolver.openOutputStream(uri)?.use { bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 95, it) } ?: return@runCatching false
+        true
+    } else {
+        @Suppress("DEPRECATION")
+        android.provider.MediaStore.Images.Media.insertImage(context.contentResolver, bitmap, name, null) != null
+    }
+}.getOrDefault(false)

@@ -291,6 +291,8 @@ data class ActiveRideState(
     val courierParcelPhotoUri: String? = null,
     /** Driver phone for a direct bank transfer (real rides only). */
     val driverPayPhone: String? = null,
+    /** Who drives (real rides only): passengers load this driver's payment QR. */
+    val driverId: String? = null,
     /** Live position of the driver, shared every ~10 s during a real ride. */
     val driverPoint: GeoPoint? = null,
     /** Completed trips of the driver (shown with the rating). */

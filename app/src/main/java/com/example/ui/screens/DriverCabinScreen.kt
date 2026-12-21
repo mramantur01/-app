@@ -1033,6 +1033,8 @@ private fun DriverDocsCard(state: KgTaxiUiState, viewModel: KgTaxiViewModel) {
             HorizontalDivider()
             DriverDocPhotoRow(kind, title, state, viewModel)
         }
+        HorizontalDivider()
+        DriverPayQrRow()
         state.driverDocuments.forEach { doc ->
             HorizontalDivider()
             DriverMenuRow(
@@ -1048,6 +1050,51 @@ private fun DriverDocsCard(state: KgTaxiUiState, viewModel: KgTaxiViewModel) {
             )
         }
     }
+}
+
+/** The driver's own bank QR (a screenshot from the bank app): passengers scan it to pay by transfer. */
+@Composable
+private fun DriverPayQrRow() {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val repo = remember { com.example.data.firebase.PayQrRepository(context) }
+    val uid = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid
+    var have by remember { mutableStateOf<Boolean?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    var choosing by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    LaunchedEffect(uid) { have = uid?.let { repo.fetch(it) != null } ?: false }
+    val gallery = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia()
+    ) { uri ->
+        if (uri != null) {
+            busy = true
+            scope.launch {
+                val ok = repo.save(uri)
+                if (ok) have = true
+                busy = false
+                android.widget.Toast.makeText(context, if (ok) t("QR сохранён", "QR сакталды") else t("Не удалось сохранить QR. Проверьте интернет.", "QR сакталган жок. Интернетти текшериңиз."), android.widget.Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+    if (choosing) AlertDialog(
+        onDismissRequest = { choosing = false },
+        title = { Text(t("QR для оплаты", "Төлөм үчүн QR")) },
+        text = { Text(t("Загрузите скриншот QR из вашего банковского приложения (MBank, O!Деньги и др.). Пассажир отсканирует его, чтобы заплатить вам. Это не QR лицевого счёта.", "Банк тиркемеңиздеги QR скриншотун жүктөңүз (MBank, O!Деньги ж.б.). Жүргүнчү сизге төлөө үчүн аны сканерлейт. Бул жеке эсептин QR эмес.")) },
+        confirmButton = { TextButton(onClick = { choosing = false; gallery.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly)) }) { Text(if (have == true) t("Заменить", "Алмаштыруу") else t("Выбрать из галереи", "Галереядан тандоо")) } },
+        dismissButton = {
+            Row {
+                if (have == true) TextButton(onClick = { choosing = false; scope.launch { if (repo.delete()) have = false } }) { Text(t("Удалить", "Өчүрүү")) }
+                TextButton(onClick = { choosing = false }) { Text(t("Закрыть", "Жабуу")) }
+            }
+        }
+    )
+    DriverMenuRow(
+        Icons.Default.Description, t("QR для оплаты", "Төлөм үчүн QR"),
+        note = if (have == true) t("Загружен. Пассажиры видят его в заказе", "Жүктөлдү. Жүргүнчүлөр аны буйрутмада көрөт") else t("Загрузите QR из банка: пассажир заплатит вам переводом", "Банктан QR жүктөңүз: жүргүнчү сизге которуу менен төлөйт"),
+        trailing = { DriverBadge(if (busy) t("отправка…", "жөнөтүлүүдө…") else if (have == true) t("добавлен", "кошулду") else t("добавить", "кошуу"), if (have == true) BadgeKind.OK else BadgeKind.WARN) },
+        modifier = Modifier.testTag("driver_pay_qr"),
+        onClick = { if (!busy) choosing = true }
+    )
 }
 
 /** One document: a photo from the camera or the gallery; the taxi park checks it. */

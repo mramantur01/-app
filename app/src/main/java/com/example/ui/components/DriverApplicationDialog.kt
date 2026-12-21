@@ -77,7 +77,6 @@ private fun ApplicationForm(
     var plate by remember { mutableStateOf("") }
     var license by remember { mutableStateOf("") }
     var experience by remember { mutableStateOf("") }
-    var payPhone by remember { mutableStateOf("") }
     var agree by remember { mutableStateOf(false) }
 
     val valid = fullName.trim().length >= 2 && phone.count { it.isDigit() } >= 9 &&
@@ -100,8 +99,6 @@ private fun ApplicationForm(
         Field(t("Номер водительского удостоверения", "Айдоочулук күбөлүктүн номери"), license, { license = it }, "app_license", KeyboardCapitalization.Characters)
         Field(t("Стаж вождения, лет", "Айдоо стажы, жыл"), experience, { experience = it.filter { c -> c.isDigit() }.take(2) }, "app_experience",
             keyboardType = KeyboardType.Number)
-        Field(t("Номер MBank / O!Деньги для оплаты (необязательно)", "Төлөм үчүн MBank / O!Деньги номери (милдеттүү эмес)"), payPhone, { payPhone = it }, "app_pay_phone",
-            keyboardType = KeyboardType.Phone)
         Row(verticalAlignment = Alignment.CenterVertically) {
             Checkbox(checked = agree, onCheckedChange = { agree = it }, modifier = Modifier.testTag("app_agree"))
             Text(
@@ -120,7 +117,7 @@ private fun ApplicationForm(
                         plate = plate,
                         licenseNumber = license,
                         experienceYears = experience.toIntOrNull() ?: 0,
-                        payPhone = payPhone
+                        payPhone = phone
                     )
                 )
             },

@@ -119,7 +119,6 @@ fun RegistrationScreen(
     var workType by rememberSaveable { mutableStateOf(draft["workType"] ?: "Самозанятый") }
     var insuranceUntil by rememberSaveable { mutableStateOf("") }
     var taxiLicenseUntil by rememberSaveable { mutableStateOf("") }
-    var payPhone by rememberSaveable { mutableStateOf(draft["payPhone"].orEmpty()) }
     var parkName by rememberSaveable { mutableStateOf(draft["parkName"].orEmpty()) }
     var city by rememberSaveable { mutableStateOf(draft["city"] ?: defaultCity) }
     var vehicleType by rememberSaveable { mutableStateOf(com.example.data.model.VehicleType.entries.firstOrNull { it.name == draft["vehicleType"] } ?: com.example.data.model.VehicleType.CAR) }
@@ -161,7 +160,7 @@ fun RegistrationScreen(
             if (step !in DRIVER_STEPS) null else buildMap<String, String> {
                 put("step", step.name)
                 put("fullName", fullName); put("phone", phone); put("experience", experience)
-                put("birthDate", birthDate); put("workType", workType); put("payPhone", payPhone)
+                put("birthDate", birthDate); put("workType", workType); put("payPhone", phone)
                 put("parkName", parkName); put("city", city); put("vehicleType", vehicleType.name)
                 put("make", make); put("model", model); year?.let { put("year", it.toString()) }
                 put("color", color); put("plate", plate)
@@ -263,14 +262,14 @@ fun RegistrationScreen(
                         RegField(fullName, { fullName = it }, t("ФИО (как в паспорте)", "Аты-жөнү (паспорттогудай)"), "reg_full_name")
                         RegField(phone, { phone = it.filter { c -> c.isDigit() || c == '+' } }, t("Телефон", "Телефон"), "reg_phone", KeyboardType.Phone)
                         if (phoneCodeOn) {
-                            val digits = phone.filter { it.isDigit() }
-                            if (confirmedPhone == digits && digits.isNotEmpty()) {
+                            val digits = com.example.ui.components.normalizeKgPhone(phone)?.filter { it.isDigit() }.orEmpty()
+                            if ((confirmedPhone == digits || phoneCodes.confirmedDigits() == digits) && digits.isNotEmpty()) {
                                 Text(t("Телефон подтверждён", "Телефон тастыкталды"), color = KgInk, fontWeight = FontWeight.SemiBold)
                             } else {
                                 Text(t("Подтвердите телефон кодом из SMS", "Телефонду SMS-код менен тастыктаңыз"), fontWeight = FontWeight.SemiBold, color = KgInk)
                                 FilledTonalButton(
-                                    enabled = !smsBusy && digits.length >= 9,
-                                    onClick = { smsBusy = true; smsMessage = null; smsScope.launch { smsMessage = phoneCodes.send(phone); codeSent = smsMessage == null; smsBusy = false } },
+                                    enabled = !smsBusy && digits.isNotEmpty(),
+                                    onClick = { smsBusy = true; smsMessage = null; smsScope.launch { smsMessage = phoneCodes.send(phone); codeSent = smsMessage == null; if (smsMessage == null && phoneCodes.confirmedDigits() == digits) confirmedPhone = digits; smsBusy = false } },
                                     modifier = Modifier.testTag("reg_send_code")
                                 ) { Text(if (codeSent) t("Отправить код ещё раз", "Кодду кайра жөнөтүү") else t("Получить код по SMS", "SMS аркылуу код алуу")) }
                                 if (codeSent) {
@@ -296,7 +295,6 @@ fun RegistrationScreen(
                         RegField(passport, { passport = it.uppercase().take(20) }, t("Номер паспорта (ID-карты)", "Паспорттун (ID-картанын) номери"), "reg_passport")
                         CameraOnlyNote()
                         RegPhoto.PASSENGER.forEach { k -> PhotoSlot(k, photos[k], { photos.remove(k) }) { photos[k] = it } }
-                        RegField(payPhone, { payPhone = it.filter { c -> c.isDigit() || c == '+' } }, t("Номер для переводов (MBank / O!Деньги), необязательно", "Которуу номери (MBank / O!Деньги), милдеттүү эмес"), "reg_pay_phone", KeyboardType.Phone)
                     }
 
                     RegStep.DRIVER_DOCS -> {
@@ -315,7 +313,6 @@ fun RegistrationScreen(
                         ChipRow(KgGeoCatalog.cities.map { it.name }, city) { city = it }
                         CameraOnlyNote()
                         PhotoSlot(RegPhoto.DRIVER_FACE, photos[RegPhoto.DRIVER_FACE], { photos.remove(RegPhoto.DRIVER_FACE) }) { photos[RegPhoto.DRIVER_FACE] = it }
-                        RegField(payPhone, { payPhone = it.filter { c -> c.isDigit() || c == '+' } }, t("Номер для переводов (MBank / O!Деньги), необязательно", "Которуу номери (MBank / O!Деньги), милдеттүү эмес"), "reg_pay_phone", KeyboardType.Phone)
                     }
 
                     RegStep.DRIVER_ID -> {
@@ -414,7 +411,7 @@ fun RegistrationScreen(
                     passport.length >= 6 && (ageFromRuDate(birthDate) ?: 0) >= MIN_COURIER_AGE &&
                     RegPhoto.PASSENGER.all { photos[it] != null }
                 RegStep.DRIVER_DOCS -> fullName.trim().length >= 3 && phone.count { it.isDigit() } >= 9 &&
-                    (!phoneCodeOn || confirmedPhone == phone.filter { it.isDigit() }) &&
+                    (!phoneCodeOn || com.example.ui.components.normalizeKgPhone(phone)?.filter { it.isDigit() }.let { n -> n != null && (confirmedPhone == n || phoneCodes.confirmedDigits() == n) }) &&
                     (ageFromRuDate(birthDate) ?: 0) >= MIN_DRIVER_AGE &&
                     photos[RegPhoto.DRIVER_FACE] != null
                 RegStep.DRIVER_ID -> DRIVER_ID_PHOTOS.all { photos[it] != null }
@@ -458,7 +455,7 @@ fun RegistrationScreen(
                                             passportNumber = passport,
                                             licenseNumber = t("НЕ ТРЕБУЕТСЯ", "ТАЛАП КЫЛЫНБАЙТ"),
                                             experienceYears = 0,
-                                            payPhone = payPhone,
+                                            payPhone = phone,
                                             carMake = t("Курьер", "Курьер"),
                                             carModel = courierTransport,
                                             carYear = 0,
@@ -483,7 +480,7 @@ fun RegistrationScreen(
                                             passportNumber = t("НЕ ТРЕБУЕТСЯ", "ТАЛАП КЫЛЫНБАЙТ"),
                                             licenseNumber = t("НЕ ТРЕБУЕТСЯ", "ТАЛАП КЫЛЫНБАЙТ"),
                                             experienceYears = experience.toIntOrNull() ?: 0,
-                                            payPhone = payPhone,
+                                            payPhone = phone,
                                             carMake = make,
                                             carModel = model,
                                             carYear = year ?: 0,
