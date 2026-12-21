@@ -3164,6 +3164,16 @@ class KgTaxiViewModel(
 
     // --- APP UPDATES FROM THE WEBSITE ---
 
+    private var lastUpdateCheckMs = 0L
+
+    /** Called when the app comes back to the screen: a driver who never closes the app still gets the news within minutes. */
+    fun checkForUpdateIfStale() {
+        val now = System.currentTimeMillis()
+        if (now - lastUpdateCheckMs < 5 * 60_000L || _uiState.value.updateAvailable != null) return
+        lastUpdateCheckMs = now
+        checkForUpdate()
+    }
+
     fun checkForUpdate(manual: Boolean = false) {
         viewModelScope.launch {
             val info = com.example.util.UpdateChecker.check(appContext)
