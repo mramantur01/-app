@@ -21,7 +21,12 @@ android {
     versionName = "3.28"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-    manifestPlaceholders["MAPS_API_KEY"] = "YOUR_GOOGLE_MAPS_API_KEY"
+    // Google Maps key: from the MAPS_API_KEY variable or keys/google-maps-key.txt (the same value must be in .env for BuildConfig).
+    // Without it the apps keep the free OpenStreetMap / Mapbox map.
+    val mapsKey = (System.getenv("MAPS_API_KEY")
+      ?: file("${rootDir}/../keys/google-maps-key.txt").takeIf { it.exists() }?.readText()
+      ?: "").trim().ifEmpty { "YOUR_GOOGLE_MAPS_API_KEY" }
+    manifestPlaceholders["MAPS_API_KEY"] = mapsKey
     // Mapbox public token (pk.…): from the MAPBOX_TOKEN variable or keys/mapbox-token.txt. Empty = plain OpenStreetMap map.
     val mapboxToken = (System.getenv("MAPBOX_TOKEN")
       ?: file("${rootDir}/../keys/mapbox-token.txt").takeIf { it.exists() }?.readText()

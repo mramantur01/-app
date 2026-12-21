@@ -1528,11 +1528,36 @@ private fun DriverNavigationMapSurface(
         LaunchedEffect(city.name) {
             camState.position = CameraPosition.fromLatLngZoom(LatLng(city.center.lat, city.center.lng), 13.5f)
         }
+        val gTarget = activeOrder ?: currentOffer
+        var gLoaded by remember { mutableStateOf(false) }
+        // The whole order (A and B) in view when it appears.
+        LaunchedEffect(gTarget?.id, gLoaded) {
+            val o = gTarget ?: return@LaunchedEffect
+            if (!gLoaded) return@LaunchedEffect
+            val box = com.google.android.gms.maps.model.LatLngBounds.builder()
+                .include(LatLng(o.pickupPoint.lat, o.pickupPoint.lng))
+                .include(LatLng(o.dropoffPoint.lat, o.dropoffPoint.lng)).build()
+            try { camState.animate(com.google.android.gms.maps.CameraUpdateFactory.newLatLngBounds(box, 160)) } catch (_: Exception) { }
+        }
+        // The "my location" button: first tap finds the phone, the second zooms in.
+        LaunchedEffect(locateTick) {
+            val p = me
+            if (locateTick > 0 && p != null) {
+                camState.animate(com.google.android.gms.maps.CameraUpdateFactory.newLatLngZoom(LatLng(p.lat, p.lng), locateZoom.toFloat()), 700)
+            }
+        }
+        // Navigation: the map stays on the driver.
+        val gFollow = driverPos ?: headingFollow
+        LaunchedEffect(gFollow) {
+            val p = gFollow ?: return@LaunchedEffect
+            camState.animate(com.google.android.gms.maps.CameraUpdateFactory.newLatLngZoom(LatLng(p.lat, p.lng), 17f), 600)
+        }
         GoogleMap(
             modifier = modifier,
             cameraPositionState = camState,
             properties = MapProperties(isTrafficEnabled = true),
-            uiSettings = MapUiSettings(zoomControlsEnabled = false, compassEnabled = false)
+            uiSettings = MapUiSettings(zoomControlsEnabled = false, compassEnabled = false, mapToolbarEnabled = false),
+            onMapLoaded = { gLoaded = true }
         ) {
             if (showSurgeHeatmap) {
                 city.activeSurgeZones.forEach { z ->
@@ -1545,16 +1570,46 @@ private fun DriverNavigationMapSurface(
                     )
                 }
             }
-            val targetOrder = activeOrder ?: currentOffer
-            if (targetOrder != null) {
-                Polyline(
-                    points = listOf(
-                        LatLng(targetOrder.pickupPoint.lat, targetOrder.pickupPoint.lng),
-                        LatLng(targetOrder.dropoffPoint.lat, targetOrder.dropoffPoint.lng)
-                    ),
-                    color = if (orderStage == DriverOrderStage.IN_TRIP) UberGreen else UberBlue,
-                    width = 12f
+            heat.forEach { h ->
+                Circle(
+                    center = LatLng(h.lat, h.lng),
+                    radius = 350.0,
+                    fillColor = Color(0xFFFF9800).copy(alpha = 0.22f),
+                    strokeColor = Color.Transparent,
+                    strokeWidth = 0f
                 )
+            }
+            val showHomeG = gTarget == null && homeLine.size >= 2
+            val line = if (navLine.size >= 2) navLine
+                else if (gTarget != null) listOf(gTarget.pickupPoint, gTarget.dropoffPoint)
+                else homeLine
+            if (line.size >= 2) {
+                Polyline(
+                    points = line.map { LatLng(it.lat, it.lng) },
+                    color = if (orderStage == DriverOrderStage.IN_TRIP) UberGreen else if (showHomeG) Color(0xFF2F7A5B) else Color(0xFF0097A7),
+                    width = 14f
+                )
+            }
+            if (gTarget != null) {
+                Marker(
+                    state = MarkerState(position = LatLng(gTarget.pickupPoint.lat, gTarget.pickupPoint.lng)),
+                    title = t("Подача: ${gTarget.pickupAddress}", "Отургузуу: ${gTarget.pickupAddress}"),
+                    icon = com.google.android.gms.maps.model.BitmapDescriptorFactory.defaultMarker(com.google.android.gms.maps.model.BitmapDescriptorFactory.HUE_CYAN)
+                )
+                Marker(
+                    state = MarkerState(position = LatLng(gTarget.dropoffPoint.lat, gTarget.dropoffPoint.lng)),
+                    title = t("Куда: ${gTarget.dropoffAddress}", "Кайда: ${gTarget.dropoffAddress}")
+                )
+            } else if (home != null) {
+                Marker(
+                    state = MarkerState(position = LatLng(home.lat, home.lng)),
+                    title = t("Дом", "Үй"),
+                    icon = com.google.android.gms.maps.model.BitmapDescriptorFactory.defaultMarker(com.google.android.gms.maps.model.BitmapDescriptorFactory.HUE_GREEN)
+                )
+            }
+            // The driver's own dot.
+            (driverPos ?: me)?.let { d ->
+                Circle(center = LatLng(d.lat, d.lng), radius = 14.0, fillColor = Color(0xFF2962FF), strokeColor = Color.White, strokeWidth = 4f, zIndex = 2f)
             }
         }
     } else if (!offlineMode) {
