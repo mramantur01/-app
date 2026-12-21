@@ -13,6 +13,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.background
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
@@ -135,7 +136,23 @@ fun FoodOrderScreen(state: KgTaxiUiState, viewModel: KgTaxiViewModel, onDismiss:
                             Text(state.pickupAddress.ifBlank { t("Определяем адрес…", "Дарек аныкталууда…") }, fontWeight = FontWeight.SemiBold)
                             PaymentRow()
                         } else {
-                            if (open.hours.isNotBlank()) Text(open.hours, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Surface(shape = RoundedCornerShape(16.dp), color = com.example.ui.theme.UberGreen.copy(alpha = 0.14f), modifier = Modifier.fillMaxWidth().testTag("shop_header")) {
+                                Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    Box(Modifier.size(52.dp).background(com.example.ui.theme.UberGreen, RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) {
+                                        Icon(kind.icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(28.dp))
+                                    }
+                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Text(open.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                                        val line = listOf(open.address, open.hours).filter { it.isNotBlank() }.joinToString(" · ")
+                                        if (line.isNotBlank()) Text(line, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        val extra = listOfNotNull(
+                                            open.point?.let { p -> com.example.data.model.Delivery.km(p, state.pickupPoint).let { k -> t("доставка ${com.example.data.model.Delivery.feeSom(k)} сом · около ${com.example.data.model.Delivery.minutes(k)} мин", "жеткирүү ${com.example.data.model.Delivery.feeSom(k)} сом · болжол менен ${com.example.data.model.Delivery.minutes(k)} мүн") } },
+                                            open.minOrderSom.takeIf { it > 0 }?.let { t("минимум $it сом", "минимум $it сом") }
+                                        ).joinToString(" · ")
+                                        if (extra.isNotBlank()) Text(extra, style = MaterialTheme.typography.bodySmall, color = com.example.ui.theme.UberGreen, fontWeight = FontWeight.SemiBold)
+                                    }
+                                }
+                            }
                             val again = remember(lastItems, open) { com.example.data.model.ShopCart.repeatCounts(open, lastItems) }
                             if (again.isNotEmpty() && counts.values.all { it == 0 }) {
                                 OutlinedButton(onClick = { again.forEach { (i, n) -> counts[i] = n } }, modifier = Modifier.fillMaxWidth().testTag("repeat_order")) {
@@ -286,7 +303,7 @@ fun FoodOrderScreen(state: KgTaxiUiState, viewModel: KgTaxiViewModel, onDismiss:
                                 onDismiss()
                             },
                             enabled = toCart || FOOD_ORDERS_ON && closedUntil == null && !belowMin && (open == null || (!demo && goodsSom > 0 && com.example.data.model.ShopCart.items(open, counts).length <= com.example.data.model.ShopCart.MAX_ITEMS_TEXT)),
-                            colors = ButtonDefaults.buttonColors(containerColor = KgTurquoise, contentColor = Color.White),
+                            colors = ButtonDefaults.buttonColors(containerColor = com.example.ui.theme.UberGreen, contentColor = Color.White),
                             shape = RoundedCornerShape(16.dp),
                             modifier = Modifier.fillMaxWidth().height(54.dp).testTag("food_order_button")
                         ) {

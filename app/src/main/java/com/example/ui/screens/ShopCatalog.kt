@@ -74,7 +74,11 @@ internal fun MenuRow(name: String, priceSom: Int, left: Int, count: Int, desc: S
             IconButton(onClick = { onCount(count - 1) }) { Icon(Icons.Default.Remove, contentDescription = t("Убрать", "Алып салуу")) }
             Text("$count", fontWeight = FontWeight.Bold)
         }
-        IconButton(onClick = { onCount(count + 1) }, enabled = count < most, modifier = Modifier.testTag("menu_add")) { Icon(Icons.Default.Add, contentDescription = t("Добавить", "Кошуу")) }
+        FilledIconButton(
+            onClick = { onCount(count + 1) }, enabled = count < most,
+            colors = IconButtonDefaults.filledIconButtonColors(containerColor = com.example.ui.theme.UberGreen, contentColor = androidx.compose.ui.graphics.Color.White),
+            modifier = Modifier.size(36.dp).testTag("menu_add")
+        ) { Icon(Icons.Default.Add, contentDescription = t("Добавить", "Кошуу")) }
     }
     HorizontalDivider()
 }
