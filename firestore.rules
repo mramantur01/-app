@@ -693,6 +693,47 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // A cafe, shop or pharmacy applies with its organization, bank details and document photos; the owner reads them and decides.
+    match /shop_applications/{uid} {
+      allow get: if isOwner(uid) || isAdmin();
+      allow list: if isAdmin();
+      allow create, update: if isOwner(uid) && isVenueAccount() &&
+                               (resource == null || resource.data.status in ['pending', 'rejected']) &&
+                               incoming().keys().hasOnly(['kind', 'form', 'name', 'inn', 'okpo', 'address', 'city', 'director',
+                                                          'phone', 'email', 'hours', 'about', 'bank', 'status', 'createdAt']) &&
+                               incoming().status == 'pending' &&
+                               incoming().email == request.auth.token.email.lower() &&
+                               incoming().kind in ['Из кафе', 'Продукты', 'Аптека'] &&
+                               incoming().form in ['ОсОО', 'ИП'] &&
+                               incoming().name is string && incoming().name.size() >= 2 && incoming().name.size() <= 80 &&
+                               incoming().inn is string && incoming().inn.size() == 14 &&
+                               incoming().okpo is string && incoming().okpo.size() <= 12 &&
+                               incoming().address is string && incoming().address.size() >= 3 && incoming().address.size() <= 80 &&
+                               incoming().city is string && incoming().city.size() <= 40 &&
+                               incoming().director is string && incoming().director.size() <= 100 &&
+                               incoming().phone is string && incoming().phone.size() <= 20 &&
+                               incoming().hours is string && incoming().hours.size() <= 30 &&
+                               incoming().about is string && incoming().about.size() <= 500 &&
+                               (!('bank' in incoming()) || (incoming().bank is map && incoming().bank.size() <= 7)) &&
+                               incoming().createdAt == request.time;
+      allow update: if isAdmin() &&
+                       incoming().status in ['approved', 'rejected'] &&
+                       onlyChanged(['status', 'rejectReason', 'reviewedAt']);
+      allow delete: if isOwner(uid) || isAdmin();
+
+      match /docs/{kind} {
+        allow read: if isOwner(uid) || isAdmin();
+        allow create, update: if isOwner(uid) && isVenueAccount() &&
+                                 kind in ['certificate', 'passport', 'permit', 'contract'] &&
+                                 (kind == 'contract' ||
+                                  !exists(/databases/$(database)/documents/shop_applications/$(uid)) ||
+                                  get(/databases/$(database)/documents/shop_applications/$(uid)).data.status != 'approved') &&
+                                 incoming().keys().hasOnly(['data', 'createdAt']) &&
+                                 incoming().data is string && incoming().data.size() < 900000;
+        allow delete: if isOwner(uid) || isAdmin();
+      }
+    }
+
     function isVenueAccount() {
       return request.auth.token.firebase.sign_in_provider != 'anonymous';
     }
