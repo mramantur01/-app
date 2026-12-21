@@ -2056,6 +2056,7 @@ private fun english17() = arrayOf(
 )
 
 private fun english18() = arrayOf(
+    "SOS стал надёжнее: тревога сначала идёт таксопарку, затем близким; кнопки служб 112, 102, 103, 101. Водитель может позвать водителей рядом и выбрать причину. Вибрация длиннее и сильнее. Регистрация только с номером +996.", "SOS is more reliable: the alert goes to the taxi park first, then to close ones; buttons for 112, 102, 103, 101. A driver can call drivers near by and choose a reason. Longer and stronger vibration. Registration only with a +996 number.",
     "Выберите причину: водители рядом (до 3 км) получат вызов.", "Choose a reason: drivers near by (within 3 km) get the call.",
     "Что нужно (по желанию), например: нужен трос", "What you need (optional), for example: a tow rope",
     "Вызов отправлен водителям рядом. Ждём ответов.", "The call is sent to drivers near by. Waiting for answers.",
