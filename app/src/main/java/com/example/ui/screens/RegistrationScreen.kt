@@ -53,6 +53,9 @@ import java.io.File
 
 private val DRIVER_ID_PHOTOS = listOf(RegPhoto.PASSPORT, RegPhoto.PASSPORT_BACK, RegPhoto.LICENSE, RegPhoto.LICENSE_BACK)
 
+/** The chip that means "my park is not in the list". */
+private const val OTHER_PARK = "\u0000other"
+
 private enum class RegStep { CHOICE, PASSENGER, COURIER_DOCS, DRIVER_DOCS, DRIVER_ID, DRIVER_PARK, DRIVER_CAR, DRIVER_TECH, DRIVER_PHOTOS, DRIVER_STATUS }
 
 private val DRIVER_STEPS = listOf(RegStep.DRIVER_DOCS, RegStep.DRIVER_ID, RegStep.DRIVER_PARK, RegStep.DRIVER_CAR, RegStep.DRIVER_TECH, RegStep.DRIVER_PHOTOS)
@@ -291,7 +294,19 @@ fun RegistrationScreen(
                         Text(t("Как вы работаете", "Кантип иштейсиз"), fontWeight = FontWeight.SemiBold, color = KgInk)
                         ChipRow(listOf("Самозанятый", "ИП", "Через таксопарк"), workType, ::choiceLabel) { workType = it }
                         if (workType == "Через таксопарк") {
-                            RegField(parkName, { parkName = it.take(24) }, t("Название таксопарка", "Таксопарктын аты"), "reg_park")
+                            val context = androidx.compose.ui.platform.LocalContext.current
+                            val parkNames by produceState(emptyList<String>()) { value = com.example.data.firebase.TaxiParkRepository(context).activeNames() }
+                            // A chosen park is picked from the list; "Другой" lets the driver type one that is not there.
+                            var otherPark by rememberSaveable { mutableStateOf(false) }
+                            if (parkNames.isNotEmpty()) {
+                                Text(t("Выберите таксопарк", "Таксопаркты тандаңыз"), fontWeight = FontWeight.SemiBold, color = KgInk)
+                                ChipRow(parkNames + OTHER_PARK, if (otherPark) OTHER_PARK else parkNames.firstOrNull { it.take(24) == parkName } ?: "", { if (it == OTHER_PARK) t("Другой", "Башка") else it }) { pick ->
+                                    if (pick == OTHER_PARK) { otherPark = true; parkName = "" } else { otherPark = false; parkName = pick.take(24) }
+                                }
+                            }
+                            if (parkNames.isEmpty() || otherPark) {
+                                RegField(parkName, { parkName = it.take(24) }, t("Название таксопарка", "Таксопарктын аты"), "reg_park")
+                            }
                         }
                     }
 

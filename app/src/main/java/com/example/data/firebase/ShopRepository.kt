@@ -63,6 +63,18 @@ class ShopRepository(context: Context) {
                 emit(0 to 0L)
             }
 
+    /** What this customer's latest delivered order from this venue held ("Лагман ×2"); empty when there is none. */
+    fun observeLastItems(shopId: String, uid: String): Flow<String> =
+        orders.whereEqualTo("passengerId", uid).whereEqualTo("shopId", shopId).limit(500).snapshots()
+            .map { qs ->
+                qs.documents.filter { it.getString("status") == "delivered" }
+                    .maxByOrNull { it.getTimestamp("createdAt")?.toDate()?.time ?: 0L }?.getString("items").orEmpty()
+            }
+            .catch { e ->
+                if (e is CancellationException) throw e
+                emit("")
+            }
+
     /** Average mark and number of marks of every venue of the city. */
     fun observeRatings(city: String): Flow<Map<String, Pair<Double, Int>>> =
         db.collection("shop_ratings").whereEqualTo("city", city).limit(2000).snapshots()

@@ -2057,6 +2057,10 @@ private fun english17() = arrayOf(
 )
 
 private fun english18() = arrayOf(
+    "Водитель выбирает таксопарк из списка при регистрации. Кнопка «Повторить прошлый заказ» в кафе.", "Drivers choose a taxi park from a list when registering. A repeat-last-order button in cafes.",
+    "Выберите таксопарк", "Choose a taxi park",
+    "Другой", "Other",
+    "Повторить прошлый заказ", "Repeat the last order",
     "Меню кафе с фото, описанием и метками. Промокоды, наборы со скидкой, минимальный заказ. Кафе открываются и закрываются по графику.", "Cafe menus with photos, descriptions and marks. Promo codes, bundles with a discount, a minimum order. Cafes open and close on a schedule.",
     "Скидка по промокоду", "Promo code discount",
     "Скидка за набор", "Bundle discount",

@@ -74,6 +74,10 @@ fun FoodOrderScreen(state: KgTaxiUiState, viewModel: KgTaxiViewModel, onDismiss:
     var query by remember { mutableStateOf("") }
     val counts = remember(openId) { mutableStateMapOf<Int, Int>() }
     var promo by remember(openId) { mutableStateOf("") }
+    val lastItems by remember(openId) {
+        val uid = viewModel.currentUid()
+        if (openId != null && uid.isNotBlank()) com.example.data.firebase.ShopRepository(context).observeLastItems(openId!!, uid) else kotlinx.coroutines.flow.flowOf("")
+    }.collectAsState("")
     val open = shops.firstOrNull { it.id == openId }
     val listForm = byList || (shops.isEmpty() && places.isEmpty())
     val back = {
@@ -132,6 +136,12 @@ fun FoodOrderScreen(state: KgTaxiUiState, viewModel: KgTaxiViewModel, onDismiss:
                             PaymentRow()
                         } else {
                             if (open.hours.isNotBlank()) Text(open.hours, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            val again = remember(lastItems, open) { com.example.data.model.ShopCart.repeatCounts(open, lastItems) }
+                            if (again.isNotEmpty() && counts.values.all { it == 0 }) {
+                                OutlinedButton(onClick = { again.forEach { (i, n) -> counts[i] = n } }, modifier = Modifier.fillMaxWidth().testTag("repeat_order")) {
+                                    Text(t("Повторить прошлый заказ", "Мурунку буйрутманы кайталоо"))
+                                }
+                            }
                             open.menu.forEachIndexed { i, item -> MenuRow(item.name, item.priceSom, item.left, counts[i] ?: 0, item.desc, item.tags, item.photo) { counts[i] = it } }
                         }
                         Text(t("Заказы скоро откроются: оплата будет только заранее, в приложении.", "Буйрутма жакында ачылат: төлөм алдын ала колдонмодо гана болот."), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)

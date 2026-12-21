@@ -40,6 +40,13 @@ class TaxiParkRepository(context: Context) {
         d.getLong("percent")?.toInt() ?: 0
     )
 
+    /** Names of the parks that work now, for the driver's registration; empty when none or when the list cannot be read. */
+    suspend fun activeNames(): List<String> =
+        runCatching {
+            db.collection("parks").whereEqualTo("active", true).limit(100).get().await()
+                .documents.mapNotNull { it.getString("name")?.trim()?.takeIf { n -> n.isNotEmpty() } }.distinct().sorted()
+        }.getOrDefault(emptyList())
+
     private fun rates(park: String) = db.collection("parks").document(park).collection("rates")
 
     /** Follows both the driver's park and the park's percent. */

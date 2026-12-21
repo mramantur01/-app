@@ -83,3 +83,18 @@ class ShopExtrasTest {
         assertEquals("18:00", ShopCart.closedUntil(s, now, false, 10 * 60))
     }
 }
+
+class ShopRepeatTest {
+    private val shop = Shop("s", "Кафе", "Из кафе", "Бишкек", menu = listOf(
+        com.example.data.model.MenuItem("Лагман", 200, 5), com.example.data.model.MenuItem("Чай", 50, 99)))
+
+    @Test fun repeatsOnlyDishesThatAreStillThere() {
+        val c = ShopCart.repeatCounts(shop, "Лагман ×2, Чай ×1, Плов ×3")
+        assertEquals(mapOf(0 to 2, 1 to 1), c)
+    }
+
+    @Test fun neverMoreThanLeft() {
+        assertEquals(mapOf(0 to 5), ShopCart.repeatCounts(shop, "Лагман ×9"))
+        assertTrue(ShopCart.repeatCounts(shop, "").isEmpty())
+    }
+}

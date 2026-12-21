@@ -58,6 +58,19 @@ object ShopCart {
         shop.menu.withIndex().sumOf { (i, m) -> m.priceSom * (counts[i] ?: 0).coerceAtLeast(0) }
 
     /** A discount the venue gives this customer: name of the offer and som off. The bigger offer wins; they do not add up. */
+    /** The cart that repeats an earlier order ("Лагман ×2, Чай ×1"): menu index to quantity, only for dishes still on the menu. */
+    fun repeatCounts(shop: Shop, items: String): Map<Int, Int> {
+        val out = linkedMapOf<Int, Int>()
+        for (part in items.split(", ")) {
+            val at = part.lastIndexOf(" ×")
+            if (at <= 0) continue
+            val n = part.substring(at + 2).toIntOrNull() ?: continue
+            val i = shop.menu.indexOfFirst { it.name == part.substring(0, at) }
+            if (i >= 0 && n > 0) out[i] = n.coerceAtMost(shop.menu[i].left.coerceAtMost(20))
+        }
+        return out
+    }
+
     enum class Kind { COMEBACK, LOYALTY, PROMO, COMBO }
 
     data class Offer(val kind: Kind, val percent: Int, val som: Int) {
