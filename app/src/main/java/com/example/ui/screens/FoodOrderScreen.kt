@@ -160,20 +160,25 @@ fun FoodOrderScreen(state: KgTaxiUiState, viewModel: KgTaxiViewModel, onDismiss:
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                         FOOD_KINDS.forEach { k ->
-                            FilterChip(
-                                selected = kind == k,
+                            val on = kind == k
+                            Surface(
                                 onClick = { kind = k },
-                                label = { Text(k.title) },
-                                leadingIcon = { Icon(k.icon, contentDescription = null, modifier = Modifier.size(18.dp)) },
-                                modifier = Modifier.testTag("food_kind_${k.id}")
-                            )
+                                shape = RoundedCornerShape(14.dp),
+                                color = if (on) com.example.ui.theme.UberGreen else com.example.ui.theme.UberGreen.copy(alpha = 0.14f),
+                                modifier = Modifier.weight(1f).testTag("food_kind_${k.id}")
+                            ) {
+                                Column(Modifier.padding(vertical = 12.dp, horizontal = 4.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Icon(k.icon, contentDescription = null, modifier = Modifier.size(26.dp), tint = if (on) Color.White else com.example.ui.theme.UberGreen)
+                                    Text(k.title, style = MaterialTheme.typography.labelLarge, maxLines = 1, color = if (on) Color.White else MaterialTheme.colorScheme.onSurface)
+                                }
+                            }
                         }
                     }
                     if (!listForm) {
-                        com.example.data.model.ShopCart.find(shops, kind.id, query).forEach { shop -> ShopRow(shop, ratings[shop.id]) { openId = shop.id } }
                         PlacesBar(view, { view = it }, openOnly, { openOnly = !openOnly }, allDay, { allDay = !allDay })
+                        com.example.data.model.ShopCart.find(shops, kind.id, query).forEach { shop -> ShopRow(shop, ratings[shop.id]) { openId = shop.id } }
                         PlaceItems(shown, view, state.pickupPoint, minuteOfDay, choosePlace)
                         if (found.isEmpty() && places.isNotEmpty()) Text(t("Ничего не найдено", "Эч нерсе табылган жок"), color = MaterialTheme.colorScheme.onSurfaceVariant)
                         if (found.size > PLACES_SHOWN) Text(t("Показаны ближайшие. Остальные найдите по названию.", "Эң жакындары көрсөтүлдү. Калгандарын аты боюнча издеңиз."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

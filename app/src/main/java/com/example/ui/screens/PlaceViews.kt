@@ -137,20 +137,53 @@ private fun PlaceTile(place: Shop, photo: Int, from: GeoPoint, open: Places.Open
     }
 }
 
-/** The switch between the list, the tiles and the map, and the two filters. */
+/** One row of quick filters (all, open now, 24 h), the map switch, and a "Filters" button with the rest. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 internal fun PlacesBar(view: PlacesView, onView: (PlacesView) -> Unit, openOnly: Boolean, onOpenOnly: () -> Unit, allDay: Boolean, onAllDay: () -> Unit) {
-    Column {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf(PlacesView.LIST to t("Список", "Тизме"), PlacesView.TILES to t("Плитки", "Плиткалар"), PlacesView.MAP to t("Карта", "Карта")).forEach { (v, title) ->
-                FilterChip(selected = view == v, onClick = { onView(v) }, label = { Text(title) }, modifier = Modifier.testTag("places_view_${v.name.lowercase()}"))
-            }
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(selected = openOnly, onClick = onOpenOnly, label = { Text(t("Открыто сейчас", "Азыр ачык")) })
-            FilterChip(selected = allDay, onClick = onAllDay, label = { Text(t("24 часа", "24 саат")) })
-        }
+    var dialog by remember { mutableStateOf(false) }
+    val active = (if (openOnly) 1 else 0) + (if (allDay) 1 else 0) + (if (view == PlacesView.LIST) 1 else 0)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.fillMaxWidth()) {
+        FilterChip(selected = !openOnly && !allDay, onClick = { if (openOnly) onOpenOnly(); if (allDay) onAllDay() }, label = { Text(t("Все", "Баары")) }, modifier = Modifier.testTag("places_all"))
+        FilterChip(selected = openOnly, onClick = onOpenOnly, label = { Text(t("Открыто сейчас", "Азыр ачык")) })
+        FilterChip(selected = allDay, onClick = onAllDay, label = { Text(t("24 часа", "24 саат")) })
+        AssistChip(
+            onClick = { dialog = true },
+            label = { Text(if (active > 0) t("Фильтры · $active", "Чыпкалар · $active") else t("Фильтры", "Чыпкалар")) },
+            leadingIcon = { Icon(Icons.Default.Tune, contentDescription = null, modifier = Modifier.size(18.dp)) },
+            modifier = Modifier.testTag("places_filters")
+        )
+        FilterChip(
+            selected = view == PlacesView.MAP,
+            onClick = { onView(if (view == PlacesView.MAP) PlacesView.TILES else PlacesView.MAP) },
+            label = { Text(t("Карта", "Карта")) },
+            leadingIcon = { Icon(Icons.Default.Map, contentDescription = null, modifier = Modifier.size(18.dp)) },
+            modifier = Modifier.testTag("places_view_map")
+        )
     }
+    if (dialog) AlertDialog(
+        onDismissRequest = { dialog = false },
+        title = { Text(t("Фильтры", "Чыпкалар")) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(t("Как показывать места", "Жерлерди кантип көрсөтүү"), style = MaterialTheme.typography.labelMedium)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(PlacesView.LIST to t("Список", "Тизме"), PlacesView.TILES to t("Плитки", "Плиткалар"), PlacesView.MAP to t("Карта", "Карта")).forEach { (v, title) ->
+                        FilterChip(selected = view == v, onClick = { onView(v) }, label = { Text(title) }, modifier = Modifier.testTag("places_view_${v.name.lowercase()}"))
+                    }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(t("Открыто сейчас", "Азыр ачык"), Modifier.weight(1f))
+                    Switch(checked = openOnly, onCheckedChange = { onOpenOnly() })
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(t("Круглосуточно", "Күнү-түнү"), Modifier.weight(1f))
+                    Switch(checked = allDay, onCheckedChange = { onAllDay() })
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { dialog = false }) { Text(t("Готово", "Даяр")) } }
+    )
 }
 
 @Composable
