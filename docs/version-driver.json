@@ -1,1 +1,1 @@
-{"versionCode": 88, "versionName": "3.67", "url": "https://mramantur-site.vercel.app/kgtaxi-driver.apk", "notes": "Карточка заказа пассажира: схема мест, детали и фото машины внутри. Водитель указывает число мест в машине, схема строится по нему."}
+{"versionCode": 89, "versionName": "3.68", "url": "https://mramantur-site.vercel.app/kgtaxi-driver.apk", "notes": "Кнопка «Позвонить» в заказе всегда видна. Готовность к подтверждению телефона кодом из SMS при регистрации водителя."}
