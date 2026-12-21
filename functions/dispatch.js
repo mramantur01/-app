@@ -48,8 +48,10 @@ function average(sum, count) {
 }
 
 // role: the data of roles/{uid}. An order with a tariff goes only to a driver who has it.
-function mayTake(ride, role) {
+function mayTake(ride, role, car = {}) {
   if (!role || (role.role !== "driver" && role.role !== "admin")) return false;
+  // Food and grocery delivery goes only to a courier, or to a driver who switched deliveries on.
+  if (ride.serviceType === "FOOD") return (Array.isArray(role.tariffs) && role.tariffs.includes("courier")) || car.delivery === true;
   if (ride.serviceType === "INTERCITY" || !ride.tariffId || !Array.isArray(role.tariffs)) return true;
   return role.tariffs.includes(ride.tariffId);
 }

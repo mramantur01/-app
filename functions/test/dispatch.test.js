@@ -19,6 +19,11 @@ test("tariff and role", () => {
   assert.ok(!mayTake({ tariffId: "comfort" }, { role: "driver", tariffs: ["econom"] }));
   assert.ok(!mayTake({}, { role: "driver_blocked" }));
   assert.ok(mayTake({}, { role: "admin" }));
+  // Food goes to couriers and to drivers with deliveries switched on, nobody else.
+  assert.ok(!mayTake({ serviceType: "FOOD" }, { role: "driver", tariffs: ["econom"] }, {}));
+  assert.ok(mayTake({ serviceType: "FOOD" }, { role: "driver", tariffs: ["econom"] }, { delivery: true }));
+  assert.ok(mayTake({ serviceType: "FOOD" }, { role: "driver", tariffs: ["courier"] }, {}));
+  assert.ok(!mayTake({ serviceType: "FOOD" }, { role: "driver_blocked", tariffs: ["courier"] }, { delivery: true }));
 });
 
 test("when an order is offered, and how far to look", () => {

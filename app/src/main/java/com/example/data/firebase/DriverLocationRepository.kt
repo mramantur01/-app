@@ -41,7 +41,7 @@ class DriverLocationRepository(
 
     val uid: String? get() = auth.currentUser?.uid
 
-    suspend fun publish(lat: Double, lng: Double, city: String, name: String, car: String, plate: String, busy: Boolean): Result<Unit> = runCatching {
+    suspend fun publish(lat: Double, lng: Double, city: String, name: String, car: String, plate: String, busy: Boolean, delivery: Boolean = false): Result<Unit> = runCatching {
         val me = uid ?: error("not signed in")
         locations.document(me).set(
             mapOf(
@@ -63,6 +63,7 @@ class DriverLocationRepository(
                     "lng" to roundCoord(lng),
                     "city" to city.take(50),
                     "busy" to busy,
+                    "delivery" to delivery,
                     "updatedAt" to FieldValue.serverTimestamp()
                 )
             ).await()

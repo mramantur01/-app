@@ -85,6 +85,7 @@ async function carsAround(ride, degrees) {
     lat: d.get("lat"),
     lng: d.get("lng"),
     busy: d.get("busy") === true,
+    delivery: d.get("delivery") === true,
     updatedAtMillis: d.get("updatedAt") ? d.get("updatedAt").toMillis() : 0,
   }));
 }
@@ -134,7 +135,7 @@ async function offerNext(rideRef) {
       const role = await db.collection("roles").doc(car.id).get();
       const offered = await db.collection("driver_offers").doc(car.id).get();
       const elsewhere = millis(offered.get("until")) > Date.now() && offered.get("rideId") !== rideRef.id;
-      if (role.exists && mayTake(ride, role.data()) && !elsewhere) able.push({ ...car, rating: await ratingOf(car.id) });
+      if (role.exists && mayTake(ride, role.data(), car) && !elsewhere) able.push({ ...car, rating: await ratingOf(car.id) });
     }
     ids.push(...byRating(able).map((c) => c.id));
   }

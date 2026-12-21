@@ -1561,7 +1561,8 @@ service cloud.firestore {
     match /cars_nearby/{uid} {
       allow read: if isSignedIn();
       allow create, update: if isDriver() && request.auth.uid == uid &&
-                               incoming().keys().hasOnly(['lat', 'lng', 'city', 'busy', 'updatedAt']) &&
+                               incoming().keys().hasOnly(['lat', 'lng', 'city', 'busy', 'delivery', 'updatedAt']) &&
+                               (!('delivery' in incoming()) || incoming().delivery is bool) &&
                                incoming().lat is number && incoming().lat >= -90 && incoming().lat <= 90 &&
                                incoming().lng is number && incoming().lng >= -180 && incoming().lng <= 180 &&
                                incoming().city is string && incoming().city.size() <= 50 &&

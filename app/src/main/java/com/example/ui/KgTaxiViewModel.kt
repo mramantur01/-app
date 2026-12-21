@@ -1661,7 +1661,7 @@ class KgTaxiViewModel(
                 val now = System.currentTimeMillis()
                 val movedM = lastPoint?.let { com.example.util.TurnByTurnNavigator.meters(it, gps.point) }
                 if (!com.example.util.PresencePolicy.shouldPublish(movedM, now - lastAt, busy, busy != lastBusy)) continue
-                val sent = repo.publish(gps.point.lat, gps.point.lng, gps.matchedCityName, s.profile.displayName, s.driverCar, s.driverPlate, busy)
+                val sent = repo.publish(gps.point.lat, gps.point.lng, gps.matchedCityName, s.profile.displayName, s.driverCar, s.driverPlate, busy, s.isCourier || s.driverTakesDelivery)
                 if (sent.isSuccess) {
                     published = true
                     lastPoint = gps.point

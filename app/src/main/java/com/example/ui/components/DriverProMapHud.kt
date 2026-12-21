@@ -962,6 +962,10 @@ internal fun DriverIncomingOfferSheet(
                 Text(t("Пропустить", "Өткөрүп жиберүү"), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
             }
 
+            if (order.serviceType == com.example.data.model.ServiceType.FOOD) Text(
+                t("Есть доставка. Готовы принять и сделать этот заказ?", "Жеткирүү бар. Бул буйрутманы кабыл алып, аткарууга даярсызбы?"),
+                style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = KgTurquoiseDark
+            )
             // Header Badges: Tariff, Payment, Surge, Countdown Seconds
             Row(
                 modifier = Modifier.fillMaxWidth(),
