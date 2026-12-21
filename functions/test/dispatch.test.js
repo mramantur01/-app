@@ -18,6 +18,7 @@ test("tariff and role", () => {
   assert.ok(mayTake({ tariffId: "comfort" }, { role: "driver", tariffs: ["comfort"] }));
   assert.ok(!mayTake({ tariffId: "comfort" }, { role: "driver", tariffs: ["econom"] }));
   assert.ok(!mayTake({}, { role: "driver_blocked" }));
+  assert.ok(mayTake({}, { role: "admin" }));
 });
 
 test("when an order is offered, and how far to look", () => {

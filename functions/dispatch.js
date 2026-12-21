@@ -49,7 +49,7 @@ function average(sum, count) {
 
 // role: the data of roles/{uid}. An order with a tariff goes only to a driver who has it.
 function mayTake(ride, role) {
-  if (!role || role.role !== "driver") return false;
+  if (!role || (role.role !== "driver" && role.role !== "admin")) return false;
   if (ride.serviceType === "INTERCITY" || !ride.tariffId || !Array.isArray(role.tariffs)) return true;
   return role.tariffs.includes(ride.tariffId);
 }
