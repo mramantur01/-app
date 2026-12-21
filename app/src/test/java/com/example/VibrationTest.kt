@@ -54,7 +54,7 @@ class VibrationTest {
         assertTrue(nm.notificationChannels.filter { it.id.startsWith("kg_taxi") }.all { it.shouldVibrate() })
         SoundAndNotificationManager.setSoundOn(context, false)
         SoundAndNotificationManager.postNotification(context, "t", "b", notificationId = 5)
-        assertEquals("kg_taxi_muted", shadowOf(nm).getNotification(5).channelId)
+        assertEquals("kg_taxi_muted_v3", shadowOf(nm).getNotification(5).channelId)
         assertFalse(SoundAndNotificationManager.soundOn(context))
     }
 }

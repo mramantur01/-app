@@ -26,17 +26,17 @@ enum class SoundCue {
 }
 
 object SoundAndNotificationManager {
-    private const val CHANNEL_TRIPS = "kg_taxi_trips_v2"
-    private const val CHANNEL_ALERTS = "kg_taxi_alerts_v2"
+    private const val CHANNEL_TRIPS = "kg_taxi_trips_v3"
+    private const val CHANNEL_ALERTS = "kg_taxi_alerts_v3"
     private var nextNotificationId = 1001
     private const val NEW_ORDER_ID = 4243
     /** Loud channel for new orders (alarm-like sound); a new id, since a channel's sound cannot change later. */
-    private const val CHANNEL_NEW_ORDER = "kg_taxi_new_order_v2"
+    private const val CHANNEL_NEW_ORDER = "kg_taxi_new_order_v3"
     const val EXTRA_NEW_ORDER = "kg_new_order_alert"
-    private const val CHANNEL_MUTED = "kg_taxi_muted"
+    private const val CHANNEL_MUTED = "kg_taxi_muted_v3"
     /** Messages of the driver and the passenger: their own melody. */
-    private const val CHANNEL_CHAT = "kg_taxi_messages"
-    private const val CHANNEL_NEW_ORDER_MUTED = "kg_taxi_new_order_muted"
+    private const val CHANNEL_CHAT = "kg_taxi_messages_v3"
+    private const val CHANNEL_NEW_ORDER_MUTED = "kg_taxi_new_order_muted_v3"
 
     fun ensureChannels(context: Context) {
         appContext = context.applicationContext
@@ -67,7 +67,7 @@ object SoundAndNotificationManager {
             ).apply {
                 description = t("Громкий сигнал и экран нового заказа, даже на заблокированном телефоне", "Жаңы буйрутманын катуу сигналы жана экраны, бөгөттөлгөн телефондо да")
                 enableVibration(true)
-                vibrationPattern = longArrayOf(0, 400, 200, 400, 200, 600)
+                vibrationPattern = LONG_ORDER_BUZZ
                 lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
                 setSound(
                     android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_RINGTONE),
@@ -89,7 +89,7 @@ object SoundAndNotificationManager {
             // With the app's sound switched off: the same notifications, only vibration.
             listOf(
                 Triple(CHANNEL_MUTED, t("KG Taxi — Без звука (вибрация)", "KG Taxi — Үнсүз (дирилдөө)"), SHORT_BUZZ),
-                Triple(CHANNEL_NEW_ORDER_MUTED, t("KG Taxi — Новый заказ без звука", "KG Taxi — Жаңы буйрутма үнсүз"), longArrayOf(0, 700, 300, 700, 300, 700))
+                Triple(CHANNEL_NEW_ORDER_MUTED, t("KG Taxi — Новый заказ без звука", "KG Taxi — Жаңы буйрутма үнсүз"), LONG_ORDER_BUZZ)
             ).forEach { (id, name, pattern) ->
                 nm.createNotificationChannel(NotificationChannel(id, name, NotificationManager.IMPORTANCE_HIGH).apply {
                     setSound(null, null)
@@ -99,6 +99,7 @@ object SoundAndNotificationManager {
                 })
             }
             // Earlier channels without vibration; a channel cannot be changed, only replaced.
+            for (old in listOf("kg_taxi_trips_v2", "kg_taxi_alerts_v2", "kg_taxi_new_order_v2", "kg_taxi_muted", "kg_taxi_messages", "kg_taxi_new_order_muted")) nm.deleteNotificationChannel(old)
             nm.deleteNotificationChannel("kg_taxi_trips")
             nm.deleteNotificationChannel("kg_taxi_alerts")
         }
@@ -133,8 +134,9 @@ object SoundAndNotificationManager {
     fun setSoundOn(context: Context, on: Boolean) =
         context.getSharedPreferences("app_settings", Context.MODE_PRIVATE).edit().putBoolean("sound_on", on).apply()
 
-    private val SHORT_BUZZ = longArrayOf(0, 300, 150, 300)
-    private val ORDER_PULSE = longArrayOf(0, 700, 300)
+    private val SHORT_BUZZ = longArrayOf(0, 700, 250, 700, 250, 700)
+    private val ORDER_PULSE = longArrayOf(0, 1200, 300)
+    private val LONG_ORDER_BUZZ = longArrayOf(0, 1200, 300, 1200, 300, 1200)
     /** How long a new order keeps the phone shaking: the time the driver has to take it. */
     const val ORDER_VIBRATION_MS = 10_000L
 
@@ -156,7 +158,11 @@ object SoundAndNotificationManager {
                 .build()
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 @Suppress("DEPRECATION")
-                v.vibrate(android.os.VibrationEffect.createWaveform(pattern, repeat), audio)
+                // Full strength on the "on" parts of the pattern where the phone allows it.
+                val effect = if (Build.VERSION.SDK_INT >= 26 && v.hasAmplitudeControl()) {
+                    android.os.VibrationEffect.createWaveform(pattern, IntArray(pattern.size) { i -> if (i % 2 == 0) 0 else 255 }, repeat)
+                } else android.os.VibrationEffect.createWaveform(pattern, repeat)
+                v.vibrate(effect, audio)
             } else {
                 // Android 7: no VibrationEffect.
                 @Suppress("DEPRECATION")
@@ -198,7 +204,7 @@ object SoundAndNotificationManager {
 
     /** A single strong buzz: an order assigned or changed by someone else. */
     fun vibrateNewOrder(context: Context) {
-        if (!orderShaking()) vibrate(context, longArrayOf(0, 400, 200, 400, 200, 600), -1, alarm = true)
+        if (!orderShaking()) vibrate(context, LONG_ORDER_BUZZ, -1, alarm = true)
     }
 
     private var tone: ToneGenerator? = null
@@ -242,7 +248,7 @@ object SoundAndNotificationManager {
                 .setStyle(NotificationCompat.BigTextStyle().bigText(body))
                 .setPriority(NotificationCompat.PRIORITY_MAX)
                 // Android 7 has no channels.
-                .setVibrate(longArrayOf(0, 400, 200, 400, 200, 600))
+                .setVibrate(LONG_ORDER_BUZZ)
                 .setCategory(NotificationCompat.CATEGORY_CALL)
                 .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
                 .setAutoCancel(true)
