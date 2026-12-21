@@ -363,7 +363,8 @@ service cloud.firestore {
 
     match /parks/{parkId} {
       allow get: if isSignedIn();
-      allow list: if isAdmin();
+      // The park's name, percent limit and powers hold nothing private; a driver picks a park from the list when registering.
+      allow list: if isSignedIn();
       allow create, update: if isAdmin() &&
                                incoming().keys().hasOnly(['name', 'maxPercent', 'active', 'updatedAt', 'perms']) &&
                                (!('perms' in incoming()) || (incoming().perms is map && incoming().perms.size() <= 30)) &&
@@ -786,6 +787,16 @@ service cloud.firestore {
              incoming().hours is string && incoming().hours.size() <= 30 &&
              incoming().active is bool && incoming().approved is bool &&
              incoming().menu is list && incoming().menu.size() <= 150;
+    }
+
+    // What the owner did, as short lines. Only the owner reads or adds them; nobody edits or deletes them.
+    match /audit_log/{id} {
+      allow get, list: if isAdmin();
+      allow create: if isAdmin() && incoming().keys().hasOnly(['by', 'text', 'createdAt']) &&
+                       incoming().by == request.auth.token.email.lower() &&
+                       incoming().text is string && incoming().text.size() >= 1 && incoming().text.size() <= 200 &&
+                       incoming().createdAt == request.time;
+      allow update, delete: if false;
     }
 
     // A venue asks the owner to pay out the food money it earned; the owner marks it paid.
