@@ -1204,8 +1204,9 @@ private fun RouteChangeDialog(
             }
         },
         confirmButton = {
-            Button(onClick = { drop?.let { onSend(it, stop) } }, enabled = drop != null, modifier = Modifier.testTag("route_change_send")) {
-                Text(if (needsConsent) t("Отправить водителю", "Айдоочуга жөнөтүү") else t("Изменить адрес", "Даректи өзгөртүү"))
+            // Only a stop chosen: the destination stays as it is.
+            Button(onClick = { if (drop != null || stop != null) onSend(drop ?: ride.dropoffPoint, stop) }, enabled = drop != null || stop != null, modifier = Modifier.testTag("route_change_send")) {
+                Text(if (needsConsent) t("Отправить водителю", "Айдоочуга жөнөтүү") else if (drop == null) t("Добавить остановку", "Аялдама кошуу") else t("Изменить адрес", "Даректи өзгөртүү"))
             }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(t("Отмена", "Жокко чыгаруу")) } }

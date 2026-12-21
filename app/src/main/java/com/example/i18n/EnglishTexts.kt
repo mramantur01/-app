@@ -2057,6 +2057,7 @@ private fun english17() = arrayOf(
 )
 
 private fun english18() = arrayOf(
+    "Добавить остановку", "Add a stop",
     "Или указать на карте", "Or pick on the map",
     "Остановку указать на карте", "Pick the stop on the map",
     "QR водителя для оплаты. Водитель ещё не загрузил QR: платите наличными.", "The driver's payment QR. The driver has not uploaded a QR yet: pay in cash.",
