@@ -45,6 +45,24 @@ class ShopRepository(context: Context) {
             .set(mapOf("shopId" to shopId, "city" to city, "stars" to stars, "createdAt" to FieldValue.serverTimestamp()))
     }
 
+    /** A short review under the mark; the rules let it be written once, by the customer of that order. */
+    fun comment(rideId: String, text: String, name: String) {
+        db.collection("shop_ratings").document(rideId)
+            .update(mapOf("comment" to text.trim().take(200), "name" to name.trim().substringBefore(' ').take(30)))
+    }
+
+    /** How many orders this customer got from this venue and when the last one was; for the venue's offers. */
+    fun observeHistory(shopId: String, uid: String): Flow<Pair<Int, Long>> =
+        orders.whereEqualTo("passengerId", uid).whereEqualTo("shopId", shopId).limit(500).snapshots()
+            .map { qs ->
+                val done = qs.documents.filter { it.getString("status") == "delivered" }
+                done.size to (done.maxOfOrNull { it.getTimestamp("createdAt")?.toDate()?.time ?: 0L } ?: 0L)
+            }
+            .catch { e ->
+                if (e is CancellationException) throw e
+                emit(0 to 0L)
+            }
+
     /** Average mark and number of marks of every venue of the city. */
     fun observeRatings(city: String): Flow<Map<String, Pair<Double, Int>>> =
         db.collection("shop_ratings").whereEqualTo("city", city).limit(2000).snapshots()
@@ -97,7 +115,10 @@ class ShopRepository(context: Context) {
                         address = d.getString("address").orEmpty(),
                         hours = d.getString("hours").orEmpty(),
                         menu = menu,
-                        point = d.getDouble("lat")?.let { lat -> d.getDouble("lng")?.let { lng -> com.example.data.model.GeoPoint(lat, lng) } }
+                        point = d.getDouble("lat")?.let { lat -> d.getDouble("lng")?.let { lng -> com.example.data.model.GeoPoint(lat, lng) } },
+                        comebackPercent = d.getLong("comebackPercent")?.toInt() ?: 0,
+                        loyaltyEvery = d.getLong("loyaltyEvery")?.toInt() ?: 0,
+                        loyaltyPercent = d.getLong("loyaltyPercent")?.toInt() ?: 0
                     )
                 }.sortedBy { it.name }
             }

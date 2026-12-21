@@ -4484,6 +4484,13 @@ class KgTaxiViewModel(
         shopRepo.rate(rideId, shopId, city, stars.coerceIn(1, 5))
     }
 
+    fun currentUid(): String = rides.currentUid.orEmpty()
+
+    fun commentVenue(rideId: String, text: String) {
+        if (text.isBlank() || venueRides[rideId] == null) return
+        shopRepo.comment(rideId, text, _uiState.value.profile.displayName)
+    }
+
     /** The venue refused: the order is cancelled at once, so no courier goes there for nothing. */
     private fun cancelRefused(rideId: String, reason: String) {
         if (!refusedRides.add(rideId) || passengerRideId != rideId) return

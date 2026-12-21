@@ -13,7 +13,11 @@ data class Shop(
     val hours: String = "",
     val menu: List<MenuItem> = emptyList(),
     /** The venue marked on the map; null until it does. */
-    val point: GeoPoint? = null
+    val point: GeoPoint? = null,
+    /** The venue's own offers; 0 means off. */
+    val comebackPercent: Int = 0,
+    val loyaltyEvery: Int = 0,
+    val loyaltyPercent: Int = 0
 ) {
     /** What the courier reads as "where to buy". */
     val label: String get() = listOf(name, address).filter { it.isNotBlank() }.joinToString(", ")
@@ -26,6 +30,22 @@ object ShopCart {
 
     fun totalSom(shop: Shop, counts: Map<Int, Int>): Int =
         shop.menu.withIndex().sumOf { (i, m) -> m.priceSom * (counts[i] ?: 0).coerceAtLeast(0) }
+
+    /** A discount the venue gives this customer: name of the offer and som off. The bigger offer wins; they do not add up. */
+    data class Offer(val comeback: Boolean, val percent: Int, val som: Int)
+
+    /**
+     * [delivered] and [lastAtMs] come from this customer's delivered orders at this venue.
+     * Come back: nothing ordered for 30 days. Loyalty: every Nth order.
+     */
+    fun offer(shop: Shop, goodsSom: Int, delivered: Int, lastAtMs: Long, nowMs: Long): Offer? {
+        if (goodsSom <= 0) return null
+        val comeback = if (shop.comebackPercent > 0 && delivered > 0 && nowMs - lastAtMs > 30L * 24 * 3600 * 1000) shop.comebackPercent else 0
+        val loyalty = if (shop.loyaltyEvery > 0 && shop.loyaltyPercent > 0 && (delivered + 1) % shop.loyaltyEvery == 0) shop.loyaltyPercent else 0
+        val percent = maxOf(comeback, loyalty)
+        if (percent <= 0) return null
+        return Offer(comeback >= loyalty, percent, goodsSom * percent / 100)
+    }
 
     /** The courier's note holds only this much. */
     const val MAX_ITEMS_TEXT = 400

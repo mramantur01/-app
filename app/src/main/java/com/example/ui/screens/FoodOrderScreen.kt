@@ -199,7 +199,13 @@ fun FoodOrderScreen(state: KgTaxiUiState, viewModel: KgTaxiViewModel, onDismiss:
                     }
                     }
                 }
-                val goodsSom = if (open != null) com.example.data.model.ShopCart.totalSom(open, counts) else goods.toIntOrNull() ?: 0
+                val cartSom = if (open != null) com.example.data.model.ShopCart.totalSom(open, counts) else goods.toIntOrNull() ?: 0
+                val history by remember(open?.id) {
+                    if (open != null && viewModel.currentUid().isNotBlank()) com.example.data.firebase.ShopRepository(context).observeHistory(open.id, viewModel.currentUid())
+                    else kotlinx.coroutines.flow.flowOf(0 to 0L)
+                }.collectAsState(0 to 0L)
+                val offer = open?.let { com.example.data.model.ShopCart.offer(it, cartSom, history.first, history.second, System.currentTimeMillis()) }
+                val goodsSom = cartSom - (offer?.som ?: 0)
                 val km = open?.point?.let { com.example.data.model.Delivery.km(it, state.pickupPoint) }
                 val fee = km?.let { com.example.data.model.Delivery.feeSom(it) } ?: FOOD_DELIVERY_FEE_SOM
                 val minutes = km?.let { com.example.data.model.Delivery.minutes(it) } ?: 30
@@ -214,6 +220,10 @@ fun FoodOrderScreen(state: KgTaxiUiState, viewModel: KgTaxiViewModel, onDismiss:
                         Row(Modifier.fillMaxWidth()) {
                             Text(t("Время, обычно", "Убактысы, адатта"), modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Text(if (km == null) t("30–45 мин", "30–45 мүн") else t("около $minutes мин", "болжол менен $minutes мүн"), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        if (offer != null) Row(Modifier.fillMaxWidth()) {
+                            Text((if (offer.comeback) t("Скидка «Мы скучали»", "«Сагындык» арзандатуусу") else t("Скидка постоянному клиенту", "Туруктуу кардарга арзандатуу")) + " ${offer.percent}%", modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.primary)
+                            Text("−${offer.som} ${t("сом", "сом")}", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
                         }
                         if (goodsSom > 0) Row(Modifier.fillMaxWidth()) {
                             Text(t("Покупки примерно", "Сатып алуу болжол менен"), modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant)

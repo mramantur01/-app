@@ -2057,6 +2057,12 @@ private fun english17() = arrayOf(
 )
 
 private fun english18() = arrayOf(
+    "Скидки от кафе и магазинов: «Мы скучали» и постоянным клиентам. Короткий отзыв после доставки.", "Discounts from cafes and shops: welcome-back and for regular customers. A short review after delivery.",
+    "Отзыв отправлен", "Review sent",
+    "Что понравилось или нет (необязательно)", "What you liked or not (optional)",
+    "Отправить", "Send",
+    "Скидка «Мы скучали»", "Welcome-back discount",
+    "Скидка постоянному клиенту", "Regular customer discount",
     "Водителю: вход по телефону, почте или Google, регистрация по шагам с сохранением. Заказы доступны после регистрации.", "For drivers: sign in by phone, e-mail or Google, step-by-step registration with saving. Orders are available after registration.",
     "Мелодии на выбор и вибрация. «Мои данные», фото, дом и работа. «Еду по делам» для водителя. Уведомления о заказах, свайп назад, дата и время на межгород.", "Choose melodies, vibration. My details, photo, home and work. Errand mode for drivers. Order notifications, swipe back, date and time for intercity.",
     "Поездка на межгород: «Поехали» и смена времени. Заказ по городу: 10 секунд, чтобы взять. Водителю: чистый доход за месяц, бензин, напоминания. Исправления клавиатуры и кнопок.", "Intercity trip: Start and change of time. City order: 10 seconds to take it. For drivers: net monthly income, petrol, reminders. Keyboard and button fixes.",

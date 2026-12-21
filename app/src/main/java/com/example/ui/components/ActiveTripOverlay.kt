@@ -896,6 +896,7 @@ fun PostTripReceiptDialog(
     onSubmitReview: (rating: Int, tipSom: Int, lostItemNote: String) -> Unit,
     onTagsChanged: (List<String>) -> Unit = {},
     onRateVenue: ((Int) -> Unit)? = null,
+    onCommentVenue: ((String) -> Unit)? = null,
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
@@ -996,6 +997,19 @@ fun PostTripReceiptDialog(
                             IconButton(enabled = venueStars == 0, onClick = { venueStars = star; onRateVenue(star) }, modifier = Modifier.testTag("venue_star_$star")) {
                                 Icon(Icons.Default.Star, contentDescription = "Star $star", tint = if (star <= venueStars) UberAmber else MaterialTheme.colorScheme.outline, modifier = Modifier.size(32.dp))
                             }
+                        }
+                    }
+                    // After the mark: a short review the venue can read and answer.
+                    if (venueStars > 0 && onCommentVenue != null) {
+                        var review by remember { mutableStateOf("") }
+                        var sent by remember { mutableStateOf(false) }
+                        if (sent) Text(t("Отзыв отправлен", "Пикир жөнөтүлдү"), style = MaterialTheme.typography.bodyMedium)
+                        else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            androidx.compose.material3.OutlinedTextField(
+                                value = review, onValueChange = { review = it.take(200) }, modifier = Modifier.weight(1f).testTag("venue_review"),
+                                placeholder = { Text(t("Что понравилось или нет (необязательно)", "Эмне жакты же жакпады (милдеттүү эмес)")) }, maxLines = 3
+                            )
+                            androidx.compose.material3.TextButton(enabled = review.isNotBlank(), onClick = { onCommentVenue(review); sent = true }) { Text(t("Отправить", "Жөнөтүү")) }
                         }
                     }
                 }
