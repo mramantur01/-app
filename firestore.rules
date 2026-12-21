@@ -685,10 +685,34 @@ service cloud.firestore {
     }
 
     // Cafes and shops. A venue keeps its own page and menu; customers see it once the owner approves.
+    // A venue's staff (cook, cashier) let in by e-mail; the owner of the venue adds and removes them.
+    function shopInvite() {
+      return /databases/$(database)/documents/shop_invites/$(request.auth.token.email.lower());
+    }
+
+    function isShopStaff(shopId) {
+      return isSignedIn() &&
+             request.auth.token.get('email_verified', false) == true &&
+             exists(shopInvite()) &&
+             get(shopInvite()).data.shopId == shopId;
+    }
+
+    match /shop_invites/{email} {
+      allow get: if isAdmin() || (isSignedIn() && request.auth.token.email.lower() == email);
+      allow list: if isSignedIn() && resource.data.shopId == request.auth.uid;
+      allow create, update: if isSignedIn() && isVenueAccount() && incoming().shopId == request.auth.uid &&
+                               exists(/databases/$(database)/documents/shops/$(request.auth.uid)) &&
+                               incoming().keys().hasOnly(['shopId', 'role']) &&
+                               incoming().role in ['cook', 'cashier'] &&
+                               (resource == null || resource.data.shopId == request.auth.uid);
+      allow delete: if isSignedIn() && resource.data.shopId == request.auth.uid;
+    }
+
     match /shops/{uid} {
-      allow read: if isSignedIn() && (uid == request.auth.uid || resource.data.approved == true || isAdmin());
+      allow read: if isSignedIn() && (uid == request.auth.uid || resource.data.approved == true || isAdmin() || isShopStaff(uid));
       allow create: if isOwner(uid) && isVenueAccount() && isValidShop() && incoming().approved == false;
-      allow update: if (isOwner(uid) && isValidShop() && incoming().approved == existing().approved) ||
+      allow update: if (isShopStaff(uid) && onlyChanged(['menu']) && incoming().menu is list && incoming().menu.size() <= 150) ||
+                       (isOwner(uid) && isValidShop() && incoming().approved == existing().approved) ||
                        (isAdmin() && onlyChanged(['approved']) && incoming().approved is bool);
       allow delete: if false;
     }
@@ -758,9 +782,9 @@ service cloud.firestore {
     // A venue's copy of an order, named like the ride. It holds no customer name, phone or address.
     match /shop_orders/{rideId} {
       // get of a record that is not there yet is allowed: the customer listens while it is being written.
-      allow get: if isSignedIn() && (resource == null || resource.data.shopId == request.auth.uid ||
+      allow get: if isSignedIn() && (resource == null || resource.data.shopId == request.auth.uid || isShopStaff(resource.data.shopId) ||
                                      resource.data.passengerId == request.auth.uid || isAdmin());
-      allow list: if isSignedIn() && (resource.data.shopId == request.auth.uid ||
+      allow list: if isSignedIn() && (resource.data.shopId == request.auth.uid || isShopStaff(resource.data.shopId) ||
                                       resource.data.passengerId == request.auth.uid || isAdmin());
       allow create: if isSignedIn() &&
                        incoming().keys().hasOnly(['shopId', 'passengerId', 'passengerName', 'number', 'items', 'totalSom', 'status', 'createdAt']) &&
@@ -776,7 +800,7 @@ service cloud.firestore {
       // the courier only reports "on the way" and "delivered".
       // A finished order stays finished.
       allow update: if isSignedIn() && !(resource.data.status in ['cancelled', 'delivered', 'rejected']) && (
-                       (resource.data.shopId == request.auth.uid && onlyChanged(['status', 'readyMin', 'reason', 'cookingAt']) &&
+                       ((resource.data.shopId == request.auth.uid || isShopStaff(resource.data.shopId)) && onlyChanged(['status', 'readyMin', 'reason', 'cookingAt']) &&
                         incoming().get('cookingAt', request.time) is timestamp &&
                         incoming().status in ['accepted', 'cooking', 'ready', 'onway', 'rejected'] &&
                         incoming().get('readyMin', 0) is int && incoming().get('readyMin', 0) <= 180 &&
