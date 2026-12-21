@@ -1555,7 +1555,7 @@ private fun DriverNavigationMapSurface(
         GoogleMap(
             modifier = modifier,
             cameraPositionState = camState,
-            properties = MapProperties(isTrafficEnabled = true),
+            properties = MapProperties(isTrafficEnabled = true, mapStyleOptions = googleMapStyle(darkTheme)),
             uiSettings = MapUiSettings(zoomControlsEnabled = false, compassEnabled = false, mapToolbarEnabled = false),
             onMapLoaded = { gLoaded = true }
         ) {

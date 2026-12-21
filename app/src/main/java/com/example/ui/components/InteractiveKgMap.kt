@@ -511,7 +511,8 @@ private fun RealGoogleMapsLayer(
         cameraPositionState = cameraState,
         properties = MapProperties(
             isTrafficEnabled = showTrafficOverlay,
-            mapType = if (mapLayerStyle == MapLayerStyle.SATELLITE) MapType.HYBRID else MapType.NORMAL
+            mapType = if (mapLayerStyle == MapLayerStyle.SATELLITE) MapType.HYBRID else MapType.NORMAL,
+            mapStyleOptions = googleMapStyle(com.example.ui.theme.isAppDark() && mapLayerStyle != MapLayerStyle.SATELLITE)
         ),
         uiSettings = MapUiSettings(zoomControlsEnabled = false, myLocationButtonEnabled = false),
         onMapClick = { latLng -> onTapMapPoint(GeoPoint(latLng.latitude, latLng.longitude)) }
