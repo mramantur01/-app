@@ -252,6 +252,9 @@ fun RegistrationScreen(
                         )
                         RegField(fullName, { fullName = it }, t("ФИО", "Аты-жөнү"), "reg_full_name")
                         RegField(phone, { phone = it.filter { c -> c.isDigit() || c == '+' } }, t("Телефон", "Телефон"), "reg_phone", KeyboardType.Phone)
+                        if (phone.isNotBlank() && com.example.ui.components.normalizeKgPhone(phone) == null) {
+                            Text(t("Регистрация только с номером Кыргызстана: +996 555 123 456", "Каттоо Кыргызстандын номери менен гана: +996 555 123 456"), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                        }
                         RegField(passport, { passport = it.uppercase().take(20) }, t("Номер паспорта (ID-карты)", "Паспорттун (ID-картанын) номери"), "reg_passport")
                         CameraOnlyNote()
                         RegPhoto.PASSENGER.forEach { k -> PhotoSlot(k, photos[k], { photos.remove(k) }) { photos[k] = it } }
@@ -264,6 +267,9 @@ fun RegistrationScreen(
                         )
                         RegField(fullName, { fullName = it }, t("ФИО (как в паспорте)", "Аты-жөнү (паспорттогудай)"), "reg_full_name")
                         RegField(phone, { phone = it.filter { c -> c.isDigit() || c == '+' } }, t("Телефон", "Телефон"), "reg_phone", KeyboardType.Phone)
+                        if (phone.isNotBlank() && com.example.ui.components.normalizeKgPhone(phone) == null) {
+                            Text(t("Регистрация только с номером Кыргызстана: +996 555 123 456", "Каттоо Кыргызстандын номери менен гана: +996 555 123 456"), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                        }
                         if (phoneCodeOn) {
                             val digits = com.example.ui.components.normalizeKgPhone(phone)?.filter { it.isDigit() }.orEmpty()
                             if ((confirmedPhone == digits || phoneCodes.confirmedDigits() == digits) && digits.isNotEmpty()) {
@@ -307,6 +313,9 @@ fun RegistrationScreen(
                         )
                         RegField(fullName, { fullName = it }, t("ФИО (как в паспорте)", "Аты-жөнү (паспорттогудай)"), "reg_full_name")
                         RegField(phone, { phone = it.filter { c -> c.isDigit() || c == '+' } }, t("Телефон", "Телефон"), "reg_phone", KeyboardType.Phone)
+                        if (phone.isNotBlank() && com.example.ui.components.normalizeKgPhone(phone) == null) {
+                            Text(t("Регистрация только с номером Кыргызстана: +996 555 123 456", "Каттоо Кыргызстандын номери менен гана: +996 555 123 456"), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                        }
                         RegField(birthDate, { birthDate = formatRuDateInput(it) }, t("Дата рождения (ДД.ММ.ГГГГ)", "Туулган күнү (КК.АА.ЖЖЖЖ)"), "reg_birth", KeyboardType.Number)
                         val age = ageFromRuDate(birthDate)
                         if (birthDate.length == 10 && (age == null || age < MIN_DRIVER_AGE)) {
@@ -405,15 +414,17 @@ fun RegistrationScreen(
                 }
             }
 
+            // Only Kyrgyz numbers (+996) can register.
+            val phoneOk = com.example.ui.components.normalizeKgPhone(phone) != null
             // Bottom button
             val canContinue = when (step) {
                 RegStep.CHOICE, RegStep.DRIVER_STATUS -> false
-                RegStep.PASSENGER -> fullName.trim().length >= 3 && phone.count { it.isDigit() } >= 9 &&
+                RegStep.PASSENGER -> fullName.trim().length >= 3 && phoneOk &&
                     passport.length >= 6 && RegPhoto.PASSENGER.all { photos[it] != null }
-                RegStep.COURIER_DOCS -> fullName.trim().length >= 3 && phone.count { it.isDigit() } >= 9 &&
+                RegStep.COURIER_DOCS -> fullName.trim().length >= 3 && phoneOk &&
                     passport.length >= 6 && (ageFromRuDate(birthDate) ?: 0) >= MIN_COURIER_AGE &&
                     RegPhoto.PASSENGER.all { photos[it] != null }
-                RegStep.DRIVER_DOCS -> fullName.trim().length >= 3 && phone.count { it.isDigit() } >= 9 &&
+                RegStep.DRIVER_DOCS -> fullName.trim().length >= 3 && phoneOk &&
                     (!phoneCodeOn || com.example.ui.components.normalizeKgPhone(phone)?.filter { it.isDigit() }.let { n -> n != null && (confirmedPhone == n || phoneCodes.confirmedDigits() == n) }) &&
                     (ageFromRuDate(birthDate) ?: 0) >= MIN_DRIVER_AGE &&
                     photos[RegPhoto.DRIVER_FACE] != null
@@ -448,17 +459,17 @@ fun RegistrationScreen(
                         Button(
                             onClick = {
                                 when (step) {
-                                    RegStep.PASSENGER -> onRegisterPassenger(fullName, phone, passport, RegPhoto.PASSENGER.associateWith { photos.getValue(it) })
+                                    RegStep.PASSENGER -> onRegisterPassenger(fullName, com.example.ui.components.normalizeKgPhone(phone) ?: phone, passport, RegPhoto.PASSENGER.associateWith { photos.getValue(it) })
                                     RegStep.COURIER_DOCS -> onRegisterDriver(
                                         // The database expects car and licence fields; a courier has neither.
                                         DriverRegistration(
                                             fullName = fullName,
-                                            phone = phone,
+                                            phone = com.example.ui.components.normalizeKgPhone(phone) ?: phone,
                                             city = city,
                                             passportNumber = passport,
                                             licenseNumber = t("НЕ ТРЕБУЕТСЯ", "ТАЛАП КЫЛЫНБАЙТ"),
                                             experienceYears = 0,
-                                            payPhone = phone,
+                                            payPhone = com.example.ui.components.normalizeKgPhone(phone) ?: phone,
                                             carMake = t("Курьер", "Курьер"),
                                             carModel = courierTransport,
                                             carYear = 0,
@@ -478,12 +489,12 @@ fun RegistrationScreen(
                                     RegStep.DRIVER_PHOTOS -> onRegisterDriver(
                                         DriverRegistration(
                                             fullName = fullName,
-                                            phone = phone,
+                                            phone = com.example.ui.components.normalizeKgPhone(phone) ?: phone,
                                             city = city,
                                             passportNumber = t("НЕ ТРЕБУЕТСЯ", "ТАЛАП КЫЛЫНБАЙТ"),
                                             licenseNumber = t("НЕ ТРЕБУЕТСЯ", "ТАЛАП КЫЛЫНБАЙТ"),
                                             experienceYears = experience.toIntOrNull() ?: 0,
-                                            payPhone = phone,
+                                            payPhone = com.example.ui.components.normalizeKgPhone(phone) ?: phone,
                                             carMake = make,
                                             carModel = model,
                                             carYear = year ?: 0,
