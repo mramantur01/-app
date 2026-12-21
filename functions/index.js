@@ -456,6 +456,9 @@ async function parkOpenShare(parkId) {
 exports.requestParkPayout = onCall({ secrets: [PAYMENT_SECRET] }, async (request) => {
   const token = request.auth && request.auth.token;
   if (!token || !token.email || !token.email_verified) throw new HttpsError("unauthenticated", "Войдите через Google");
+  // A park never takes money out by itself: it sends a request and the KG Taxi owner approves it.
+  throw new HttpsError("failed-precondition", "Парк выводит деньги по заявке владельцу KG Taxi");
+  // eslint-disable-next-line no-unreachable
   const { amountSom, phone, requestId } = payoutRequest(request.data);
   const parkId = (await db.doc(`park_invites/${token.email.toLowerCase()}`).get()).get("parkId");
   const park = parkId ? (await db.doc(`parks/${parkId}`).get()).data() : null;
