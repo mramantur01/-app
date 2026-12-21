@@ -144,9 +144,13 @@ fun DriverHelpWatcher(online: Boolean, me: GeoPoint?, name: String, car: String)
             KgGeoCatalog.straightKm(me, GeoPoint(c.lat, c.lng)) <= HELP_RADIUS_KM
     } ?: return
     val km = me?.let { KgGeoCatalog.straightKm(it, GeoPoint(call.lat, call.lng)) } ?: 0.0
-    LaunchedEffect(call.id) { SoundAndNotificationManager.startOrderVibration(context, "help_${call.id}") }
+    // The siren and the long buzz while the card is on the screen.
+    LaunchedEffect(call.id) {
+        SoundAndNotificationManager.startOrderVibration(context, "help_${call.id}")
+        SoundAndNotificationManager.startHelpAlarm(context)
+    }
     fun close(coming: Boolean) {
-        SoundAndNotificationManager.stopOrderVibration(context)
+        SoundAndNotificationManager.clearHelpAlert(context)
         seen = seen + call.id
         scope.launch { repo.answer(call.id, coming, name, car, km) }
         if (coming) runCatching {
@@ -154,7 +158,7 @@ fun DriverHelpWatcher(online: Boolean, me: GeoPoint?, name: String, car: String)
         }
     }
     AlertDialog(
-        onDismissRequest = { SoundAndNotificationManager.stopOrderVibration(context); seen = seen + call.id },
+        onDismissRequest = { SoundAndNotificationManager.clearHelpAlert(context); seen = seen + call.id },
         title = { Text(t("Водителю нужна помощь", "Айдоочуга жардам керек"), color = if (call.reason.urgent) UberRed else MaterialTheme.colorScheme.onSurface) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {

@@ -46,15 +46,15 @@ async function tokenOf(uid, collection) {
   return snap.exists ? snap.get("token") : null;
 }
 
-async function send(tokens, title, body, data = {}, channelId = "kg_taxi_trips") {
+async function send(tokens, title, body, data = {}, channelId = "kg_taxi_trips", dataOnly = false) {
   const list = tokens.filter(Boolean);
   if (list.length === 0) return;
-  const res = await getMessaging().sendEachForMulticast({
-    tokens: list,
-    notification: { title, body },
-    data,
-    android: { priority: "high", notification: { channelId } },
-  });
+  // dataOnly: the app builds the alert itself (siren, full screen), so it runs even when the app is closed.
+  const res = await getMessaging().sendEachForMulticast(
+    dataOnly
+      ? { tokens: list, data: { ...data, title, body }, android: { priority: "high" } }
+      : { tokens: list, notification: { title, body }, data, android: { priority: "high", notification: { channelId } } }
+  );
   // Forget tokens of uninstalled apps.
   const dead = [];
   res.responses.forEach((r, i) => {
@@ -568,7 +568,8 @@ exports.notifyHelpCall = onDocumentCreated({ document: "help_calls/{id}", databa
     URGENT.has(call.reason) ? "Водителю рядом нужна срочная помощь" : "Водителю рядом нужна помощь",
     `${call.name || "Водитель"}: ${reason}. ${call.address || ""}`.trim(),
     { type: "help_call", helpId: id },
-    "kg_taxi_new_order_v3"
+    "kg_taxi_help_v1",
+    true
   );
   await event.data.ref.set({ notified: near.length }, { merge: true });
 });

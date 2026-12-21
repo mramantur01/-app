@@ -26,6 +26,11 @@ class KgTaxiMessagingService : FirebaseMessagingService() {
     }
 
     override fun onMessageReceived(message: RemoteMessage) {
+        // A driver near by asks for help: siren, buzz and a full-screen card, even with the app closed.
+        if (message.data["type"] == "help_call") {
+            SoundAndNotificationManager.postHelpAlert(applicationContext, message.data["title"] ?: "KG Taxi", message.data["body"] ?: return)
+            return
+        }
         val title = message.notification?.title ?: message.data["title"] ?: "KG Taxi"
         val body = message.notification?.body ?: message.data["body"] ?: return
         SoundAndNotificationManager.ensureChannels(applicationContext)

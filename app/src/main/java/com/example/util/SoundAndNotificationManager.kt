@@ -30,6 +30,7 @@ object SoundAndNotificationManager {
     private const val CHANNEL_ALERTS = "kg_taxi_alerts_v3"
     private var nextNotificationId = 1001
     private const val NEW_ORDER_ID = 4243
+    private const val HELP_ALERT_ID = 4244
     /** Loud channel for new orders (alarm-like sound); a new id, since a channel's sound cannot change later. */
     private const val CHANNEL_NEW_ORDER = "kg_taxi_new_order_v3"
     const val EXTRA_NEW_ORDER = "kg_new_order_alert"
@@ -37,6 +38,8 @@ object SoundAndNotificationManager {
     /** Messages of the driver and the passenger: their own melody. */
     private const val CHANNEL_CHAT = "kg_taxi_messages_v3"
     private const val CHANNEL_NEW_ORDER_MUTED = "kg_taxi_new_order_muted_v3"
+    /** The loud alarm channel for a driver's call for help (the server sends to this id). */
+    private const val CHANNEL_HELP = "kg_taxi_help_v1"
 
     fun ensureChannels(context: Context) {
         appContext = context.applicationContext
@@ -86,6 +89,23 @@ object SoundAndNotificationManager {
             )
             nm.createNotificationChannel(alertChannel)
             nm.createNotificationChannel(orderChannel)
+            // A driver asks for help: a real alarm sound that plays on a silent phone too, and a long strong buzz.
+            nm.createNotificationChannel(
+                NotificationChannel(CHANNEL_HELP, t("KG Taxi — Тревога: водителю нужна помощь", "KG Taxi — Тынчсыздануу: айдоочуга жардам керек"), NotificationManager.IMPORTANCE_HIGH).apply {
+                    description = t("Сигнал тревоги, когда водитель рядом просит о помощи", "Жакын айдоочу жардам сураганда тынчсыздануу сигналы")
+                    enableVibration(true)
+                    vibrationPattern = LONG_ORDER_BUZZ
+                    lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
+                    setSound(
+                        android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_ALARM)
+                            ?: android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_RINGTONE),
+                        android.media.AudioAttributes.Builder()
+                            .setUsage(android.media.AudioAttributes.USAGE_ALARM)
+                            .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                            .build()
+                    )
+                }
+            )
             // With the app's sound switched off: the same notifications, only vibration.
             listOf(
                 Triple(CHANNEL_MUTED, t("KG Taxi — Без звука (вибрация)", "KG Taxi — Үнсүз (дирилдөө)"), SHORT_BUZZ),
@@ -202,6 +222,54 @@ object SoundAndNotificationManager {
         runCatching { vibrator(context)?.cancel() }
     }
 
+    private var alarmPlayer: android.media.MediaPlayer? = null
+    private var savedAlarmVolume = -1
+    private var stopAlarm: Runnable? = null
+
+    /** A real alarm siren for a call for help; loops up to [seconds] and stops at once on [stopHelpAlarm]. */
+    @Synchronized
+    fun startHelpAlarm(context: Context, seconds: Int = 20) {
+        stopHelpAlarm()
+        val app = context.applicationContext
+        try {
+            // A real alarm must be heard: the alarm volume goes to the top and comes back when it stops.
+            (app.getSystemService(Context.AUDIO_SERVICE) as? AudioManager)?.let { am ->
+                savedAlarmVolume = am.getStreamVolume(AudioManager.STREAM_ALARM)
+                am.setStreamVolume(AudioManager.STREAM_ALARM, am.getStreamMaxVolume(AudioManager.STREAM_ALARM), 0)
+            }
+            val uri = android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_ALARM)
+                ?: android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_RINGTONE)
+            alarmPlayer = android.media.MediaPlayer().apply {
+                setAudioAttributes(
+                    android.media.AudioAttributes.Builder()
+                        .setUsage(android.media.AudioAttributes.USAGE_ALARM)
+                        .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                        .build()
+                )
+                setDataSource(app, uri)
+                isLooping = true
+                prepare()
+                start()
+            }
+            stopAlarm = Runnable { stopHelpAlarm() }.also { main.postDelayed(it, seconds * 1000L) }
+        } catch (_: Exception) {
+            alarmPlayer = null
+        }
+    }
+
+    @Synchronized
+    fun stopHelpAlarm() {
+        stopAlarm?.let { main.removeCallbacks(it) }
+        stopAlarm = null
+        runCatching { alarmPlayer?.stop() }
+        runCatching { alarmPlayer?.release() }
+        alarmPlayer = null
+        if (savedAlarmVolume >= 0) {
+            runCatching { (appContext?.getSystemService(Context.AUDIO_SERVICE) as? AudioManager)?.setStreamVolume(AudioManager.STREAM_ALARM, savedAlarmVolume, 0) }
+            savedAlarmVolume = -1
+        }
+    }
+
     /** A single strong buzz: an order assigned or changed by someone else. */
     fun vibrateNewOrder(context: Context) {
         if (!orderShaking()) vibrate(context, LONG_ORDER_BUZZ, -1, alarm = true)
@@ -262,6 +330,46 @@ object SoundAndNotificationManager {
         } catch (e: SecurityException) {
             Log.w("SoundManager", "Notification permission missing: ${e.message}")
         }
+    }
+
+    /** A driver near by asks for help: the siren, a long buzz and a full-screen card over the lock screen where Android allows it. */
+    fun postHelpAlert(context: Context, title: String, body: String) {
+        ensureChannels(context)
+        startOrderVibration(context, "help_alert")
+        startHelpAlarm(context)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) return
+        val open = Intent(context, MainActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_NEW_TASK)
+            .putExtra(EXTRA_NEW_ORDER, true)
+        val pending = PendingIntent.getActivity(context, 8, open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        try {
+            val builder = NotificationCompat.Builder(context, CHANNEL_HELP)
+                .setSmallIcon(R.mipmap.ic_launcher)
+                .setContentTitle(title)
+                .setContentText(body)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+                .setPriority(NotificationCompat.PRIORITY_MAX)
+                .setVibrate(LONG_ORDER_BUZZ)
+                .setCategory(NotificationCompat.CATEGORY_ALARM)
+                .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+                .setAutoCancel(true)
+                .setTimeoutAfter(10 * 60_000)
+                .setContentIntent(pending)
+            val canFull = Build.VERSION.SDK_INT < 34 ||
+                (context.getSystemService(NotificationManager::class.java)?.canUseFullScreenIntent() == true)
+            if (canFull) builder.setFullScreenIntent(pending, true)
+            NotificationManagerCompat.from(context).notify(HELP_ALERT_ID, builder.build())
+        } catch (e: SecurityException) {
+            Log.w("SoundManager", "Notification permission missing: ${e.message}")
+        }
+    }
+
+    fun clearHelpAlert(context: Context) {
+        stopOrderVibration(context)
+        stopHelpAlarm()
+        NotificationManagerCompat.from(context).cancel(HELP_ALERT_ID)
     }
 
     fun clearNewOrder(context: Context) {
