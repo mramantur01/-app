@@ -285,7 +285,7 @@ private fun PassengerControlSheet(
                 displayCurrency = state.displayCurrency,
                 unreadMessages = state.driverChatMessages.drop(state.passengerChatSeen).count { !it.fromPassenger },
                 onOpenDriverChat = onOpenDriverChat,
-                onTriggerSos = { viewModel.triggerEmergencySos(fromActiveRide = true) },
+                onTriggerSos = { viewModel.triggerEmergencySos(fromActiveRide = true, openDialer = false) },
                 onTriggerRideCheck = viewModel::triggerManualRideCheck,
                 onDismissRideCheck = viewModel::dismissRideCheck,
                 onEditDestination = { viewModel.editDestinationInTrip(it) },

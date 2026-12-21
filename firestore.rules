@@ -1151,17 +1151,21 @@ service cloud.firestore {
                        incoming().userId == request.auth.uid &&
                        incoming().keys().hasAll(['userId', 'lat', 'lng', 'address', 'city', 'resolved', 'createdAt']) &&
                        incoming().keys().hasOnly(['userId', 'lat', 'lng', 'address', 'city', 'tripId',
-                                                  'driverName', 'carInfo', 'resolved', 'createdAt']) &&
+                                                  'driverName', 'carInfo', 'driverId', 'resolved', 'createdAt']) &&
+                       (!('driverId' in incoming()) || (incoming().driverId is string && incoming().driverId.size() <= 80)) &&
                        incoming().lat is number && incoming().lat >= -90 && incoming().lat <= 90 &&
                        incoming().lng is number && incoming().lng >= -180 && incoming().lng <= 180 &&
                        incoming().address is string && incoming().address.size() <= 200 &&
                        incoming().city is string && incoming().city.size() <= 50 &&
                        incoming().resolved == false &&
                        isValidTimestamp(incoming().createdAt);
+      // The park of the sender, or of the driver the passenger was riding with, sees it first.
       allow get: if isDispatcher() || (isSignedIn() && existing().userId == request.auth.uid) ||
-                    (isParkDriver(resource.data.userId) && parkCan(parkOf(resource.data.userId), 'sos', true));
+                    (isParkDriver(resource.data.userId) && parkCan(parkOf(resource.data.userId), 'sos', true)) ||
+                    (resource.data.get('driverId', '') != '' && isParkDriver(resource.data.driverId) && parkCan(parkOf(resource.data.driverId), 'sos', true));
       allow list: if isDispatcher() ||
-                     (isParkDriver(resource.data.userId) && parkCan(parkOf(resource.data.userId), 'sos', true));
+                     (isParkDriver(resource.data.userId) && parkCan(parkOf(resource.data.userId), 'sos', true)) ||
+                     (resource.data.get('driverId', '') != '' && isParkDriver(resource.data.driverId) && parkCan(parkOf(resource.data.driverId), 'sos', true));
       allow update: if isDispatcher() &&
                        onlyChanged(['resolved', 'resolvedBy', 'resolvedAt']) &&
                        incoming().resolved == true &&

@@ -6450,7 +6450,7 @@ class KgTaxiViewModel(
         }
     }
 
-    fun triggerEmergencySos(fromActiveRide: Boolean = true) {
+    fun triggerEmergencySos(fromActiveRide: Boolean = true, openDialer: Boolean = true) {
         val s = _uiState.value
         val ride = s.activeRide
         val activeRide = if (fromActiveRide) ride else null
@@ -6467,7 +6467,20 @@ class KgTaxiViewModel(
             val address = gps?.address ?: activeRide?.pickupAddress ?: s.pickupAddress
             val city = activeRide?.city ?: s.selectedCity.name
 
-            // 2. SMS with location to trusted contacts (family members in the profile).
+            // 2. First the taxi park (and the dispatcher): a shared alert with the place, the driver and the car.
+            val cloud = firestoreSync.createSosAlert(
+                alertId = alertId,
+                lat = point.lat,
+                lng = point.lng,
+                address = address,
+                city = city,
+                tripId = activeRide?.tripId,
+                driverName = activeRide?.driverName,
+                carInfo = activeRide?.driverCar,
+                driverId = activeRide?.driverId
+            )
+
+            // 3. Then the close ones: SMS with the place (the person only taps send).
             val contactPhones = (_uiState.value.familyMembers.map { it.phone } + com.example.util.MyData.text(appContext, "sos_phone")).filter { it.isNotBlank() }.distinct()
             val smsOpened = EmergencyHelper.openSmsToContacts(
                 appContext,
@@ -6481,20 +6494,8 @@ class KgTaxiViewModel(
                 )
             )
 
-            // 3. Dialer with 112 on top, so the call is the first thing the user sees.
-            val dialerOpened = EmergencyHelper.openDialer(appContext)
-
-            // 4. Shared alert for dispatchers (works only when signed in and online).
-            val cloud = firestoreSync.createSosAlert(
-                alertId = alertId,
-                lat = point.lat,
-                lng = point.lng,
-                address = address,
-                city = city,
-                tripId = activeRide?.tripId,
-                driverName = activeRide?.driverName,
-                carInfo = activeRide?.driverCar
-            )
+            // 4. The emergency dialer last (the passenger screen shows its own buttons instead).
+            val dialerOpened = if (openDialer) EmergencyHelper.openDialer(appContext) else true
 
             val alert = EmergencySosAlert(
                 id = alertId,
@@ -6506,9 +6507,9 @@ class KgTaxiViewModel(
                 timeLabel = "Только что"
             )
             val parts = buildList {
-                add(if (dialerOpened) "набор ${EmergencyHelper.EMERGENCY_NUMBER} открыт" else "позвоните ${EmergencyHelper.EMERGENCY_NUMBER} вручную")
-                add(if (smsOpened) "SMS контактам готово" else "нет доверенных контактов в профиле")
-                add(if (cloud.isSuccess) "диспетчер уведомлён" else "диспетчер НЕ уведомлён (нет входа или интернета)")
+                add(if (cloud.isSuccess) "таксопарк и диспетчер уведомлены" else "таксопарк НЕ уведомлён (нет входа или интернета)")
+                add(if (smsOpened) "SMS близким готово" else "нет близких в профиле")
+                if (openDialer) add(if (dialerOpened) "набор ${EmergencyHelper.EMERGENCY_NUMBER} открыт" else "позвоните ${EmergencyHelper.EMERGENCY_NUMBER} вручную")
             }
             _uiState.update {
                 it.copy(

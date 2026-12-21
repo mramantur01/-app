@@ -135,7 +135,7 @@ fun DriverCabinScreen(
                     onOpenVoiceControl = onRequestVoiceCommand,
                     onOpenElqrDialog = { showDriverQrDialog = true },
                     onOpenMeetGreetPlacard = { showMeetGreetPlacard = true },
-                    onTriggerSos = { viewModel.triggerEmergencySos(fromActiveRide = false) },
+                    onTriggerSos = { viewModel.triggerEmergencySos(fromActiveRide = false, openDialer = false) },
                     onToggleTariff = viewModel::toggleDriverTariff,
                     onBookPreorder = viewModel::bookDriverPreorder,
                     onReleasePreorder = viewModel::releaseDriverPreorder,

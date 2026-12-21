@@ -670,8 +670,11 @@ fun DriverLineMapCockpit(
                             val near = nextOrdersNear(state, activeOrder)
                             if (near.isNotEmpty()) DriverRadarChip(t("Следующий рядом (${near.size})", "Жакынкы кийинки буйрутма (${near.size})")) { showRadar = true }
                         }
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                            DriverRoundHudButton(onClick = onTriggerSos, modifier = Modifier.testTag("driver_sos_102_button")) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+                            var sosServices by remember { mutableStateOf(false) }
+                            if (sosServices) SosServicesDialog(onDismiss = { sosServices = false })
+                            Text("SOS", color = UberRed, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(end = 6.dp))
+                            DriverRoundHudButton(onClick = { onTriggerSos(); sosServices = true }, modifier = Modifier.testTag("driver_sos_102_button")) {
                                 Icon(Icons.Default.Shield, contentDescription = "SOS 112", tint = UberRed)
                             }
                         }

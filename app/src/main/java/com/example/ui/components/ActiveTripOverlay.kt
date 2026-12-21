@@ -71,6 +71,9 @@ fun ActiveTripCard(
     var open by remember { mutableStateOf(true) }
     // The card stays open all the time; a tap on the header folds it, another tap opens it again.
     LaunchedEffect(ride.status) { open = true }
+    var sosServices by remember { mutableStateOf(false) }
+    val triggerSos = { onTriggerSos(); sosServices = true }
+    if (sosServices) SosServicesDialog(onDismiss = { sosServices = false })
     var showEditDestDialog by remember { mutableStateOf(false) }
     var showRouteChange by remember { mutableStateOf(false) }
     var showCancelDialog by remember { mutableStateOf(false) }
@@ -147,7 +150,7 @@ fun ActiveTripCard(
                                 // Same full SOS as the main button: 112 dialer, SMS to contacts, dispatcher alert.
                                 onClick = {
                                     onDismissRideCheck()
-                                    onTriggerSos()
+                                    triggerSos()
                                 },
                                 colors = ButtonDefaults.buttonColors(containerColor = UberRed, contentColor = Color.White),
                                 modifier = Modifier.weight(1f).testTag("ridecheck_sos_button")
@@ -651,7 +654,7 @@ fun ActiveTripCard(
             ) {
                 Button(
                     // The ViewModel opens the 112 dialer, the SMS to contacts and alerts the dispatcher.
-                    onClick = onTriggerSos,
+                    onClick = triggerSos,
                     colors = ButtonDefaults.buttonColors(containerColor = UberRed, contentColor = Color.White),
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.weight(1f).height(48.dp).testTag("sos_102_button")

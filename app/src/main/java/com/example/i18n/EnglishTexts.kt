@@ -2056,6 +2056,12 @@ private fun english17() = arrayOf(
 )
 
 private fun english18() = arrayOf(
+    "SOS отправлен", "SOS sent",
+    "Сначала сообщили таксопарку и диспетчеру, затем готово сообщение близким (отправьте его). Кому позвонить сейчас?", "The taxi park and the dispatcher are told first, then a message to your close ones is ready (send it). Who to call now?",
+    "112 — единый номер спасения", "112 — unified rescue number",
+    "102 — милиция (полиция)", "102 — police",
+    "103 — скорая помощь", "103 — ambulance",
+    "101 — пожарные", "101 — fire service",
     "Регистрация только с номером Кыргызстана: +996 555 123 456", "Registration is only with a Kyrgyzstan number: +996 555 123 456",
     "Тёмная карта ночью. Еда: новый верх экрана с крупными зелёными категориями и фильтрами, страница заведения с шапкой. Общая корзина из нескольких заведений: один курьер, заказ каждому заведению. Доставку получают курьеры и водители с включённой доставкой, ближайшие к заведению.", "Night map. Food: a new top with big green categories and filters, a venue page with a header. A shared cart from several venues: one courier, an order for each venue. Deliveries go to couriers and to drivers with delivery switched on, nearest to the venue first.",
     "Добавить из другого заведения", "Add from another venue",

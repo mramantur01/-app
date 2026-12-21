@@ -388,7 +388,8 @@ class FirestoreSyncRepository(
         city: String,
         tripId: String?,
         driverName: String?,
-        carInfo: String?
+        carInfo: String?,
+        driverId: String? = null
     ): Result<Unit> {
         val uid = auth.currentUser?.uid ?: return Result.failure(IllegalStateException("not signed in"))
         val safeId = sanitizeId(alertId)
@@ -403,6 +404,7 @@ class FirestoreSyncRepository(
                 "tripId" to tripId?.take(80),
                 "driverName" to driverName?.take(80),
                 "carInfo" to carInfo?.take(80),
+                "driverId" to driverId?.take(80),
                 "resolved" to false,
                 "createdAt" to FieldValue.serverTimestamp()
             ).filterValues { it != null }
