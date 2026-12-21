@@ -104,12 +104,12 @@ object AppUpdater {
         context.startActivity(intent)
     }
 
-    /** Checks the website every 15 minutes, also while the app is minimized, and shows a notification when a new version is out. */
+    /** Checks the website once a day and shows a notification when a new version is out. */
     fun scheduleDailyCheck(context: Context) {
-        val request = PeriodicWorkRequestBuilder<UpdateCheckWorker>(15, TimeUnit.MINUTES)
+        val request = PeriodicWorkRequestBuilder<UpdateCheckWorker>(1, TimeUnit.DAYS)
             .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
             .build()
-        WorkManager.getInstance(context).enqueueUniquePeriodicWork(WORK_NAME, ExistingPeriodicWorkPolicy.UPDATE, request)
+        WorkManager.getInstance(context).enqueueUniquePeriodicWork(WORK_NAME, ExistingPeriodicWorkPolicy.KEEP, request)
     }
 }
 
@@ -122,7 +122,7 @@ class UpdateCheckWorker(context: Context, params: WorkerParameters) : CoroutineW
             applicationContext,
             t("Новая версия KG Taxi ${info.versionName}", "KG Taxi жаңы версиясы ${info.versionName}"),
             t("Откройте приложение и нажмите «Обновить». ${info.notes}", "Тиркемени ачып, «Жаңыртуу» басыңыз. ${info.notes}").trim(),
-            isHighPriority = true
+            isHighPriority = false
         )
         prefs.edit().putInt("notified", info.versionCode).apply()
         return Result.success()
