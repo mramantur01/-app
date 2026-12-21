@@ -1144,6 +1144,8 @@ private fun RouteChangeDialog(
     var drop by remember { mutableStateOf<com.example.data.model.GeoPoint?>(null) }
     var stop by remember { mutableStateOf<com.example.data.model.GeoPoint?>(null) }
     var picking by remember { mutableStateOf<String?>(null) }
+    var dropText by remember { mutableStateOf("") }
+    var stopText by remember { mutableStateOf("") }
     when (picking) {
         "drop" -> MapPointPickerDialog(
             title = t("Куда теперь едем?", "Эми кайда барабыз?"),
@@ -1171,15 +1173,33 @@ private fun RouteChangeDialog(
                     else t("Поездка ещё не началась: адрес и цена изменятся сразу.", "Сапар баштала элек: дарек менен баа дароо өзгөрөт."),
                     style = MaterialTheme.typography.bodySmall
                 )
+                RouteAddressField(
+                    label = t("Новый адрес", "Жаңы дарек"),
+                    text = dropText,
+                    onText = { dropText = it; drop = null },
+                    city = ride.city,
+                    chosen = drop != null,
+                    onChosen = { drop = it.point; dropText = it.address.ifBlank { it.name } },
+                    testTag = "route_change_drop_text"
+                )
                 OutlinedButton(onClick = { picking = "drop" }, modifier = Modifier.fillMaxWidth().testTag("route_change_pick_drop")) {
                     Icon(if (drop != null) Icons.Default.CheckCircle else Icons.Default.Place, contentDescription = null, tint = if (drop != null) UberGreen else UberRed)
                     Spacer(Modifier.width(6.dp))
-                    Text(if (drop != null) t("Новый адрес выбран", "Жаңы дарек тандалды") else t("Новый адрес на карте", "Жаңы даректи картадан"))
+                    Text(if (drop != null) t("Новый адрес выбран", "Жаңы дарек тандалды") else t("Или указать на карте", "Же картадан көрсөтүү"))
                 }
+                RouteAddressField(
+                    label = t("Остановка по пути (не обязательно)", "Жолдогу аялдама (милдеттүү эмес)"),
+                    text = stopText,
+                    onText = { stopText = it; stop = null },
+                    city = ride.city,
+                    chosen = stop != null,
+                    onChosen = { stop = it.point; stopText = it.address.ifBlank { it.name } },
+                    testTag = "route_change_stop_text"
+                )
                 OutlinedButton(onClick = { picking = "stop" }, modifier = Modifier.fillMaxWidth().testTag("route_change_pick_stop")) {
                     Icon(if (stop != null) Icons.Default.CheckCircle else Icons.Default.AddLocationAlt, contentDescription = null, tint = if (stop != null) UberGreen else UberAmber)
                     Spacer(Modifier.width(6.dp))
-                    Text(if (stop != null) t("Остановка выбрана", "Аялдама тандалды") else t("Остановка по пути (не обязательно)", "Жолдогу аялдама (милдеттүү эмес)"))
+                    Text(if (stop != null) t("Остановка выбрана", "Аялдама тандалды") else t("Остановку указать на карте", "Аялдаманы картадан көрсөтүү"))
                 }
             }
         },
@@ -1192,6 +1212,54 @@ private fun RouteChangeDialog(
     )
 }
 
+
+/** A field to type an address: results from the map appear under it, a tap on one fills the point. */
+@Composable
+private fun RouteAddressField(
+    label: String,
+    text: String,
+    onText: (String) -> Unit,
+    city: String,
+    chosen: Boolean,
+    onChosen: (com.example.data.model.KgPlace) -> Unit,
+    testTag: String
+) {
+    var results by remember { mutableStateOf<List<com.example.data.model.KgPlace>>(emptyList()) }
+    var searching by remember { mutableStateOf(false) }
+    LaunchedEffect(text, chosen) {
+        results = emptyList()
+        if (chosen || text.trim().length < 3) { searching = false; return@LaunchedEffect }
+        searching = true
+        kotlinx.coroutines.delay(500)
+        results = runCatching {
+            com.example.util.KyrgyzstanRoutingClient.searchKyrgyzstanAddresses(text.trim(), city, false, com.example.data.model.KgGeoCatalog.cityByName(city).center)
+        }.getOrDefault(emptyList()).take(5)
+        searching = false
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        OutlinedTextField(
+            value = text,
+            onValueChange = onText,
+            label = { Text(label) },
+            singleLine = true,
+            trailingIcon = { if (chosen) Icon(Icons.Default.CheckCircle, contentDescription = null, tint = UberGreen) },
+            modifier = Modifier.fillMaxWidth().testTag(testTag)
+        )
+        if (searching) Text(t("Ищем адрес…", "Даректи издеп жатабыз…"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        results.forEach { place ->
+            Surface(
+                shape = RoundedCornerShape(10.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant,
+                modifier = Modifier.fillMaxWidth().clickable { onChosen(place) }
+            ) {
+                Column(Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
+                    Text(place.name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, maxLines = 1)
+                    if (place.address.isNotBlank() && place.address != place.name) Text(place.address, style = MaterialTheme.typography.bodySmall, maxLines = 1)
+                }
+            }
+        }
+    }
+}
 
 val DRIVER_COMPLIMENTS = listOf("Вежливый", "Аккуратное вождение", "Чистый салон", "Знает город", "Помог с багажом", "Приятная музыка")
 val DRIVER_COMPLAINTS = listOf("Опоздал", "Грубил", "Опасно ехал", "Грязно в машине", "Не тот маршрут", "Говорил по телефону")
