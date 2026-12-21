@@ -543,7 +543,7 @@ exports.settleRidePayment = onDocumentUpdated(
 
 // ---------- a driver asks the drivers near by for help ----------
 // The park and the dispatcher see it as an SOS alert; the nearest cars get a loud push.
-exports.notifyHelpCall = onDocumentCreated("help_calls/{id}", async (event) => {
+exports.notifyHelpCall = onDocumentCreated({ document: "help_calls/{id}", database: DATABASE }, async (event) => {
   const call = event.data.data();
   const id = event.params.id;
   const reason = reasonText(call.reason);
@@ -574,7 +574,7 @@ exports.notifyHelpCall = onDocumentCreated("help_calls/{id}", async (event) => {
 });
 
 // The driver says it is over: the alert in the panel is closed too.
-exports.closeHelpCall = onDocumentUpdated("help_calls/{id}", async (event) => {
+exports.closeHelpCall = onDocumentUpdated({ document: "help_calls/{id}", database: DATABASE }, async (event) => {
   const [before, after] = [event.data.before.data(), event.data.after.data()];
   if (before.status === "open" && after.status !== "open") {
     await db.doc(`sos_alerts/help_${event.params.id}`).set({ resolved: true, resolvedAt: FieldValue.serverTimestamp(), resolvedBy: "driver" }, { merge: true });
