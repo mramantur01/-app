@@ -2057,6 +2057,7 @@ private fun english17() = arrayOf(
 )
 
 private fun english18() = arrayOf(
+    "Карточка заказа не сворачивается. Место под QR водителя всегда на карточке. В смене маршрута адрес можно писать с подсказками, остановку можно добавить без нового адреса. Оплата картой пробуется до начала поездки: не получилось списать, остаётся наличными.", "The order card no longer folds. The place for the driver's QR is always on the card. When changing the route you can type the address with hints, and add a stop without a new address. Card payment is tried before the trip starts: if the charge fails, it stays cash.",
     "Водителю платить не нужно. Деньги списаны, способ оплаты уже не меняется.", "No need to pay the driver. The money is taken, the payment method no longer changes.",
     "С карты снять не удалось. Оплата осталась наличными.", "The card could not be charged. Payment stays cash.",
     "Добавить остановку", "Add a stop",
