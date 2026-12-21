@@ -1259,6 +1259,31 @@ service cloud.firestore {
         // Nobody can give the order to a driver the passenger blocked.
         (incoming().get('driverId', null) == existing().get('driverId', null) ||
          !(incoming().get('driverId', null) in existing().get('blockedDrivers', []))) && (
+        // During the trip the passenger asks to change the route; nothing changes until the driver agrees.
+        // First in the chain and cheap to skip: the later branches already use most of the 1000-expression budget.
+        (incoming().get('routeRequest', null) != existing().get('routeRequest', null) &&
+         existing().passengerId == request.auth.uid &&
+         existing().status in ['ASSIGNED', 'ARRIVED', 'IN_PROGRESS'] &&
+         incoming().status == existing().status &&
+         onlyChanged(['routeRequest', 'updatedAt']) &&
+         isPendingRouteRequest(incoming().routeRequest)) ||
+        // The driver answers: "accepted" applies the requested address and price, "rejected" changes nothing else.
+        (incoming().get('routeRequest', null) != existing().get('routeRequest', null) &&
+         existing().driverId == request.auth.uid &&
+         isDriver() &&
+         existing().status in ['ASSIGNED', 'ARRIVED', 'IN_PROGRESS'] &&
+         incoming().status == existing().status &&
+         'routeRequest' in existing() && existing().routeRequest.status == 'pending' &&
+         isValidRouteRequest(incoming().routeRequest) &&
+         incoming().routeRequest.dropoffAddress == existing().routeRequest.dropoffAddress &&
+         incoming().routeRequest.priceSom == existing().routeRequest.priceSom &&
+         ((incoming().routeRequest.status == 'rejected' && onlyChanged(['routeRequest', 'updatedAt'])) ||
+          (incoming().routeRequest.status == 'accepted' &&
+           onlyChanged(['routeRequest', 'dropoffAddress', 'dropoffLat', 'dropoffLng', 'priceSom', 'stopAddress', 'updatedAt']) &&
+           incoming().dropoffAddress == existing().routeRequest.dropoffAddress &&
+           incoming().dropoffLat == existing().routeRequest.dropoffLat &&
+           incoming().dropoffLng == existing().routeRequest.dropoffLng &&
+           incoming().priceSom == existing().routeRequest.priceSom))) ||
         // The passenger cancels before the trip starts.
         (existing().passengerId == request.auth.uid &&
          existing().status in ['SEARCHING', 'BOOKED', 'ASSIGNED', 'ARRIVED'] &&
@@ -1407,29 +1432,6 @@ service cloud.firestore {
          incoming().dropoffLat is number && incoming().dropoffLng is number &&
          (!('stopAddress' in incoming()) || (incoming().stopAddress is string && incoming().stopAddress.size() <= 200)) &&
          incoming().priceSom is int && incoming().priceSom * 2 >= existing().priceSom && incoming().priceSom <= 100000) ||
-        // During the trip the passenger asks to change the route; nothing changes until the driver agrees.
-        (existing().passengerId == request.auth.uid &&
-         existing().status in ['ASSIGNED', 'ARRIVED', 'IN_PROGRESS'] &&
-         incoming().status == existing().status &&
-         onlyChanged(['routeRequest', 'updatedAt']) &&
-         isValidRouteRequest(incoming().routeRequest) &&
-         incoming().routeRequest.status == 'pending') ||
-        // The driver answers: "accepted" applies the requested address and price, "rejected" changes nothing else.
-        (isDriver() &&
-         existing().driverId == request.auth.uid &&
-         existing().status in ['ASSIGNED', 'ARRIVED', 'IN_PROGRESS'] &&
-         incoming().status == existing().status &&
-         'routeRequest' in existing() && existing().routeRequest.status == 'pending' &&
-         isValidRouteRequest(incoming().routeRequest) &&
-         incoming().routeRequest.dropoffAddress == existing().routeRequest.dropoffAddress &&
-         incoming().routeRequest.priceSom == existing().routeRequest.priceSom &&
-         ((incoming().routeRequest.status == 'rejected' && onlyChanged(['routeRequest', 'updatedAt'])) ||
-          (incoming().routeRequest.status == 'accepted' &&
-           onlyChanged(['routeRequest', 'dropoffAddress', 'dropoffLat', 'dropoffLng', 'priceSom', 'stopAddress', 'updatedAt']) &&
-           incoming().dropoffAddress == existing().routeRequest.dropoffAddress &&
-           incoming().dropoffLat == existing().routeRequest.dropoffLat &&
-           incoming().dropoffLng == existing().routeRequest.dropoffLng &&
-           incoming().priceSom == existing().routeRequest.priceSom))) ||
         // The assigned driver shares live position during the trip.
         (isDriver() &&
          existing().driverId == request.auth.uid &&
@@ -1488,15 +1490,22 @@ service cloud.firestore {
       }
     }
 
+    // Written with one `let` and few lookups: this rule runs inside the long "rides update" chain,
+    // which has a hard limit of 1000 expressions per request (a stop on the route used to hit it).
     function isValidRouteRequest(r) {
+      let k = r.keys();
       return r is map &&
-             r.keys().hasAll(['dropoffAddress', 'dropoffLat', 'dropoffLng', 'priceSom', 'status']) &&
-             r.keys().hasOnly(['dropoffAddress', 'dropoffLat', 'dropoffLng', 'stopAddress', 'stopLat', 'stopLng', 'priceSom', 'status']) &&
+             k.hasAll(['dropoffAddress', 'dropoffLat', 'dropoffLng', 'priceSom', 'status']) &&
+             k.hasOnly(['dropoffAddress', 'dropoffLat', 'dropoffLng', 'stopAddress', 'stopLat', 'stopLng', 'priceSom', 'status']) &&
              r.dropoffAddress is string && r.dropoffAddress.size() <= 200 &&
              r.dropoffLat is number && r.dropoffLng is number &&
-             (!('stopAddress' in r) || (r.stopAddress is string && r.stopAddress.size() <= 200)) &&
+             (!('stopAddress' in k) || (r.stopAddress is string && r.stopAddress.size() <= 200)) &&
              r.priceSom is int && r.priceSom >= 0 && r.priceSom <= 100000 &&
              r.status in ['pending', 'accepted', 'rejected'];
+    }
+
+    function isPendingRouteRequest(r) {
+      return isValidRouteRequest(r) && r.status == 'pending';
     }
 
     function isRideParticipant(rideId) {
