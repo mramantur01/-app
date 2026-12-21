@@ -764,7 +764,16 @@ service cloud.firestore {
 
     function isValidShop() {
       return incoming().keys().hasOnly(['name', 'kind', 'city', 'address', 'phone', 'hours', 'active', 'approved', 'menu', 'createdAt', 'lat', 'lng',
-                                      'comebackPercent', 'loyaltyEvery', 'loyaltyPercent']) &&
+                                      'comebackPercent', 'loyaltyEvery', 'loyaltyPercent', 'minOrderSom', 'pausedUntil',
+                                      'openFrom', 'openTo', 'weekendFrom', 'weekendTo', 'promos', 'combos']) &&
+             incoming().get('minOrderSom', 0) is int && incoming().get('minOrderSom', 0) >= 0 && incoming().get('minOrderSom', 0) <= 5000 &&
+             incoming().get('pausedUntil', 0) is number &&
+             incoming().get('openFrom', '') is string && incoming().get('openFrom', '').size() <= 5 &&
+             incoming().get('openTo', '') is string && incoming().get('openTo', '').size() <= 5 &&
+             incoming().get('weekendFrom', '') is string && incoming().get('weekendFrom', '').size() <= 5 &&
+             incoming().get('weekendTo', '') is string && incoming().get('weekendTo', '').size() <= 5 &&
+             incoming().get('promos', []) is list && incoming().get('promos', []).size() <= 5 &&
+             incoming().get('combos', []) is list && incoming().get('combos', []).size() <= 5 &&
              incoming().get('comebackPercent', 0) is int && incoming().get('comebackPercent', 0) >= 0 && incoming().get('comebackPercent', 0) <= 50 &&
              incoming().get('loyaltyEvery', 0) is int && incoming().get('loyaltyEvery', 0) >= 0 && incoming().get('loyaltyEvery', 0) <= 50 &&
              incoming().get('loyaltyPercent', 0) is int && incoming().get('loyaltyPercent', 0) >= 0 && incoming().get('loyaltyPercent', 0) <= 50 &&
@@ -777,6 +786,20 @@ service cloud.firestore {
              incoming().hours is string && incoming().hours.size() <= 30 &&
              incoming().active is bool && incoming().approved is bool &&
              incoming().menu is list && incoming().menu.size() <= 150;
+    }
+
+    // A venue asks the owner to pay out the food money it earned; the owner marks it paid.
+    match /shop_payouts/{payoutId} {
+      allow get, list: if isSignedIn() && (isAdmin() || resource.data.shopId == request.auth.uid);
+      allow create: if isSignedIn() && isVenueAccount() && incoming().shopId == request.auth.uid &&
+                       incoming().keys().hasOnly(['shopId', 'amountSom', 'status', 'createdAt']) &&
+                       incoming().status == 'pending' &&
+                       incoming().amountSom is int && incoming().amountSom >= 100 && incoming().amountSom <= 1000000 &&
+                       incoming().createdAt == request.time &&
+                       exists(/databases/$(database)/documents/shops/$(request.auth.uid));
+      allow update: if isAdmin() && onlyChanged(['status', 'paidAt']) && incoming().status in ['paid', 'rejected'] &&
+                       resource.data.status == 'pending';
+      allow delete: if false;
     }
 
     // A venue's copy of an order, named like the ride. It holds no customer name, phone or address.

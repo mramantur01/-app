@@ -9,6 +9,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -50,11 +52,22 @@ internal fun BuyByListRow(onClick: () -> Unit) {
 }
 
 @Composable
-internal fun MenuRow(name: String, priceSom: Int, left: Int, count: Int, onCount: (Int) -> Unit) {
+internal fun MenuRow(name: String, priceSom: Int, left: Int, count: Int, desc: String = "", tags: List<String> = emptyList(), photo: String = "", onCount: (Int) -> Unit) {
     val most = left.coerceAtMost(20)
+    val bitmap = remember(photo) {
+        if (photo.isBlank()) null
+        else runCatching { android.util.Base64.decode(photo, android.util.Base64.DEFAULT).let { android.graphics.BitmapFactory.decodeByteArray(it, 0, it.size) }?.asImageBitmap() }.getOrNull()
+    }
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        if (bitmap != null) {
+            androidx.compose.foundation.Image(bitmap, contentDescription = name, contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                modifier = Modifier.size(56.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(10.dp)))
+            Spacer(Modifier.width(10.dp))
+        }
         Column(Modifier.weight(1f)) {
-            Text(name)
+            val tagTexts = tags.map { tagLabel(it) }
+            Text(if (tags.isEmpty()) name else name + "  " + tagTexts.joinToString(" · "), fontWeight = if (tags.isEmpty()) null else FontWeight.SemiBold)
+            if (desc.isNotBlank()) Text(desc, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text("$priceSom ${t("сом", "сом")} · ${t("есть $left шт.", "$left даана бар")}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (count > 0) {
@@ -64,4 +77,14 @@ internal fun MenuRow(name: String, priceSom: Int, left: Int, count: Int, onCount
         IconButton(onClick = { onCount(count + 1) }, enabled = count < most, modifier = Modifier.testTag("menu_add")) { Icon(Icons.Default.Add, contentDescription = t("Добавить", "Кошуу")) }
     }
     HorizontalDivider()
+}
+
+/** The venue's marks, in the language of the app. */
+@Composable
+private fun tagLabel(tag: String): String = when (tag) {
+    "Хит" -> t("Хит", "Хит")
+    "Острое" -> t("Острое", "Ачуу")
+    "Новинка" -> t("Новинка", "Жаңы")
+    "Без мяса" -> t("Без мяса", "Этсиз")
+    else -> tag
 }

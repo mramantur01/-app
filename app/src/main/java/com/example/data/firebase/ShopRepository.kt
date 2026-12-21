@@ -105,7 +105,12 @@ class ShopRepository(context: Context) {
                         val left = (m["qty"] as? Number)?.toInt() ?: 0
                         // Run out: not shown at all.
                         if (left <= 0) return@mapNotNull null
-                        MenuItem(name, (m["price"] as? Number)?.toInt()?.coerceAtLeast(0) ?: 0, left)
+                        MenuItem(
+                            name, (m["price"] as? Number)?.toInt()?.coerceAtLeast(0) ?: 0, left,
+                            desc = (m["desc"] as? String).orEmpty().take(80),
+                            tags = (m["tags"] as? List<*>).orEmpty().filterIsInstance<String>().take(4),
+                            photo = (m["photo"] as? String).orEmpty().takeIf { it.length <= 20000 }.orEmpty()
+                        )
                     }
                     Shop(
                         id = d.id,
@@ -118,7 +123,23 @@ class ShopRepository(context: Context) {
                         point = d.getDouble("lat")?.let { lat -> d.getDouble("lng")?.let { lng -> com.example.data.model.GeoPoint(lat, lng) } },
                         comebackPercent = d.getLong("comebackPercent")?.toInt() ?: 0,
                         loyaltyEvery = d.getLong("loyaltyEvery")?.toInt() ?: 0,
-                        loyaltyPercent = d.getLong("loyaltyPercent")?.toInt() ?: 0
+                        loyaltyPercent = d.getLong("loyaltyPercent")?.toInt() ?: 0,
+                        minOrderSom = d.getLong("minOrderSom")?.toInt() ?: 0,
+                        pausedUntilMs = d.getLong("pausedUntil") ?: 0L,
+                        openFrom = d.getString("openFrom").orEmpty(),
+                        openTo = d.getString("openTo").orEmpty(),
+                        weekendFrom = d.getString("weekendFrom").orEmpty(),
+                        weekendTo = d.getString("weekendTo").orEmpty(),
+                        promos = (d.get("promos") as? List<*>).orEmpty().mapNotNull { r ->
+                            val p = r as? Map<*, *> ?: return@mapNotNull null
+                            val code = (p["code"] as? String)?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+                            com.example.data.model.Promo(code, (p["percent"] as? Number)?.toInt()?.coerceIn(0, 50) ?: 0, (p["until"] as? Number)?.toLong() ?: 0L)
+                        },
+                        combos = (d.get("combos") as? List<*>).orEmpty().mapNotNull { r ->
+                            val c = r as? Map<*, *> ?: return@mapNotNull null
+                            val names = (c["names"] as? List<*>).orEmpty().filterIsInstance<String>()
+                            if (names.size < 2) null else com.example.data.model.Combo(names, (c["percent"] as? Number)?.toInt()?.coerceIn(0, 50) ?: 0)
+                        }
                     )
                 }.sortedBy { it.name }
             }

@@ -2057,6 +2057,17 @@ private fun english17() = arrayOf(
 )
 
 private fun english18() = arrayOf(
+    "Меню кафе с фото, описанием и метками. Промокоды, наборы со скидкой, минимальный заказ. Кафе открываются и закрываются по графику.", "Cafe menus with photos, descriptions and marks. Promo codes, bundles with a discount, a minimum order. Cafes open and close on a schedule.",
+    "Скидка по промокоду", "Promo code discount",
+    "Скидка за набор", "Bundle discount",
+    "Код принят", "Code accepted",
+    "Закрыто: заведение сделало перерыв", "Closed: the venue is on a break",
+    "Закрыто, откроется в", "Closed, opens at",
+    "Минимальный заказ", "Minimum order",
+    "Хит", "Hit",
+    "Острое", "Spicy",
+    "Новинка", "New",
+    "Без мяса", "Meat-free",
     "Скидки от кафе и магазинов: «Мы скучали» и постоянным клиентам. Короткий отзыв после доставки.", "Discounts from cafes and shops: welcome-back and for regular customers. A short review after delivery.",
     "Отзыв отправлен", "Review sent",
     "Что понравилось или нет (необязательно)", "What you liked or not (optional)",

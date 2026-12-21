@@ -73,6 +73,7 @@ fun FoodOrderScreen(state: KgTaxiUiState, viewModel: KgTaxiViewModel, onDismiss:
     var openId by remember { mutableStateOf<String?>(null) }
     var query by remember { mutableStateOf("") }
     val counts = remember(openId) { mutableStateMapOf<Int, Int>() }
+    var promo by remember(openId) { mutableStateOf("") }
     val open = shops.firstOrNull { it.id == openId }
     val listForm = byList || (shops.isEmpty() && places.isEmpty())
     val back = {
@@ -112,14 +113,26 @@ fun FoodOrderScreen(state: KgTaxiUiState, viewModel: KgTaxiViewModel, onDismiss:
                     if (open != null) {
                         if (inCart) {
                             Text(open.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                            open.menu.forEachIndexed { i, item -> if ((counts[i] ?: 0) > 0) MenuRow(item.name, item.priceSom, item.left, counts[i] ?: 0) { counts[i] = it } }
+                            open.menu.forEachIndexed { i, item -> if ((counts[i] ?: 0) > 0) MenuRow(item.name, item.priceSom, item.left, counts[i] ?: 0, item.desc, item.tags, item.photo) { counts[i] = it } }
                             if (com.example.data.model.ShopCart.totalSom(open, counts) == 0) Text(t("В корзине пока пусто", "Себет азырынча бош"), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            if (open.promos.isNotEmpty()) {
+                                OutlinedTextField(
+                                    value = promo,
+                                    onValueChange = { promo = it.filter { c -> c.isLetterOrDigit() }.take(12).uppercase() },
+                                    label = { Text(t("Промокод", "Промокод")) },
+                                    supportingText = if (promo.isBlank()) null else ({
+                                        Text(if (com.example.data.model.ShopCart.promoOk(open, promo, System.currentTimeMillis())) t("Код принят", "Код кабыл алынды") else t("Код не подходит", "Код туура келбейт"))
+                                    }),
+                                    singleLine = true,
+                                    modifier = Modifier.fillMaxWidth().testTag("promo_code")
+                                )
+                            }
                             Text(t("Куда доставить", "Кайда жеткирүү"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Text(state.pickupAddress.ifBlank { t("Определяем адрес…", "Дарек аныкталууда…") }, fontWeight = FontWeight.SemiBold)
                             PaymentRow()
                         } else {
                             if (open.hours.isNotBlank()) Text(open.hours, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            open.menu.forEachIndexed { i, item -> MenuRow(item.name, item.priceSom, item.left, counts[i] ?: 0) { counts[i] = it } }
+                            open.menu.forEachIndexed { i, item -> MenuRow(item.name, item.priceSom, item.left, counts[i] ?: 0, item.desc, item.tags, item.photo) { counts[i] = it } }
                         }
                         Text(t("Заказы скоро откроются: оплата будет только заранее, в приложении.", "Буйрутма жакында ачылат: төлөм алдын ала колдонмодо гана болот."), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     } else {
@@ -204,7 +217,13 @@ fun FoodOrderScreen(state: KgTaxiUiState, viewModel: KgTaxiViewModel, onDismiss:
                     if (open != null && viewModel.currentUid().isNotBlank()) com.example.data.firebase.ShopRepository(context).observeHistory(open.id, viewModel.currentUid())
                     else kotlinx.coroutines.flow.flowOf(0 to 0L)
                 }.collectAsState(0 to 0L)
-                val offer = open?.let { com.example.data.model.ShopCart.offer(it, cartSom, history.first, history.second, System.currentTimeMillis()) }
+                val offer = open?.let { com.example.data.model.ShopCart.best(it, counts, history.first, history.second, System.currentTimeMillis(), promo) }
+                val closedUntil = open?.let {
+                    val cal = java.util.Calendar.getInstance()
+                    val weekend = cal.get(java.util.Calendar.DAY_OF_WEEK).let { d -> d == java.util.Calendar.SATURDAY || d == java.util.Calendar.SUNDAY }
+                    com.example.data.model.ShopCart.closedUntil(it, System.currentTimeMillis(), weekend, cal.get(java.util.Calendar.HOUR_OF_DAY) * 60 + cal.get(java.util.Calendar.MINUTE))
+                }
+                val belowMin = open != null && open.minOrderSom > 0 && cartSom < open.minOrderSom
                 val goodsSom = cartSom - (offer?.som ?: 0)
                 val km = open?.point?.let { com.example.data.model.Delivery.km(it, state.pickupPoint) }
                 val fee = km?.let { com.example.data.model.Delivery.feeSom(it) } ?: FOOD_DELIVERY_FEE_SOM
@@ -222,7 +241,12 @@ fun FoodOrderScreen(state: KgTaxiUiState, viewModel: KgTaxiViewModel, onDismiss:
                             Text(if (km == null) t("30–45 мин", "30–45 мүн") else t("около $minutes мин", "болжол менен $minutes мүн"), color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         if (offer != null) Row(Modifier.fillMaxWidth()) {
-                            Text((if (offer.comeback) t("Скидка «Мы скучали»", "«Сагындык» арзандатуусу") else t("Скидка постоянному клиенту", "Туруктуу кардарга арзандатуу")) + " ${offer.percent}%", modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.primary)
+                            Text((when (offer.kind) {
+                                com.example.data.model.ShopCart.Kind.COMEBACK -> t("Скидка «Мы скучали»", "«Сагындык» арзандатуусу")
+                                com.example.data.model.ShopCart.Kind.LOYALTY -> t("Скидка постоянному клиенту", "Туруктуу кардарга арзандатуу")
+                                com.example.data.model.ShopCart.Kind.PROMO -> t("Скидка по промокоду", "Промокод боюнча арзандатуу")
+                                com.example.data.model.ShopCart.Kind.COMBO -> t("Скидка за набор", "Топтом үчүн арзандатуу")
+                            }) + " ${offer.percent}%", modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.primary)
                             Text("−${offer.som} ${t("сом", "сом")}", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
                         }
                         if (goodsSom > 0) Row(Modifier.fillMaxWidth()) {
@@ -230,7 +254,9 @@ fun FoodOrderScreen(state: KgTaxiUiState, viewModel: KgTaxiViewModel, onDismiss:
                             Text("≈ $goodsSom ${t("сом", "сом")}", color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         // With dishes chosen, the next step is the cart.
-                        val toCart = open != null && !inCart && goodsSom > 0
+                        val toCart = open != null && !inCart && goodsSom > 0 && closedUntil == null && !belowMin
+                        if (closedUntil != null) Text(if (closedUntil.isEmpty()) t("Закрыто: заведение сделало перерыв", "Жабык: заведение тыныгууда") else t("Закрыто, откроется в", "Жабык, ачылат саат") + " $closedUntil", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.SemiBold)
+                        else if (belowMin && open != null && cartSom > 0) Text(t("Минимальный заказ", "Минималдуу буйрутма") + " ${open.minOrderSom} " + t("сом", "сом"), color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.SemiBold)
                         Button(
                             onClick = {
                                 if (toCart) { inCart = true; return@Button }
@@ -244,7 +270,7 @@ fun FoodOrderScreen(state: KgTaxiUiState, viewModel: KgTaxiViewModel, onDismiss:
                                 }
                                 onDismiss()
                             },
-                            enabled = toCart || FOOD_ORDERS_ON && (open == null || (!demo && goodsSom > 0 && com.example.data.model.ShopCart.items(open, counts).length <= com.example.data.model.ShopCart.MAX_ITEMS_TEXT)),
+                            enabled = toCart || FOOD_ORDERS_ON && closedUntil == null && !belowMin && (open == null || (!demo && goodsSom > 0 && com.example.data.model.ShopCart.items(open, counts).length <= com.example.data.model.ShopCart.MAX_ITEMS_TEXT)),
                             colors = ButtonDefaults.buttonColors(containerColor = KgTurquoise, contentColor = Color.White),
                             shape = RoundedCornerShape(16.dp),
                             modifier = Modifier.fillMaxWidth().height(54.dp).testTag("food_order_button")

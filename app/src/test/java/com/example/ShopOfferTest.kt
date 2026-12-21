@@ -41,3 +41,45 @@ class ShopOfferTest {
         assertNull(ShopCart.offer(shop(), 0, 9, now - day, now))
     }
 }
+
+class ShopExtrasTest {
+    private val day = 24L * 3600 * 1000
+    private val now = 100 * day
+    private val menu = listOf(com.example.data.model.MenuItem("Лагман", 200), com.example.data.model.MenuItem("Чай", 50), com.example.data.model.MenuItem("Самса", 60))
+    private fun shop(
+        promos: List<com.example.data.model.Promo> = emptyList(),
+        combos: List<com.example.data.model.Combo> = emptyList(),
+        from: String = "", to: String = "", paused: Long = 0
+    ) = Shop("s", "Кафе", "Из кафе", "Бишкек", menu = menu, promos = promos, combos = combos, openFrom = from, openTo = to, weekendFrom = from, weekendTo = to, pausedUntilMs = paused)
+
+    @Test fun promoCodeGivesDiscountUntilItEnds() {
+        val s = shop(promos = listOf(com.example.data.model.Promo("LAGMAN10", 10, now + day)))
+        val o = ShopCart.best(s, mapOf(0 to 2), 0, 0L, now, "lagman10")!!
+        assertEquals(ShopCart.Kind.PROMO, o.kind); assertEquals(40, o.som)
+        assertNull(ShopCart.best(s, mapOf(0 to 2), 0, 0L, now + 2 * day, "LAGMAN10"))
+        assertNull(ShopCart.best(s, mapOf(0 to 2), 0, 0L, now, "WRONG"))
+    }
+
+    @Test fun comboNeedsEveryDishAndTheBiggerOfferWins() {
+        val s = shop(combos = listOf(com.example.data.model.Combo(listOf("Лагман", "Чай"), 20)), promos = listOf(com.example.data.model.Promo("A5", 5, 0)))
+        assertNull(ShopCart.best(s, mapOf(0 to 1), 0, 0L, now, ""))
+        val o = ShopCart.best(s, mapOf(0 to 1, 1 to 1), 0, 0L, now, "A5")!!
+        assertEquals(ShopCart.Kind.COMBO, o.kind); assertEquals(50, o.som)
+    }
+
+    @Test fun closedOutsideHoursAndWhilePaused() {
+        val s = shop(from = "09:00", to = "22:00")
+        assertNull(ShopCart.closedUntil(s, now, false, 12 * 60))
+        assertEquals("09:00", ShopCart.closedUntil(s, now, false, 7 * 60))
+        assertEquals("09:00", ShopCart.closedUntil(s, now, false, 23 * 60))
+        assertEquals("", ShopCart.closedUntil(shop(paused = now + 1000), now, false, 12 * 60))
+        assertNull(ShopCart.closedUntil(shop(), now, false, 3 * 60))
+    }
+
+    @Test fun overnightHoursWrapAroundMidnight() {
+        val s = shop(from = "18:00", to = "02:00")
+        assertNull(ShopCart.closedUntil(s, now, false, 1 * 60))
+        assertNull(ShopCart.closedUntil(s, now, false, 20 * 60))
+        assertEquals("18:00", ShopCart.closedUntil(s, now, false, 10 * 60))
+    }
+}
