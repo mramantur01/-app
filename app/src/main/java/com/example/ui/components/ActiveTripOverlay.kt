@@ -69,13 +69,8 @@ fun ActiveTripCard(
 ) {
     val context = LocalContext.current
     var open by remember { mutableStateOf(true) }
-    LaunchedEffect(ride.status) {
-        open = true
-        // While looking for a driver the card stays open: the cancel button and the route live there.
-        if (ride.status == TripStatus.SEARCHING) return@LaunchedEffect
-        kotlinx.coroutines.delay(6000)
-        open = false
-    }
+    // The card stays open all the time; a tap on the header folds it, another tap opens it again.
+    LaunchedEffect(ride.status) { open = true }
     var showEditDestDialog by remember { mutableStateOf(false) }
     var showRouteChange by remember { mutableStateOf(false) }
     var showCancelDialog by remember { mutableStateOf(false) }
@@ -219,7 +214,7 @@ fun ActiveTripCard(
                 }
             }
 
-            // Everything below the header goes down by itself after a few seconds; tap the header to open it again.
+            // Everything below the header stays open; tap the header to fold it.
             if (open) Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             // How the PIN check works, so both sides understand it the same way.
             if (ride.status == TripStatus.ASSIGNED || ride.status == TripStatus.ARRIVED) {
