@@ -2057,6 +2057,12 @@ private fun english17() = arrayOf(
 )
 
 private fun english18() = arrayOf(
+    "Кнопка «Позвонить» в заказе всегда видна. Готовность к подтверждению телефона кодом из SMS при регистрации водителя.", "The Call button in an order is always visible. Ready for phone confirmation by an SMS code in driver registration.",
+    "Телефон подтверждён", "Phone confirmed",
+    "Подтвердите телефон кодом из SMS", "Confirm your phone with the code from the SMS",
+    "Подтвердить", "Confirm",
+    "Нужно: имя, подтверждённый телефон, возраст от {1} лет и ваше фото", "Required: name, confirmed phone, age from {1} and your photo",
+    "Номер водителя пока не указан. Он появится после обновления у водителя.", "The driver's number is not set yet. It will appear after the driver updates the app.",
     "Карточка заказа пассажира: схема мест, детали и фото машины внутри. Водитель указывает число мест в машине, схема строится по нему.", "Passenger order card: seat scheme, details and car photo inside. The driver sets the number of seats in the car and the scheme follows it.",
     "Мест для пассажиров (с передним)", "Passenger seats (front included)",
     "Выберите марку, модель, год, цвет, число мест и введите номер", "Choose make, model, year, colour, number of seats and enter the plate",

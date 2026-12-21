@@ -609,6 +609,8 @@ class KgTaxiViewModel(
     private var verifiedDriverCar: String = ""
     private var verifiedDriverPlate: String = ""
     private var verifiedDriverPayPhone: String = ""
+    /** The number passengers dial: the payment number, else the phone from the driver's profile. */
+    private fun driverPhoneForOrders(): String = verifiedDriverPayPhone.ifBlank { _uiState.value.profile.phone }
     private var driverWaitingTimerJob: Job? = null
     private var routeFetchJob: Job? = null
     private var addressSearchJob: Job? = null
@@ -1780,7 +1782,7 @@ class KgTaxiViewModel(
                 driverName = _uiState.value.profile.displayName,
                 driverCar = verifiedDriverCar,
                 driverPlate = verifiedDriverPlate,
-                driverPayPhone = verifiedDriverPayPhone,
+                driverPayPhone = driverPhoneForOrders(),
                 driverRatingAvg = _uiState.value.driverRatingAvg,
                 driverTrips = _uiState.value.driverHistory.count { it.status == RideStatus.COMPLETED }
             )
@@ -2245,7 +2247,7 @@ class KgTaxiViewModel(
         com.example.util.Busy.launch(viewModelScope, "offer:$rideId") {
             val res = com.example.data.firebase.IntercityRepository(appContext).sendOffer(
                 rideId = rideId, name = _uiState.value.profile.displayName, car = verifiedDriverCar, plate = verifiedDriverPlate,
-                payPhone = verifiedDriverPayPhone, ratingAvg = _uiState.value.driverRatingAvg,
+                payPhone = driverPhoneForOrders(), ratingAvg = _uiState.value.driverRatingAvg,
                 trips = _uiState.value.driverHistory.count { it.status == RideStatus.COMPLETED }, priceSom = priceSom
             )
             _uiState.update {
@@ -2273,7 +2275,7 @@ class KgTaxiViewModel(
                 driverName = _uiState.value.profile.displayName,
                 driverCar = verifiedDriverCar,
                 driverPlate = verifiedDriverPlate,
-                driverPayPhone = verifiedDriverPayPhone,
+                driverPayPhone = driverPhoneForOrders(),
                 driverRatingAvg = _uiState.value.driverRatingAvg,
                 driverTrips = _uiState.value.driverHistory.count { it.status == RideStatus.COMPLETED }
             )
@@ -5341,7 +5343,7 @@ class KgTaxiViewModel(
                 driverName = _uiState.value.profile.displayName,
                 driverCar = verifiedDriverCar,
                 driverPlate = verifiedDriverPlate,
-                driverPayPhone = verifiedDriverPayPhone,
+                driverPayPhone = driverPhoneForOrders(),
                 driverRatingAvg = _uiState.value.driverRatingAvg,
                 driverTrips = _uiState.value.driverHistory.count { it.status == RideStatus.COMPLETED },
                 driverDeaf = _uiState.value.driverDeafMode

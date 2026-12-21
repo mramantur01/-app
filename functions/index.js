@@ -535,3 +535,71 @@ exports.settleRidePayment = onDocumentUpdated(
     if (provider) await cardpay.settle(db, event.params.rideId, bankFor(provider));
   }
 );
+
+// ---- Phone confirmation by an SMS code (smspro.nikita.kg) ----
+const phonecode = require("./phonecode");
+const NIKITA_LOGIN = defineSecret("NIKITA_LOGIN");
+const NIKITA_PASSWORD = defineSecret("NIKITA_PASSWORD");
+// The sender name must be approved by Nikita first. NIKITA_TEST=1 (the default) sends nothing and charges nothing.
+const NIKITA_SENDER = defineString("NIKITA_SENDER", { default: "KGTaxi" });
+const NIKITA_TEST = defineString("NIKITA_TEST", { default: "1" });
+
+async function sendSms(phone, text) {
+  const body = phonecode.buildXml({
+    login: NIKITA_LOGIN.value(), password: NIKITA_PASSWORD.value(), id: phonecode.messageId(),
+    sender: NIKITA_SENDER.value(), text, phone, test: NIKITA_TEST.value() === "1",
+  });
+  const res = await fetch("https://smspro.nikita.kg/api/message", {
+    method: "POST", headers: { "Content-Type": "application/xml; charset=UTF-8" }, body,
+    signal: AbortSignal.timeout(15000),
+  });
+  const status = phonecode.parseStatus(await res.text());
+  if (status !== 0 && status !== 11) {
+    console.error("nikita status", status); // 2 = login, 3 = IP, 4 = no money, 5 = sender name not approved
+    throw new Error("sms status " + status);
+  }
+}
+
+// The signed-in user asks for a code on a phone number.
+exports.sendPhoneCode = onCall({ secrets: [NIKITA_LOGIN, NIKITA_PASSWORD] }, async (request) => {
+  const uid = request.auth && request.auth.uid;
+  if (!uid) throw new HttpsError("unauthenticated", "Войдите в аккаунт");
+  const phone = phonecode.normalizePhone(request.data && request.data.phone);
+  if (!phone) throw new HttpsError("invalid-argument", "Введите номер Кыргызстана, например 0555 12 34 56");
+  const ref = db.collection("phone_codes").doc(uid);
+  const now = Date.now();
+  const old = (await ref.get()).data() || {};
+  const may = phonecode.maySend(old.sentAt, now);
+  if (may === "wait") throw new HttpsError("resource-exhausted", "Подождите минуту и запросите код ещё раз");
+  if (may === "too_many") throw new HttpsError("resource-exhausted", "Слишком много попыток. Попробуйте через час");
+  const code = phonecode.newCode();
+  const salt = require("crypto").randomBytes(8).toString("hex");
+  const sentAt = [...(old.sentAt || []).filter((t) => now - t < 3600000), now];
+  // Saved before sending, so a failed send still counts toward the limit.
+  await ref.set({ phone, salt, hash: phonecode.hashCode(code, salt), expiresAt: now + phonecode.CODE_TTL_MS, tries: 0, sentAt });
+  try {
+    await sendSms(phone, phonecode.smsText(code));
+  } catch (e) {
+    throw new HttpsError("unavailable", "Не удалось отправить SMS. Попробуйте позже");
+  }
+  return { ok: true };
+});
+
+// The user types the code. On success the confirmed number is saved for the owner.
+exports.confirmPhoneCode = onCall(async (request) => {
+  const uid = request.auth && request.auth.uid;
+  if (!uid) throw new HttpsError("unauthenticated", "Войдите в аккаунт");
+  const phone = phonecode.normalizePhone(request.data && request.data.phone);
+  if (!phone) throw new HttpsError("invalid-argument", "Неверный номер");
+  const ref = db.collection("phone_codes").doc(uid);
+  const stored = (await ref.get()).data();
+  const result = phonecode.check(stored, phone, request.data && request.data.code, Date.now());
+  if (result === "ok") {
+    await db.collection("phone_verified").doc(uid).set({ phone, verifiedAt: FieldValue.serverTimestamp() });
+    await ref.update({ hash: FieldValue.delete(), expiresAt: 0 });
+    return { ok: true };
+  }
+  if (result === "wrong") await ref.update({ tries: FieldValue.increment(1) });
+  const text = { wrong: "Неверный код", expired: "Код устарел, запросите новый", locked: "Слишком много неверных вводов, запросите новый код", none: "Сначала запросите код" }[result];
+  throw new HttpsError("failed-precondition", text);
+});

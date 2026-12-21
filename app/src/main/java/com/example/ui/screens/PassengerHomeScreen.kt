@@ -1322,9 +1322,10 @@ internal fun PassengerPreordersCard(
                         }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) {
-                        if (booked && !r.driverPayPhone.isNullOrBlank()) {
+                        if (booked) {
                             Surface(shape = RoundedCornerShape(10.dp), color = chipColor, contentColor = onAccent, modifier = Modifier.weight(1f).clickable {
-                                runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_DIAL, android.net.Uri.parse("tel:${r.driverPayPhone}"))) }
+                                if (r.driverPayPhone.isNullOrBlank()) android.widget.Toast.makeText(context, t("Номер водителя пока не указан. Он появится после обновления у водителя.", "Айдоочунун номери азырынча жок. Айдоочу тиркемени жаңыртканда пайда болот."), android.widget.Toast.LENGTH_LONG).show()
+                                else runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_DIAL, android.net.Uri.parse("tel:${r.driverPayPhone}"))) }
                             }) { Text(t("Позвонить", "Чалуу"), modifier = Modifier.padding(vertical = 9.dp).fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Center, style = MaterialTheme.typography.labelLarge) }
                         }
                         if (!booked) Surface(shape = RoundedCornerShape(10.dp), color = chipColor, contentColor = onAccent, modifier = Modifier.weight(1f).clickable { editing = r }) {

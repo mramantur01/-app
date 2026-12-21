@@ -48,6 +48,7 @@ import com.example.ui.theme.KgTurquoise
 import com.example.ui.theme.KgTurquoiseBg
 import com.example.ui.theme.KgTurquoiseLight
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 
@@ -135,6 +136,14 @@ fun RegistrationScreen(
     var color by rememberSaveable { mutableStateOf(draft["color"].orEmpty()) }
     var plate by rememberSaveable { mutableStateOf(draft["plate"].orEmpty()) }
     val regContext = androidx.compose.ui.platform.LocalContext.current
+    val phoneCodes = remember { com.example.data.firebase.PhoneCodeRepository(regContext) }
+    val phoneCodeOn by produceState(false) { value = phoneCodes.isOn() }
+    var confirmedPhone by rememberSaveable { mutableStateOf("") }
+    var codeSent by rememberSaveable { mutableStateOf(false) }
+    var smsCode by rememberSaveable { mutableStateOf("") }
+    var smsMessage by remember { mutableStateOf<String?>(null) }
+    var smsBusy by remember { mutableStateOf(false) }
+    val smsScope = rememberCoroutineScope()
     var carSeats by rememberSaveable { mutableStateOf(if (com.example.util.CarSeats.isSet(regContext)) com.example.util.CarSeats.get(regContext) else 0) }
     val photos = remember {
         mutableStateMapOf<RegPhoto, Uri>().apply {
@@ -253,6 +262,28 @@ fun RegistrationScreen(
                         )
                         RegField(fullName, { fullName = it }, t("ФИО (как в паспорте)", "Аты-жөнү (паспорттогудай)"), "reg_full_name")
                         RegField(phone, { phone = it.filter { c -> c.isDigit() || c == '+' } }, t("Телефон", "Телефон"), "reg_phone", KeyboardType.Phone)
+                        if (phoneCodeOn) {
+                            val digits = phone.filter { it.isDigit() }
+                            if (confirmedPhone == digits && digits.isNotEmpty()) {
+                                Text(t("Телефон подтверждён", "Телефон тастыкталды"), color = KgInk, fontWeight = FontWeight.SemiBold)
+                            } else {
+                                Text(t("Подтвердите телефон кодом из SMS", "Телефонду SMS-код менен тастыктаңыз"), fontWeight = FontWeight.SemiBold, color = KgInk)
+                                FilledTonalButton(
+                                    enabled = !smsBusy && digits.length >= 9,
+                                    onClick = { smsBusy = true; smsMessage = null; smsScope.launch { smsMessage = phoneCodes.send(phone); codeSent = smsMessage == null; smsBusy = false } },
+                                    modifier = Modifier.testTag("reg_send_code")
+                                ) { Text(if (codeSent) t("Отправить код ещё раз", "Кодду кайра жөнөтүү") else t("Получить код по SMS", "SMS аркылуу код алуу")) }
+                                if (codeSent) {
+                                    RegField(smsCode, { smsCode = it.filter { c -> c.isDigit() }.take(6) }, t("6 цифр из SMS", "SMS ичиндеги 6 сан"), "reg_sms_code", KeyboardType.Number)
+                                    FilledTonalButton(
+                                        enabled = !smsBusy && smsCode.length == 6,
+                                        onClick = { smsBusy = true; smsMessage = null; smsScope.launch { smsMessage = phoneCodes.confirm(phone, smsCode); if (smsMessage == null) confirmedPhone = digits; smsBusy = false } },
+                                        modifier = Modifier.testTag("reg_confirm_code")
+                                    ) { Text(t("Подтвердить", "Тастыктоо")) }
+                                }
+                                smsMessage?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+                            }
+                        }
                         RegField(birthDate, { birthDate = formatRuDateInput(it) }, t("Дата рождения (ДД.ММ.ГГГГ)", "Туулган күнү (КК.АА.ЖЖЖЖ)"), "reg_birth", KeyboardType.Number)
                         val cAge = ageFromRuDate(birthDate)
                         if (birthDate.length == 10 && (cAge == null || cAge < MIN_COURIER_AGE)) {
@@ -383,6 +414,7 @@ fun RegistrationScreen(
                     passport.length >= 6 && (ageFromRuDate(birthDate) ?: 0) >= MIN_COURIER_AGE &&
                     RegPhoto.PASSENGER.all { photos[it] != null }
                 RegStep.DRIVER_DOCS -> fullName.trim().length >= 3 && phone.count { it.isDigit() } >= 9 &&
+                    (!phoneCodeOn || confirmedPhone == phone.filter { it.isDigit() }) &&
                     (ageFromRuDate(birthDate) ?: 0) >= MIN_DRIVER_AGE &&
                     photos[RegPhoto.DRIVER_FACE] != null
                 RegStep.DRIVER_ID -> DRIVER_ID_PHOTOS.all { photos[it] != null }
@@ -401,7 +433,7 @@ fun RegistrationScreen(
                                     RegStep.DRIVER_PHOTOS -> t("Нужны все 7 фото", "7 сүрөттүн баары керек")
                                     RegStep.PASSENGER -> t("Заполните поля и снимите паспорт с двух сторон и селфи с паспортом", "Талааларды толтуруп, паспортту эки тарабынан жана паспорт кармаган селфини тартыңыз")
                                     RegStep.COURIER_DOCS -> t("Нужно: возраст от $MIN_COURIER_AGE лет, паспорт с двух сторон и селфи с паспортом", "Керек: $MIN_COURIER_AGE жаштан өйдө, паспорттун эки тарабы жана паспорт менен селфи")
-                                    RegStep.DRIVER_DOCS -> t("Нужно: имя, телефон, возраст от $MIN_DRIVER_AGE лет и ваше фото", "Керек: аты-жөнү, телефон, $MIN_DRIVER_AGE жаштан өйдө жана сиздин сүрөтүңүз")
+                                    RegStep.DRIVER_DOCS -> t("Нужно: имя, подтверждённый телефон, возраст от $MIN_DRIVER_AGE лет и ваше фото", "Керек: аты-жөнү, тастыкталган телефон, $MIN_DRIVER_AGE жаштан өйдө жана сиздин сүрөтүңүз")
                                     RegStep.DRIVER_ID -> t("Снимите паспорт и права с двух сторон", "Паспорт менен күбөлүктү эки тарабынан тартыңыз")
                                     RegStep.DRIVER_PARK -> t("Напишите название таксопарка", "Таксопарктын атын жазыңыз")
                                     RegStep.DRIVER_TECH -> t("Снимите техпаспорт", "Техпаспортту тартыңыз")
