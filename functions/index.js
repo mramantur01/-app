@@ -29,6 +29,7 @@ const { providers, NotConnected } = require("./providers");
 const { onSchedule } = require("firebase-functions/v2/scheduler");
 const { parkPeriods, driverTotals, parkShare, collected, post } = require("./accounting");
 const { MIN_SOM, KEEP_SOM, driverSource, parkSource, withdraw } = require("./withdraw");
+const { helpers, reasonText, URGENT } = require("./help");
 const { candidates, groupSize, byRating, average, mayTake, reach, isDue, OFFER_MS, ROUND_PAUSE_MS } = require("./dispatch");
 
 // The KG Taxi data lives in a named Firestore database (not "(default)").
@@ -45,14 +46,14 @@ async function tokenOf(uid, collection) {
   return snap.exists ? snap.get("token") : null;
 }
 
-async function send(tokens, title, body, data = {}) {
+async function send(tokens, title, body, data = {}, channelId = "kg_taxi_trips") {
   const list = tokens.filter(Boolean);
   if (list.length === 0) return;
   const res = await getMessaging().sendEachForMulticast({
     tokens: list,
     notification: { title, body },
     data,
-    android: { priority: "high", notification: { channelId: "kg_taxi_trips" } },
+    android: { priority: "high", notification: { channelId } },
   });
   // Forget tokens of uninstalled apps.
   const dead = [];
@@ -539,3 +540,43 @@ exports.settleRidePayment = onDocumentUpdated(
     if (provider) await cardpay.settle(db, event.params.rideId, bankFor(provider));
   }
 );
+
+// ---------- a driver asks the drivers near by for help ----------
+// The park and the dispatcher see it as an SOS alert; the nearest cars get a loud push.
+exports.notifyHelpCall = onDocumentCreated("help_calls/{id}", async (event) => {
+  const call = event.data.data();
+  const id = event.params.id;
+  const reason = reasonText(call.reason);
+  await db.doc(`sos_alerts/help_${id}`).set({
+    userId: call.driverId,
+    lat: call.lat,
+    lng: call.lng,
+    address: String(call.address || "").slice(0, 200),
+    city: String(call.city || "").slice(0, 50),
+    driverName: call.name || "",
+    carInfo: [call.car, call.plate].filter(Boolean).join(" ").slice(0, 80),
+    reason: call.reason,
+    note: String(call.note || "").slice(0, 120),
+    resolved: false,
+    createdAt: FieldValue.serverTimestamp(),
+  });
+  const near = helpers(call, await carsAround({ pickupLat: call.lat, pickupLng: call.lng }, 0.05));
+  const tokens = [];
+  for (const car of near) tokens.push(await tokenOf(car.id, "driver_tokens"));
+  await send(
+    tokens,
+    URGENT.has(call.reason) ? "Водителю рядом нужна срочная помощь" : "Водителю рядом нужна помощь",
+    `${call.name || "Водитель"}: ${reason}. ${call.address || ""}`.trim(),
+    { type: "help_call", helpId: id },
+    "kg_taxi_new_order_v3"
+  );
+  await event.data.ref.set({ notified: near.length }, { merge: true });
+});
+
+// The driver says it is over: the alert in the panel is closed too.
+exports.closeHelpCall = onDocumentUpdated("help_calls/{id}", async (event) => {
+  const [before, after] = [event.data.before.data(), event.data.after.data()];
+  if (before.status === "open" && after.status !== "open") {
+    await db.doc(`sos_alerts/help_${event.params.id}`).set({ resolved: true, resolvedAt: FieldValue.serverTimestamp(), resolvedBy: "driver" }, { merge: true });
+  }
+});

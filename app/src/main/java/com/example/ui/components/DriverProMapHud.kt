@@ -209,6 +209,8 @@ fun DriverLineMapCockpit(
             }
         }
     ) {
+        // A driver near by is in trouble: a card with "I am coming" and "I cannot".
+        DriverHelpWatcher(online = state.driverOnline, me = state.driverGpsPoint, name = state.profile.displayName, car = state.driverCar)
         // 1. FULL-BLEED DRIVER LIVE NAVIGATION MAP (Google Maps or Uber/Yandex Pro Vector Map)
         DriverNavigationMapSurface(
             city = state.selectedCity,
@@ -672,7 +674,7 @@ fun DriverLineMapCockpit(
                         }
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
                             var sosServices by remember { mutableStateOf(false) }
-                            if (sosServices) SosServicesDialog(onDismiss = { sosServices = false })
+                            if (sosServices) DriverSosDialog(me = state.driverGpsPoint, name = state.profile.displayName, car = state.driverCar, plate = state.driverPlate, city = state.selectedCity.name, onDismiss = { sosServices = false })
                             Text("SOS", color = UberRed, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(end = 6.dp))
                             DriverRoundHudButton(onClick = { onTriggerSos(); sosServices = true }, modifier = Modifier.testTag("driver_sos_102_button")) {
                                 Icon(Icons.Default.Shield, contentDescription = "SOS 112", tint = UberRed)
