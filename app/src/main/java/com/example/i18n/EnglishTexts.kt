@@ -2057,6 +2057,7 @@ private fun english17() = arrayOf(
 )
 
 private fun english18() = arrayOf(
+    "Google карта вместо обычной: маршрут, метки, ваша точка, пробки. Кнопка «моё местоположение» при выборе точки на карте. Карточка поиска водителя не сворачивается. Заказ приходит водителям с сервера по очереди, начиная с ближайшего. Регистрация пассажира без выбора роли.", "Google map instead of the plain one: route, pins, your dot, traffic. A my location button when picking a point on the map. The driver search card no longer collapses. Orders now reach drivers one by one from the server, nearest first. Passenger registration without choosing a role.",
     "Не удалось определить местоположение. Включите GPS и разрешите доступ к геолокации", "Could not find your location. Turn on GPS and allow location access.",
     "Оплата по QR водителя: водитель загружает QR из банка, пассажир видит его в заказе, увеличивает и сохраняет. Номер водителя больше не показывается. Один номер в регистрации, подтверждение телефона по SMS (когда включено).", "Payment by the driver's QR: the driver uploads a bank QR, the passenger sees it in the order, enlarges and saves it. The driver's number is no longer shown. One number in registration, phone confirmation by SMS (when switched on).",
     "Водитель не загрузил QR: платите наличными.", "The driver has not uploaded a QR: pay in cash.",
