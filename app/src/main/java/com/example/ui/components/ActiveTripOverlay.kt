@@ -71,6 +71,8 @@ fun ActiveTripCard(
     var open by remember { mutableStateOf(true) }
     LaunchedEffect(ride.status) {
         open = true
+        // While looking for a driver the card stays open: the cancel button and the route live there.
+        if (ride.status == TripStatus.SEARCHING) return@LaunchedEffect
         kotlinx.coroutines.delay(6000)
         open = false
     }

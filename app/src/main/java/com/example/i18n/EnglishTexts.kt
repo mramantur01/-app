@@ -2057,6 +2057,7 @@ private fun english17() = arrayOf(
 )
 
 private fun english18() = arrayOf(
+    "Не удалось определить местоположение. Включите GPS и разрешите доступ к геолокации", "Could not find your location. Turn on GPS and allow location access.",
     "Оплата по QR водителя: водитель загружает QR из банка, пассажир видит его в заказе, увеличивает и сохраняет. Номер водителя больше не показывается. Один номер в регистрации, подтверждение телефона по SMS (когда включено).", "Payment by the driver's QR: the driver uploads a bank QR, the passenger sees it in the order, enlarges and saves it. The driver's number is no longer shown. One number in registration, phone confirmation by SMS (when switched on).",
     "Водитель не загрузил QR: платите наличными.", "The driver has not uploaded a QR: pay in cash.",
     "QR водителя для оплаты. Нажмите, чтобы увеличить и сохранить.", "The driver's payment QR. Tap to enlarge and save.",

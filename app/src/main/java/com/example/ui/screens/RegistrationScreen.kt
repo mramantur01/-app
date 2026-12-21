@@ -104,6 +104,8 @@ fun RegistrationScreen(
                 startAsDriver && (driverStatus == "pending" || driverStatus == "approved" || driverStatus == "rejected") -> RegStep.DRIVER_STATUS
                 startAsDriver && savedStep != null -> savedStep
                 startAsDriver -> RegStep.CHOICE
+                // The passenger app skips the "who are you" screen for now: it goes straight to the passenger form.
+                !AppKind.isDriver -> RegStep.PASSENGER
                 else -> RegStep.CHOICE
             }
         )
@@ -173,7 +175,8 @@ fun RegistrationScreen(
 
     val back: () -> Unit = {
         step = when (step) {
-            RegStep.PASSENGER, RegStep.DRIVER_DOCS, RegStep.COURIER_DOCS -> RegStep.CHOICE
+            RegStep.PASSENGER -> if (AppKind.isDriver) RegStep.CHOICE else { onClose(); step }
+            RegStep.DRIVER_DOCS, RegStep.COURIER_DOCS -> RegStep.CHOICE
             RegStep.DRIVER_ID -> RegStep.DRIVER_DOCS
             RegStep.DRIVER_PARK -> RegStep.DRIVER_ID
             RegStep.DRIVER_CAR -> RegStep.DRIVER_PARK
