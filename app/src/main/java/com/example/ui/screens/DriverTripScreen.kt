@@ -99,7 +99,8 @@ internal fun DriverTripPage(
     val departure = anchor.scheduledAtMillis ?: 0L
     val published = myTrips.firstOrNull { it.fromCity == anchor.city && it.toCity == toCity && abs(it.departureMillis - departure) <= 60 * 60_000L }
     val inApp = published?.let { it.seatsTotal - it.seatsLeft } ?: 0
-    val free = SharedTrip.freeSeats(members, inApp)
+    val carSeats = com.example.util.CarSeats.get(androidx.compose.ui.platform.LocalContext.current)
+    val free = SharedTrip.freeSeats(members, inApp, carSeats)
     val started = members.any { it.status != RideStatus.BOOKED }
     val fitting = SharedTrip.suggestions(state.driverOpenPreorders, anchor, free)
 
@@ -122,12 +123,12 @@ internal fun DriverTripPage(
                     Text("${anchor.city} → $toCity", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     Text(
                         com.example.util.formatDeparture(departure) + " · " +
-                            t("Занято ${SharedTrip.SEATS - free} из ${SharedTrip.SEATS}", "${SharedTrip.SEATS} орундун ${SharedTrip.SEATS - free} ээленген"),
+                            t("Занято ${carSeats - free} из $carSeats", "$carSeats орундун ${carSeats - free} ээленген"),
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.fillMaxWidth()) {
-                        (1..SharedTrip.SEATS).forEach { seat ->
-                            val taken = seat <= SharedTrip.SEATS - free
+                        (1..carSeats).forEach { seat ->
+                            val taken = seat <= carSeats - free
                             Surface(
                                 shape = RoundedCornerShape(8.dp),
                                 color = if (taken) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,

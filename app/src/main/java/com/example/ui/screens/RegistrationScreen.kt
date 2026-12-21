@@ -134,6 +134,8 @@ fun RegistrationScreen(
     var year by rememberSaveable { mutableStateOf<Int?>(draft["year"]?.toIntOrNull()) }
     var color by rememberSaveable { mutableStateOf(draft["color"].orEmpty()) }
     var plate by rememberSaveable { mutableStateOf(draft["plate"].orEmpty()) }
+    val regContext = androidx.compose.ui.platform.LocalContext.current
+    var carSeats by rememberSaveable { mutableStateOf(if (com.example.util.CarSeats.isSet(regContext)) com.example.util.CarSeats.get(regContext) else 0) }
     val photos = remember {
         mutableStateMapOf<RegPhoto, Uri>().apply {
             // Only shots whose file is still there; the system may have cleared the cache.
@@ -332,6 +334,8 @@ fun RegistrationScreen(
                         Text(t("Цвет", "Түсү"), fontWeight = FontWeight.SemiBold, color = KgInk)
                         ChipFlow(CarCatalog.colors, color) { color = it }
                         RegField(plate, { plate = it.uppercase().take(12) }, t("Госномер (например 01KG123ABC)", "Мамлекеттик номер (мисалы 01KG123ABC)"), "reg_plate")
+                        Text(t("Мест для пассажиров (с передним)", "Жүргүнчүлөргө орундар (алдыңкысы менен)"), fontWeight = FontWeight.SemiBold, color = KgInk)
+                        ChipRow(com.example.util.CarSeats.CHOICES.map { it.toString() }, carSeats.takeIf { it > 0 }?.toString().orEmpty()) { carSeats = it.toInt() }
                         // Options that add tariffs.
                         if (vehicleType == com.example.data.model.VehicleType.CAR || vehicleType == com.example.data.model.VehicleType.BUS) {
                             Text(t("Дополнительно", "Кошумча"), fontWeight = FontWeight.SemiBold, color = KgInk)
@@ -385,7 +389,7 @@ fun RegistrationScreen(
                 RegStep.DRIVER_PARK -> workType != "Через таксопарк" || parkName.trim().length >= 2
                 RegStep.DRIVER_TECH -> photos[RegPhoto.TECH_PASSPORT] != null
                 RegStep.DRIVER_CAR -> make.isNotBlank() && model.isNotBlank() && year != null && color.isNotBlank() &&
-                    plate.length >= 5 && CarCatalog.tariffsFor(make, model, year ?: 0, vehicleType, com.example.data.model.DriverOptions(childSeat, ladyDriver, soberDriver && (experience.toIntOrNull() ?: 0) >= 5, courier, wheelchair, loaders)).isNotEmpty()
+                    carSeats in com.example.util.CarSeats.CHOICES && plate.length >= 5 && CarCatalog.tariffsFor(make, model, year ?: 0, vehicleType, com.example.data.model.DriverOptions(childSeat, ladyDriver, soberDriver && (experience.toIntOrNull() ?: 0) >= 5, courier, wheelchair, loaders)).isNotEmpty()
                 RegStep.DRIVER_PHOTOS -> RegPhoto.CAR.all { photos[it] != null }
             }
             if (step != RegStep.CHOICE && step != RegStep.DRIVER_STATUS) {
@@ -401,7 +405,7 @@ fun RegistrationScreen(
                                     RegStep.DRIVER_ID -> t("Снимите паспорт и права с двух сторон", "Паспорт менен күбөлүктү эки тарабынан тартыңыз")
                                     RegStep.DRIVER_PARK -> t("Напишите название таксопарка", "Таксопарктын атын жазыңыз")
                                     RegStep.DRIVER_TECH -> t("Снимите техпаспорт", "Техпаспортту тартыңыз")
-                                    RegStep.DRIVER_CAR -> t("Выберите марку, модель, год, цвет и введите номер", "Марканы, моделди, жылды, түстү тандап, номерди жазыңыз")
+                                    RegStep.DRIVER_CAR -> t("Выберите марку, модель, год, цвет, число мест и введите номер", "Марканы, моделди, жылды, түстү, орундардын санын тандап, номерди жазыңыз")
                                     else -> t("Заполните все поля и добавьте фото документов", "Бардык талааларды толтуруп, документтердин сүрөтүн кошуңуз")
                                 },
                                 style = MaterialTheme.typography.bodySmall,
@@ -437,7 +441,7 @@ fun RegistrationScreen(
                                     RegStep.DRIVER_DOCS -> step = RegStep.DRIVER_ID
                                     RegStep.DRIVER_ID -> step = RegStep.DRIVER_PARK
                                     RegStep.DRIVER_PARK -> step = RegStep.DRIVER_CAR
-                                    RegStep.DRIVER_CAR -> step = RegStep.DRIVER_TECH
+                                    RegStep.DRIVER_CAR -> { com.example.util.CarSeats.set(regContext, carSeats); step = RegStep.DRIVER_TECH }
                                     RegStep.DRIVER_TECH -> step = RegStep.DRIVER_PHOTOS
                                     RegStep.DRIVER_PHOTOS -> onRegisterDriver(
                                         DriverRegistration(

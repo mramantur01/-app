@@ -50,8 +50,9 @@ internal fun SeatScheme(mine: Int, others: Int, total: Int = SharedTrip.SEATS) {
 internal fun BookedTripContent(r: SharedRide) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val mine = r.seats ?: 1
-    val taken = (r.carSeatsTaken ?: mine).coerceIn(mine, SharedTrip.SEATS)
-    val free = SharedTrip.SEATS - taken
+    val total = r.carSeatsTotal ?: SharedTrip.SEATS
+    val taken = (r.carSeatsTaken ?: mine).coerceIn(mine, total)
+    val free = total - taken
     var gallery by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     if (gallery && r.driverId != null) CarGalleryDialog(r.driverId, onDismiss = { gallery = false })
     Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.testTag("booked_trip_details")) {
@@ -59,10 +60,10 @@ internal fun BookedTripContent(r: SharedRide) {
         Text(t("Вы забронировали: $mine мест.", "Сиз брондодуңуз: $mine орун"))
         Text("${r.driverName.orEmpty()} • ${r.driverCar.orEmpty()} ${r.driverPlate.orEmpty()}".trim(' ', '•'), fontWeight = FontWeight.SemiBold)
         if (r.driverId != null) OutlinedButton(onClick = { gallery = true }, modifier = Modifier.fillMaxWidth().testTag("booked_car_photos")) { Text(t("Фото машины", "Унаанын сүрөттөрү")) }
-        SeatScheme(mine, taken - mine)
+        SeatScheme(mine, taken - mine, total)
         Text(
             if (free == 0) t("Машина заполнена, скоро выезжаем.", "Унаа толду, жакында чыгабыз.")
-            else t("В машине занято $taken из ${SharedTrip.SEATS}, свободно $free.", "Унаада $taken / ${SharedTrip.SEATS} орун ээленди, бош: $free."),
+            else t("В машине занято $taken из $total, свободно $free.", "Унаада $taken / $total орун ээленди, бош: $free."),
             style = MaterialTheme.typography.bodyMedium
         )
         Text(t("Места на схеме условные: водитель посадит вас на месте, которое свободно.", "Схемадагы орундар шарттуу: айдоочу сизди бош орунга отургузат."), style = MaterialTheme.typography.bodySmall)
@@ -102,7 +103,6 @@ internal fun MyOrderPage(
                     Text(t("Ваш заказ", "Сиздин буйрутмаңыз"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 }
                 PassengerPreordersCard(listOf(r), onCancel = { onCancel(it); onDismiss() }, onEdit = onEdit)
-                if (r.status == com.example.data.firebase.RideStatus.BOOKED) BookedTripContent(r)
             }
         }
     }

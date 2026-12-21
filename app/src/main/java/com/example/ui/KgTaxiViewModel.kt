@@ -1111,14 +1111,7 @@ class KgTaxiViewModel(
                     }
                 )
                 // Every booked passenger of one trip sees how many seats of the car are taken.
-                list.filter { r -> r.status == RideStatus.BOOKED }.let { booked ->
-                    com.example.data.model.SharedTrip.run {
-                        booked.filter { it.serviceType == "INTERCITY" && it.scheduledAtMillis != null }.forEach { r ->
-                            val taken = seatsTaken(members(booked, r))
-                            if (r.carSeatsTaken != taken) viewModelScope.launch { rides.setCarSeats(r.id, taken) }
-                        }
-                    }
-                }
+                syncCarSeats(list.filter { r -> r.status == RideStatus.BOOKED })
                 _uiState.update {
                     it.copy(
                         driverRatingAvg = if (rated.isEmpty()) null else rated.average(),
@@ -1383,6 +1376,17 @@ class KgTaxiViewModel(
     }
 
     /** Driver: open pre-orders in the city (visible even when not on the line). */
+    /** Tells every booked passenger how many seats of the car are taken and how many the car has. */
+    fun syncCarSeats(booked: List<SharedRide> = _uiState.value.driverBookedPreorders) {
+        com.example.data.model.SharedTrip.run {
+            booked.filter { it.serviceType == "INTERCITY" && it.scheduledAtMillis != null }.forEach { r ->
+                val taken = seatsTaken(members(booked, r))
+                val total = com.example.util.CarSeats.get(appContext)
+                if (r.carSeatsTaken != taken || r.carSeatsTotal != total) viewModelScope.launch { rides.setCarSeats(r.id, taken, total) }
+            }
+        }
+    }
+
     private fun startDriverPreorders(city: String) {
         if (!FeatureFlags.REAL_RIDES) return
         driverPreordersJob?.cancel()

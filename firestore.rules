@@ -1274,7 +1274,8 @@ service cloud.firestore {
         // The driver tells a booked passenger how many seats of the car are taken.
         (existing().driverId == request.auth.uid &&
          existing().status == 'BOOKED' &&
-         onlyChanged(['carSeatsTaken', 'updatedAt']) &&
+         onlyChanged(['carSeatsTaken', 'carSeatsTotal', 'updatedAt']) &&
+         (!('carSeatsTotal' in incoming()) || (incoming().carSeatsTotal is int && incoming().carSeatsTotal >= 1 && incoming().carSeatsTotal <= 7)) &&
          incoming().carSeatsTaken is int && incoming().carSeatsTaken >= 0 && incoming().carSeatsTaken <= 7) ||
         // The driver rates the passenger once after the trip.
         (existing().driverId == request.auth.uid &&

@@ -2057,6 +2057,11 @@ private fun english17() = arrayOf(
 )
 
 private fun english18() = arrayOf(
+    "Карточка заказа пассажира: схема мест, детали и фото машины внутри. Водитель указывает число мест в машине, схема строится по нему.", "Passenger order card: seat scheme, details and car photo inside. The driver sets the number of seats in the car and the scheme follows it.",
+    "Мест для пассажиров (с передним)", "Passenger seats (front included)",
+    "Выберите марку, модель, год, цвет, число мест и введите номер", "Choose make, model, year, colour, number of seats and enter the plate",
+    "Мест для пассажиров в машине (с передним):", "Passenger seats in the car (front included):",
+    "Сколько мест для пассажиров в вашей машине (с передним)? Пассажиры увидят схему по этому числу.", "How many passenger seats does your car have (front included)? Passengers will see the scheme for this number.",
     "Слишком много заказов. Отмените лишний.", "Too many orders. Cancel an extra one.",
     "У вас уже есть заказ машины. Второй можно заказать только для другого человека.", "You already have a car order. A second one can only be ordered for another person.",
     "У вас уже есть заказ. Второй можно заказать только для другого человека.", "You already have an order. A second one can only be ordered for another person.",

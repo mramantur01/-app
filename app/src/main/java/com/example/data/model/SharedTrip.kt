@@ -28,7 +28,7 @@ object SharedTrip {
 
     fun seatsTaken(members: List<SharedRide>): Int = members.sumOf { it.seats ?: 1 }
 
-    fun freeSeats(members: List<SharedRide>, bookedInApp: Int = 0): Int = (SEATS - seatsTaken(members) - bookedInApp).coerceAtLeast(0)
+    fun freeSeats(members: List<SharedRide>, bookedInApp: Int = 0, seats: Int = SEATS): Int = (seats - seatsTaken(members) - bookedInApp).coerceAtLeast(0)
 
     /** Open pre-orders that fit into this run. */
     fun suggestions(open: List<SharedRide>, anchor: SharedRide, free: Int): List<SharedRide> =

@@ -77,6 +77,8 @@ data class SharedRide(
     val seats: Int? = null,
     /** Seats taken in the driver's car on this trip (all passengers): the driver app writes it. */
     val carSeatsTaken: Int? = null,
+    /** Passenger seats in the driver's car. */
+    val carSeatsTotal: Int? = null,
     val tariffId: String? = null,
     val tariffName: String? = null,
     /** "CASH" = cash or QR / transfer to the driver, "CARD" = card linked in the app. */
@@ -156,6 +158,7 @@ data class SharedRide(
                 scheduledAtMillis = snap.getTimestamp("scheduledAt")?.toDate()?.time,
                 seats = snap.getLong("seats")?.toInt(),
                 carSeatsTaken = snap.getLong("carSeatsTaken")?.toInt(),
+                carSeatsTotal = snap.getLong("carSeatsTotal")?.toInt(),
                 tariffId = snap.getString("tariffId"),
                 tariffName = snap.getString("tariffName"),
                 paymentMethod = snap.getString("paymentMethod") ?: "CASH",
@@ -585,8 +588,8 @@ class RideRepository(
         }
 
     /** The driver tells every booked passenger how many seats of the car are taken. */
-    suspend fun setCarSeats(rideId: String, taken: Int): Result<Unit> = runCatching {
-        rides.document(rideId).update(mapOf("carSeatsTaken" to taken.coerceIn(0, 7), "updatedAt" to FieldValue.serverTimestamp())).await()
+    suspend fun setCarSeats(rideId: String, taken: Int, total: Int): Result<Unit> = runCatching {
+        rides.document(rideId).update(mapOf("carSeatsTaken" to taken.coerceIn(0, 7), "carSeatsTotal" to total.coerceIn(1, 7), "updatedAt" to FieldValue.serverTimestamp())).await()
         Unit
     }
 

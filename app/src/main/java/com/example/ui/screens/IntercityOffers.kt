@@ -48,6 +48,7 @@ internal fun DriverPassengerOrders(
     presetTo: String? = null
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
+    val carSeats = com.example.util.CarSeats.get(context)
     var to by remember { mutableStateOf("") }
     val all = orders.filter { it.serviceType == "INTERCITY" }
     val mine = booked.filter { it.serviceType == "INTERCITY" }
@@ -81,10 +82,10 @@ internal fun DriverPassengerOrders(
                                 ) { Text(t("Позвонить", "Чалуу")) }
                             }
                         }
-                        Text(t("В машине занято $taken из $CAR_SEATS мест", "Унаада $taken / $CAR_SEATS орун ээленди"), style = MaterialTheme.typography.bodySmall)
-                        LinearProgressIndicator(progress = { (taken.toFloat() / CAR_SEATS).coerceIn(0f, 1f) }, color = DriverGreen, modifier = Modifier.fillMaxWidth().height(6.dp))
+                        Text(t("В машине занято $taken из $carSeats мест", "Унаада $taken / $carSeats орун ээленди"), style = MaterialTheme.typography.bodySmall)
+                        LinearProgressIndicator(progress = { (taken.toFloat() / carSeats).coerceIn(0f, 1f) }, color = DriverGreen, modifier = Modifier.fillMaxWidth().height(6.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                            if (taken < CAR_SEATS) OutlinedButton(
+                            if (taken < carSeats) OutlinedButton(
                                 onClick = { onTakeMore(first.dropoffAddress) },
                                 modifier = Modifier.weight(1f).testTag("driver_take_more")
                             ) { Text(t("Взять ещё пассажиров", "Дагы жүргүнчү алуу"), textAlign = androidx.compose.ui.text.style.TextAlign.Center) }
@@ -108,8 +109,6 @@ internal fun DriverPassengerOrders(
         shown.sortedByDescending { it.id == openId }.forEach { r -> key(r.id) { OrderCard(r, myOffers[r.id], myCar, myPlate, repo, onOffer, onMessage, r.id == openId) } }
     }
 }
-
-internal const val CAR_SEATS = com.example.data.model.SharedTrip.SEATS
 
 /** Booked passengers going the same way at about the same time are one trip. */
 internal fun groupBooked(list: List<SharedRide>): List<List<SharedRide>> {

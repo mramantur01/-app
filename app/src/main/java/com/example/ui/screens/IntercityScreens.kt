@@ -700,6 +700,22 @@ fun DriverIntercityScreen(state: KgTaxiUiState, viewModel: KgTaxiViewModel, onDi
         ) { tab = it }
         LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             message?.let { m -> item { Text(m, color = (if (com.example.ui.components.LocalDarkCards.current) com.example.ui.components.DriverGreenBright else DriverGreenDark)) } }
+            item {
+                var seats by remember { mutableIntStateOf(com.example.util.CarSeats.get(context)) }
+                var seatsSet by remember { mutableStateOf(com.example.util.CarSeats.isSet(context)) }
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(
+                        if (seatsSet) t("Мест для пассажиров в машине (с передним):", "Унаада жүргүнчүлөргө орундар (алдыңкысы менен):")
+                        else t("Сколько мест для пассажиров в вашей машине (с передним)? Пассажиры увидят схему по этому числу.", "Унаада жүргүнчүлөргө канча орун бар (алдыңкысы менен)? Жүргүнчүлөр схеманы ушул сан боюнча көрөт."),
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        com.example.util.CarSeats.CHOICES.forEach { n ->
+                            FilterChip(selected = seatsSet && seats == n, onClick = { seats = n; seatsSet = true; com.example.util.CarSeats.set(context, n); viewModel.syncCarSeats() }, label = { Text("$n") }, modifier = Modifier.testTag("car_seats_$n"))
+                        }
+                    }
+                }
+            }
             val shotsDone = com.example.data.firebase.RegPhoto.CAR.count { it.id in state.driverDocPhotos }
             if (shotsDone < com.example.data.firebase.RegPhoto.CAR.size) item {
                 Text(
