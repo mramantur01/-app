@@ -739,7 +739,11 @@ service cloud.firestore {
     }
 
     function isValidShop() {
-      return incoming().keys().hasOnly(['name', 'kind', 'city', 'address', 'phone', 'hours', 'active', 'approved', 'menu', 'createdAt', 'lat', 'lng']) &&
+      return incoming().keys().hasOnly(['name', 'kind', 'city', 'address', 'phone', 'hours', 'active', 'approved', 'menu', 'createdAt', 'lat', 'lng',
+                                      'comebackPercent', 'loyaltyEvery', 'loyaltyPercent']) &&
+             incoming().get('comebackPercent', 0) is int && incoming().get('comebackPercent', 0) >= 0 && incoming().get('comebackPercent', 0) <= 50 &&
+             incoming().get('loyaltyEvery', 0) is int && incoming().get('loyaltyEvery', 0) >= 0 && incoming().get('loyaltyEvery', 0) <= 50 &&
+             incoming().get('loyaltyPercent', 0) is int && incoming().get('loyaltyPercent', 0) >= 0 && incoming().get('loyaltyPercent', 0) <= 50 &&
              incoming().get('lat', 0) is number && incoming().get('lng', 0) is number &&
              incoming().name is string && incoming().name.size() >= 2 && incoming().name.size() <= 60 &&
              incoming().kind in ['Из кафе', 'Продукты', 'Аптека'] &&
@@ -793,7 +797,16 @@ service cloud.firestore {
                        get(/databases/$(database)/documents/shop_orders/$(rideId)).data.passengerId == request.auth.uid &&
                        get(/databases/$(database)/documents/shop_orders/$(rideId)).data.shopId == incoming().shopId &&
                        get(/databases/$(database)/documents/rides/$(rideId)).data.status == 'COMPLETED';
-      allow update, delete: if false;
+      // The customer may add a short review once; the venue may answer it once.
+      allow update: if isSignedIn() &&
+                       ((onlyChanged(['comment', 'name']) && !('comment' in resource.data) &&
+                         incoming().comment is string && incoming().comment.size() >= 1 && incoming().comment.size() <= 200 &&
+                         incoming().name is string && incoming().name.size() <= 30 &&
+                         get(/databases/$(database)/documents/shop_orders/$(rideId)).data.passengerId == request.auth.uid) ||
+                        (onlyChanged(['reply', 'repliedAt']) && resource.data.shopId == request.auth.uid && !('reply' in resource.data) &&
+                         incoming().reply is string && incoming().reply.size() >= 1 && incoming().reply.size() <= 300 &&
+                         incoming().repliedAt == request.time));
+      allow delete: if false;
     }
 
     // The courier's photo at the door, kept with the ride. The venue does not see it.
