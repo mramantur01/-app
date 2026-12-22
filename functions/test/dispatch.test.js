@@ -1,6 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert");
-const { foodUnits, courierAllows, candidates, groupSize, byRating, average, mayTake, reach, isDue } = require("../dispatch");
+const { stretch, foodUnits, courierAllows, candidates, groupSize, byRating, average, mayTake, reach, isDue } = require("../dispatch");
 
 const now = 1_000_000_000;
 const car = (id, lat, extra = {}) => ({ id, lat, lng: 74.6, busy: false, updatedAtMillis: now, ...extra });
@@ -81,4 +81,19 @@ test("the size of an order limits who can carry it", () => {
   assert.ok(courierAllows(food(big), courier, "Мотоцикл", 0.5));
   assert.ok(courierAllows(food(big), courier, "Авто", 0.5));
   assert.ok(!courierAllows(food(two), courier, "Пешком", 0.5));
+});
+
+test("the longer nobody takes the order, the farther a courier may go; the size limit stays", () => {
+  const min = 60 * 1000;
+  assert.strictEqual(stretch(0), 1);
+  assert.strictEqual(stretch(6 * min), 1.5);
+  assert.strictEqual(stretch(11 * min), 2);
+  const food = { serviceType: "FOOD", comment: "Купить (еда): Лагман", pickupLat: 42.87, pickupLng: 74.6, dropoffLat: 42.871, dropoffLng: 74.6 };
+  const courier = { role: "driver", tariffs: ["courier"] };
+  assert.ok(!courierAllows(food, courier, "Пешком", 2, 0));
+  assert.ok(courierAllows(food, courier, "Пешком", 2, 6 * min));
+  assert.ok(!courierAllows(food, courier, "Пешком", 3.5, 6 * min));
+  assert.ok(courierAllows(food, courier, "Пешком", 3, 11 * min));
+  const heavy = { ...food, comment: "Купить (продукты): Вода ×9" };
+  assert.ok(!courierAllows(heavy, courier, "Пешком", 0.5, 11 * min));
 });

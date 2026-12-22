@@ -87,16 +87,23 @@ function foodUnits(comment) {
 }
 
 // Only for food orders and for a courier (not a driver with deliveries switched on).
-function courierAllows(ride, role, transport, pickupKm) {
+// The longer nobody takes the order, the farther a courier may be sent: x1.5 after 5 minutes, x2 after 10.
+// The size limit stays: a walker is never given a heavy order.
+function stretch(ageMs) {
+  return ageMs >= 10 * 60 * 1000 ? 2 : ageMs >= 5 * 60 * 1000 ? 1.5 : 1;
+}
+
+function courierAllows(ride, role, transport, pickupKm, ageMs = 0) {
   if (ride.serviceType !== "FOOD") return true;
   const tariffs = Array.isArray(role && role.tariffs) ? role.tariffs : [];
   if (!(tariffs.length === 1 && tariffs[0] === "courier")) return true;
   const lim = COURIER_LIMITS[transport];
   if (!lim) return true;
-  if (pickupKm > lim.pickup) return false;
+  const more = stretch(ageMs);
+  if (pickupKm > lim.pickup * more) return false;
   if (lim.units && foodUnits(ride.comment) > lim.units) return false;
   if (ride.dropoffLat && ride.dropoffLng && ride.pickupLat && ride.pickupLng) {
-    if (km(ride.pickupLat, ride.pickupLng, ride.dropoffLat, ride.dropoffLng) > lim.trip) return false;
+    if (km(ride.pickupLat, ride.pickupLng, ride.dropoffLat, ride.dropoffLng) > lim.trip * more) return false;
   }
   return true;
 }
@@ -113,4 +120,4 @@ function isDue(createdMillis, scheduledMillis, now = Date.now()) {
   return now - createdMillis <= 2 * 60 * 60 * 1000;
 }
 
-module.exports = { foodUnits, courierAllows, COURIER_LIMITS, candidates, groupSize, byRating, average, mayTake, reach, isDue, OFFER_MS, ROUND_PAUSE_MS };
+module.exports = { stretch, foodUnits, courierAllows, COURIER_LIMITS, candidates, groupSize, byRating, average, mayTake, reach, isDue, OFFER_MS, ROUND_PAUSE_MS };

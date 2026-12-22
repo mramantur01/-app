@@ -139,7 +139,7 @@ async function offerNext(rideRef) {
       let near = true;
       if (role.exists && ride.serviceType === "FOOD") {
         const app = await db.collection("driver_applications").doc(car.id).get();
-        near = courierAllows(ride, role.data(), app.exists ? app.get("carModel") : "", car.d);
+        near = courierAllows(ride, role.data(), app.exists ? app.get("carModel") : "", car.d, age);
       }
       if (role.exists && near && mayTake(ride, role.data(), car) && !elsewhere) able.push({ ...car, rating: await ratingOf(car.id) });
     }
