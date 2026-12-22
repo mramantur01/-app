@@ -104,8 +104,6 @@ fun RegistrationScreen(
                 startAsDriver && (driverStatus == "pending" || driverStatus == "approved" || driverStatus == "rejected") -> RegStep.DRIVER_STATUS
                 startAsDriver && savedStep != null -> savedStep
                 startAsDriver -> RegStep.CHOICE
-                // The passenger app skips the "who are you" screen for now: it goes straight to the passenger form.
-                !AppKind.isDriver -> RegStep.PASSENGER
                 else -> RegStep.CHOICE
             }
         )
@@ -175,7 +173,7 @@ fun RegistrationScreen(
 
     val back: () -> Unit = {
         step = when (step) {
-            RegStep.PASSENGER -> if (AppKind.isDriver) RegStep.CHOICE else { onClose(); step }
+            RegStep.PASSENGER -> RegStep.CHOICE
             RegStep.DRIVER_DOCS, RegStep.COURIER_DOCS -> RegStep.CHOICE
             RegStep.DRIVER_ID -> RegStep.DRIVER_DOCS
             RegStep.DRIVER_PARK -> RegStep.DRIVER_ID
@@ -242,7 +240,9 @@ fun RegistrationScreen(
                         // Drivers and couriers register in their own app.
                         onDriver = { if (AppKind.isDriver) step = RegStep.DRIVER_DOCS else AppKind.openDriverApp(appContext) },
                         onCourier = { if (AppKind.isDriver) step = RegStep.COURIER_DOCS else AppKind.openDriverApp(appContext) },
-                        showPassenger = !startAsDriver
+                        // No "Passenger" card: the passenger skips this screen and goes on to the form.
+                        showPassenger = false,
+                        onSkip = if (AppKind.isDriver) null else ({ step = RegStep.PASSENGER })
                     )
 
                     RegStep.PASSENGER -> {
@@ -541,7 +541,7 @@ fun RegistrationScreen(
 }
 
 @Composable
-private fun ChoiceStep(onPassenger: () -> Unit, onDriver: () -> Unit, onCourier: () -> Unit, showPassenger: Boolean = true) {
+private fun ChoiceStep(onPassenger: () -> Unit, onDriver: () -> Unit, onCourier: () -> Unit, showPassenger: Boolean = true, onSkip: (() -> Unit)? = null) {
     Spacer(Modifier.height(12.dp))
     Text(
         com.example.i18n.t("Кто вы?", "Сиз кимсиз?"),
@@ -582,6 +582,12 @@ private fun ChoiceStep(onPassenger: () -> Unit, onDriver: () -> Unit, onCourier:
         tag = "reg_choice_courier",
         onClick = onCourier
     )
+    if (onSkip != null) {
+        Spacer(Modifier.height(8.dp))
+        TextButton(onClick = onSkip, modifier = Modifier.fillMaxWidth().testTag("reg_choice_skip")) {
+            Text(com.example.i18n.t("Пропустить", "Өткөрүп жиберүү"), color = com.example.ui.theme.KgTurquoiseDark, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+        }
+    }
 }
 
 @Composable
