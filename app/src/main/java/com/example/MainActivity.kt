@@ -389,7 +389,8 @@ fun KgTaxiAppRoot() {
                         } else if (com.example.util.AppKind.isDriver) {
                             // Nobody signed in. Once the owner has switched the SMS code on (config/phoneCode), the phone code
                             // is the sign-in itself; until then the old Google sign-in screen stays.
-                            val phoneSignIn by produceState<Boolean?>(null) { value = com.example.data.firebase.PhoneCodeRepository(applicationContext).isOn() }
+                            val appCtx = androidx.compose.ui.platform.LocalContext.current.applicationContext
+                            val phoneSignIn by produceState<Boolean?>(null) { value = com.example.data.firebase.PhoneCodeRepository(appCtx).isOn() }
                             if (phoneSignIn == true) {
                                 com.example.ui.screens.RegistrationScreen(
                                     registration = null,
