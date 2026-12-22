@@ -587,6 +587,13 @@ fun DriverLineMapCockpit(
                     Icon(Icons.Default.MyLocation, contentDescription = t("Моё местоположение", "Менин жайгашкан жерим"), tint = UberBlue, modifier = Modifier.size(26.dp))
                 }
                 DriverShortcutButton(Icons.Default.NearMe, t("Моё направление", "Менин багытым"), on = headingOn, tag = "hud_heading", onClick = toggleHeading)
+                // Help without an order too: a breakdown, a flat tyre, a threat. The dialog only opens here (no alert yet),
+                // so a wrong tap does not wake the park; the alert goes out when the driver calls for help or presses a service.
+                var idleSos by remember { mutableStateOf(false) }
+                if (idleSos) DriverSosDialog(me = state.driverGpsPoint, name = state.profile.displayName, car = state.driverCar, plate = state.driverPlate, city = state.selectedCity.name, onDismiss = { idleSos = false })
+                DriverRoundHudButton(onClick = { idleSos = true }, modifier = Modifier.size(54.dp).testTag("driver_sos_idle_button")) {
+                    Icon(Icons.Default.Shield, contentDescription = "SOS", tint = UberRed, modifier = Modifier.size(26.dp))
+                }
             }
             if (pickHomeOnMap) {
                 MapPointPickerDialog(
