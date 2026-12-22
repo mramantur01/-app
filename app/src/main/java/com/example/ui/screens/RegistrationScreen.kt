@@ -302,6 +302,7 @@ fun RegistrationScreen(
                     }
 
                     RegStep.COURIER_DOCS -> {
+                        OrdersAfterRegistrationNote()
                         Text(
                             t("Курьер доставляет еду и продукты. Нужен только паспорт — права и машина не нужны. Документы видит только администрация.", "Курьер тамак жана азык-түлүк жеткирет. Паспорт гана керек — күбөлүк менен унаанын кереги жок. Документтерди администрация гана көрөт."),
                             color = KgInk.copy(alpha = 0.75f)
@@ -348,6 +349,7 @@ fun RegistrationScreen(
                     }
 
                     RegStep.DRIVER_DOCS -> {
+                        OrdersAfterRegistrationNote()
                         Text(
                             t("Расскажите о себе. Дальше понадобятся паспорт, права и техпаспорт.", "Өзүңүз жөнүндө жазыңыз. Андан кийин паспорт, күбөлүк жана техпаспорт керек болот."),
                             color = KgInk.copy(alpha = 0.75f)
@@ -589,6 +591,21 @@ fun RegistrationScreen(
                     }
                 }
             }
+        }
+    }
+}
+
+/** A clear notice at the top of the application: no orders until the registration is complete and checked. */
+@Composable
+private fun OrdersAfterRegistrationNote() {
+    Surface(shape = RoundedCornerShape(16.dp), color = KgTurquoiseLight, modifier = Modifier.fillMaxWidth().testTag("reg_orders_note")) {
+        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Icon(Icons.Default.Lock, contentDescription = null, tint = KgTurquoise, modifier = Modifier.size(28.dp))
+            Text(
+                t("Заказы будут доступны только после полной регистрации: заполните анкету, документы подтвердит администрация.", "Буйрутмалар толук каттоодон кийин гана жеткиликтүү болот: анкетаны толтуруңуз, документтерди администрация тастыктайт."),
+                fontWeight = FontWeight.Bold,
+                color = KgInk
+            )
         }
     }
 }

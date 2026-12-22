@@ -2056,6 +2056,7 @@ private fun english17() = arrayOf(
 )
 
 private fun english18() = arrayOf(
+    "Заказы будут доступны только после полной регистрации: заполните анкету, документы подтвердит администрация.", "Orders will be available only after full registration: fill in the application, the administration will confirm the documents.",
     "Вызов о помощи у водителей: настоящая сирена на полную громкость, длинная вибрация и окно поверх экрана блокировки, даже когда приложение закрыто.", "A call for help to drivers: a real siren at full volume, long vibration and a window over the lock screen, even when the app is closed.",
     "SOS стал надёжнее: тревога сначала идёт таксопарку, затем близким; кнопки служб 112, 102, 103, 101. Водитель может позвать водителей рядом и выбрать причину. Вибрация длиннее и сильнее. Регистрация только с номером +996.", "SOS is more reliable: the alert goes to the taxi park first, then to close ones; buttons for 112, 102, 103, 101. A driver can call drivers near by and choose a reason. Longer and stronger vibration. Registration only with a +996 number.",
     "Выберите причину: водители рядом (до 3 км) получат вызов.", "Choose a reason: drivers near by (within 3 km) get the call.",
