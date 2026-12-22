@@ -890,7 +890,10 @@ service cloud.firestore {
       allow get: if isAdmin() || (isSignedIn() && existing().userId == request.auth.uid);
       allow list: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
       allow create: if isSignedIn() &&
-                       incoming().keys().hasOnly(['userId', 'name', 'phone', 'text', 'rideId', 'topic', 'status', 'createdAt']) &&
+                       incoming().keys().hasOnly(['userId', 'name', 'phone', 'text', 'rideId', 'topic', 'status', 'createdAt', 'contact', 'source']) &&
+                       // From the site's complaints form: a phone or an e-mail to answer, and the mark "site".
+                       (!('contact' in incoming()) || (incoming().contact is string && incoming().contact.size() <= 80)) &&
+                       (!('source' in incoming()) || incoming().source == 'site') &&
                        incoming().userId == request.auth.uid &&
                        incoming().name is string && incoming().name.size() <= 80 &&
                        incoming().phone is string && incoming().phone.size() <= 20 &&
