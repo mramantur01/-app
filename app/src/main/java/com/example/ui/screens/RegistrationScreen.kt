@@ -534,6 +534,7 @@ fun RegistrationScreen(
                                         saved["role"] = chosenRole
                                         saved["phoneDone"] = "true"
                                         com.example.util.RegistrationDraft.save(appContext, saved)
+                                        com.example.util.CourierMode.saveRole(appContext, chosenRole)
                                         onClose()
                                     }
                                     RegStep.DRIVER_DOCS -> step = RegStep.DRIVER_ID

@@ -108,7 +108,18 @@ fun DriverCabinScreen(
 
     Column(modifier = modifier.fillMaxSize()) {
         // Main Tab Content Area
-        val tabOrder = listOf(DriverCabinTab.LINE, DriverCabinTab.INTERCITY, DriverCabinTab.EARNINGS, DriverCabinTab.VEHICLE, DriverCabinTab.PRO)
+        val cabinContext = androidx.compose.ui.platform.LocalContext.current
+        // A courier has no car: no "Межгород" and no "Авто".
+        val courierOnly = com.example.util.CourierMode.isCourierOnly(
+            state.driverAllowedTariffs,
+            com.example.data.model.AppRole.DRIVER in state.allowedRoles,
+            com.example.util.CourierMode.savedRole(cabinContext)
+        )
+        androidx.compose.runtime.LaunchedEffect(courierOnly, activeTab) {
+            if (courierOnly && (activeTab == DriverCabinTab.INTERCITY || activeTab == DriverCabinTab.VEHICLE)) activeTab = DriverCabinTab.LINE
+        }
+        val tabOrder = if (courierOnly) listOf(DriverCabinTab.LINE, DriverCabinTab.EARNINGS, DriverCabinTab.PRO)
+            else listOf(DriverCabinTab.LINE, DriverCabinTab.INTERCITY, DriverCabinTab.EARNINGS, DriverCabinTab.VEHICLE, DriverCabinTab.PRO)
         val at = tabOrder.indexOf(activeTab)
         // Not approved yet: the pages can be looked at and scrolled, but nothing can be pressed.
         val viewOnly = com.example.data.model.AppRole.DRIVER !in state.allowedRoles &&
@@ -234,7 +245,7 @@ fun DriverCabinScreen(
                 label = { Text(DriverCabinTab.LINE.label) },
                 modifier = Modifier.testTag("driver_tab_line")
             )
-            NavigationBarItem(
+            if (!courierOnly) NavigationBarItem(
                 selected = activeTab == DriverCabinTab.INTERCITY,
                 onClick = { activeTab = DriverCabinTab.INTERCITY },
                 icon = { Icon(Icons.Default.Route, contentDescription = t("Межгород", "Шаар аралык")) },
@@ -248,7 +259,7 @@ fun DriverCabinScreen(
                 label = { Text(DriverCabinTab.EARNINGS.label) },
                 modifier = Modifier.testTag("driver_tab_earnings")
             )
-            NavigationBarItem(
+            if (!courierOnly) NavigationBarItem(
                 selected = activeTab == DriverCabinTab.VEHICLE,
                 onClick = { activeTab = DriverCabinTab.VEHICLE },
                 icon = { Icon(Icons.Default.DirectionsCar, contentDescription = t("Авто", "Унаа")) },
@@ -1340,9 +1351,12 @@ private fun DriverProStatusTabContent(
             DriverMenuRow(Icons.Default.Tune, t("Настройки заказов", "Буйрутма жөндөөлөрү"),
                 modifier = Modifier.testTag("profile_open_settings"), onClick = { settingsOpen = true })
             HorizontalDivider()
-            DriverMenuRow(Icons.Default.Description, t("Документы и авто", "Документтер жана унаа"),
-                onClick = onOpenVehicleTab)
-            HorizontalDivider()
+            // A courier has no car: no "Documents and car" row.
+            if (!com.example.util.CourierMode.isCourierOnly(state.driverAllowedTariffs, true, null)) {
+                DriverMenuRow(Icons.Default.Description, t("Документы и авто", "Документтер жана унаа"),
+                    onClick = onOpenVehicleTab)
+                HorizontalDivider()
+            }
             DriverMenuRow(Icons.Default.FlightLand, t("Табличка в аэропорту", "Аэропорттогу тактайча"),
                 modifier = Modifier.testTag("driver_open_vip_placard_button"), onClick = onOpenMeetGreetPlacard)
             HorizontalDivider()
