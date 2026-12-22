@@ -22,6 +22,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.changedToUp
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.geometry.CornerRadius
@@ -108,7 +110,11 @@ fun DriverCabinScreen(
         // Main Tab Content Area
         val tabOrder = listOf(DriverCabinTab.LINE, DriverCabinTab.INTERCITY, DriverCabinTab.EARNINGS, DriverCabinTab.VEHICLE, DriverCabinTab.PRO)
         val at = tabOrder.indexOf(activeTab)
+        // Not approved yet: the pages can be looked at and scrolled, but nothing can be pressed.
+        val viewOnly = com.example.data.model.AppRole.DRIVER !in state.allowedRoles &&
+            activeTab in listOf(DriverCabinTab.INTERCITY, DriverCabinTab.EARNINGS, DriverCabinTab.VEHICLE)
         Box(modifier = Modifier.weight(1f).fillMaxWidth().background(MaterialTheme.colorScheme.background)
+            .then(if (viewOnly) Modifier.blockTaps() else Modifier)
             .swipeSideways(onRight = tabOrder.getOrNull(at - 1)?.let { { activeTab = it } }, onLeft = tabOrder.getOrNull(at + 1)?.let { { activeTab = it } })) {
             when (activeTab) {
                 DriverCabinTab.LINE -> DriverLineMapCockpit(
@@ -198,6 +204,17 @@ fun DriverCabinScreen(
                     onOpenMeetGreetPlacard = { showMeetGreetPlacard = true },
                     onOpenVehicleTab = { activeTab = DriverCabinTab.VEHICLE },
                     onSignOut = onSignOut
+                )
+            }
+            if (viewOnly) Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = Color(0xFF1F2D30).copy(alpha = 0.92f),
+                modifier = Modifier.align(Alignment.BottomCenter).padding(12.dp).testTag("driver_view_only_note")
+            ) {
+                Text(
+                    t("Всё будет доступно после полной регистрации", "Баары толук каттоодон кийин жеткиликтүү болот"),
+                    color = Color.White, fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
                 )
             }
         }
@@ -1171,6 +1188,16 @@ private fun DriverFuelCalculatorCard(strings: KgStrings, state: KgTaxiUiState, v
     }
 }
 
+/** Looks only: a press on the page is swallowed before it reaches a button; scrolling still works. */
+private fun Modifier.blockTaps(): Modifier = this.pointerInput(Unit) {
+    awaitPointerEventScope {
+        while (true) {
+            val event = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+            event.changes.forEach { if (it.changedToUp()) it.consume() }
+        }
+    }
+}
+
 /** Профиль: who I am, how well I work, then a short menu. */
 @Composable
 private fun DriverProStatusTabContent(
@@ -1189,6 +1216,25 @@ private fun DriverProStatusTabContent(
     // Which tab of "Уровень и приоритет" is open, or null.
     var rankTab by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
     val ctx = androidx.compose.ui.platform.LocalContext.current
+    // Not fully registered yet (not approved): the profile shows only the phone number.
+    if (com.example.data.model.AppRole.DRIVER !in state.allowedRoles) {
+        val phoneShown = state.profile.phone.ifBlank {
+            com.example.util.RegistrationDraft.load(ctx)["phone"].orEmpty()
+        }.ifBlank { com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.phoneNumber.orEmpty() }
+        Column(
+            modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Surface(shape = RoundedCornerShape(22.dp), color = DriverGreenDark, modifier = Modifier.fillMaxWidth().testTag("driver_profile_phone_only")) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(t("Ваш номер телефона", "Телефон номериңиз"), color = Color.White.copy(alpha = 0.8f), style = MaterialTheme.typography.bodySmall)
+                    Text(phoneShown.ifBlank { "—" }, color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                }
+            }
+            if (state.isSignedIn) DriverAccountExit(state, viewModel, onSignOut)
+        }
+        return@DriverPageTheme
+    }
     Column(
         modifier = Modifier
             .fillMaxSize()
