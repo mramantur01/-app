@@ -311,7 +311,7 @@ fun RegistrationScreen(
                                     RegField(smsCode, { smsCode = it.filter { c -> c.isDigit() }.take(6) }, t("6 цифр из SMS", "SMS ичиндеги 6 сан"), "reg_sms_code", KeyboardType.Number)
                                     FilledTonalButton(
                                         enabled = !smsBusy && smsCode.length == 6,
-                                        onClick = { smsBusy = true; smsMessage = null; smsScope.launch { smsMessage = phoneCodes.confirm(phone, smsCode); if (smsMessage == null) { confirmedPhone = digits; if (signedOut) rememberPhoneStep() }; smsBusy = false } },
+                                        onClick = { smsBusy = true; smsMessage = null; smsScope.launch { smsMessage = phoneCodes.confirm(phone, smsCode) { if (signedOut) rememberPhoneStep() }; if (smsMessage == null) confirmedPhone = digits; smsBusy = false } },
                                         modifier = Modifier.testTag("reg_confirm_code")
                                     ) { Text(t("Подтвердить", "Тастыктоо")) }
                                 }
@@ -346,7 +346,7 @@ fun RegistrationScreen(
                                     RegField(smsCode, { smsCode = it.filter { c -> c.isDigit() }.take(6) }, t("6 цифр из SMS", "SMS ичиндеги 6 сан"), "reg_sms_code", KeyboardType.Number)
                                     FilledTonalButton(
                                         enabled = !smsBusy && smsCode.length == 6,
-                                        onClick = { smsBusy = true; smsMessage = null; smsScope.launch { smsMessage = phoneCodes.confirm(phone, smsCode); if (smsMessage == null) { confirmedPhone = digits; if (signedOut) rememberPhoneStep() }; smsBusy = false } },
+                                        onClick = { smsBusy = true; smsMessage = null; smsScope.launch { smsMessage = phoneCodes.confirm(phone, smsCode) { if (signedOut) rememberPhoneStep() }; if (smsMessage == null) confirmedPhone = digits; smsBusy = false } },
                                         modifier = Modifier.testTag("reg_confirm_code")
                                     ) { Text(t("Подтвердить", "Тастыктоо")) }
                                 }

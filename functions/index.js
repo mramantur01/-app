@@ -22,6 +22,7 @@ const { defineSecret, defineString } = require("firebase-functions/params");
 const { initializeApp } = require("firebase-admin/app");
 const { getFirestore, FieldValue } = require("firebase-admin/firestore");
 const { getMessaging } = require("firebase-admin/messaging");
+const { getAuth } = require("firebase-admin/auth");
 const { creditPayment } = require("./payments");
 const cards = require("./cards");
 const cardpay = require("./cardpay");
@@ -30,6 +31,7 @@ const { onSchedule } = require("firebase-functions/v2/scheduler");
 const { parkPeriods, driverTotals, parkShare, collected, post } = require("./accounting");
 const { MIN_SOM, KEEP_SOM, driverSource, parkSource, withdraw } = require("./withdraw");
 const { helpers, reasonText, URGENT } = require("./help");
+const phonecode = require("./phonecode");
 const { courierAllows, candidates, groupSize, byRating, average, mayTake, reach, isDue, OFFER_MS, ROUND_PAUSE_MS } = require("./dispatch");
 
 // The KG Taxi data lives in a named Firestore database (not "(default)").
@@ -585,4 +587,73 @@ exports.closeHelpCall = onDocumentUpdated({ document: "help_calls/{id}", databas
   if (before.status === "open" && after.status !== "open") {
     await db.doc(`sos_alerts/help_${event.params.id}`).set({ resolved: true, resolvedAt: FieldValue.serverTimestamp(), resolvedBy: "driver" }, { merge: true });
   }
+});
+
+
+// --- Phone confirmation by SMS through Nikita (smspro.nikita.kg) ---
+// sendPhoneCode: sends a 6-digit code. confirmPhoneCode: checks it; for a signed-out caller it returns a sign-in token,
+// so the confirmed phone is the sign-in itself. The code is stored only as a hash in "phone_codes" (closed to apps).
+const NIKITA_LOGIN = defineSecret("NIKITA_LOGIN");
+const NIKITA_PASSWORD = defineSecret("NIKITA_PASSWORD");
+// Sender name approved by Nikita. NIKITA_TEST "1" = Nikita accepts the request but sends nothing and charges nothing.
+const NIKITA_SENDER = defineString("NIKITA_SENDER", { default: "KGTaxi" });
+const NIKITA_TEST = defineString("NIKITA_TEST", { default: "1" });
+
+exports.sendPhoneCode = onCall({ secrets: [NIKITA_LOGIN, NIKITA_PASSWORD], maxInstances: 3 }, async (request) => {
+  const phone = phonecode.normalizePhone(request.data && request.data.phone);
+  if (!phone) throw new HttpsError("invalid-argument", "Введите номер: 0555 123 456");
+  const ref = db.collection("phone_codes").doc(phone);
+  const snap = await ref.get();
+  const sentAt = snap.exists ? (snap.get("sentAt") || []) : [];
+  const now = Date.now();
+  const may = phonecode.maySend(sentAt, now);
+  if (may === "wait") throw new HttpsError("resource-exhausted", "Подождите минуту и запросите код ещё раз.");
+  if (may === "too_many") throw new HttpsError("resource-exhausted", "Слишком много кодов. Попробуйте через час.");
+  const code = phonecode.newCode();
+  const salt = require("crypto").randomBytes(8).toString("hex");
+  const test = NIKITA_TEST.value() !== "0";
+  let status = -1;
+  try {
+    const res = await fetch("https://smspro.nikita.kg/api/message", {
+      method: "POST",
+      headers: { "Content-Type": "application/xml" },
+      body: phonecode.buildXml({ login: NIKITA_LOGIN.value(), password: NIKITA_PASSWORD.value(), id: phonecode.messageId(),
+        sender: NIKITA_SENDER.value(), text: phonecode.smsText(code), phone, test }),
+    });
+    status = phonecode.parseStatus(await res.text());
+  } catch (e) {
+    console.error("Nikita request failed:", e.message);
+  }
+  if (status !== 0 && status !== 11) {
+    console.error("Nikita refused, status", status);
+    throw new HttpsError("unavailable", "Не удалось отправить SMS. Попробуйте позже.");
+  }
+  await ref.set({ phone, hash: phonecode.hashCode(code, salt), salt, expiresAt: now + phonecode.CODE_TTL_MS, tries: 0,
+    sentAt: [...sentAt.filter((t) => now - t < 60 * 60 * 1000), now] });
+  return { sent: true };
+});
+
+exports.confirmPhoneCode = onCall({ maxInstances: 3 }, async (request) => {
+  const phone = phonecode.normalizePhone(request.data && request.data.phone);
+  if (!phone) throw new HttpsError("invalid-argument", "Введите номер: 0555 123 456");
+  const ref = db.collection("phone_codes").doc(phone);
+  const snap = await ref.get();
+  const stored = snap.exists ? snap.data() : null;
+  const result = phonecode.check(stored, phone, request.data && request.data.code, Date.now());
+  if (result === "none" || result === "expired") throw new HttpsError("failed-precondition", "Код устарел. Запросите новый.");
+  if (result === "locked") throw new HttpsError("resource-exhausted", "Слишком много неверных кодов. Запросите новый.");
+  if (result === "wrong") {
+    await ref.update({ tries: FieldValue.increment(1) });
+    throw new HttpsError("permission-denied", "Неверный код. Проверьте SMS и попробуйте ещё раз.");
+  }
+  await ref.delete();
+  const uid = request.auth && request.auth.uid;
+  if (uid) {
+    // Already signed in (Google): remember the confirmed number on the account.
+    await getAuth().setCustomUserClaims(uid, { phone });
+    return { confirmed: true, signedIn: true };
+  }
+  // Signed out: the confirmed phone is the account. Same number = same account every time.
+  const token = await getAuth().createCustomToken(`ph_${phone}`, { phone });
+  return { confirmed: true, token };
 });
