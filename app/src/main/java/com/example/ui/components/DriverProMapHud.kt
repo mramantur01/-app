@@ -578,7 +578,8 @@ fun DriverLineMapCockpit(
                 if (idleSos) DriverSosDialog(me = state.driverGpsPoint, name = state.profile.displayName, car = state.driverCar, plate = state.driverPlate, city = state.selectedCity.name, onDismiss = { idleSos = false })
                 DriverRoundHudButton(onClick = { idleSos = true }, modifier = Modifier.size(54.dp).testTag("driver_sos_idle_button")) {
                     Icon(Icons.Default.Shield, contentDescription = "SOS", tint = UberRed, modifier = Modifier.size(26.dp))
-                    DriverPreordersFab(state = state, onClick = { showPreorders = true })
+                }
+                DriverPreordersFab(state = state, onClick = { showPreorders = true })
                 DriverDemandFab(on = state.driverShowDemand, count = state.driverDemandPoints.size, onClick = onToggleDemand)
                 DriverShortcutButton(Icons.Default.CropFree, t("Мой район", "Менин районум"), on = state.driverArea != null, tag = "hud_area") { pickAreaOnMap = true }
                 DriverShortcutButton(Icons.Default.Home, t("Еду домой", "Үйгө баратам"), on = state.driverHomeModeOn, tag = "hud_go_home") {
@@ -593,7 +594,6 @@ fun DriverLineMapCockpit(
                     Icon(Icons.Default.MyLocation, contentDescription = t("Моё местоположение", "Менин жайгашкан жерим"), tint = UberBlue, modifier = Modifier.size(26.dp))
                 }
                 DriverShortcutButton(Icons.Default.NearMe, t("Моё направление", "Менин багытым"), on = headingOn, tag = "hud_heading", onClick = toggleHeading)
-            }
             }
             if (pickHomeOnMap) {
                 MapPointPickerDialog(
