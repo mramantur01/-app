@@ -87,7 +87,9 @@ data class DriverRegistration(
     /** ОСАГО valid until, "ДД.ММ.ГГГГ". */
     val insuranceUntil: String = "",
     /** Taxi licence valid until, "ДД.ММ.ГГГГ" (empty = no licence yet). */
-    val taxiLicenseUntil: String = ""
+    val taxiLicenseUntil: String = "",
+    /** Contact e-mail, required in the application. */
+    val email: String = ""
 )
 
 /**
@@ -287,6 +289,7 @@ class RegistrationRepository(
                     "tariffs" to reg.tariffs.take(25),
                     "birthDate" to reg.birthDate.take(10),
                     "workType" to reg.workType.take(30),
+                    "email" to reg.email.trim().take(80),
                     "insuranceUntil" to reg.insuranceUntil.take(10),
                     ("taxiLicenseUntil" to reg.taxiLicenseUntil.take(10)).takeIf { reg.taxiLicenseUntil.isNotBlank() },
                     "status" to "pending",

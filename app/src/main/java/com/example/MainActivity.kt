@@ -387,12 +387,19 @@ fun KgTaxiAppRoot() {
                                 onSignOut = signOut
                             )
                         } else if (com.example.util.AppKind.isDriver) {
-                            com.example.ui.screens.DriverGateScreen(
-                                isSignedIn = state.isSignedIn,
-                                status = state.registration?.driverStatus,
-                                accountNo = state.driverAccountNo,
-                                onSignIn = { showSignInDialog = true },
-                                onApply = { viewModel.setRole(AppRole.DRIVER) }
+                            // Nobody signed in: "Who are you?" and the phone code, which is the sign-in itself.
+                            com.example.ui.screens.RegistrationScreen(
+                                registration = null,
+                                startAsDriver = true,
+                                sending = false,
+                                defaultName = "",
+                                defaultPhone = "",
+                                defaultCity = state.selectedCity.name,
+                                signedOut = true,
+                                onGoogle = { showSignInDialog = true },
+                                onRegisterPassenger = { _, _, _, _ -> },
+                                onRegisterDriver = { _, _ -> },
+                                onClose = {}
                             )
                         } else PassengerHomeScreen(
                             strings = strings,

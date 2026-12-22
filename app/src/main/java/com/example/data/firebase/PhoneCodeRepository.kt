@@ -86,7 +86,12 @@ class PhoneCodeRepository(private val context: Context) {
     }
 
     internal suspend fun link(credential: PhoneAuthCredential): String? = try {
-        val user = auth.currentUser ?: return "Войдите в аккаунт."
+        val user = auth.currentUser
+        if (user == null) {
+            // Nobody is signed in: the confirmed phone is the sign-in itself.
+            auth.signInWithCredential(credential).await()
+            return null
+        }
         if (user.phoneNumber != null) user.updatePhoneNumber(credential).await() else user.linkWithCredential(credential).await()
         auth.currentUser?.getIdToken(true)?.await()
         null

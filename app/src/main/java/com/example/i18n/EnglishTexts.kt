@@ -2057,6 +2057,9 @@ private fun english17() = arrayOf(
 )
 
 private fun english18() = arrayOf(
+    "Уже есть аккаунт? Войти через Google", "Already have an account? Sign in with Google",
+    "Введите почту: name@gmail.com", "Enter your e-mail: name@gmail.com",
+    "Электронная почта", "E-mail",
     "Всё будет доступно после полной регистрации", "Everything will be available after full registration",
     "Заказы будут доступны только после полной регистрации: заполните анкету, документы подтвердит администрация.", "Orders will be available only after full registration: fill in the application, the administration will confirm the documents.",
     "Вызов о помощи у водителей: настоящая сирена на полную громкость, длинная вибрация и окно поверх экрана блокировки, даже когда приложение закрыто.", "A call for help to drivers: a real siren at full volume, long vibration and a window over the lock screen, even when the app is closed.",
