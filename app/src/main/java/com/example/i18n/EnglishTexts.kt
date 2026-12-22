@@ -2062,6 +2062,8 @@ private fun english18() = arrayOf(
     "Электронная почта", "E-mail",
     "Всё будет доступно после полной регистрации", "Everything will be available after full registration",
     "Заказы будут доступны только после полной регистрации: заполните анкету, документы подтвердит администрация.", "Orders will be available only after full registration: fill in the application, the administration will confirm the documents.",
+    "Исправлено: кнопки справа на карте водителя (предзаказы, спрос, район, домой, местоположение, направление) снова на месте.",
+    "Fixed: the buttons on the right of the driver map (preorders, demand, area, home, location, heading) are back.",
     "Кнопка SOS и без заказа. Новый вход: «Кто вы?» (водитель или курьер), телефон с кодом из SMS и карта; заказы откроются после полной регистрации, а до неё разделы только для просмотра. У курьера три раздела. Вместо самоката электромопед. Заказы курьерам раздаются по расстоянию и размеру заказа. В анкете нужна почта.",
     "SOS button without an order too. New sign-in: «Who are you?» (driver or courier), phone with an SMS code, then the map; orders open after full registration, until then the sections are view-only. Couriers get three sections. Electric moped instead of a scooter. Orders go to couriers by distance and order size. The application needs an e-mail.",
     "Вызов о помощи у водителей: настоящая сирена на полную громкость, длинная вибрация и окно поверх экрана блокировки, даже когда приложение закрыто.", "A call for help to drivers: a real siren at full volume, long vibration and a window over the lock screen, even when the app is closed.",
