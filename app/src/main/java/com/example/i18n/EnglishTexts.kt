@@ -1432,6 +1432,7 @@ private fun english8() = arrayOf(
     "Пешком", "On foot",
     "Велосипед", "Bicycle",
     "Самокат", "Scooter",
+    "Электромопед", "Electric moped",
     "Мотоцикл", "Motorbike",
     "Авто", "Car",
     "Самозанятый", "Self-employed",

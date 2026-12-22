@@ -1,6 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert");
-const { candidates, groupSize, byRating, average, mayTake, reach, isDue } = require("../dispatch");
+const { foodUnits, courierAllows, candidates, groupSize, byRating, average, mayTake, reach, isDue } = require("../dispatch");
 
 const now = 1_000_000_000;
 const car = (id, lat, extra = {}) => ({ id, lat, lng: 74.6, busy: false, updatedAtMillis: now, ...extra });
@@ -42,4 +42,43 @@ test("drivers standing together compete on rating, a farther one does not", () =
   assert.deepStrictEqual(rated.map((c) => c.id), ["b", "a"]);
   assert.strictEqual(average(0, 0), 5);
   assert.strictEqual(average(9, 2), 4.5);
+});
+
+test("a walker gets only near orders, a car goes far, a driver with deliveries is not limited", () => {
+  const food = { serviceType: "FOOD", pickupLat: 42.87, pickupLng: 74.6, dropoffLat: 42.88, dropoffLng: 74.6 };
+  const courier = { role: "driver", tariffs: ["courier"] };
+  assert.ok(courierAllows(food, courier, "Пешком", 0.8));
+  assert.ok(!courierAllows(food, courier, "Пешком", 3));
+  assert.ok(courierAllows(food, courier, "Велосипед", 3));
+  assert.ok(!courierAllows(food, courier, "Велосипед", 6));
+  assert.ok(courierAllows(food, courier, "Электромопед", 6));
+  assert.ok(!courierAllows(food, courier, "Электромопед", 9));
+  assert.ok(courierAllows(food, courier, "Мотоцикл", 8));
+  assert.ok(courierAllows(food, courier, "Авто", 15));
+  assert.ok(!courierAllows(food, courier, "Авто", 25));
+  // The way from the venue to the customer is limited too.
+  const farTrip = { ...food, dropoffLat: 42.95 };
+  assert.ok(!courierAllows(farTrip, courier, "Пешком", 0.5));
+  assert.ok(courierAllows(farTrip, courier, "Мотоцикл", 0.5));
+  // A driver who switched deliveries on, a taxi order and an unknown way are not limited.
+  assert.ok(courierAllows(food, { role: "driver", tariffs: ["econom", "courier"] }, "Пешком", 9));
+  assert.ok(courierAllows({ ...food, serviceType: "TAXI" }, courier, "Пешком", 9));
+  assert.ok(courierAllows(food, courier, "", 9));
+});
+
+test("the size of an order limits who can carry it", () => {
+  const small = "PIN 1 • Купить (еда): Лагман, Чай • Где купить: Ала-Тоо • Покупки ≈ 400 сом";
+  const big = "Купить (продукты): Молоко ×3, Хлеб ×2, Вода ×6, Сок ×4 • Где купить: Глобус";
+  const two = "Купить (еда): Лагман ×2 • Где купить: А + Б • Ещё: Б (№ 1234): Плов, Чай ×2 • PIN 5";
+  assert.strictEqual(foodUnits(small), 2);
+  assert.strictEqual(foodUnits(big), 15);
+  assert.strictEqual(foodUnits(two), 5);
+  const food = (comment) => ({ serviceType: "FOOD", comment, pickupLat: 42.87, pickupLng: 74.6, dropoffLat: 42.871, dropoffLng: 74.6 });
+  const courier = { role: "driver", tariffs: ["courier"] };
+  assert.ok(courierAllows(food(small), courier, "Пешком", 0.5));
+  assert.ok(!courierAllows(food(big), courier, "Пешком", 0.5));
+  assert.ok(!courierAllows(food(big), courier, "Велосипед", 0.5));
+  assert.ok(courierAllows(food(big), courier, "Мотоцикл", 0.5));
+  assert.ok(courierAllows(food(big), courier, "Авто", 0.5));
+  assert.ok(!courierAllows(food(two), courier, "Пешком", 0.5));
 });

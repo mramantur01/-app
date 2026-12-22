@@ -63,12 +63,13 @@ private val DRIVER_STEPS = listOf(RegStep.DRIVER_DOCS, RegStep.DRIVER_ID, RegSte
 
 /** A courier delivers food and groceries: only a passport is needed, no licence and no car. */
 const val MIN_COURIER_AGE = 18
-private val COURIER_TRANSPORT = listOf("Пешком", "Велосипед", "Самокат", "Мотоцикл", "Авто")
+private val COURIER_TRANSPORT = listOf("Пешком", "Велосипед", "Электромопед", "Мотоцикл", "Авто")
 
 private fun choiceLabel(value: String) = when (value) {
     "Пешком" -> t(value, "Жөө")
     "Авто" -> t(value, "Унаа")
     "Велосипед" -> t(value, "Велосипед")
+    "Электромопед" -> t(value, "Электромопед")
     "Самокат" -> t(value, "Самокат")
     "Мотоцикл" -> t(value, "Мотоцикл")
     "Самозанятый" -> t(value, "Өз алдынча")

@@ -56,6 +56,51 @@ function mayTake(ride, role, car = {}) {
   return role.tariffs.includes(ride.tariffId);
 }
 
+// How far a courier may be sent, by the way they deliver (chosen at registration):
+// pickup = from the courier to the venue, trip = from the venue to the customer, both in km.
+// A walker gets only the nearest orders; a car goes far. An unknown way means no limit.
+// units = how many things the order holds ("Лагман ×2, Чай" is 3): a walker carries a small bag, a car carries everything.
+const COURIER_LIMITS = {
+  "Пешком": { pickup: 1.5, trip: 3, units: 4 },
+  "Велосипед": { pickup: 4, trip: 8, units: 6 },
+  // Earlier applications may still say "Самокат"; it is treated like a bicycle.
+  "Самокат": { pickup: 4, trip: 8, units: 6 },
+  "Электромопед": { pickup: 7, trip: 15, units: 10 },
+  "Мотоцикл": { pickup: 10, trip: 25, units: 15 },
+  "Авто": { pickup: 20, trip: 60 },
+};
+
+// The number of things in a food order, from its text: "Купить (еда): Лагман ×2, Чай • Где купить: …" and the "Ещё: …" parts.
+function foodUnits(comment) {
+  let total = 0;
+  const parts = String(comment || "").split(" • ");
+  for (const p of parts) {
+    const m = p.match(/^(?:Купить \([^)]*\)|Ещё: .*?\)): (.*)$/);
+    if (!m) continue;
+    for (const item of m[1].split(",")) {
+      if (!item.trim()) continue;
+      const q = item.match(/[×x]\s*(\d{1,3})\s*$/);
+      total += q ? parseInt(q[1], 10) : 1;
+    }
+  }
+  return total;
+}
+
+// Only for food orders and for a courier (not a driver with deliveries switched on).
+function courierAllows(ride, role, transport, pickupKm) {
+  if (ride.serviceType !== "FOOD") return true;
+  const tariffs = Array.isArray(role && role.tariffs) ? role.tariffs : [];
+  if (!(tariffs.length === 1 && tariffs[0] === "courier")) return true;
+  const lim = COURIER_LIMITS[transport];
+  if (!lim) return true;
+  if (pickupKm > lim.pickup) return false;
+  if (lim.units && foodUnits(ride.comment) > lim.units) return false;
+  if (ride.dropoffLat && ride.dropoffLng && ride.pickupLat && ride.pickupLng) {
+    if (km(ride.pickupLat, ride.pickupLng, ride.dropoffLat, ride.dropoffLng) > lim.trip) return false;
+  }
+  return true;
+}
+
 // How far north and south to look (degrees): about 10 km at first, 55 km for an order nobody takes.
 function reach(ageMs) {
   return ageMs < 60 * 1000 ? 0.09 : ageMs < 3 * 60 * 1000 ? 0.2 : 0.5;
@@ -68,4 +113,4 @@ function isDue(createdMillis, scheduledMillis, now = Date.now()) {
   return now - createdMillis <= 2 * 60 * 60 * 1000;
 }
 
-module.exports = { candidates, groupSize, byRating, average, mayTake, reach, isDue, OFFER_MS, ROUND_PAUSE_MS };
+module.exports = { foodUnits, courierAllows, COURIER_LIMITS, candidates, groupSize, byRating, average, mayTake, reach, isDue, OFFER_MS, ROUND_PAUSE_MS };

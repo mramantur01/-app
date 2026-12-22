@@ -30,7 +30,7 @@ const { onSchedule } = require("firebase-functions/v2/scheduler");
 const { parkPeriods, driverTotals, parkShare, collected, post } = require("./accounting");
 const { MIN_SOM, KEEP_SOM, driverSource, parkSource, withdraw } = require("./withdraw");
 const { helpers, reasonText, URGENT } = require("./help");
-const { candidates, groupSize, byRating, average, mayTake, reach, isDue, OFFER_MS, ROUND_PAUSE_MS } = require("./dispatch");
+const { courierAllows, candidates, groupSize, byRating, average, mayTake, reach, isDue, OFFER_MS, ROUND_PAUSE_MS } = require("./dispatch");
 
 // The KG Taxi data lives in a named Firestore database (not "(default)").
 const DATABASE = "ai-studio-android-kgtaxi-68b2dabe-46af-41b4-a972-626508d00f13";
@@ -136,7 +136,12 @@ async function offerNext(rideRef) {
       const role = await db.collection("roles").doc(car.id).get();
       const offered = await db.collection("driver_offers").doc(car.id).get();
       const elsewhere = millis(offered.get("until")) > Date.now() && offered.get("rideId") !== rideRef.id;
-      if (role.exists && mayTake(ride, role.data(), car) && !elsewhere) able.push({ ...car, rating: await ratingOf(car.id) });
+      let near = true;
+      if (role.exists && ride.serviceType === "FOOD") {
+        const app = await db.collection("driver_applications").doc(car.id).get();
+        near = courierAllows(ride, role.data(), app.exists ? app.get("carModel") : "", car.d);
+      }
+      if (role.exists && near && mayTake(ride, role.data(), car) && !elsewhere) able.push({ ...car, rating: await ratingOf(car.id) });
     }
     ids.push(...byRating(able).map((c) => c.id));
   }
