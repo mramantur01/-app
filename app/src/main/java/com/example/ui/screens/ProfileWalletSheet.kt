@@ -747,7 +747,7 @@ private fun PassengerProfileMenu(state: KgTaxiUiState, onOpen: (String) -> Unit,
         }
         Spacer(Modifier.height(12.dp))
         ProfileMenuGroup {
-            ProfileMenuItem(Icons.Default.DirectionsCar, t("Работа в такси", "Таксиде иштөө"), if (com.example.data.model.AppRole.DRIVER in state.allowedRoles) t("Открыть KG Водитель", "KG Водителди ачуу") else t("Стать водителем KG Taxi", "KG Taxi айдоочусу болуу"), onWorkInTaxi)
+            ProfileMenuItem(Icons.Default.DirectionsCar, t("Работа в такси", "Таксиде иштөө"), if (com.example.data.model.AppRole.DRIVER in state.allowedRoles) t("Открыть KG Driver", "KG Driver ачуу") else t("Стать водителем KG Taxi", "KG Taxi айдоочусу болуу"), onWorkInTaxi)
             ProfileMenuItem(Icons.Default.BusinessCenter, t("Бизнес-профиль", "Бизнес-профиль"), t("Чеки на фирму", "Фирмага чектер")) { onOpen("business") }
             ProfileMenuItem(Icons.Default.FamilyRestroom, t("Близкие и семья", "Жакындар жана үй-бүлө"), if (state.passengerPeople.isEmpty()) t("Заказывать для близких", "Жакындарга буйрутма кылуу") else t("${state.passengerPeople.size} чел.", "${state.passengerPeople.size} киши")) { onOpen("family") }
             ProfileMenuItem(Icons.Default.Shield, t("Безопасность", "Коопсуздук"), t("SOS, PIN-код, поездка близким", "SOS, PIN-код, сапарды жакындарга жөнөтүү")) { onOpen("safety") }
@@ -1116,7 +1116,7 @@ private fun InfoSection(state: KgTaxiUiState, viewModel: KgTaxiViewModel, onHowT
             t("Что такое PIN-код?", "PIN-код деген эмне?") to t("Это код поездки. Назовите его водителю, чтобы убедиться, что это ваша машина.", "Бул сапардын коду. Бул сиздин унаа экенине ынануу үчүн айдоочуга айтыңыз."),
             t("Как применить промокод?", "Промокодду кантип колдоном?") to t("Профиль → «Скидки и промокод». Код друга действует на первую поездку.", "Профиль → «Арзандатуу жана промокод». Досунун коду биринчи сапарга жарайт."),
             t("Забыл вещь в машине", "Унаада буюм унутуп калдым") to t("Напишите в поддержку и выберите тему «Забытая вещь». Мы свяжемся с водителем.", "Колдоого жазып, «Унутулган буюм» темасын тандаңыз. Биз айдоочу менен байланышабыз."),
-            t("Как стать водителем?", "Айдоочу кантип болом?") to t("Профиль → «Работа в такси». Установите приложение «KG Водитель» и пройдите регистрацию.", "Профиль → «Таксиде иштөө». «KG Водитель» тиркемесин орнотуп, катталыңыз.")
+            t("Как стать водителем?", "Айдоочу кантип болом?") to t("Профиль → «Работа в такси». Установите приложение «KG Driver» и пройдите регистрацию.", "Профиль → «Таксиде иштөө». «KG Driver» тиркемесин орнотуп, катталыңыз.")
         )
         AlertDialog(
             onDismissRequest = { faqOpen = false },
@@ -1182,7 +1182,7 @@ private fun BecomeDriverDialog(onClose: () -> Unit, onCancel: () -> Unit) {
         title = { Text(t("Стать водителем", "Айдоочу болуу")) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(t("Для работы нужно отдельное приложение «KG Водитель». Вход в него тот же, что и здесь.", "Иштөө үчүн өзүнчө «KG Водитель» тиркемеси керек. Кирүү ушул эле."))
+                Text(t("Для работы нужно отдельное приложение «KG Driver». Вход в него тот же, что и здесь.", "Иштөө үчүн өзүнчө «KG Driver» тиркемеси керек. Кирүү ушул эле."))
                 Text(t("1. Установите приложение\n2. Заполните анкету о себе\n3. Таксопарк проверит ваши документы", "1. Тиркемени орнотуңуз\n2. Өзүңүз жөнүндө анкета толтуруңуз\n3. Таксопарк документтериңизди текшерет"))
                 TextButton(onClick = {
                     val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
@@ -1195,7 +1195,7 @@ private fun BecomeDriverDialog(onClose: () -> Unit, onCancel: () -> Unit) {
         },
         confirmButton = {
             Button(onClick = { com.example.util.AppKind.openDriverApp(context); onClose() }) {
-                Text(if (installed) t("Открыть KG Водитель", "KG Водителди ачуу") else t("Установить KG Водитель", "KG Водителди орнотуу"))
+                Text(if (installed) t("Открыть KG Driver", "KG Driver ачуу") else t("Установить KG Driver", "KG Driver орнотуу"))
             }
         },
         dismissButton = { TextButton(onClick = onCancel) { Text(t("Не сейчас", "Азыр эмес")) } }

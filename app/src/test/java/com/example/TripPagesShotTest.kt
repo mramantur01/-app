@@ -60,7 +60,7 @@ class TripPagesShotTest {
     private fun RoleBar(passenger: Boolean) {
         Surface(color = if (passenger) KgTurquoise else DriverGreen, contentColor = Color.White, modifier = Modifier.fillMaxWidth()) {
             Text(
-                if (passenger) "ПРИЛОЖЕНИЕ ПАССАЖИРА  •  KG Taxi" else "ПРИЛОЖЕНИЕ ВОДИТЕЛЯ  •  KG Водитель",
+                if (passenger) "ПРИЛОЖЕНИЕ ПАССАЖИРА  •  KG Taxi" else "ПРИЛОЖЕНИЕ ВОДИТЕЛЯ  •  KG Driver",
                 fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp).statusBarsPadding()
             )
         }

@@ -2587,7 +2587,7 @@ class KgTaxiViewModel(
                     registrationOpen = res.isFailure,
                     registration = if (res.isSuccess) com.example.data.firebase.RegistrationInfo("driver", reg.fullName.trim(), "pending") else it.registration,
                     driverApplicationStatus = if (res.isSuccess) "pending" else it.driverApplicationStatus,
-                    statusBanner = if (res.isSuccess) t("Заявка водителя отправлена. После проверки документов войдите в приложение «KG Водитель».", "Айдоочунун арызы жөнөтүлдү. Документтер текшерилгенден кийин «KG Водитель» тиркемесине кириңиз.") else t("Не удалось отправить. Проверьте интернет и попробуйте снова.", "Жөнөтүлбөй калды. Интернетти текшерип, кайра аракет кылыңыз.")
+                    statusBanner = if (res.isSuccess) t("Заявка водителя отправлена. После проверки документов войдите в приложение «KG Driver».", "Айдоочунун арызы жөнөтүлдү. Документтер текшерилгенден кийин «KG Driver» тиркемесине кириңиз.") else t("Не удалось отправить. Проверьте интернет и попробуйте снова.", "Жөнөтүлбөй калды. Интернетти текшерип, кайра аракет кылыңыз.")
                 )
             }
         }
@@ -2870,11 +2870,11 @@ class KgTaxiViewModel(
                             registration = it.registration?.copy(driverStatus = "approved"),
                             driverApplicationStatus = "approved",
                             role = if (AppKind.isDriver) AppRole.DRIVER else it.role,
-                            statusBanner = t("Вас одобрили! Вы водитель KG Taxi — откройте «KG Водитель» и нажмите GO", "Сиз жактырылдыңыз! Сиз KG Taxi айдоочусусуз — «KG Водитель» тиркемесин ачып, GO басыңыз")
+                            statusBanner = t("Вас одобрили! Вы водитель KG Taxi — откройте «KG Driver» и нажмите GO", "Сиз жактырылдыңыз! Сиз KG Taxi айдоочусусуз — «KG Driver» тиркемесин ачып, GO басыңыз")
                         )
                     }
                     SoundAndNotificationManager.playCue(SoundCue.TRIP_COMPLETED, _uiState.value.soundEnabled)
-                    SoundAndNotificationManager.postNotification(appContext, t("Вас одобрили в KG Taxi", "KG Taxi сизди жактырды"), t("Откройте «KG Водитель» и нажмите GO, чтобы выйти на линию.", "Линияга чыгуу үчүн «KG Водитель» тиркемесин ачып, GO басыңыз."))
+                    SoundAndNotificationManager.postNotification(appContext, t("Вас одобрили в KG Taxi", "KG Taxi сизди жактырды"), t("Откройте «KG Driver» и нажмите GO, чтобы выйти на линию.", "Линияга чыгуу үчүн «KG Driver» тиркемесин ачып, GO басыңыз."))
                 } else if (status == "rejected") {
                     _uiState.update {
                         it.copy(
@@ -3228,7 +3228,7 @@ class KgTaxiViewModel(
                     driverApplicationSending = false,
                     driverApplicationStatus = if (res.isSuccess) "pending" else it.driverApplicationStatus,
                     driverApplicationOpen = res.isFailure,
-                    statusBanner = if (res.isSuccess) t("Заявка отправлена. После проверки войдите в приложение «KG Водитель».", "Арыз жөнөтүлдү. Текшерилгенден кийин «KG Водитель» тиркемесине кириңиз.")
+                    statusBanner = if (res.isSuccess) t("Заявка отправлена. После проверки войдите в приложение «KG Driver».", "Арыз жөнөтүлдү. Текшерилгенден кийин «KG Driver» тиркемесине кириңиз.")
                     else t("Не удалось отправить заявку: проверьте поля и интернет.", "Арыз жөнөтүлбөй калды: талааларды жана интернетти текшериңиз.")
                 )
             }
