@@ -2513,7 +2513,7 @@ class KgTaxiViewModel(
                 it.copy(
                     registration = info,
                     // First sign-in: ask who the user is.
-                    registrationOpen = it.registrationOpen || info.type == null,
+                    registrationOpen = it.registrationOpen || (info.type == null && !(AppKind.isDriver && com.example.util.RegistrationDraft.load(appContext)["phoneDone"] == "true")),
                     driverApplicationStatus = info.driverStatus ?: it.driverApplicationStatus
                 )
             }

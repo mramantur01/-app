@@ -57,7 +57,7 @@ private val DRIVER_ID_PHOTOS = listOf(RegPhoto.PASSPORT, RegPhoto.PASSPORT_BACK,
 /** The chip that means "my park is not in the list". */
 private const val OTHER_PARK = "\u0000other"
 
-private enum class RegStep { CHOICE, PASSENGER, COURIER_DOCS, DRIVER_DOCS, DRIVER_ID, DRIVER_PARK, DRIVER_CAR, DRIVER_TECH, DRIVER_PHOTOS, DRIVER_STATUS }
+private enum class RegStep { CHOICE, PHONE, PASSENGER, COURIER_DOCS, DRIVER_DOCS, DRIVER_ID, DRIVER_PARK, DRIVER_CAR, DRIVER_TECH, DRIVER_PHOTOS, DRIVER_STATUS }
 
 private val DRIVER_STEPS = listOf(RegStep.DRIVER_DOCS, RegStep.DRIVER_ID, RegStep.DRIVER_PARK, RegStep.DRIVER_CAR, RegStep.DRIVER_TECH, RegStep.DRIVER_PHOTOS)
 
@@ -98,11 +98,16 @@ fun RegistrationScreen(
     val appContext = androidx.compose.ui.platform.LocalContext.current
     val draft = remember { com.example.util.RegistrationDraft.load(appContext) }
     val savedStep = DRIVER_STEPS.firstOrNull { it.name == draft["step"] }
+    // Driver app: "who are you" then the phone, then the map; the documents come later, from the GO button.
+    var chosenRole by rememberSaveable { mutableStateOf(draft["role"] ?: "driver") }
+    val phoneFirst = draft["phoneDone"] == "true"
     var step by rememberSaveable {
         mutableStateOf(
             when {
                 startAsDriver && (driverStatus == "pending" || driverStatus == "approved" || driverStatus == "rejected") -> RegStep.DRIVER_STATUS
                 startAsDriver && savedStep != null -> savedStep
+                // The phone is already confirmed: the driver goes on from the map (GO) with the role chosen at the start.
+                startAsDriver && draft["phoneDone"] == "true" -> if (draft["role"] == "courier") RegStep.COURIER_DOCS else RegStep.DRIVER_DOCS
                 startAsDriver -> RegStep.CHOICE
                 else -> RegStep.CHOICE
             }
@@ -159,6 +164,7 @@ fun RegistrationScreen(
         androidx.compose.runtime.snapshotFlow {
             if (step !in DRIVER_STEPS) null else buildMap<String, String> {
                 put("step", step.name)
+                put("role", chosenRole); if (phoneFirst) put("phoneDone", "true")
                 put("fullName", fullName); put("phone", phone); put("experience", experience)
                 put("birthDate", birthDate); put("workType", workType); put("payPhone", phone)
                 put("parkName", parkName); put("city", city); put("vehicleType", vehicleType.name)
@@ -174,7 +180,8 @@ fun RegistrationScreen(
     val back: () -> Unit = {
         step = when (step) {
             RegStep.PASSENGER -> RegStep.CHOICE
-            RegStep.DRIVER_DOCS, RegStep.COURIER_DOCS -> RegStep.CHOICE
+            RegStep.PHONE -> RegStep.CHOICE
+            RegStep.DRIVER_DOCS, RegStep.COURIER_DOCS -> if (phoneFirst) { onClose(); step } else RegStep.CHOICE
             RegStep.DRIVER_ID -> RegStep.DRIVER_DOCS
             RegStep.DRIVER_PARK -> RegStep.DRIVER_ID
             RegStep.DRIVER_CAR -> RegStep.DRIVER_PARK
@@ -202,6 +209,7 @@ fun RegistrationScreen(
                 Text(
                     when (step) {
                         RegStep.CHOICE -> t("Регистрация", "Катталуу")
+                        RegStep.PHONE -> t("Ваш телефон", "Телефонуңуз")
                         RegStep.PASSENGER -> t("Регистрация пассажира", "Жүргүнчүнү каттоо")
                         RegStep.COURIER_DOCS -> t("Регистрация курьера", "Курьерди каттоо")
                         RegStep.DRIVER_DOCS -> t("Водитель • 1 из 6: о вас", "Айдоочу • 1/6: сиз жөнүндө")
@@ -238,8 +246,8 @@ fun RegistrationScreen(
                     RegStep.CHOICE -> ChoiceStep(
                         onPassenger = { step = RegStep.PASSENGER },
                         // Drivers and couriers register in their own app.
-                        onDriver = { if (AppKind.isDriver) step = RegStep.DRIVER_DOCS else AppKind.openDriverApp(appContext) },
-                        onCourier = { if (AppKind.isDriver) step = RegStep.COURIER_DOCS else AppKind.openDriverApp(appContext) },
+                        onDriver = { if (AppKind.isDriver) { chosenRole = "driver"; step = RegStep.PHONE } else AppKind.openDriverApp(appContext) },
+                        onCourier = { if (AppKind.isDriver) { chosenRole = "courier"; step = RegStep.PHONE } else AppKind.openDriverApp(appContext) },
                         // No "Passenger" card: the passenger skips this screen and goes on to the form.
                         showPassenger = false,
                         onSkip = if (AppKind.isDriver) null else ({ step = RegStep.PASSENGER })
@@ -258,6 +266,39 @@ fun RegistrationScreen(
                         RegField(passport, { passport = it.uppercase().take(20) }, t("Номер паспорта (ID-карты)", "Паспорттун (ID-картанын) номери"), "reg_passport")
                         CameraOnlyNote()
                         RegPhoto.PASSENGER.forEach { k -> PhotoSlot(k, photos[k], { photos.remove(k) }) { photos[k] = it } }
+                    }
+
+                    RegStep.PHONE -> {
+                        Text(
+                            t("Подтвердите номер телефона. Заказы откроются после полной регистрации и проверки документов.", "Телефон номериңизди тастыктаңыз. Буйрутмалар толук каттоодон жана документтер текшерилгенден кийин ачылат."),
+                            color = KgInk.copy(alpha = 0.75f)
+                        )
+                        RegField(phone, { phone = it.filter { c -> c.isDigit() || c == '+' } }, t("Телефон", "Телефон"), "reg_phone", KeyboardType.Phone)
+                        if (phone.isNotBlank() && com.example.ui.components.normalizeKgPhone(phone) == null) {
+                            Text(t("Регистрация только с номером Кыргызстана: +996 555 123 456", "Каттоо Кыргызстандын номери менен гана: +996 555 123 456"), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                        }
+                        if (phoneCodeOn) {
+                            val digits = com.example.ui.components.normalizeKgPhone(phone)?.filter { it.isDigit() }.orEmpty()
+                            if ((confirmedPhone == digits || phoneCodes.confirmedDigits() == digits) && digits.isNotEmpty()) {
+                                Text(t("Телефон подтверждён", "Телефон тастыкталды"), color = KgInk, fontWeight = FontWeight.SemiBold)
+                            } else {
+                                Text(t("Подтвердите телефон кодом из SMS", "Телефонду SMS-код менен тастыктаңыз"), fontWeight = FontWeight.SemiBold, color = KgInk)
+                                FilledTonalButton(
+                                    enabled = !smsBusy && digits.isNotEmpty(),
+                                    onClick = { smsBusy = true; smsMessage = null; smsScope.launch { smsMessage = phoneCodes.send(phone); codeSent = smsMessage == null; if (smsMessage == null && phoneCodes.confirmedDigits() == digits) confirmedPhone = digits; smsBusy = false } },
+                                    modifier = Modifier.testTag("reg_send_code")
+                                ) { Text(if (codeSent) t("Отправить код ещё раз", "Кодду кайра жөнөтүү") else t("Получить код по SMS", "SMS аркылуу код алуу")) }
+                                if (codeSent) {
+                                    RegField(smsCode, { smsCode = it.filter { c -> c.isDigit() }.take(6) }, t("6 цифр из SMS", "SMS ичиндеги 6 сан"), "reg_sms_code", KeyboardType.Number)
+                                    FilledTonalButton(
+                                        enabled = !smsBusy && smsCode.length == 6,
+                                        onClick = { smsBusy = true; smsMessage = null; smsScope.launch { smsMessage = phoneCodes.confirm(phone, smsCode); if (smsMessage == null) confirmedPhone = digits; smsBusy = false } },
+                                        modifier = Modifier.testTag("reg_confirm_code")
+                                    ) { Text(t("Подтвердить", "Тастыктоо")) }
+                                }
+                                smsMessage?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+                            }
+                        }
                     }
 
                     RegStep.COURIER_DOCS -> {
@@ -419,6 +460,8 @@ fun RegistrationScreen(
             // Bottom button
             val canContinue = when (step) {
                 RegStep.CHOICE, RegStep.DRIVER_STATUS -> false
+                RegStep.PHONE -> phoneOk &&
+                    (!phoneCodeOn || com.example.ui.components.normalizeKgPhone(phone)?.filter { it.isDigit() }.let { n -> n != null && (confirmedPhone == n || phoneCodes.confirmedDigits() == n) })
                 RegStep.PASSENGER -> fullName.trim().length >= 3 && phoneOk &&
                     passport.length >= 6 && RegPhoto.PASSENGER.all { photos[it] != null }
                 RegStep.COURIER_DOCS -> fullName.trim().length >= 3 && phoneOk &&
@@ -441,6 +484,7 @@ fun RegistrationScreen(
                         if (!canContinue && !sending) {
                             Text(
                                 when (step) {
+                                    RegStep.PHONE -> t("Введите номер +996 и подтвердите его кодом из SMS", "+996 номерин жазып, SMS-код менен тастыктаңыз")
                                     RegStep.DRIVER_PHOTOS -> t("Нужны все 7 фото", "7 сүрөттүн баары керек")
                                     RegStep.PASSENGER -> t("Заполните поля и снимите паспорт с двух сторон и селфи с паспортом", "Талааларды толтуруп, паспортту эки тарабынан жана паспорт кармаган селфини тартыңыз")
                                     RegStep.COURIER_DOCS -> t("Нужно: возраст от $MIN_COURIER_AGE лет, паспорт с двух сторон и селфи с паспортом", "Керек: $MIN_COURIER_AGE жаштан өйдө, паспорттун эки тарабы жана паспорт менен селфи")
@@ -481,6 +525,15 @@ fun RegistrationScreen(
                                         ),
                                         RegPhoto.PASSENGER.associateWith { photos.getValue(it) }
                                     )
+                                    RegStep.PHONE -> {
+                                        // Phone done: remember it and the role, then show the map; orders stay closed until the application is approved.
+                                        val saved = com.example.util.RegistrationDraft.load(appContext).toMutableMap()
+                                        saved["phone"] = com.example.ui.components.normalizeKgPhone(phone) ?: phone
+                                        saved["role"] = chosenRole
+                                        saved["phoneDone"] = "true"
+                                        com.example.util.RegistrationDraft.save(appContext, saved)
+                                        onClose()
+                                    }
                                     RegStep.DRIVER_DOCS -> step = RegStep.DRIVER_ID
                                     RegStep.DRIVER_ID -> step = RegStep.DRIVER_PARK
                                     RegStep.DRIVER_PARK -> step = RegStep.DRIVER_CAR
