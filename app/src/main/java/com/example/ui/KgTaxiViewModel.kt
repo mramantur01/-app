@@ -1276,7 +1276,7 @@ class KgTaxiViewModel(
             driverCar = shared.driverCar.orEmpty(),
             driverRating = shared.driverRatingAvg ?: 0.0,
             driverEtaMin = 0,
-            safetyPin = shared.comment?.substringAfter("PIN ", "")?.take(4).orEmpty(),
+            safetyPin = shared.comment?.substringAfterLast("PIN ", "")?.take(4).orEmpty(),
             progress = 0f,
             scheduledLabel = shared.scheduledAtMillis?.let { formatDeparture(it) }
         )
@@ -5206,7 +5206,7 @@ class KgTaxiViewModel(
             grossSom = priceSom,
             commissionPercent = _uiState.value.ownerBankConfig.commissionPercent
         )
-        val pin = comment?.substringAfter("PIN ", "")?.take(4).orEmpty()
+        val pin = comment?.substringAfterLast("PIN ", "")?.take(4).orEmpty()
         return DriverIncomingOrder(
             id = id,
             passengerName = passengerName,

@@ -60,7 +60,7 @@ fun PhoneOrderPanel(state: KgTaxiUiState, actions: PhoneOrderActions) {
                     Column(Modifier.weight(1f)) {
                         Text("${ride.passengerName} · ${ride.priceSom} сом", fontWeight = FontWeight.Bold)
                         Text("${ride.pickupAddress} → ${ride.dropoffAddress}", style = MaterialTheme.typography.bodySmall)
-                        val pin = ride.comment?.substringAfter("PIN ", "")?.take(4).orEmpty()
+                        val pin = ride.comment?.substringAfterLast("PIN ", "")?.take(4).orEmpty()
                         Text(
                             statusText(ride) + if (pin.isNotBlank() && ride.status != RideStatus.COMPLETED && ride.status != RideStatus.CANCELLED) " · PIN $pin" else "",
                             style = MaterialTheme.typography.labelMedium,

@@ -31,7 +31,6 @@ import org.osmdroid.views.overlay.CopyrightOverlay
 import org.osmdroid.views.overlay.MapEventsOverlay
 import org.osmdroid.views.overlay.Marker
 import org.osmdroid.views.overlay.Polyline
-import org.osmdroid.views.overlay.TilesOverlay
 
 /** One point drawn on the street map. */
 data class OsmPin(val point: GeoPoint, val label: String, val color: Int, val title: String, val small: Boolean = false, val bubble: String? = null)
@@ -191,7 +190,7 @@ fun OsmMapLayer(
                 if (mv.tileProvider.tileSource.name() != mapTiles(darkTheme).name()) mv.setTileSource(mapTiles(darkTheme))
                 mv.overlayManager.tilesOverlay.setColorFilter(null)
             } else {
-                mv.overlayManager.tilesOverlay.setColorFilter(if (darkTheme) TilesOverlay.INVERT_COLORS else android.graphics.ColorMatrixColorFilter(android.graphics.ColorMatrix()))
+                mv.overlayManager.tilesOverlay.setColorFilter(if (darkTheme) DARK_TILES else android.graphics.ColorMatrixColorFilter(android.graphics.ColorMatrix()))
             }
             heat.forEach { h ->
                 val circle = org.osmdroid.views.overlay.Polygon(mv).apply {
@@ -242,6 +241,27 @@ fun OsmMapLayer(
  * Mapbox raster tiles have English labels (Bishkek); the owner chose to keep them. false = OpenStreetMap tiles,
  * which show local Russian/Kyrgyz names (Бишкек).
  */
+/**
+ * Night map from the plain OpenStreetMap tiles: colours are inverted, then the hue is turned back half a circle,
+ * so parks stay green and water blue on a dark grey map (a bare inversion made them pink and purple).
+ */
+private val DARK_TILES: android.graphics.ColorFilter by lazy {
+    val m = android.graphics.ColorMatrix(floatArrayOf(
+        -1f, 0f, 0f, 0f, 255f,
+        0f, -1f, 0f, 0f, 255f,
+        0f, 0f, -1f, 0f, 255f,
+        0f, 0f, 0f, 1f, 0f
+    ))
+    m.postConcat(android.graphics.ColorMatrix(floatArrayOf(
+        -0.574f, 1.430f, 0.144f, 0f, 0f,
+        0.426f, 0.430f, 0.144f, 0f, 0f,
+        0.426f, 1.430f, -0.856f, 0f, 0f,
+        0f, 0f, 0f, 1f, 0f
+    )))
+    m.postConcat(android.graphics.ColorMatrix().apply { setSaturation(0.55f) })
+    android.graphics.ColorMatrixColorFilter(m)
+}
+
 private const val USE_MAPBOX_TILES = false
 private val hasMapbox = USE_MAPBOX_TILES && com.example.BuildConfig.MAPBOX_TOKEN.startsWith("pk.")
 

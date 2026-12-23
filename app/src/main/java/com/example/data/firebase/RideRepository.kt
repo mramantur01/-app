@@ -268,7 +268,8 @@ class RideRepository(
             "createdAt" to FieldValue.serverTimestamp(),
             "updatedAt" to FieldValue.serverTimestamp()
         )
-        if (!comment.isNullOrBlank()) payload["comment"] = comment.take(400)
+        // A food order lists every venue and ends with the PIN, so it may be long; cutting it would lose the PIN and the venues.
+        if (!comment.isNullOrBlank()) payload["comment"] = comment.take(2000)
         if (passengerPhone.isNotBlank()) payload["passengerPhone"] = passengerPhone.take(20)
         if (scheduledAtMillis != null) {
             payload["scheduledAt"] = com.google.firebase.Timestamp(java.util.Date(scheduledAtMillis))
