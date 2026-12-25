@@ -13,3 +13,7 @@ actual fun dayKey(millis: Long): Int {
 }
 
 actual fun <K : Any, V : Any> concurrentMap(): MutableMap<K, V> = ConcurrentHashMap()
+
+private val secure = java.security.SecureRandom()
+
+actual fun secureRandomInt(bound: Int): Int = secure.nextInt(bound)

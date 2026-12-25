@@ -7,6 +7,7 @@ import platform.Foundation.NSDate
 import platform.Foundation.NSRecursiveLock
 import platform.Foundation.dateWithTimeIntervalSince1970
 import platform.Foundation.timeIntervalSince1970
+import platform.posix.arc4random_uniform
 
 actual fun nowMillis(): Long = (NSDate().timeIntervalSince1970 * 1000).toLong()
 
@@ -33,3 +34,5 @@ private class LockedMap<K : Any, V : Any> : AbstractMutableMap<K, V>() {
     override fun remove(key: K): V? = locked { inner.remove(key) }
     override val size: Int get() = locked { inner.size }
 }
+
+actual fun secureRandomInt(bound: Int): Int = arc4random_uniform(bound.toUInt()).toInt()

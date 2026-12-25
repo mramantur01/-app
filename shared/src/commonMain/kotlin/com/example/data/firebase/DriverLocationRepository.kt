@@ -1,17 +1,14 @@
 package com.example.data.firebase
 
-import android.content.Context
-import com.example.R
-import com.google.firebase.Firebase
-import com.google.firebase.auth.FirebaseAuth
-import com.google.firebase.auth.auth
-import com.google.firebase.firestore.FieldValue
-import com.google.firebase.firestore.FirebaseFirestore
-import com.google.firebase.firestore.snapshots
+import com.example.data.db.Db
+import com.example.data.db.DbError
+import com.example.data.db.ServerTime
+import com.example.util.nowMillis
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.tasks.await
+import kotlin.math.PI
+import kotlin.math.roundToLong
 
 /** Where a driver on the line is now. */
 data class DriverLocation(
@@ -31,15 +28,13 @@ data class NearbyCar(val id: String, val lat: Double, val lng: Double, val busy:
 
 /** driver_locations/{uid}: written by the driver while on the line, read by the owner and dispatchers. */
 class DriverLocationRepository(
-    context: Context,
-    private val auth: FirebaseAuth = Firebase.auth
+    private val db: Db,
+    private val currentUid: () -> String?
 ) {
-    private val locations = FirebaseFirestore.getInstance(context.applicationContext.getString(R.string.firestore_database_id))
-        .collection("driver_locations")
-    private val cars = FirebaseFirestore.getInstance(context.applicationContext.getString(R.string.firestore_database_id))
-        .collection("cars_nearby")
+    private val locations = db.collection("driver_locations")
+    private val cars = db.collection("cars_nearby")
 
-    val uid: String? get() = auth.currentUser?.uid
+    val uid: String? get() = currentUid()
 
     suspend fun publish(lat: Double, lng: Double, city: String, name: String, car: String, plate: String, busy: Boolean, delivery: Boolean = false): Result<Unit> = runCatching {
         val me = uid ?: error("not signed in")
@@ -52,9 +47,9 @@ class DriverLocationRepository(
                 "car" to car.take(80),
                 "plate" to plate.take(20),
                 "busy" to busy,
-                "updatedAt" to FieldValue.serverTimestamp()
+                "updatedAt" to ServerTime
             )
-        ).await()
+        )
         // Public, anonymous copy for passengers: rough point only, no name or plate.
         runCatching {
             cars.document(me).set(
@@ -64,17 +59,17 @@ class DriverLocationRepository(
                     "city" to city.take(50),
                     "busy" to busy,
                     "delivery" to delivery,
-                    "updatedAt" to FieldValue.serverTimestamp()
+                    "updatedAt" to ServerTime
                 )
-            ).await()
+            )
         }
         Unit
     }
 
     suspend fun remove(): Result<Unit> = runCatching {
         val me = uid ?: error("not signed in")
-        runCatching { cars.document(me).delete().await() }
-        locations.document(me).delete().await()
+        runCatching { cars.document(me).delete() }
+        locations.document(me).delete()
         Unit
     }
 
@@ -87,14 +82,14 @@ class DriverLocationRepository(
         val found = try {
             // North and south of the passenger, closest first. Needs the (city, lat) indexes.
             val north = inCity.whereGreaterThanOrEqualTo("lat", lat).whereLessThanOrEqualTo("lat", lat + NEAR_DEG)
-                .orderBy("lat", com.google.firebase.firestore.Query.Direction.ASCENDING).limit(NEAR_HALF).get().await()
+                .orderBy("lat").limit(NEAR_HALF).get()
             val south = inCity.whereLessThan("lat", lat).whereGreaterThanOrEqualTo("lat", lat - NEAR_DEG)
-                .orderBy("lat", com.google.firebase.firestore.Query.Direction.DESCENDING).limit(NEAR_HALF).get().await()
+                .orderBy("lat", descending = true).limit(NEAR_HALF).get()
             north.documents + south.documents
-        } catch (e: com.google.firebase.firestore.FirebaseFirestoreException) {
-            if (e.code != com.google.firebase.firestore.FirebaseFirestoreException.Code.FAILED_PRECONDITION) throw e
+        } catch (e: Exception) {
+            if (db.errorOf(e) != DbError.FAILED_PRECONDITION) throw e
             // The index is not published yet: read the city as before.
-            inCity.limit(200).get().await().documents
+            inCity.limit(200).get().documents
         }
         nearestCars(found.mapNotNull { d ->
             NearbyCar(
@@ -102,7 +97,7 @@ class DriverLocationRepository(
                 lat = d.getDouble("lat") ?: return@mapNotNull null,
                 lng = d.getDouble("lng") ?: return@mapNotNull null,
                 busy = d.getBoolean("busy") == true,
-                updatedAtMillis = d.getTimestamp("updatedAt")?.toDate()?.time ?: System.currentTimeMillis()
+                updatedAtMillis = d.getMillis("updatedAt") ?: nowMillis()
             )
         }, lat, lng)
     }
@@ -122,7 +117,7 @@ class DriverLocationRepository(
                         plate = d.getString("plate").orEmpty(),
                         busy = d.getBoolean("busy") == true,
                         // A just-written document has no server time yet: treat it as now.
-                        updatedAtMillis = d.getTimestamp("updatedAt")?.toDate()?.time ?: System.currentTimeMillis()
+                        updatedAtMillis = d.getMillis("updatedAt") ?: nowMillis()
                     )
                 }
             }
@@ -130,7 +125,7 @@ class DriverLocationRepository(
 
     companion object {
         /** About 100 m: enough for a car icon, not enough to follow a person. */
-        fun roundCoord(v: Double): Double = Math.round(v * 1000.0) / 1000.0
+        fun roundCoord(v: Double): Double = (v * 1000.0).roundToLong() / 1000.0
 
         /** A car that has not reported for this long is considered gone. */
         const val STALE_AFTER_MS = 3 * 60_000L
@@ -143,9 +138,9 @@ private const val NEAR_HALF = 15L
 const val NEAR_SHOWN = 20
 
 /** The closest cars that are free and still reporting. */
-fun nearestCars(cars: List<NearbyCar>, lat: Double, lng: Double, now: Long = System.currentTimeMillis()): List<NearbyCar> {
+fun nearestCars(cars: List<NearbyCar>, lat: Double, lng: Double, now: Long = nowMillis()): List<NearbyCar> {
     // Unrounded squared distance: enough to order cars a few kilometres away.
-    val narrow = kotlin.math.cos(Math.toRadians(lat))
+    val narrow = kotlin.math.cos(lat * PI / 180.0)
     return cars.filter { !it.busy && now - it.updatedAtMillis < DriverLocationRepository.STALE_AFTER_MS }
         .sortedBy { (it.lat - lat) * (it.lat - lat) + (it.lng - lng) * narrow * (it.lng - lng) * narrow }
         .take(NEAR_SHOWN)

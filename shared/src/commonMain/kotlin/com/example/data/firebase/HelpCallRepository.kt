@@ -1,17 +1,11 @@
 package com.example.data.firebase
 
-import android.content.Context
-import com.example.R
-import com.google.firebase.Firebase
-import com.google.firebase.auth.FirebaseAuth
-import com.google.firebase.auth.auth
-import com.google.firebase.firestore.FieldValue
-import com.google.firebase.firestore.FirebaseFirestore
-import com.google.firebase.firestore.snapshots
+import com.example.data.db.Db
+import com.example.data.db.ServerTime
+import com.example.util.nowMillis
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.tasks.await
 
 /** Why a driver asks the drivers near by for help. The key is stored, the text is shown. */
 enum class HelpReason(val key: String, val ru: String, val kg: String, val urgent: Boolean) {
@@ -41,25 +35,25 @@ data class HelpCall(
 data class HelpAnswer(val uid: String, val name: String, val car: String, val coming: Boolean, val km: Double)
 
 /** help_calls/{id}: a driver in trouble; answers sit under responses/{uid}. */
-class HelpCallRepository(context: Context, private val auth: FirebaseAuth = Firebase.auth) {
-    private val calls = FirebaseFirestore.getInstance(context.applicationContext.getString(R.string.firestore_database_id)).collection("help_calls")
-    val uid: String? get() = auth.currentUser?.uid
+class HelpCallRepository(db: Db, private val currentUid: () -> String?) {
+    private val calls = db.collection("help_calls")
+    val uid: String? get() = currentUid()
 
     /** Returns the id of the new call. */
     suspend fun create(reason: HelpReason, note: String, lat: Double, lng: Double, city: String, name: String, car: String, plate: String, address: String): Result<String> = runCatching {
         val me = uid ?: error("not signed in")
-        val ref = calls.document("help_${me.take(20)}_${System.currentTimeMillis()}")
+        val ref = calls.document("help_${me.take(20)}_${nowMillis()}")
         ref.set(
             mapOf(
                 "driverId" to me, "name" to name.take(80), "car" to car.take(80), "plate" to plate.take(20),
                 "reason" to reason.key, "note" to note.take(120), "lat" to lat.coerceIn(-90.0, 90.0), "lng" to lng.coerceIn(-180.0, 180.0),
-                "address" to address.take(200), "city" to city.take(50), "status" to "open", "createdAt" to FieldValue.serverTimestamp()
+                "address" to address.take(200), "city" to city.take(50), "status" to "open", "createdAt" to ServerTime
             )
-        ).await()
+        )
         ref.id
     }
 
-    suspend fun finish(id: String): Result<Unit> = runCatching { calls.document(id).update("status", "cancelled").await() }
+    suspend fun finish(id: String): Result<Unit> = runCatching { calls.document(id).update("status", "cancelled") }
 
     fun answers(id: String): Flow<List<HelpAnswer>> =
         calls.document(id).collection("responses").snapshots()
@@ -71,7 +65,7 @@ class HelpCallRepository(context: Context, private val auth: FirebaseAuth = Fire
         calls.whereEqualTo("status", "open").snapshots()
             .map { s ->
                 s.documents.mapNotNull { d ->
-                    val at = d.getTimestamp("createdAt")?.toDate()?.time ?: return@mapNotNull null
+                    val at = d.getMillis("createdAt") ?: return@mapNotNull null
                     HelpCall(
                         d.id, d.getString("driverId").orEmpty(), d.getString("name").orEmpty(), d.getString("car").orEmpty(), d.getString("plate").orEmpty(),
                         HelpReason.of(d.getString("reason").orEmpty()), d.getString("note").orEmpty(), d.getDouble("lat") ?: 0.0, d.getDouble("lng") ?: 0.0,
@@ -84,7 +78,7 @@ class HelpCallRepository(context: Context, private val auth: FirebaseAuth = Fire
     suspend fun answer(callId: String, coming: Boolean, name: String, car: String, km: Double): Result<Unit> = runCatching {
         val me = uid ?: error("not signed in")
         calls.document(callId).collection("responses").document(me).set(
-            mapOf("name" to name.take(80), "car" to car.take(80), "status" to if (coming) "coming" else "cannot", "km" to km.coerceIn(0.0, 500.0), "updatedAt" to FieldValue.serverTimestamp())
-        ).await()
+            mapOf("name" to name.take(80), "car" to car.take(80), "status" to if (coming) "coming" else "cannot", "km" to km.coerceIn(0.0, 500.0), "updatedAt" to ServerTime)
+        )
     }
 }

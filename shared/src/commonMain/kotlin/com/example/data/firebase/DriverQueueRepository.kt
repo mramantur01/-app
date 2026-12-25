@@ -1,19 +1,12 @@
 package com.example.data.firebase
 
-import android.content.Context
-import com.example.R
+import com.example.data.db.Db
+import com.example.data.db.ServerTime
 import com.example.data.model.GeoPoint
 import com.example.data.model.KgGeoCatalog
-import com.google.firebase.Firebase
-import com.google.firebase.auth.auth
-import com.google.firebase.firestore.DocumentSnapshot
-import com.google.firebase.firestore.FieldValue
-import com.google.firebase.firestore.FirebaseFirestore
-import com.google.firebase.firestore.snapshots
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.tasks.await
 
 /** A place where free cars wait in line: airport, railway station. */
 data class QueueSpot(val id: String, val nameRu: String, val nameKg: String, val point: GeoPoint, val radiusKm: Double)
@@ -31,31 +24,30 @@ object QueueSpots {
 data class QueueEntry(val uid: String, val joinedAtMillis: Long, val updatedAtMillis: Long)
 
 /** driver_queue/{uid}: which line the free driver stands in and since when. */
-class DriverQueueRepository(context: Context) {
-    private val queue = FirebaseFirestore.getInstance(context.applicationContext.getString(R.string.firestore_database_id))
-        .collection("driver_queue")
+class DriverQueueRepository(db: Db, private val uid: () -> String?) {
+    private val queue = db.collection("driver_queue")
 
-    private val me: String? get() = Firebase.auth.currentUser?.uid
+    private val me: String? get() = uid()
 
     suspend fun join(spotId: String): Result<Unit> = runCatching {
         val uid = me ?: error("not signed in")
-        runCatching { queue.document(uid).delete().await() }
+        runCatching { queue.document(uid).delete() }
         queue.document(uid).set(
-            mapOf("spot" to spotId, "joinedAt" to FieldValue.serverTimestamp(), "updatedAt" to FieldValue.serverTimestamp())
-        ).await()
+            mapOf("spot" to spotId, "joinedAt" to ServerTime, "updatedAt" to ServerTime)
+        )
         Unit
     }
 
     /** "I am still here": entries without it for 3 minutes drop out of the line. */
     suspend fun beat(): Result<Unit> = runCatching {
         val uid = me ?: error("not signed in")
-        queue.document(uid).update("updatedAt", FieldValue.serverTimestamp()).await()
+        queue.document(uid).update("updatedAt", ServerTime)
         Unit
     }
 
     suspend fun leave(): Result<Unit> = runCatching {
         val uid = me ?: error("not signed in")
-        queue.document(uid).delete().await()
+        queue.document(uid).delete()
         Unit
     }
 
@@ -63,11 +55,10 @@ class DriverQueueRepository(context: Context) {
         queue.whereEqualTo("spot", spotId).snapshots()
             .map { qs ->
                 qs.documents.map { d ->
-                    val estimate = DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
                     QueueEntry(
                         d.id,
-                        d.getTimestamp("joinedAt", estimate)?.toDate()?.time ?: 0L,
-                        d.getTimestamp("updatedAt", estimate)?.toDate()?.time ?: 0L
+                        d.getMillis("joinedAt", estimate = true) ?: 0L,
+                        d.getMillis("updatedAt", estimate = true) ?: 0L
                     )
                 }
             }

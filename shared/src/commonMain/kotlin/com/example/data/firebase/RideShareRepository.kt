@@ -1,13 +1,8 @@
 package com.example.data.firebase
 
-import android.content.Context
-import com.example.R
-import com.google.firebase.Firebase
-import com.google.firebase.auth.FirebaseAuth
-import com.google.firebase.auth.auth
-import com.google.firebase.firestore.FieldValue
-import com.google.firebase.firestore.FirebaseFirestore
-import kotlinx.coroutines.tasks.await
+import com.example.data.db.Db
+import com.example.data.db.ServerTime
+import com.example.util.secureRandomInt
 
 /**
  * ride_shares/{token}: what loved ones see on the tracking page (site track.html?t=token).
@@ -15,14 +10,13 @@ import kotlinx.coroutines.tasks.await
  * No phone numbers and no passenger name.
  */
 class RideShareRepository(
-    context: Context,
-    private val auth: FirebaseAuth = Firebase.auth
+    db: Db,
+    private val currentUid: () -> String?
 ) {
-    private val shares = FirebaseFirestore.getInstance(context.applicationContext.getString(R.string.firestore_database_id))
-        .collection("ride_shares")
+    private val shares = db.collection("ride_shares")
 
     suspend fun write(token: String, ride: SharedRide, etaMin: Int): Result<Unit> = runCatching {
-        val me = auth.currentUser?.uid ?: error("not signed in")
+        val me = currentUid() ?: error("not signed in")
         val data = mutableMapOf<String, Any>(
             "passengerId" to me,
             "status" to ride.status,
@@ -37,7 +31,7 @@ class RideShareRepository(
             "driverCar" to ride.driverCar.orEmpty().take(80),
             "driverPlate" to ride.driverPlate.orEmpty().take(20),
             "etaMin" to etaMin.coerceIn(0, 600),
-            "updatedAt" to FieldValue.serverTimestamp()
+            "updatedAt" to ServerTime
         )
         val lat = ride.driverLat
         val lng = ride.driverLng
@@ -45,7 +39,7 @@ class RideShareRepository(
             data["driverLat"] = lat
             data["driverLng"] = lng
         }
-        shares.document(token).set(data).await()
+        shares.document(token).set(data)
         Unit
     }
 
@@ -54,8 +48,7 @@ class RideShareRepository(
         const val TRACK_URL = "https://mramantur-site.vercel.app/track.html?t="
 
         fun newToken(): String {
-            val rnd = java.security.SecureRandom()
-            return (1..22).map { ALPHABET[rnd.nextInt(ALPHABET.length)] }.joinToString("")
+            return (1..22).map { ALPHABET[secureRandomInt(ALPHABET.length)] }.joinToString("")
         }
     }
 }
