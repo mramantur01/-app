@@ -1912,7 +1912,7 @@ class KgTaxiViewModel(
     fun uploadDriverDocPhoto(kind: com.example.data.firebase.RegPhoto, uri: android.net.Uri) {
         _uiState.update { it.copy(driverDocSending = kind.id) }
         viewModelScope.launch {
-            val data = registrationRepo.encodePhoto(uri)
+            val data = com.example.data.firebase.encodePhoto(appContext, uri)
             if (data == null) {
                 _uiState.update { it.copy(driverDocSending = null, statusBanner = t("Не удалось прочитать фото. Снимите ещё раз.", "Сүрөт окулбай калды. Кайра тартыңыз.")) }
                 return@launch
@@ -1965,7 +1965,7 @@ class KgTaxiViewModel(
             val encoded = mutableMapOf<com.example.data.firebase.RegPhoto, String>()
             for ((kind, uri) in photos) {
                 // The face goes as the portrait that passed the automatic check.
-                val data = if (kind == com.example.data.firebase.RegPhoto.DRIVER_FACE && checkedFace != null) checkedFace else registrationRepo.encodePhoto(uri)
+                val data = if (kind == com.example.data.firebase.RegPhoto.DRIVER_FACE && checkedFace != null) checkedFace else com.example.data.firebase.encodePhoto(appContext, uri)
                 if (data == null) {
                     _uiState.update { it.copy(driverPhotoCheckSending = false, statusBanner = t("Не удалось прочитать фото «${kind.title}». Снимите ещё раз.", "«${kind.title}» сүрөтү окулбай калды. Кайра тартыңыз.")) }
                     return@launch
@@ -2540,7 +2540,7 @@ class KgTaxiViewModel(
         viewModelScope.launch {
             val encoded = mutableMapOf<com.example.data.firebase.RegPhoto, String>()
             for ((kind, uri) in photos) {
-                val data = registrationRepo.encodePhoto(uri)
+                val data = com.example.data.firebase.encodePhoto(appContext, uri)
                 if (data == null) {
                     _uiState.update { it.copy(registrationSending = false, statusBanner = t("Не удалось прочитать фото «${kind.title}». Сфотографируйте ещё раз.", "«${kind.title}» сүрөтү окулбай калды. Кайра сүрөткө тартыңыз.")) }
                     return@launch
@@ -2568,7 +2568,7 @@ class KgTaxiViewModel(
         viewModelScope.launch {
             val encoded = mutableMapOf<com.example.data.firebase.RegPhoto, String>()
             for ((kind, uri) in photos) {
-                val data = registrationRepo.encodePhoto(uri)
+                val data = com.example.data.firebase.encodePhoto(appContext, uri)
                 if (data == null) {
                     _uiState.update { it.copy(registrationSending = false, statusBanner = t("Не удалось прочитать фото «${kind.title}». Сфотографируйте ещё раз.", "«${kind.title}» сүрөтү окулбай калды. Кайра сүрөткө тартыңыз.")) }
                     return@launch
@@ -5649,7 +5649,7 @@ class KgTaxiViewModel(
     fun saveDeliveryPhoto(uri: android.net.Uri, onSaved: () -> Unit) {
         val id = driverRideId ?: return onSaved()
         viewModelScope.launch {
-            val photo = com.example.data.firebase.RegistrationRepository(appContext).encodePhoto(uri)
+            val photo = com.example.data.firebase.encodePhoto(appContext, uri)
             if (photo == null) {
                 _uiState.update { it.copy(statusBanner = t("Фото не получилось, снимите ещё раз", "Сүрөт чыкпай калды, кайра тартыңыз")) }
                 return@launch

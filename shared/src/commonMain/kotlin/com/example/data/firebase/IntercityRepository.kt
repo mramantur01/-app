@@ -1,42 +1,38 @@
 package com.example.data.firebase
 
-import android.content.Context
-import com.example.R
-import com.google.firebase.Timestamp
-import com.google.firebase.auth.FirebaseAuth
-import com.google.firebase.auth.auth
-import com.google.firebase.firestore.DocumentSnapshot
-import com.google.firebase.firestore.FieldValue
-import com.google.firebase.firestore.FirebaseFirestore
-import com.google.firebase.firestore.snapshots
-import com.google.firebase.Firebase
+import com.example.data.db.ArrayRemove
+import com.example.data.db.ArrayUnion
+import com.example.data.db.Db
+import com.example.data.db.DbTime
+import com.example.data.db.ServerTime
+import com.example.util.concurrentMap
+import com.example.util.nowMillis
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.tasks.await
-import java.util.Date
 
 /**
  * intercity_trips/{id} + bookings/{passengerId} + private/contact (the driver's phone, only for
  * passengers who booked). Seats change only together with a booking, which the rules check.
  */
-private val carPhotoCache = java.util.concurrent.ConcurrentHashMap<String, String>()
+private val carPhotoCache = concurrentMap<String, String>()
 
 class IntercityRepository(
-    private val context: Context,
-    private val auth: FirebaseAuth = Firebase.auth
+    private val db: Db,
+    private val currentUid: () -> String?,
+    /** Called with the trip id when a discount was asked for, so the app can watch for the answer. */
+    private val onRequestSent: (String) -> Unit = {}
 ) {
-    private val db = FirebaseFirestore.getInstance(context.applicationContext.getString(R.string.firestore_database_id))
     private val trips get() = db.collection("intercity_trips")
 
-    val uid: String? get() = auth.currentUser?.uid
+    val uid: String? get() = currentUid()
 
     /** Open trips that have not left yet, nearest departure first. */
     fun observeOpenTrips(): Flow<List<IntercityTrip>> =
         trips.whereEqualTo("status", IntercityTrip.OPEN).limit(200).snapshots()
             .map { qs -> qs.documents.mapNotNull { IntercityTrip.from(it) }.upcoming()
                 // A car that has left cannot be booked (the database refuses it), so it is not offered.
-                .filter { it.departureMillis > System.currentTimeMillis() } }
+                .filter { it.departureMillis > nowMillis() } }
             .catch { emit(emptyList()) }
 
     fun observeMyDriverTrips(driverId: String): Flow<List<IntercityTrip>> =
@@ -47,23 +43,23 @@ class IntercityRepository(
     /** One read of my trips, for the background booking check. */
     suspend fun fetchMyDriverTrips(): List<IntercityTrip> {
         val me = uid ?: return emptyList()
-        return trips.whereEqualTo("driverId", me).limit(100).get().await().documents.mapNotNull { IntercityTrip.from(it) }.upcoming()
+        return trips.whereEqualTo("driverId", me).limit(100).get().documents.mapNotNull { IntercityTrip.from(it) }.upcoming()
     }
 
     suspend fun fetchMyBookedTrips(): List<IntercityTrip> {
         val me = uid ?: return emptyList()
-        return trips.whereArrayContains("bookedIds", me).limit(50).get().await().documents.mapNotNull { IntercityTrip.from(it) }.upcoming()
+        return trips.whereArrayContains("bookedIds", me).limit(50).get().documents.mapNotNull { IntercityTrip.from(it) }.upcoming()
     }
 
     suspend fun fetchOffers(rideId: String): List<RideOffer> =
-        offers(rideId).get().await().documents.mapNotNull { RideOffer.from(it) }.filter { it.status == RideOffer.PENDING }
+        offers(rideId).get().documents.mapNotNull { RideOffer.from(it) }.filter { it.status == RideOffer.PENDING }
 
     suspend fun fetchRequests(tripId: String): List<TripRequest> =
-        trips.document(tripId).collection("requests").get().await().documents.mapNotNull { TripRequest.from(it) }.filter { it.status == TripRequest.PENDING }
+        trips.document(tripId).collection("requests").get().documents.mapNotNull { TripRequest.from(it) }.filter { it.status == TripRequest.PENDING }
 
     suspend fun fetchMyRequest(tripId: String): TripRequest? {
         val me = uid ?: return null
-        return TripRequest.from(trips.document(tripId).collection("requests").document(me).get().await())
+        return TripRequest.from(trips.document(tripId).collection("requests").document(me).get())
     }
 
     /** Every trip of the driver, past ones too: used to count the commission. */
@@ -81,11 +77,11 @@ class IntercityRepository(
     /** Keeps trips that left less than 3 hours ago. */
     private fun List<IntercityTrip>.upcoming(): List<IntercityTrip> =
         filter {
-            it.departureMillis > System.currentTimeMillis() - 3 * 60 * 60 * 1000L ||
+            it.departureMillis > nowMillis() - 3 * 60 * 60 * 1000L ||
                 // Not set off yet: the driver has a day to move it to a new time or to leave.
-                (it.status == IntercityTrip.OPEN && it.departureMillis > System.currentTimeMillis() - 24 * 60 * 60 * 1000L) ||
-                (it.status == IntercityTrip.STARTED && it.departureMillis > System.currentTimeMillis() - 48 * 60 * 60 * 1000L) ||
-                (it.status == IntercityTrip.COMPLETED && it.departureMillis > System.currentTimeMillis() - 48 * 60 * 60 * 1000L)
+                (it.status == IntercityTrip.OPEN && it.departureMillis > nowMillis() - 24 * 60 * 60 * 1000L) ||
+                (it.status == IntercityTrip.STARTED && it.departureMillis > nowMillis() - 48 * 60 * 60 * 1000L) ||
+                (it.status == IntercityTrip.COMPLETED && it.departureMillis > nowMillis() - 48 * 60 * 60 * 1000L)
         }.sortedBy { it.departureMillis }
 
     fun observeBookings(tripId: String): Flow<List<SeatBooking>> =
@@ -124,7 +120,7 @@ class IntercityRepository(
                 "driverPlate" to driverPlate.take(20),
                 "fromCity" to fromCity.take(50),
                 "toCity" to toCity.take(50),
-                "departureAt" to Timestamp(Date(departureMillis)),
+                "departureAt" to DbTime.ofMillis(departureMillis),
                 "seatsTotal" to seats,
                 "seatsLeft" to seats,
                 "pricePerSeat" to pricePerSeat,
@@ -132,12 +128,12 @@ class IntercityRepository(
                 "status" to IntercityTrip.OPEN,
                 "bookedIds" to emptyList<String>(),
                 "takenSeats" to emptyList<Int>(),
-                "createdAt" to FieldValue.serverTimestamp(),
-                "updatedAt" to FieldValue.serverTimestamp()
+                "createdAt" to ServerTime,
+                "updatedAt" to ServerTime
             )
         )
         batch.set(doc.collection("private").document("contact"), mapOf("phone" to driverPhone.take(20)))
-        batch.commit().await()
+        batch.commit()
         shareCarPhoto(onlyIfMissing = true)
     }
 
@@ -153,28 +149,28 @@ class IntercityRepository(
             t.update(
                 doc,
                 mapOf(
-                    "departureAt" to Timestamp(Date(departureMillis)),
+                    "departureAt" to DbTime.ofMillis(departureMillis),
                     "seatsTotal" to seats,
                     "seatsLeft" to seats - booked,
                     "pricePerSeat" to pricePerSeat,
                     "comment" to comment.take(120),
-                    "updatedAt" to FieldValue.serverTimestamp()
+                    "updatedAt" to ServerTime
                 )
             )
             null
-        }.await()
+        }
         Unit
     }
 
     /** The driver sets off: the trip leaves the public list. */
     suspend fun startTrip(tripId: String): Result<Unit> = runCatching {
-        trips.document(tripId).update(mapOf("status" to IntercityTrip.STARTED, "updatedAt" to FieldValue.serverTimestamp())).await()
+        trips.document(tripId).update(mapOf("status" to IntercityTrip.STARTED, "updatedAt" to ServerTime))
         Unit
     }
 
     /** The driver finishes the trip: the passengers can rate it from now on. */
     suspend fun completeTrip(tripId: String): Result<Unit> = runCatching {
-        trips.document(tripId).update(mapOf("status" to IntercityTrip.COMPLETED, "updatedAt" to FieldValue.serverTimestamp())).await()
+        trips.document(tripId).update(mapOf("status" to IntercityTrip.COMPLETED, "updatedAt" to ServerTime))
         Unit
     }
 
@@ -182,7 +178,7 @@ class IntercityRepository(
     suspend fun rateTrip(tripId: String, stars: Int): Result<Unit> = runCatching {
         val me = uid ?: error("Войдите в аккаунт")
         trips.document(tripId).collection("ratings").document(me)
-            .set(mapOf("stars" to stars.coerceIn(1, 5), "createdAt" to FieldValue.serverTimestamp())).await()
+            .set(mapOf("stars" to stars.coerceIn(1, 5), "createdAt" to ServerTime))
         Unit
     }
 
@@ -197,7 +193,7 @@ class IntercityRepository(
             .map { qs -> qs.documents.mapNotNull { it.getLong("stars")?.toInt() } }.catch { emit(emptyList()) }
 
     suspend fun cancelTrip(tripId: String): Result<Unit> = runCatching {
-        trips.document(tripId).update(mapOf("status" to IntercityTrip.CANCELLED, "updatedAt" to FieldValue.serverTimestamp())).await()
+        trips.document(tripId).update(mapOf("status" to IntercityTrip.CANCELLED, "updatedAt" to ServerTime))
         Unit
     }
 
@@ -227,19 +223,19 @@ class IntercityRepository(
                 mapOf(
                     "passengerId" to me, "passengerName" to name.take(80), "passengerPhone" to phone.take(20),
                     "seats" to seats, "seatIds" to seatIds, "priceSom" to (priceSom ?: (pricePerSeat * seats)),
-                    "createdAt" to FieldValue.serverTimestamp()
+                    "createdAt" to ServerTime
                 )
             )
             t.update(
                 trip,
                 mapOf(
-                    "seatsLeft" to left - seats, "bookedIds" to FieldValue.arrayUnion(me),
-                    "takenSeats" to FieldValue.arrayUnion(*seatIds.toTypedArray()), "updatedAt" to FieldValue.serverTimestamp()
+                    "seatsLeft" to left - seats, "bookedIds" to ArrayUnion(listOf(me)),
+                    "takenSeats" to ArrayUnion(seatIds), "updatedAt" to ServerTime
                 )
             )
             if (hasRequest) t.delete(request)
             null
-        }.await()
+        }
         Unit
     }
 
@@ -257,13 +253,13 @@ class IntercityRepository(
             t.update(
                 trip,
                 mapOf(
-                    "seatsLeft" to left + seats, "bookedIds" to FieldValue.arrayRemove(me),
-                    "takenSeats" to (if (seatIds.isEmpty()) FieldValue.arrayRemove() else FieldValue.arrayRemove(*seatIds.toTypedArray())),
-                    "updatedAt" to FieldValue.serverTimestamp()
+                    "seatsLeft" to left + seats, "bookedIds" to ArrayRemove(listOf(me)),
+                    "takenSeats" to ArrayRemove(seatIds),
+                    "updatedAt" to ServerTime
                 )
             )
             null
-        }.await()
+        }
         Unit
     }
 
@@ -271,7 +267,7 @@ class IntercityRepository(
         trips.document(tripId).collection("chats").document(passengerId).collection("messages").orderBy("createdAt").limitToLast(100).snapshots()
             .map { qs ->
                 qs.documents.map {
-                    TripMessage(it.id, it.getBoolean("fromDriver") ?: false, it.getString("text").orEmpty(), it.getTimestamp("createdAt")?.toDate()?.time ?: System.currentTimeMillis())
+                    TripMessage(it.id, it.getBoolean("fromDriver") ?: false, it.getString("text").orEmpty(), it.getMillis("createdAt") ?: nowMillis())
                 }
             }
             .catch { emit(emptyList()) }
@@ -283,7 +279,7 @@ class IntercityRepository(
                 qs.documents.map {
                     TripChatThread(
                         it.id, it.getString("passengerName").orEmpty(), it.getString("lastText").orEmpty(),
-                        it.getBoolean("lastFromDriver") ?: false, it.getTimestamp("lastAt")?.toDate()?.time ?: 0L
+                        it.getBoolean("lastFromDriver") ?: false, it.getMillis("lastAt") ?: 0L
                     )
                 }.sortedByDescending { it.lastAt }
             }
@@ -299,13 +295,13 @@ class IntercityRepository(
         val batch = db.batch()
         batch.set(
             thread,
-            mapOf("passengerId" to passengerId, "passengerName" to passengerName.take(80), "lastText" to clean, "lastFromDriver" to asDriver, "lastAt" to FieldValue.serverTimestamp())
+            mapOf("passengerId" to passengerId, "passengerName" to passengerName.take(80), "lastText" to clean, "lastFromDriver" to asDriver, "lastAt" to ServerTime)
         )
         batch.set(
             thread.collection("messages").document(),
-            mapOf("senderId" to me, "fromDriver" to asDriver, "text" to clean, "createdAt" to FieldValue.serverTimestamp())
+            mapOf("senderId" to me, "fromDriver" to asDriver, "text" to clean, "createdAt" to ServerTime)
         )
-        batch.commit().await()
+        batch.commit()
     }
 
     private fun offers(rideId: String) = db.collection("rides").document(rideId).collection("offers")
@@ -327,9 +323,9 @@ class IntercityRepository(
                 "driverId" to me, "driverName" to name.ifBlank { "Водитель" }.take(80), "driverCar" to car.take(80), "driverPlate" to plate.take(20),
                 "driverPayPhone" to payPhone.take(20), "driverRatingAvg" to (ratingAvg ?: 0.0), "driverTrips" to trips.coerceIn(0, 100000),
                 "priceSom" to priceSom, "status" to RideOffer.PENDING, "askDiscount" to false,
-                "createdAt" to FieldValue.serverTimestamp(), "updatedAt" to FieldValue.serverTimestamp()
+                "createdAt" to ServerTime, "updatedAt" to ServerTime
             )
-        ).await()
+        )
         shareCarPhoto(onlyIfMissing = true)
         shareCarShots()
         Unit
@@ -337,25 +333,25 @@ class IntercityRepository(
 
     suspend fun withdrawOffer(rideId: String): Result<Unit> = runCatching {
         val me = uid ?: error("Войдите в аккаунт")
-        offers(rideId).document(me).delete().await()
+        offers(rideId).document(me).delete()
         Unit
     }
 
     /** The driver gives a lower price after the passenger asked for a discount. */
     suspend fun lowerOffer(rideId: String, priceSom: Int): Result<Unit> = runCatching {
         val me = uid ?: error("Войдите в аккаунт")
-        offers(rideId).document(me).update(mapOf("priceSom" to priceSom, "askDiscount" to false, "updatedAt" to FieldValue.serverTimestamp())).await()
+        offers(rideId).document(me).update(mapOf("priceSom" to priceSom, "askDiscount" to false, "updatedAt" to ServerTime))
         Unit
     }
 
     /** The passenger asks one driver for a discount. */
     suspend fun askOfferDiscount(rideId: String, driverId: String): Result<Unit> = runCatching {
-        offers(rideId).document(driverId).update(mapOf("askDiscount" to true, "updatedAt" to FieldValue.serverTimestamp())).await()
+        offers(rideId).document(driverId).update(mapOf("askDiscount" to true, "updatedAt" to ServerTime))
         Unit
     }
 
     suspend fun declineOffer(rideId: String, driverId: String): Result<Unit> = runCatching {
-        offers(rideId).document(driverId).update(mapOf("status" to RideOffer.DECLINED, "askDiscount" to false, "updatedAt" to FieldValue.serverTimestamp())).await()
+        offers(rideId).document(driverId).update(mapOf("status" to RideOffer.DECLINED, "askDiscount" to false, "updatedAt" to ServerTime))
         Unit
     }
 
@@ -372,11 +368,11 @@ class IntercityRepository(
                 mapOf(
                     "status" to "BOOKED", "driverId" to fresh.driverId, "driverName" to fresh.name, "driverCar" to fresh.car,
                     "driverPlate" to fresh.plate, "driverPayPhone" to fresh.payPhone, "driverRatingAvg" to fresh.ratingAvg,
-                    "driverTrips" to fresh.trips, "priceSom" to fresh.priceSom, "updatedAt" to FieldValue.serverTimestamp()
+                    "driverTrips" to fresh.trips, "priceSom" to fresh.priceSom, "updatedAt" to ServerTime
                 )
             )
             null
-        }.await()
+        }
         Unit
     }
 
@@ -399,24 +395,24 @@ class IntercityRepository(
             mapOf(
                 "passengerId" to me, "passengerName" to name.take(80),
                 "seats" to seatIds.size, "seatIds" to seatIds, "status" to TripRequest.PENDING,
-                "createdAt" to FieldValue.serverTimestamp(), "updatedAt" to FieldValue.serverTimestamp()
+                "createdAt" to ServerTime, "updatedAt" to ServerTime
             )
-        ).await()
-        com.example.util.NewsAlerts.watchRequest(context, tripId)
+        )
+        onRequestSent(tripId)
         Unit
     }
 
     suspend fun withdrawRequest(tripId: String): Result<Unit> = runCatching {
         val me = uid ?: error("Войдите в аккаунт")
-        trips.document(tripId).collection("requests").document(me).delete().await()
+        trips.document(tripId).collection("requests").document(me).delete()
         Unit
     }
 
     /** The driver gives the price [agreedSom] (all seats together) or refuses with [agreedSom] = null. */
     suspend fun answerRequest(tripId: String, passengerId: String, agreedSom: Int?): Result<Unit> = runCatching {
-        val data = mutableMapOf<String, Any>("status" to (if (agreedSom != null) TripRequest.ACCEPTED else TripRequest.DECLINED), "updatedAt" to FieldValue.serverTimestamp())
+        val data = mutableMapOf<String, Any>("status" to (if (agreedSom != null) TripRequest.ACCEPTED else TripRequest.DECLINED), "updatedAt" to ServerTime)
         if (agreedSom != null) data["agreedSom"] = agreedSom
-        trips.document(tripId).collection("requests").document(passengerId).update(data).await()
+        trips.document(tripId).collection("requests").document(passengerId).update(data)
         Unit
     }
 
@@ -425,9 +421,9 @@ class IntercityRepository(
         val me = uid ?: return
         runCatching {
             val pub = db.collection("driver_car_photos").document(me)
-            if (onlyIfMissing && pub.get().await().exists()) return
-            val data = db.collection("registrations").document(me).collection("photos").document("car_front").get().await().getString("data") ?: return
-            pub.set(mapOf("data" to data, "updatedAt" to FieldValue.serverTimestamp())).await()
+            if (onlyIfMissing && pub.get().exists()) return
+            val data = db.collection("registrations").document(me).collection("photos").document("car_front").get().getString("data") ?: return
+            pub.set(mapOf("data" to data, "updatedAt" to ServerTime))
         }
     }
 
@@ -435,9 +431,9 @@ class IntercityRepository(
     suspend fun shareCarShot(kind: RegPhoto) {
         val me = uid ?: return
         runCatching {
-            val data = db.collection("registrations").document(me).collection("photos").document(kind.id).get().await().getString("data") ?: return
+            val data = db.collection("registrations").document(me).collection("photos").document(kind.id).get().getString("data") ?: return
             db.collection("driver_car_photos").document(me).collection("shots").document(kind.id)
-                .set(mapOf("data" to data, "updatedAt" to FieldValue.serverTimestamp())).await()
+                .set(mapOf("data" to data, "updatedAt" to ServerTime))
         }
     }
 
@@ -446,14 +442,14 @@ class IntercityRepository(
         val me = uid ?: return
         runCatching {
             val shots = db.collection("driver_car_photos").document(me).collection("shots")
-            val have = shots.get().await().documents.map { it.id }.toSet()
+            val have = shots.get().documents.map { it.id }.toSet()
             RegPhoto.CAR.filter { it.id !in have }.forEach { shareCarShot(it) }
         }
     }
 
     /** The photos of a driver's car for the gallery: sides, cabin, trunk. */
     suspend fun fetchCarShots(driverId: String): List<Pair<RegPhoto, String>> = runCatching {
-        val byId = db.collection("driver_car_photos").document(driverId).collection("shots").get().await().documents
+        val byId = db.collection("driver_car_photos").document(driverId).collection("shots").get().documents
             .mapNotNull { d -> d.getString("data")?.let { d.id to it } }.toMap()
         RegPhoto.CAR.mapNotNull { k -> byId[k.id]?.let { k to it } }
     }.getOrDefault(emptyList())
@@ -465,11 +461,11 @@ class IntercityRepository(
 
     /** The car photo of a driver as base64 (null when the driver has not added one). */
     suspend fun fetchCarPhoto(driverId: String): String? = carPhotoCache.getOrPut(driverId) {
-        runCatching { db.collection("driver_car_photos").document(driverId).get().await().getString("data") }.getOrNull().orEmpty()
+        runCatching { db.collection("driver_car_photos").document(driverId).get().getString("data") }.getOrNull().orEmpty()
     }.ifBlank { null }
 
     /** The driver's phone: readable only after booking. */
     suspend fun driverPhone(tripId: String): String? = runCatching {
-        trips.document(tripId).collection("private").document("contact").get().await().getString("phone")
+        trips.document(tripId).collection("private").document("contact").get().getString("phone")
     }.getOrNull()
 }

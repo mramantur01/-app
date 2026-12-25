@@ -1,45 +1,33 @@
 package com.example.data.firebase
 
-import android.content.Context
-import com.example.R
-import com.google.firebase.Firebase
-import com.google.firebase.auth.FirebaseAuth
-import com.google.firebase.auth.auth
-import com.google.firebase.firestore.DocumentSnapshot
-import com.google.firebase.firestore.FieldValue
-import com.google.firebase.firestore.FirebaseFirestore
-import com.google.firebase.firestore.Query
-import com.google.firebase.firestore.snapshots
+import com.example.data.db.Db
+import com.example.data.db.DbError
+import com.example.data.db.DbTime
+import com.example.data.db.DeleteField
+import com.example.data.db.Increment
+import com.example.data.db.Query
+import com.example.data.db.ServerTime
+import com.example.util.nowMillis
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
-import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.tasks.await
 
 /**
  * Real ride orders through Firestore. Every write here matches a rule in firestore.rules:
  * a passenger creates and cancels, a driver (role "driver") accepts and moves the trip forward.
  */
-class RideRepository(
-    private val db: FirebaseFirestore,
-    private val auth: FirebaseAuth = Firebase.auth
-) {
-    constructor(context: Context) : this(
-        FirebaseFirestore.getInstance(
-            context.applicationContext.getString(R.string.firestore_database_id)
-        )
-    )
-
+class RideRepository(private val db: Db, private val uid: () -> String?) {
     private val rides get() = db.collection("rides")
 
-    val currentUid: String? get() = auth.currentUser?.uid
+    val currentUid: String? get() = uid()
 
     /** Creates an order. Returns its id. Only cash payment is allowed by the rules for now. */
     suspend fun createRide(
@@ -82,14 +70,14 @@ class RideRepository(
             "dropoffLng" to dropoffLng,
             "priceSom" to priceSom.coerceIn(1, 100000),
             "paymentMethod" to if (paymentMethod == "CARD") "CARD" else "CASH",
-            "createdAt" to FieldValue.serverTimestamp(),
-            "updatedAt" to FieldValue.serverTimestamp()
+            "createdAt" to ServerTime,
+            "updatedAt" to ServerTime
         )
         // A food order lists every venue and ends with the PIN, so it may be long; cutting it would lose the PIN and the venues.
         if (!comment.isNullOrBlank()) payload["comment"] = comment.take(2000)
         if (passengerPhone.isNotBlank()) payload["passengerPhone"] = passengerPhone.take(20)
         if (scheduledAtMillis != null) {
-            payload["scheduledAt"] = com.google.firebase.Timestamp(java.util.Date(scheduledAtMillis))
+            payload["scheduledAt"] = DbTime.ofMillis(scheduledAtMillis)
         }
         if (seats != null) payload["seats"] = seats.coerceIn(1, 7)
         if (!tariffId.isNullOrBlank()) payload["tariffId"] = tariffId.take(30)
@@ -99,7 +87,7 @@ class RideRepository(
         if (blockedDrivers.isNotEmpty()) payload["blockedDrivers"] = blockedDrivers.take(com.example.data.model.DriverMarks.MAX)
         if (favoriteDrivers.isNotEmpty()) payload["favoriteDrivers"] = favoriteDrivers.take(com.example.data.model.DriverMarks.MAX)
         return runWrite(OperationType.CREATE, "rides/${doc.id}") {
-            doc.set(payload).await()
+            doc.set(payload)
             doc.id
         }
     }
@@ -110,7 +98,7 @@ class RideRepository(
             .map { SharedRide.from(it) }
             .catch { e ->
                 if (e is CancellationException) throw e
-                handleFirestoreError(e, OperationType.GET, "rides/$rideId")
+                db.report(e, OperationType.GET, "rides/$rideId")
                 emit(null)
             }
 
@@ -137,29 +125,29 @@ class RideRepository(
     }
 
     private suspend fun serverDispatches(): Boolean = runCatching {
-        val doc = db.collection("config").document("dispatch").get().await()
-        serverIsDispatching(doc.getTimestamp("seenAt")?.toDate()?.time, System.currentTimeMillis())
+        val doc = db.collection("config").document("dispatch").get()
+        serverIsDispatching(doc.getMillis("seenAt"), nowMillis())
     }.getOrDefault(false)
 
     private fun cityOrders(city: String) = rides
         .whereEqualTo("status", RideStatus.SEARCHING)
         .whereEqualTo("city", city)
-        .orderBy("createdAt", Query.Direction.DESCENDING)
+        .orderBy("createdAt", descending = true)
         .limit(30)
 
     private fun cityPreorders(city: String) = rides
         .whereEqualTo("status", RideStatus.SEARCHING)
         .whereEqualTo("city", city)
-        .whereGreaterThan("scheduledAt", com.google.firebase.Timestamp(java.util.Date(System.currentTimeMillis() - 60 * 60_000L)))
+        .whereGreaterThan("scheduledAt", DbTime.ofMillis(nowMillis() - 60 * 60_000L))
         .orderBy("scheduledAt")
         .limit(30)
 
     /** Driver: open intercity pre-orders of every city (newest first; filtered on the phone, no extra index needed). */
     fun observeOpenIntercityOrders(): Flow<List<SharedRide>> {
         if (currentUid == null) return emptyFlow()
-        val q = rides.whereEqualTo("status", RideStatus.SEARCHING).orderBy("createdAt", Query.Direction.DESCENDING).limit(100)
+        val q = rides.whereEqualTo("status", RideStatus.SEARCHING).orderBy("createdAt", descending = true).limit(100)
         return openList(q, "rides?status=SEARCHING&intercity").map { list ->
-            val from = System.currentTimeMillis() - 60 * 60_000L
+            val from = nowMillis() - 60 * 60_000L
             list.filter { it.serviceType == "INTERCITY" && (it.scheduledAtMillis ?: 0L) > from }.sortedBy { it.scheduledAtMillis }
         }
     }
@@ -169,7 +157,7 @@ class RideRepository(
         .map { qs -> qs.documents.mapNotNull { SharedRide.from(it) }.filter { currentUid !in it.blockedDrivers } }
         .catch { e ->
             if (e is CancellationException) throw e
-            handleFirestoreError(e, OperationType.LIST, label)
+            db.report(e, OperationType.LIST, label)
             emit(emptyList())
         }
 
@@ -177,7 +165,7 @@ class RideRepository(
     suspend fun fetchOpenPreorders(city: String): List<SharedRide> {
         if (currentUid == null) return emptyList()
         // The narrow query needs its index; until that is published, the newest orders of the city.
-        val found = runCatching { cityPreorders(city).get().await() }.getOrElse { cityOrders(city).get().await() }
+        val found = runCatching { cityPreorders(city).get() }.getOrElse { cityOrders(city).get() }
         return found.documents
             .mapNotNull { SharedRide.from(it) }
             .filter { it.scheduledAtMillis != null && currentUid !in it.blockedDrivers }
@@ -188,13 +176,13 @@ class RideRepository(
         if (currentUid == null) return emptyFlow()
         return rides
             .whereIn("status", (RideStatus.ACTIVE + RideStatus.BOOKED).toList())
-            .orderBy("createdAt", Query.Direction.DESCENDING)
+            .orderBy("createdAt", descending = true)
             .limit(100)
             .snapshots()
             .map { qs -> qs.documents.mapNotNull { SharedRide.from(it) } }
             .catch { e ->
                 if (e is CancellationException) throw e
-                handleFirestoreError(e, OperationType.LIST, "rides?status in ACTIVE")
+                db.report(e, OperationType.LIST, "rides?status in ACTIVE")
                 emit(emptyList())
             }
     }
@@ -205,13 +193,13 @@ class RideRepository(
         val field = if (asDriver) "driverId" else "passengerId"
         return rides
             .whereEqualTo(field, uid)
-            .orderBy("createdAt", Query.Direction.DESCENDING)
+            .orderBy("createdAt", descending = true)
             .limit(limit)
             .snapshots()
             .map { qs -> qs.documents.mapNotNull { SharedRide.from(it) } }
             .catch { e ->
                 if (e is CancellationException) throw e
-                handleFirestoreError(e, OperationType.LIST, "rides?$field=me")
+                db.report(e, OperationType.LIST, "rides?$field=me")
                 emit(emptyList())
             }
     }
@@ -220,13 +208,13 @@ class RideRepository(
     suspend fun fetchMyRides(asDriver: Boolean): List<SharedRide> {
         val me = currentUid ?: return emptyList()
         return rides.whereEqualTo(if (asDriver) "driverId" else "passengerId", me)
-            .orderBy("createdAt", Query.Direction.DESCENDING).limit(30).get().await()
+            .orderBy("createdAt", descending = true).limit(30).get()
             .documents.mapNotNull { SharedRide.from(it) }
     }
 
     suspend fun cancelAsPassenger(rideId: String, reason: String? = null): Result<Unit> =
         run {
-            val data = mutableMapOf<String, Any>("status" to RideStatus.CANCELLED, "updatedAt" to FieldValue.serverTimestamp())
+            val data = mutableMapOf<String, Any>("status" to RideStatus.CANCELLED, "updatedAt" to ServerTime)
             if (!reason.isNullOrBlank()) data["cancelReason"] = reason.take(100)
             updateStamped(rideId, data, "cancelledAt")
         }
@@ -234,7 +222,7 @@ class RideRepository(
     /** No driver yet: the passenger offers more (rules allow a higher price, at most double). */
     suspend fun raisePrice(rideId: String, priceSom: Int): Result<Unit> =
         runWrite(OperationType.UPDATE, "rides/$rideId") {
-            rides.document(rideId).update(mapOf("priceSom" to priceSom, "updatedAt" to FieldValue.serverTimestamp())).await()
+            rides.document(rideId).update(mapOf("priceSom" to priceSom, "updatedAt" to ServerTime))
         }
 
     /** Passenger rates the driver once after a completed ride. */
@@ -243,10 +231,10 @@ class RideRepository(
             val data = mutableMapOf<String, Any>(
                 "driverRating" to stars.coerceIn(1, 5),
                 "tipSom" to tipSom.coerceIn(0, 100000),
-                "updatedAt" to FieldValue.serverTimestamp()
+                "updatedAt" to ServerTime
             )
             if (tags.isNotEmpty()) data["driverTags"] = tags.take(6).map { it.take(40) }
-            rides.document(rideId).update(data).await()
+            rides.document(rideId).update(data)
         }
 
     /** Driver rates the passenger once after a completed ride. */
@@ -254,7 +242,7 @@ class RideRepository(
     suspend fun loadDriverMarks(): Pair<List<String>, List<String>>? {
         val uid = currentUid ?: return null
         return runCatching {
-            val d = db.collection("driver_marks").document(uid).get().await()
+            val d = db.collection("driver_marks").document(uid).get()
             fun list(k: String) = (d.get(k) as? List<*>).orEmpty().filterIsInstance<String>()
             list("blocked") to list("favorites")
         }.getOrNull()
@@ -264,21 +252,21 @@ class RideRepository(
         val uid = currentUid ?: return
         runCatching {
             db.collection("driver_marks").document(uid).set(
-                mapOf("blocked" to blocked.toList().takeLast(200), "favorites" to favorites.toList().takeLast(200), "updatedAt" to FieldValue.serverTimestamp())
-            ).await()
+                mapOf("blocked" to blocked.toList().takeLast(200), "favorites" to favorites.toList().takeLast(200), "updatedAt" to ServerTime)
+            )
         }
     }
 
     suspend fun ratePassenger(rideId: String, stars: Int, reasons: List<String> = emptyList()): Result<Unit> =
         runWrite(OperationType.UPDATE, "rides/$rideId") {
-            val data = mutableMapOf<String, Any>("passengerRating" to stars.coerceIn(1, 5), "updatedAt" to FieldValue.serverTimestamp())
+            val data = mutableMapOf<String, Any>("passengerRating" to stars.coerceIn(1, 5), "updatedAt" to ServerTime)
             if (reasons.isNotEmpty()) data["passengerRatingReasons"] = reasons.take(6).map { it.take(40) }
             try {
-                rides.document(rideId).update(data).await()
-            } catch (e: com.google.firebase.firestore.FirebaseFirestoreException) {
+                rides.document(rideId).update(data)
+            } catch (e: Exception) {
                 // Old rules do not know the reasons: save at least the mark.
-                if (e.code != com.google.firebase.firestore.FirebaseFirestoreException.Code.PERMISSION_DENIED || "passengerRatingReasons" !in data) throw e
-                rides.document(rideId).update(data - "passengerRatingReasons").await()
+                if (db.errorOf(e) != DbError.PERMISSION_DENIED || "passengerRatingReasons" !in data) throw e
+                rides.document(rideId).update(data - "passengerRatingReasons")
             }
         }
 
@@ -307,7 +295,7 @@ class RideRepository(
                 tx.update(
                     ref,
                     listOfNotNull(
-                        ("acceptedAt" to FieldValue.serverTimestamp()).takeIf { withTime },
+                        ("acceptedAt" to ServerTime).takeIf { withTime },
                         "status" to RideStatus.ASSIGNED,
                         "driverId" to uid,
                         "driverName" to driverName.ifBlank { "Водитель" }.take(80),
@@ -317,10 +305,10 @@ class RideRepository(
                         "driverRatingAvg" to (driverRatingAvg ?: 0.0),
                         "driverTrips" to driverTrips.coerceIn(0, 100000),
                         "driverDeaf" to driverDeaf,
-                        "updatedAt" to FieldValue.serverTimestamp()
+                        "updatedAt" to ServerTime
                     ).toMap<String, Any>()
                 )
-            }.await()
+            }
             Unit
         }
         val first = take(true)
@@ -356,10 +344,10 @@ class RideRepository(
                         "driverPayPhone" to driverPayPhone.take(20),
                         "driverRatingAvg" to (driverRatingAvg ?: 0.0),
                         "driverTrips" to driverTrips.coerceIn(0, 100000),
-                        "updatedAt" to FieldValue.serverTimestamp()
+                        "updatedAt" to ServerTime
                     )
                 )
-            }.await()
+            }
             Unit
         }
     }
@@ -377,14 +365,14 @@ class RideRepository(
                     "driverPayPhone" to null,
                     "driverRatingAvg" to null,
                     "driverTrips" to null,
-                    "updatedAt" to FieldValue.serverTimestamp()
+                    "updatedAt" to ServerTime
                 )
-            ).await()
+            )
         }
 
     /** Driver face photo for the passenger (null if the driver has none yet). */
     suspend fun fetchDriverAvatar(driverId: String): String? = try {
-        db.collection("driver_avatars").document(driverId).get().await().getString("data")
+        db.collection("driver_avatars").document(driverId).get().getString("data")
     } catch (e: CancellationException) {
         throw e
     } catch (_: Exception) {
@@ -394,7 +382,7 @@ class RideRepository(
     /** The assigned driver moves the trip: ARRIVED, IN_PROGRESS, COMPLETED or CANCELLED. */
     suspend fun setStatusAsDriver(rideId: String, newStatus: String, cancelReason: String? = null): Result<Unit> =
         run {
-            val data = mutableMapOf<String, Any>("status" to newStatus, "updatedAt" to FieldValue.serverTimestamp())
+            val data = mutableMapOf<String, Any>("status" to newStatus, "updatedAt" to ServerTime)
             if (newStatus == RideStatus.CANCELLED && !cancelReason.isNullOrBlank()) data["cancelReason"] = "Водитель: " + cancelReason.take(80)
             val stamp = when (newStatus) {
                 RideStatus.IN_PROGRESS -> "startedAt"
@@ -407,7 +395,7 @@ class RideRepository(
 
     /** The driver tells every booked passenger how many seats of the car are taken. */
     suspend fun setCarSeats(rideId: String, taken: Int, total: Int): Result<Unit> = runCatching {
-        rides.document(rideId).update(mapOf("carSeatsTaken" to taken.coerceIn(0, 7), "carSeatsTotal" to total.coerceIn(1, 7), "updatedAt" to FieldValue.serverTimestamp())).await()
+        rides.document(rideId).update(mapOf("carSeatsTaken" to taken.coerceIn(0, 7), "carSeatsTotal" to total.coerceIn(1, 7), "updatedAt" to ServerTime))
         Unit
     }
 
@@ -415,8 +403,8 @@ class RideRepository(
     suspend fun setArrived(rideId: String): Result<Unit> {
         val full = runWrite(OperationType.UPDATE, "rides/$rideId") {
             rides.document(rideId).update(
-                mapOf("status" to RideStatus.ARRIVED, "arrivedAt" to FieldValue.serverTimestamp(), "updatedAt" to FieldValue.serverTimestamp())
-            ).await()
+                mapOf("status" to RideStatus.ARRIVED, "arrivedAt" to ServerTime, "updatedAt" to ServerTime)
+            )
             Unit
         }
         return if (full.isSuccess) full else setStatusAsDriver(rideId, RideStatus.ARRIVED)
@@ -430,8 +418,8 @@ class RideRepository(
                 mapOf(
                     "status" to RideStatus.IN_PROGRESS,
                     "waitingFeeSom" to feeSom,
-                    "priceSom" to FieldValue.increment(feeSom.toLong()),
-                    "updatedAt" to FieldValue.serverTimestamp()
+                    "priceSom" to Increment(feeSom.toLong()),
+                    "updatedAt" to ServerTime
                 ),
                 "startedAt"
             ).map { feeSom }
@@ -443,7 +431,7 @@ class RideRepository(
     /** The passenger switches between cash and a transfer to the driver ("CASH" / "TRANSFER"). */
     suspend fun setPaymentAsPassenger(rideId: String, method: String): Result<Unit> =
         runWrite(OperationType.UPDATE, "rides/$rideId") {
-            rides.document(rideId).update(mapOf("paymentMethod" to method, "updatedAt" to FieldValue.serverTimestamp())).await()
+            rides.document(rideId).update(mapOf("paymentMethod" to method, "updatedAt" to ServerTime))
             Unit
         }
 
@@ -451,8 +439,8 @@ class RideRepository(
     fun observeMyPaidSom(): Flow<Int> {
         val uid = currentUid ?: return emptyFlow()
         // Nothing is reported until the amount is really known: a failed or empty read must not look like an empty account.
-        return db.collection("driver_balances").document(uid).snapshots(com.google.firebase.firestore.MetadataChanges.INCLUDE)
-            .filter { it.exists() || !it.metadata.isFromCache }
+        return db.collection("driver_balances").document(uid).snapshots(withMetadata = true)
+            .filter { it.exists() || !it.fromCache }
             // Minus what the driver has taken out to a card.
             .map { ((it.getLong("paidSom") ?: 0L) - (it.getLong("withdrawnSom") ?: 0L)).toInt() }
             .distinctUntilChanged()
@@ -469,13 +457,13 @@ class RideRepository(
         val uid = currentUid ?: return null
         val mine = db.collection("driver_account_ids").document(uid)
         return try {
-            mine.get().await().getString("number") ?: (1..5).firstNotNullOfOrNull {
+            mine.get().getString("number") ?: (1..5).firstNotNullOfOrNull {
                 val number = (100_000..999_999).random().toString()
                 try {
                     db.batch()
-                        .set(db.collection("account_numbers").document(number), mapOf("uid" to uid, "createdAt" to FieldValue.serverTimestamp()))
-                        .set(mine, mapOf("number" to number, "createdAt" to FieldValue.serverTimestamp()))
-                        .commit().await()
+                        .set(db.collection("account_numbers").document(number), mapOf("uid" to uid, "createdAt" to ServerTime))
+                        .set(mine, mapOf("number" to number, "createdAt" to ServerTime))
+                        .commit()
                     number
                 } catch (e: CancellationException) {
                     throw e
@@ -500,17 +488,17 @@ class RideRepository(
                     "dropoffLat" to req.dropoffLat,
                     "dropoffLng" to req.dropoffLng,
                     "priceSom" to req.priceSom,
-                    "stopAddress" to (req.stopAddress?.take(200)?.takeIf { it.isNotBlank() } ?: FieldValue.delete()),
-                    "updatedAt" to FieldValue.serverTimestamp()
+                    "stopAddress" to (req.stopAddress?.take(200)?.takeIf { it.isNotBlank() } ?: DeleteField),
+                    "updatedAt" to ServerTime
                 )
-            ).await()
+            )
         }
 
     suspend fun requestRouteChange(rideId: String, req: com.example.data.model.RouteRequest): Result<Unit> =
         runWrite(OperationType.UPDATE, "rides/$rideId") {
             rides.document(rideId).update(
-                mapOf("routeRequest" to req.copy(status = "pending").toMap(), "updatedAt" to FieldValue.serverTimestamp())
-            ).await()
+                mapOf("routeRequest" to req.copy(status = "pending").toMap(), "updatedAt" to ServerTime)
+            )
         }
 
     /** Driver accepts (route and price change) or declines the passenger's route change. */
@@ -518,7 +506,7 @@ class RideRepository(
         runWrite(OperationType.UPDATE, "rides/$rideId") {
             val data = mutableMapOf<String, Any>(
                 "routeRequest" to req.copy(status = if (accept) "accepted" else "rejected").toMap(),
-                "updatedAt" to FieldValue.serverTimestamp()
+                "updatedAt" to ServerTime
             )
             if (accept) {
                 data["dropoffAddress"] = req.dropoffAddress
@@ -527,15 +515,15 @@ class RideRepository(
                 data["priceSom"] = req.priceSom
                 req.stopAddress?.takeIf { it.isNotBlank() }?.let { data["stopAddress"] = it }
             }
-            rides.document(rideId).update(data).await()
+            rides.document(rideId).update(data)
         }
 
     /** The assigned driver shares where the car is, so the passenger sees it move. */
     suspend fun updateDriverLocation(rideId: String, lat: Double, lng: Double): Result<Unit> =
         runWrite(OperationType.UPDATE, "rides/$rideId") {
             rides.document(rideId).update(
-                mapOf("driverLat" to lat, "driverLng" to lng, "updatedAt" to FieldValue.serverTimestamp())
-            ).await()
+                mapOf("driverLat" to lat, "driverLng" to lng, "updatedAt" to ServerTime)
+            )
         }
 
     // --- Chat between the passenger and the driver of one ride: rides/{rideId}/messages ---
@@ -544,7 +532,7 @@ class RideRepository(
 
     fun observeMessages(rideId: String): Flow<List<ChatMessage>> =
         rides.document(rideId).collection("messages")
-            .orderBy("createdAt", Query.Direction.ASCENDING)
+            .orderBy("createdAt")
             .limit(200)
             .snapshots()
             .map { qs ->
@@ -553,14 +541,14 @@ class RideRepository(
                         id = d.id,
                         senderId = d.getString("senderId") ?: return@mapNotNull null,
                         text = d.getString("text") ?: return@mapNotNull null,
-                        createdAtMillis = d.getTimestamp("createdAt")?.toDate()?.time ?: System.currentTimeMillis(),
+                        createdAtMillis = d.getMillis("createdAt") ?: nowMillis(),
                         role = d.getString("role")
                     )
                 }
             }
             .catch { e ->
                 if (e is CancellationException) throw e
-                handleFirestoreError(e, OperationType.LIST, "rides/$rideId/messages")
+                db.report(e, OperationType.LIST, "rides/$rideId/messages")
                 emit(emptyList())
             }
 
@@ -571,13 +559,13 @@ class RideRepository(
         if (clean.isEmpty()) return Result.success(Unit)
         return runWrite(OperationType.CREATE, "rides/$rideId/messages") {
             val col = rides.document(rideId).collection("messages")
-            val full = mapOf("senderId" to uid, "role" to role, "text" to clean, "createdAt" to FieldValue.serverTimestamp())
+            val full = mapOf("senderId" to uid, "role" to role, "text" to clean, "createdAt" to ServerTime)
             try {
-                col.add(full).await()
-            } catch (e: com.google.firebase.firestore.FirebaseFirestoreException) {
+                col.add(full)
+            } catch (e: Exception) {
                 // Rules that do not know "role" yet: send without it, so the chat never breaks.
-                if (e.code != com.google.firebase.firestore.FirebaseFirestoreException.Code.PERMISSION_DENIED) throw e
-                col.add(full - "role").await()
+                if (db.errorOf(e) != DbError.PERMISSION_DENIED) throw e
+                col.add(full - "role")
             }
             Unit
         }
@@ -586,11 +574,11 @@ class RideRepository(
     /** Writes the change with the time of the step; without it if the database refuses the new field. */
     private suspend fun updateStamped(rideId: String, data: Map<String, Any>, stamp: String?): Result<Unit> {
         suspend fun send(fields: Map<String, Any>) = runWrite(OperationType.UPDATE, "rides/$rideId") {
-            rides.document(rideId).update(fields).await()
+            rides.document(rideId).update(fields)
             Unit
         }
         if (stamp == null) return send(data)
-        val full = send(data + (stamp to FieldValue.serverTimestamp()))
+        val full = send(data + (stamp to ServerTime))
         return if (full.isSuccess) full else send(data)
     }
 
@@ -601,7 +589,7 @@ class RideRepository(
             throw e
         } catch (e: Exception) {
             val root = generateSequence<Throwable>(e) { it.cause }.firstOrNull { it is IllegalStateException }
-            if (root == null) handleFirestoreError(e, op, path)
+            if (root == null) db.report(e, op, path)
             Result.failure(root ?: e)
         }
 }

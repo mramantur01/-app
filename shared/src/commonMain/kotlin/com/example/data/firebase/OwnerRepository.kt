@@ -1,17 +1,14 @@
 package com.example.data.firebase
 
-import android.content.Context
-import com.example.R
-import com.google.firebase.Timestamp
-import com.google.firebase.firestore.FieldValue
-import com.google.firebase.firestore.FirebaseFirestore
-import com.google.firebase.firestore.Query
-import com.google.firebase.firestore.snapshots
+import com.example.data.db.Db
+import com.example.data.db.DbTime
+import com.example.data.db.DeleteField
+import com.example.data.db.Increment
+import com.example.data.db.ServerTime
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.tasks.await
 
 /** One driver application as the owner sees it. */
 data class OwnerApplication(
@@ -79,15 +76,12 @@ data class OwnerRideRow(
  * Owner (role "admin") tools: review driver applications with their photos,
  * approve or reject, list drivers, see today's numbers. Every write matches firestore.rules.
  */
-class OwnerRepository(context: Context) {
-    private val parks = TaxiParkRepository(context)
-    private val db: FirebaseFirestore = FirebaseFirestore.getInstance(
-        context.applicationContext.getString(R.string.firestore_database_id)
-    )
+class OwnerRepository(private val db: Db) {
+    private val parks = TaxiParkRepository(db)
 
     fun observeApplications(): Flow<List<OwnerApplication>> =
         db.collection("driver_applications")
-            .orderBy("createdAt", Query.Direction.DESCENDING)
+            .orderBy("createdAt", descending = true)
             .limit(100)
             .snapshots()
             .map { qs ->
@@ -106,7 +100,7 @@ class OwnerRepository(context: Context) {
                         payPhone = d.getString("payPhone").orEmpty(),
                         tariffs = (d.get("tariffs") as? List<String>).orEmpty(),
                         status = d.getString("status") ?: "pending",
-                        createdAtMillis = d.getTimestamp("createdAt")?.toDate()?.time ?: 0L,
+                        createdAtMillis = d.getMillis("createdAt") ?: 0L,
                         birthDate = d.getString("birthDate").orEmpty(),
                         workType = d.getString("workType").orEmpty(),
                         insuranceUntil = d.getString("insuranceUntil").orEmpty(),
@@ -116,30 +110,30 @@ class OwnerRepository(context: Context) {
             }
             .catch { e ->
                 if (e is CancellationException) throw e
-                handleFirestoreError(e, OperationType.LIST, "driver_applications")
+                db.report(e, OperationType.LIST, "driver_applications")
                 emit(emptyList())
             }
 
     /** Base64 JPEGs of one applicant, by photo kind id. */
     suspend fun fetchPhotos(uid: String): Map<String, String> = try {
-        db.collection("registrations").document(uid).collection("photos").get().await()
+        db.collection("registrations").document(uid).collection("photos").get()
             .documents.mapNotNull { d -> d.getString("data")?.let { d.id to it } }.toMap()
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
-        handleFirestoreError(e, OperationType.LIST, "registrations/$uid/photos")
+        db.report(e, OperationType.LIST, "registrations/$uid/photos")
         emptyMap()
     }
 
     suspend fun approve(app: OwnerApplication): Result<Unit> = write("roles/${app.uid}") {
         val face = runCatching {
-            db.collection("registrations").document(app.uid).collection("photos").document("driver_face").get().await().getString("data")
+            db.collection("registrations").document(app.uid).collection("photos").document("driver_face").get().getString("data")
         }.getOrNull()
         val batch = db.batch()
         if (!face.isNullOrBlank()) {
             batch.set(
                 db.collection("driver_avatars").document(app.uid),
-                mapOf("data" to face, "updatedAt" to FieldValue.serverTimestamp())
+                mapOf("data" to face, "updatedAt" to ServerTime)
             )
         }
         batch.set(
@@ -152,22 +146,22 @@ class OwnerRepository(context: Context) {
                 "payPhone" to app.payPhone.ifBlank { app.phone },
                 "tariffs" to app.tariffs,
                 "blocked" to false,
-                "approvedAt" to FieldValue.serverTimestamp()
+                "approvedAt" to ServerTime
             ),
             // Merge: a re-approved driver keeps the taxi park and document dates.
-            com.google.firebase.firestore.SetOptions.merge()
+            merge = true
         )
         batch.update(
             db.collection("driver_applications").document(app.uid),
-            mapOf("status" to "approved", "reviewedAt" to FieldValue.serverTimestamp())
+            mapOf("status" to "approved", "reviewedAt" to ServerTime)
         )
-        batch.commit().await()
+        batch.commit()
         // The ОСАГО date from the application, so reminders work from day one (best effort).
         if (app.insuranceUntil.length == 10) {
-            runCatching { db.collection("roles").document(app.uid).update("insuranceUntil", app.insuranceUntil).await() }
+            runCatching { db.collection("roles").document(app.uid).update("insuranceUntil", app.insuranceUntil) }
         }
         if (app.taxiLicenseUntil.length == 10) {
-            runCatching { db.collection("roles").document(app.uid).update("taxiLicenseUntil", app.taxiLicenseUntil).await() }
+            runCatching { db.collection("roles").document(app.uid).update("taxiLicenseUntil", app.taxiLicenseUntil) }
         }
     }
 
@@ -175,12 +169,12 @@ class OwnerRepository(context: Context) {
     suspend fun setDocDates(uid: String, insuranceUntil: String, inspectionUntil: String, taxiLicenseUntil: String): Result<Unit> = write("roles/$uid") {
         val dates = mutableMapOf<String, Any>("insuranceUntil" to insuranceUntil.take(10), "inspectionUntil" to inspectionUntil.take(10))
         dates["taxiLicenseUntil"] = taxiLicenseUntil.take(10)
-        db.collection("roles").document(uid).update(dates).await()
+        db.collection("roles").document(uid).update(dates)
     }
 
     /** Owner opens or closes tariffs of an approved driver (a new child seat, another car). */
     suspend fun setDriverTariffs(uid: String, tariffs: List<String>): Result<Unit> = write("roles/$uid") {
-        db.collection("roles").document(uid).update("tariffs", tariffs.take(25)).await()
+        db.collection("roles").document(uid).update("tariffs", tariffs.take(25))
     }
 
     suspend fun reject(uid: String, reason: String): Result<Unit> = write("driver_applications/$uid") {
@@ -188,9 +182,9 @@ class OwnerRepository(context: Context) {
             mapOf(
                 "status" to "rejected",
                 "rejectReason" to reason.take(200),
-                "reviewedAt" to FieldValue.serverTimestamp()
+                "reviewedAt" to ServerTime
             )
-        ).await()
+        )
     }
 
     fun observeDrivers(): Flow<List<OwnerDriver>> =
@@ -213,7 +207,7 @@ class OwnerRepository(context: Context) {
             }
             .catch { e ->
                 if (e is CancellationException) throw e
-                handleFirestoreError(e, OperationType.LIST, "roles?role=driver")
+                db.report(e, OperationType.LIST, "roles?role=driver")
                 emit(emptyList())
             }
 
@@ -228,11 +222,11 @@ class OwnerRepository(context: Context) {
         history: List<com.example.data.model.CommissionPeriod> = emptyList()
     ): com.example.data.model.DriverBalance? = try {
         val rides = db.collection("rides").whereEqualTo("driverId", uid).whereEqualTo("status", RideStatus.COMPLETED)
-            .limit(10000).get().await().documents.mapNotNull { SharedRide.from(it) }
+            .limit(10000).get().documents.mapNotNull { SharedRide.from(it) }
         // Money the driver has taken out to a card (written by the server) lowers the account.
-        val money = db.collection("driver_balances").document(uid).get().await()
+        val money = db.collection("driver_balances").document(uid).get()
         val paid = ((money.getLong("paidSom") ?: 0L) - (money.getLong("withdrawnSom") ?: 0L)).toInt()
-        val intercity = db.collection("intercity_trips").whereEqualTo("driverId", uid).limit(10000).get().await()
+        val intercity = db.collection("intercity_trips").whereEqualTo("driverId", uid).limit(10000).get()
             .documents.mapNotNull { IntercityTrip.from(it) }
         val park = parks.fetch(uid)
         com.example.data.model.DriverBalance.compute(rides, commissionPercent, goalTrips, goalBonusSom, paid, history)
@@ -244,7 +238,7 @@ class OwnerRepository(context: Context) {
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
-        handleFirestoreError(e, OperationType.LIST, "rides?driverId=$uid")
+        db.report(e, OperationType.LIST, "rides?driverId=$uid")
         null
     }
 
@@ -254,19 +248,19 @@ class OwnerRepository(context: Context) {
         val batch = db.batch()
         batch.set(
             balance,
-            mapOf("paidSom" to FieldValue.increment(amountSom.toLong()), "updatedAt" to FieldValue.serverTimestamp()),
-            com.google.firebase.firestore.SetOptions.merge()
+            mapOf("paidSom" to Increment(amountSom.toLong()), "updatedAt" to ServerTime),
+            merge = true
         )
         // The history of payments, one row each.
-        batch.set(balance.collection("topups").document(), mapOf("amountSom" to amountSom, "createdAt" to FieldValue.serverTimestamp()))
-        batch.commit().await()
+        batch.set(balance.collection("topups").document(), mapOf("amountSom" to amountSom, "createdAt" to ServerTime))
+        batch.commit()
     }
 
     suspend fun setBlocked(uid: String, blocked: Boolean): Result<Unit> = write("roles/$uid") {
         db.collection("roles").document(uid).update(
             // The owner's own block must not be lifted by a taxi park.
-            mapOf("role" to if (blocked) "driver_blocked" else "driver", "blocked" to blocked, "blockedByPark" to FieldValue.delete())
-        ).await()
+            mapOf("role" to if (blocked) "driver_blocked" else "driver", "blocked" to blocked, "blockedByPark" to DeleteField)
+        )
     }
 
     fun observeBlockedDrivers(): Flow<List<OwnerDriver>> =
@@ -292,8 +286,8 @@ class OwnerRepository(context: Context) {
     /** Rides created since [fromMillis] (today), for the owner's numbers. */
     fun observeRidesSince(fromMillis: Long): Flow<OwnerDayStats> =
         db.collection("rides")
-            .whereGreaterThanOrEqualTo("createdAt", Timestamp(java.util.Date(fromMillis)))
-            .orderBy("createdAt", Query.Direction.DESCENDING)
+            .whereGreaterThanOrEqualTo("createdAt", DbTime.ofMillis(fromMillis))
+            .orderBy("createdAt", descending = true)
             .limit(10000)
             .snapshots()
             .map { qs ->
@@ -320,7 +314,7 @@ class OwnerRepository(context: Context) {
                     },
                     rows = docs.map { d ->
                         OwnerRideRow(
-                            createdAtMillis = d.getTimestamp("createdAt")?.toDate()?.time ?: 0L,
+                            createdAtMillis = d.getMillis("createdAt") ?: 0L,
                             city = d.getString("city").orEmpty(),
                             from = d.getString("pickupAddress").orEmpty(),
                             to = d.getString("dropoffAddress").orEmpty(),
@@ -336,7 +330,7 @@ class OwnerRepository(context: Context) {
             }
             .catch { e ->
                 if (e is CancellationException) throw e
-                handleFirestoreError(e, OperationType.LIST, "rides?createdAt>=today")
+                db.report(e, OperationType.LIST, "rides?createdAt>=today")
                 emit(OwnerDayStats())
             }
 
@@ -347,7 +341,7 @@ class OwnerRepository(context: Context) {
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            handleFirestoreError(e, OperationType.WRITE, path)
+            db.report(e, OperationType.WRITE, path)
             Result.failure(e)
         }
 }

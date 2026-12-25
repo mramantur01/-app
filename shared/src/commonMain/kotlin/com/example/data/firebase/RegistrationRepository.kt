@@ -1,21 +1,10 @@
 package com.example.data.firebase
 
-import android.content.Context
-import android.graphics.Bitmap
-import android.graphics.BitmapFactory
-import android.net.Uri
-import android.util.Base64
-import com.example.R
-import com.google.firebase.Firebase
-import com.google.firebase.auth.FirebaseAuth
-import com.google.firebase.auth.auth
-import com.google.firebase.firestore.FieldValue
-import com.google.firebase.firestore.FirebaseFirestore
+import com.example.data.db.Db
+import com.example.data.db.DbError
+import com.example.data.db.DocRef
+import com.example.data.db.ServerTime
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.tasks.await
-import kotlinx.coroutines.withContext
-import java.io.ByteArrayOutputStream
 
 /** Photo slots of the registration. */
 enum class RegPhoto(val id: String, private val ru: String, private val kg: String) {
@@ -97,25 +86,19 @@ data class DriverRegistration(
  * Photos are stored as small JPEGs inside Firestore documents (no Cloud Storage needed):
  * registrations/{uid}/photos/{kind}. Only the owner and admins can read them (firestore.rules).
  */
-class RegistrationRepository(
-    private val appContext: Context,
-    private val db: FirebaseFirestore = FirebaseFirestore.getInstance(
-        appContext.getString(R.string.firestore_database_id)
-    ),
-    private val auth: FirebaseAuth = Firebase.auth
-) {
-    private val uid get() = auth.currentUser?.uid
+class RegistrationRepository(private val db: Db, private val currentUid: () -> String?) {
+    private val uid get() = currentUid()
 
     suspend fun fetch(): RegistrationInfo {
         val id = uid ?: return RegistrationInfo()
         return try {
-            val reg = db.collection("registrations").document(id).get().await()
+            val reg = db.collection("registrations").document(id).get()
             if (!reg.exists()) return RegistrationInfo()
             val type = reg.getString("type")
             var status: String? = null
             var reason: String? = null
             if (type == "driver") {
-                val app = db.collection("driver_applications").document(id).get().await()
+                val app = db.collection("driver_applications").document(id).get()
                 if (app.exists()) {
                     status = app.getString("status") ?: "pending"
                     reason = app.getString("rejectReason")
@@ -123,43 +106,14 @@ class RegistrationRepository(
             }
             RegistrationInfo(
                 type, reg.getString("fullName").orEmpty(), status, reason, reg.getString("phone").orEmpty(),
-                photoCheckAt = (reg.getTimestamp("photoCheckAt") ?: reg.getTimestamp("createdAt"))?.toDate()?.time
+                photoCheckAt = reg.getMillis("photoCheckAt") ?: reg.getMillis("createdAt")
             )
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            handleFirestoreError(e, OperationType.GET, "registrations/$id")
+            db.report(e, OperationType.GET, "registrations/$id")
             // Unknown: don't force the registration screen on a network error.
             RegistrationInfo(type = "unknown")
-        }
-    }
-
-    /** Shrinks a camera photo to max 1280 px and JPEG ~60% so it fits a Firestore document. */
-    suspend fun encodePhoto(uri: Uri): String? = withContext(Dispatchers.IO) {
-        try {
-            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            appContext.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
-            var sample = 1
-            while (maxOf(bounds.outWidth, bounds.outHeight) / sample > 2560) sample *= 2
-            val bmp = appContext.contentResolver.openInputStream(uri)?.use {
-                BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample })
-            } ?: return@withContext null
-            val maxSide = 1280f
-            val scale = minOf(1f, maxSide / maxOf(bmp.width, bmp.height))
-            val scaled = if (scale < 1f) {
-                Bitmap.createScaledBitmap(bmp, (bmp.width * scale).toInt(), (bmp.height * scale).toInt(), true)
-            } else bmp
-            var quality = 60
-            var bytes: ByteArray
-            do {
-                val out = ByteArrayOutputStream()
-                scaled.compress(Bitmap.CompressFormat.JPEG, quality, out)
-                bytes = out.toByteArray()
-                quality -= 10
-            } while (bytes.size > 450_000 && quality >= 20)
-            Base64.encodeToString(bytes, Base64.NO_WRAP)
-        } catch (e: Exception) {
-            null
         }
     }
 
@@ -167,10 +121,10 @@ class RegistrationRepository(
         photos.forEach { (kind, data) ->
             try {
                 db.collection("registrations").document(id).collection("photos").document(kind.id).set(
-                    mapOf("kind" to kind.id, "data" to data, "createdAt" to FieldValue.serverTimestamp())
-                ).await()
-            } catch (e: com.google.firebase.firestore.FirebaseFirestoreException) {
-                if (e.code != com.google.firebase.firestore.FirebaseFirestoreException.Code.PERMISSION_DENIED || !RegPhoto.optionalOnServer(kind)) throw e
+                    mapOf("kind" to kind.id, "data" to data, "createdAt" to ServerTime)
+                )
+            } catch (e: Exception) {
+                if (db.errorOf(e) != DbError.PERMISSION_DENIED || !RegPhoto.optionalOnServer(kind)) throw e
             }
         }
     }
@@ -180,7 +134,7 @@ class RegistrationRepository(
         val id = uid ?: return null
         return try {
             db.collection("registrations").document(id).collection("photos")
-                .get(com.google.firebase.firestore.Source.SERVER).await().documents.map { it.id }.toSet()
+                .get(fromServer = true).documents.map { it.id }.toSet()
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -192,7 +146,7 @@ class RegistrationRepository(
     suspend fun fetchOwnCarPhoto(): String? {
         val id = uid ?: return null
         return try {
-            db.collection("registrations").document(id).collection("photos").document(RegPhoto.CAR_FRONT.id).get().await().getString("data")
+            db.collection("registrations").document(id).collection("photos").document(RegPhoto.CAR_FRONT.id).get().getString("data")
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -203,8 +157,8 @@ class RegistrationRepository(
     /** The signed-in driver's face photo: the latest one taken, else the one passengers see. */
     suspend fun fetchOwnFace(): String? {
         val id = uid ?: return null
-        suspend fun read(ref: com.google.firebase.firestore.DocumentReference) = try {
-            ref.get().await().getString("data")
+        suspend fun read(ref: DocRef) = try {
+            ref.get().getString("data")
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -218,7 +172,7 @@ class RegistrationRepository(
     suspend fun saveOwnAvatar(data: String): Boolean {
         val id = uid ?: return false
         return runCatchingFs("driver_avatars/$id") {
-            db.collection("driver_avatars").document(id).set(mapOf("data" to data, "updatedAt" to FieldValue.serverTimestamp())).await()
+            db.collection("driver_avatars").document(id).set(mapOf("data" to data, "updatedAt" to ServerTime))
         }.isSuccess
     }
 
@@ -237,8 +191,8 @@ class RegistrationRepository(
                 RegPhoto.CAR_FRONT -> "driver_car_photos"
                 else -> null
             }
-            if (shown != null) db.collection(shown).document(id).delete().await()
-            db.collection("registrations").document(id).collection("photos").document(kind.id).delete().await()
+            if (shown != null) db.collection(shown).document(id).delete()
+            db.collection("registrations").document(id).collection("photos").document(kind.id).delete()
         }
     }
 
@@ -258,9 +212,9 @@ class RegistrationRepository(
                     "fullName" to fullName.trim().take(80),
                     "phone" to phone.trim().take(20),
                     "passportNumber" to passportNumber.trim().uppercase().take(20),
-                    "createdAt" to FieldValue.serverTimestamp()
+                    "createdAt" to ServerTime
                 )
-            ).await()
+            )
         }
     }
 
@@ -293,9 +247,9 @@ class RegistrationRepository(
                     "insuranceUntil" to reg.insuranceUntil.take(10),
                     ("taxiLicenseUntil" to reg.taxiLicenseUntil.take(10)).takeIf { reg.taxiLicenseUntil.isNotBlank() },
                     "status" to "pending",
-                    "createdAt" to FieldValue.serverTimestamp()
+                    "createdAt" to ServerTime
                 ).toMap()
-            ).await()
+            )
             db.collection("registrations").document(id).set(
                 mapOf(
                     "userId" to id,
@@ -303,9 +257,9 @@ class RegistrationRepository(
                     "fullName" to reg.fullName.trim().take(80),
                     "phone" to reg.phone.trim().take(20),
                     "passportNumber" to reg.passportNumber.trim().uppercase().take(20),
-                    "createdAt" to FieldValue.serverTimestamp()
+                    "createdAt" to ServerTime
                 )
-            ).await()
+            )
         }
     }
 
@@ -316,7 +270,7 @@ class RegistrationRepository(
             savePhotos(id, photos)
             // A driver added by the taxi park has no registration form: the photos are enough then.
             val form = db.collection("registrations").document(id)
-            if (markChecked && form.get().await().exists()) form.update(mapOf("photoCheckAt" to FieldValue.serverTimestamp())).await()
+            if (markChecked && form.get().exists()) form.update(mapOf("photoCheckAt" to ServerTime))
         }
     }
 
@@ -327,7 +281,7 @@ class RegistrationRepository(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            handleFirestoreError(e, OperationType.WRITE, path)
+            db.report(e, OperationType.WRITE, path)
             Result.failure(e)
         }
 }

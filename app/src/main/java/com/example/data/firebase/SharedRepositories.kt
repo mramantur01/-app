@@ -44,5 +44,16 @@ fun PayQrRepository(context: Context): PayQrRepository = PayQrRepository(Android
 /** Makes the picked picture small and saves it as the driver's payment QR. */
 suspend fun PayQrRepository.save(context: Context, uri: android.net.Uri): Boolean {
     if (AndroidDb.uid() == null) return false
-    return savePhoto(RegistrationRepository(context).encodePhoto(uri) ?: return false)
+    return savePhoto(encodePhoto(context, uri) ?: return false)
 }
+
+fun RideRepository(context: Context): RideRepository = RideRepository(AndroidDb.of(context), AndroidDb.uid)
+
+fun IntercityRepository(context: Context): IntercityRepository {
+    val app = context.applicationContext
+    return IntercityRepository(AndroidDb.of(app), AndroidDb.uid) { tripId -> com.example.util.NewsAlerts.watchRequest(app, tripId) }
+}
+
+fun RegistrationRepository(context: Context): RegistrationRepository = RegistrationRepository(AndroidDb.of(context), AndroidDb.uid)
+
+fun OwnerRepository(context: Context): OwnerRepository = OwnerRepository(AndroidDb.of(context))
