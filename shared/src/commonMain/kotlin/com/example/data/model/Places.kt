@@ -1,5 +1,7 @@
 package com.example.data.model
 
+import com.example.util.pad2
+
 /**
  * Cafes, grocery shops and pharmacies from the open map (assets/places.tsv, © OpenStreetMap contributors).
  * They are not partners: no menu or prices, the customer writes what to buy there.
@@ -29,7 +31,7 @@ object Places {
         if (from >= 24 * 60 || to > 24 * 60) return null
         // Closing past midnight ("10:00-02:00") wraps around.
         val now = if (from < to) minuteOfDay in from until to else minuteOfDay >= from || minuteOfDay < to
-        fun clock(m: Int) = "%02d:%02d".format(m / 60 % 24, m % 60)
+        fun clock(m: Int) = (m / 60 % 24).pad2() + ":" + (m % 60).pad2()
         return Open(now, clock(if (now) to else from))
     }
 

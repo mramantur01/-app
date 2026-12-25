@@ -118,6 +118,7 @@ googleServices { missingGoogleServicesStrategy = MissingGoogleServicesStrategy.W
 // This makes it easy to add them back in the future if needed.
 dependencies {
   // Free street map (OpenStreetMap) when there is no Google Maps key
+  implementation(project(":shared"))
   implementation("org.osmdroid:osmdroid-android:6.1.20")
   implementation("androidx.work:work-runtime-ktx:2.9.1")
   implementation(platform(libs.androidx.compose.bom))

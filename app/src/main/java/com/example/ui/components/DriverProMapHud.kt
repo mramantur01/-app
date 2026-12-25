@@ -1037,10 +1037,10 @@ internal fun DriverIncomingOfferSheet(
                             fontWeight = FontWeight.Black,
                             color = UberGreen
                         )
-                        if (order.surgeLabel != null) {
+                        order.surgeLabel?.let { surgeLabel ->
                             Surface(shape = RoundedCornerShape(6.dp), color = UberPurple) {
                                 Text(
-                                    text = order.surgeLabel,
+                                    text = surgeLabel,
                                     color = Color.White,
                                     fontFamily = JetBrainsMono,
                                     style = MaterialTheme.typography.labelSmall,

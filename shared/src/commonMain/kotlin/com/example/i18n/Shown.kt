@@ -1,10 +1,6 @@
 package com.example.i18n
 
 import com.example.data.model.KgGeoCatalog
-import java.util.Locale
-
-/** Month and weekday names follow the chosen language. */
-val dateLocale: Locale get() = if (Lang.en) Locale.US else Locale("ru")
 
 /** Trips are saved with Russian tariff names; this is only what the screen shows. */
 fun tariffShown(name: String): String {

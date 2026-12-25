@@ -1,5 +1,8 @@
 package com.example.data.model
 
+import com.example.util.pad2
+import kotlin.math.roundToLong
+
 /** [left] is how many the venue has; the app never lets the cart hold more. */
 data class MenuItem(
     val name: String,
@@ -95,7 +98,7 @@ object ShopCart {
         val to = minutes(if (weekend) shop.weekendTo else shop.openTo) ?: return null
         if (from == to) return null
         val open = if (from < to) minuteOfDay in from until to else minuteOfDay >= from || minuteOfDay < to
-        return if (open) null else "%02d:%02d".format(from / 60, from % 60)
+        return if (open) null else (from / 60).pad2() + ":" + (from % 60).pad2()
     }
 
     /** True when [code] is one of the venue's codes and has not ended. */
@@ -149,7 +152,7 @@ object Delivery {
     private const val SOM_PER_KM = 20
     private const val COOKING_MIN = 20
 
-    fun km(from: GeoPoint, to: GeoPoint): Double = Math.round(KgGeoCatalog.straightKm(from, to) * 1.3 * 10) / 10.0
+    fun km(from: GeoPoint, to: GeoPoint): Double = (KgGeoCatalog.straightKm(from, to) * 1.3 * 10).roundToLong() / 10.0
 
     fun feeSom(km: Double): Int = BASE_SOM + kotlin.math.ceil((km - FREE_KM).coerceAtLeast(0.0)).toInt() * SOM_PER_KM
 

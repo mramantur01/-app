@@ -1,10 +1,12 @@
 package com.example.i18n
 
+import com.example.util.concurrentMap
+
 /** Turns a Russian text, with its values already put in, into English. Unknown texts stay as they are. */
 internal object En {
     private val exact = HashMap<String, String>()
     private val patterns = ArrayList<Triple<String, Regex, String>>()
-    private val cache = java.util.concurrent.ConcurrentHashMap<String, String>()
+    private val cache = concurrentMap<String, String>()
     private val slot = Regex("\\{(\\d)\\}")
 
     init {

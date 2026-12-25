@@ -120,7 +120,7 @@ fun AiRouteChatOverlay(
                             Spacer(Modifier.height(4.dp))
                             AssistChip(
                                 onClick = {
-                                    onApplySuggestedPlace(msg.suggestedDestination)
+                                    onApplySuggestedPlace(msg.suggestedDestination.orEmpty())
                                     onDismiss()
                                 },
                                 label = { Text(t("Построить маршрут: ${msg.suggestedDestination}", "Маршрут түзүү: ${msg.suggestedDestination}")) }

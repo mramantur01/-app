@@ -133,7 +133,7 @@ object CarCatalog {
     const val ECONOM_PLUS_MIN_YEAR = 2015
     const val WEDDING_MIN_YEAR = 2016
 
-    val years: List<Int> = (java.util.Calendar.getInstance().get(java.util.Calendar.YEAR) downTo MIN_YEAR_TRUCK).toList()
+    val years: List<Int> = (com.example.util.currentYear() downTo MIN_YEAR_TRUCK).toList()
 
     fun modelsOf(make: String, type: VehicleType = VehicleType.CAR): List<CarModel> =
         makesFor(type).firstOrNull { it.name == make }?.models.orEmpty()

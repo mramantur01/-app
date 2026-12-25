@@ -574,8 +574,9 @@ private fun IntercityPriceAndWishes(state: KgTaxiUiState, onOptions: ((Intercity
             AssistChip(onClick = { onOptions { it.copy(ownPriceSom = null) } }, label = { Text(t("Рекомендуемая", "Сунушталган")) })
             AssistChip(onClick = { onOptions { it.copy(ownPriceSom = (unit + 50).coerceIn(allowed)) } }, label = { Text("+ 50") })
         }
-        if (o.ownPriceSom != null && o.ownPriceSom !in allowed) Text(
-            t("Так нельзя: можно от ${allowed.first} до ${allowed.last} сом. Сейчас берём ${o.ownPriceSom.coerceIn(allowed)} сом.", "Мындай болбойт: ${allowed.first}дан ${allowed.last}го чейин. Азыр ${o.ownPriceSom.coerceIn(allowed)} сом алабыз."),
+        val own = o.ownPriceSom
+        if (own != null && own !in allowed) Text(
+            t("Так нельзя: можно от ${allowed.first} до ${allowed.last} сом. Сейчас берём ${own.coerceIn(allowed)} сом.", "Мындай болбойт: ${allowed.first}дан ${allowed.last}го чейин. Азыр ${own.coerceIn(allowed)} сом алабыз."),
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error
         )
         Text(

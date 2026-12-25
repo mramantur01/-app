@@ -414,11 +414,11 @@ object KgGeoCatalog {
 
     fun straightKm(a: GeoPoint, b: GeoPoint): Double {
         val r = 6371.0
-        val dLat = Math.toRadians(b.lat - a.lat)
-        val dLng = Math.toRadians(b.lng - a.lng)
+        val dLat = ((b.lat - a.lat) * kotlin.math.PI / 180.0)
+        val dLng = ((b.lng - a.lng) * kotlin.math.PI / 180.0)
         val sinLat = sin(dLat / 2)
         val sinLng = sin(dLng / 2)
-        val h = sinLat * sinLat + cos(Math.toRadians(a.lat)) * cos(Math.toRadians(b.lat)) * sinLng * sinLng
+        val h = sinLat * sinLat + cos(((a.lat) * kotlin.math.PI / 180.0)) * cos(((b.lat) * kotlin.math.PI / 180.0)) * sinLng * sinLng
         return 2 * r * asin(sqrt(h.coerceIn(0.0, 1.0)))
     }
 

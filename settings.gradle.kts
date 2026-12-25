@@ -25,3 +25,4 @@ dependencyResolutionManagement {
 rootProject.name = "KG Taxi"
 
 include(":app")
+include(":shared")
