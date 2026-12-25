@@ -12,6 +12,8 @@ actual fun dayKey(millis: Long): Int {
     return c.get(Calendar.YEAR) * 1000 + c.get(Calendar.DAY_OF_YEAR)
 }
 
+actual fun hourOfDay(millis: Long): Int = Calendar.getInstance().apply { timeInMillis = millis }.get(Calendar.HOUR_OF_DAY)
+
 actual fun <K : Any, V : Any> concurrentMap(): MutableMap<K, V> = ConcurrentHashMap()
 
 private val secure = java.security.SecureRandom()

@@ -3,6 +3,7 @@ package com.example.data.db
 import android.content.Context
 import android.content.SharedPreferences
 import com.google.firebase.Firebase
+import com.google.firebase.auth.FirebaseAuthRecentLoginRequiredException
 import com.google.firebase.auth.auth
 import com.google.firebase.functions.FirebaseFunctions
 import com.google.firebase.functions.FirebaseFunctionsException
@@ -43,6 +44,8 @@ object AndroidAccounts : Accounts {
     override val isAnonymous: Boolean get() = Firebase.auth.currentUser?.isAnonymous == true
     override suspend fun signInWithToken(token: String) { Firebase.auth.signInWithCustomToken(token).await() }
     override fun signOut() = Firebase.auth.signOut()
+    override suspend fun deleteUser() { checkNotNull(Firebase.auth.currentUser) { "not signed in" }.delete().await() }
+    override fun needsFreshSignIn(e: Throwable): Boolean = e is FirebaseAuthRecentLoginRequiredException
 }
 
 /** [ServerCalls] over Firebase Functions in the server's region. */

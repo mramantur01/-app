@@ -12,6 +12,9 @@ expect fun currentYear(): Int
 /** year * 1000 + day of the year, in the phone's time zone: one number per calendar day. */
 expect fun dayKey(millis: Long): Int
 
+/** 0..23, in the phone's time zone. */
+expect fun hourOfDay(millis: Long): Int
+
 /** A random number in 0 until [bound] that cannot be guessed (for share links). */
 expect fun secureRandomInt(bound: Int): Int
 

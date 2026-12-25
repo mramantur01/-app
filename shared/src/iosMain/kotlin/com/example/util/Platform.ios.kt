@@ -2,6 +2,7 @@ package com.example.util
 
 import platform.Foundation.NSCalendar
 import platform.Foundation.NSCalendarUnitDay
+import platform.Foundation.NSCalendarUnitHour
 import platform.Foundation.NSCalendarUnitYear
 import platform.Foundation.NSDate
 import platform.Foundation.NSRecursiveLock
@@ -20,6 +21,9 @@ actual fun dayKey(millis: Long): Int {
     val day = cal.ordinalityOfUnit(NSCalendarUnitDay, inUnit = NSCalendarUnitYear, forDate = date).toInt()
     return year * 1000 + day
 }
+
+actual fun hourOfDay(millis: Long): Int =
+    NSCalendar.currentCalendar.component(NSCalendarUnitHour, fromDate = NSDate.dateWithTimeIntervalSince1970(millis / 1000.0)).toInt()
 
 actual fun <K : Any, V : Any> concurrentMap(): MutableMap<K, V> = LockedMap()
 

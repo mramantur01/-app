@@ -22,3 +22,27 @@ fun TaxiParkRepository(context: Context): TaxiParkRepository = TaxiParkRepositor
 
 fun PhoneCodeRepository(context: Context): PhoneCodeRepository =
     PhoneCodeRepository(AndroidDb.of(context), AndroidAccounts, AndroidServerCalls, context.keyValues("phone_confirmed"))
+
+fun PaymentRepository(context: Context): PaymentRepository = PaymentRepository(AndroidDb.of(context), AndroidServerCalls)
+
+fun AppConfigRepository(context: Context): AppConfigRepository = AppConfigRepository(AndroidDb.of(context))
+
+fun SupportRepository(context: Context): SupportRepository = SupportRepository(AndroidDb.of(context), AndroidAccounts)
+
+fun BusinessRequestRepository(context: Context): BusinessRequestRepository = BusinessRequestRepository(AndroidDb.of(context), AndroidAccounts)
+
+fun AnnouncementRepository(context: Context): AnnouncementRepository = AnnouncementRepository(AndroidDb.of(context))
+
+fun DriverApplicationWatcher(context: Context): DriverApplicationWatcher = DriverApplicationWatcher(AndroidDb.of(context), AndroidAccounts)
+
+fun AccountDeletionRepository(context: Context): AccountDeletionRepository = AccountDeletionRepository(AndroidDb.of(context), AndroidAccounts)
+
+fun ReferralRepository(context: Context): ReferralRepository = ReferralRepository(AndroidDb.of(context), AndroidAccounts)
+
+fun PayQrRepository(context: Context): PayQrRepository = PayQrRepository(AndroidDb.of(context), AndroidDb.uid)
+
+/** Makes the picked picture small and saves it as the driver's payment QR. */
+suspend fun PayQrRepository.save(context: Context, uri: android.net.Uri): Boolean {
+    if (AndroidDb.uid() == null) return false
+    return savePhoto(RegistrationRepository(context).encodePhoto(uri) ?: return false)
+}

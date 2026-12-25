@@ -1,23 +1,18 @@
 package com.example.data.firebase
 
-import android.content.Context
-import com.example.R
-import com.google.firebase.Firebase
-import com.google.firebase.auth.FirebaseAuth
-import com.google.firebase.auth.FirebaseAuthRecentLoginRequiredException
-import com.google.firebase.auth.auth
-import com.google.firebase.firestore.FieldValue
-import com.google.firebase.firestore.FirebaseFirestore
-import com.google.firebase.firestore.Query
-import com.google.firebase.firestore.snapshots
+import com.example.data.db.Accounts
+import com.example.data.db.Db
+import com.example.data.db.ServerCalls
+import com.example.data.db.ServerTime
+import com.example.data.model.changedTo
+import com.example.util.hourOfDay
+import com.example.util.nowMillis
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
-import com.example.data.model.changedTo
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.tasks.await
 
 /** Price of one tariff set by the owner. */
 data class TariffPrice(val baseSom: Int, val perKmSom: Int)
@@ -62,8 +57,8 @@ data class AppConfig(
     val lateCancelSom: Int = 0
 ) {
     /** Surcharge in percent that applies at [millis] (night + holiday). */
-    fun timeSurchargePercent(millis: Long = System.currentTimeMillis()): Int {
-        val hour = java.util.Calendar.getInstance().apply { timeInMillis = millis }.get(java.util.Calendar.HOUR_OF_DAY)
+    fun timeSurchargePercent(millis: Long = nowMillis()): Int {
+        val hour = hourOfDay(millis)
         val night = nightPercent > 0 && nightFromHour != nightToHour && if (nightFromHour < nightToHour) {
             hour in nightFromHour until nightToHour
         } else {
@@ -100,12 +95,9 @@ data class MyTicket(
 
 data class SupportLine(val fromSupport: Boolean, val text: String, val createdAtMillis: Long)
 
-private fun db(context: Context): FirebaseFirestore =
-    FirebaseFirestore.getInstance(context.applicationContext.getString(R.string.firestore_database_id))
-
 /** Automatic top-up through the bank. The server (functions/) does the work; the app only asks for a payment link. */
-class PaymentRepository(context: Context) {
-    private val switch = db(context).collection("config").document("payments")
+class PaymentRepository(private val db: Db, private val calls: ServerCalls) {
+    private val switch = db.document("config/payments")
 
     /** True once passengers can pay by card. */
     fun observeCardOn(): Flow<Boolean> =
@@ -118,7 +110,7 @@ class PaymentRepository(context: Context) {
 
     /** The passenger's linked cards (last digits only); the chosen one is marked. */
     fun observeMyCards(uid: String): Flow<List<com.example.data.model.SavedCard>> =
-        switch.firestore.collection("passenger_cards").document(uid).snapshots()
+        db.collection("passenger_cards").document(uid).snapshots()
             .map { doc ->
                 if (!doc.exists()) return@map emptyList<com.example.data.model.SavedCard>()
                 val active = doc.getString("active")
@@ -135,9 +127,7 @@ class PaymentRepository(context: Context) {
                 emit(emptyList())
             }
 
-    private suspend fun ask(name: String, data: Map<String, Any>): Map<*, *>? =
-        com.google.firebase.functions.FirebaseFunctions.getInstance("asia-southeast1")
-            .getHttpsCallable(name).call(data).await().getData() as? Map<*, *>
+    private suspend fun ask(name: String, data: Map<String, Any>): Map<*, *>? = calls.call(name, data) as? Map<*, *>
 
     private suspend fun <T> attempt(block: suspend () -> T): Result<T> = try {
         Result.success(block())
@@ -185,11 +175,8 @@ class PaymentRepository(context: Context) {
 
     /** Takes card earnings out to the card linked to [phone]. The server checks how much is allowed. */
     suspend fun requestPayout(amountSom: Int, phone: String, requestId: String): Result<String> = try {
-        val answer = com.google.firebase.functions.FirebaseFunctions.getInstance("asia-southeast1")
-            .getHttpsCallable("requestPayout")
-            .call(mapOf("amountSom" to amountSom, "phone" to phone, "requestId" to requestId))
-            .await()
-        Result.success((answer.getData() as? Map<*, *>)?.get("result") as? String ?: "checking")
+        val answer = ask("requestPayout", mapOf("amountSom" to amountSom, "phone" to phone, "requestId" to requestId))
+        Result.success(answer?.get("result") as? String ?: "checking")
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
@@ -206,11 +193,8 @@ class PaymentRepository(context: Context) {
             }
 
     suspend fun createTopupLink(amountSom: Int): Result<String> = try {
-        val answer = com.google.firebase.functions.FirebaseFunctions.getInstance("asia-southeast1")
-            .getHttpsCallable("createTopupQr")
-            .call(if (amountSom > 0) mapOf("amountSom" to amountSom) else emptyMap<String, Any>())
-            .await()
-        val link = (answer.getData() as? Map<*, *>)?.get("link") as? String
+        val answer = ask("createTopupQr", if (amountSom > 0) mapOf("amountSom" to amountSom) else emptyMap())
+        val link = answer?.get("link") as? String
         // Only a web address is ever drawn or opened.
         if (link != null && link.startsWith("https://")) Result.success(link) else Result.failure(IllegalStateException("no link"))
     } catch (e: CancellationException) {
@@ -220,12 +204,12 @@ class PaymentRepository(context: Context) {
     }
 }
 
-class AppConfigRepository(context: Context) {
-    private val doc = db(context).collection("config").document("app")
-    private val taxDoc = db(context).collection("config").document("tax")
-    private val commissionDoc = db(context).collection("config").document("commission")
+class AppConfigRepository(private val db: Db) {
+    private val doc = db.document("config/app")
+    private val taxDoc = db.document("config/tax")
+    private val commissionDoc = db.document("config/commission")
 
-    private fun commissionPeriods(snap: com.google.firebase.firestore.DocumentSnapshot) =
+    private fun commissionPeriods(snap: Doc) =
         (snap.get("periods") as? List<*>).orEmpty().mapNotNull { item ->
             val m = item as? Map<*, *> ?: return@mapNotNull null
             val from = (m["from"] as? Number)?.toLong() ?: return@mapNotNull null
@@ -328,13 +312,13 @@ class AppConfigRepository(context: Context) {
             if (config.prepaid) put("prepaid", true)
         }
         val percent = (config.commissionPercent ?: 14).coerceIn(0, 50)
-        val previous = doc.get().await().getLong("commissionPercent")?.toInt() ?: 14
-        val history = commissionPeriods(commissionDoc.get().await())
-        val next = history.changedTo(percent, previous, System.currentTimeMillis())
-        val batch = doc.firestore.batch()
+        val previous = doc.get().getLong("commissionPercent")?.toInt() ?: 14
+        val history = commissionPeriods(commissionDoc.get())
+        val next = history.changedTo(percent, previous, nowMillis())
+        val batch = db.batch()
         if (next != history) batch.set(
             commissionDoc,
-            mapOf("periods" to next.map { mapOf("from" to it.from, "percent" to it.percent) }, "updatedAt" to FieldValue.serverTimestamp())
+            mapOf("periods" to next.map { mapOf("from" to it.from, "percent" to it.percent) }, "updatedAt" to ServerTime)
         )
         batch.set(
             doc,
@@ -355,24 +339,24 @@ class AppConfigRepository(context: Context) {
                 "goalTrips" to config.goalTrips.coerceIn(0, 100),
                 "goalBonusSom" to config.goalBonusSom.coerceIn(0, 100000),
                 "debtLimitSom" to config.debtLimitSom.coerceIn(0, 1000000),
-                "updatedAt" to FieldValue.serverTimestamp()
+                "updatedAt" to ServerTime
             ) + payment + extras
         )
-        batch.commit().await()
+        batch.commit()
         Result.success(Unit)
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
-        handleFirestoreError(e, OperationType.WRITE, "config/app")
+        db.report(e, OperationType.WRITE, "config/app")
         Result.failure(e)
     }
 }
 
-class SupportRepository(context: Context, private val auth: FirebaseAuth = Firebase.auth) {
-    private val col = db(context).collection("support_tickets")
+class SupportRepository(private val db: Db, private val accounts: Accounts) {
+    private val col = db.collection("support_tickets")
 
     suspend fun send(name: String, phone: String, text: String, rideId: String?, topic: String? = null): Result<Unit> {
-        val uid = auth.currentUser?.uid ?: return Result.failure(IllegalStateException("Войдите в аккаунт"))
+        val uid = accounts.uid ?: return Result.failure(IllegalStateException("Войдите в аккаунт"))
         return try {
             val data = mutableMapOf<String, Any>(
                 "userId" to uid,
@@ -380,23 +364,23 @@ class SupportRepository(context: Context, private val auth: FirebaseAuth = Fireb
                 "phone" to phone.take(20),
                 "text" to text.trim().take(1000),
                 "status" to "open",
-                "createdAt" to FieldValue.serverTimestamp()
+                "createdAt" to ServerTime
             )
             if (!rideId.isNullOrBlank()) data["rideId"] = rideId.take(60)
             if (!topic.isNullOrBlank()) data["topic"] = topic.take(20)
-            col.add(data).await()
+            col.add(data)
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            handleFirestoreError(e, OperationType.CREATE, "support_tickets")
+            db.report(e, OperationType.CREATE, "support_tickets")
             Result.failure(e)
         }
     }
 
     /** My own tickets, newest first. Sorted here so no extra index is needed. */
     fun observeMine(): Flow<List<MyTicket>> {
-        val uid = auth.currentUser?.uid ?: return kotlinx.coroutines.flow.flowOf(emptyList())
+        val uid = accounts.uid ?: return kotlinx.coroutines.flow.flowOf(emptyList())
         return col.whereEqualTo("userId", uid).limit(50).snapshots()
             .map { qs ->
                 qs.documents.map { d ->
@@ -405,15 +389,15 @@ class SupportRepository(context: Context, private val auth: FirebaseAuth = Fireb
                         text = d.getString("text").orEmpty(),
                         topic = d.getString("topic").orEmpty(),
                         status = d.getString("status") ?: "open",
-                        createdAtMillis = d.getTimestamp("createdAt")?.toDate()?.time ?: System.currentTimeMillis(),
-                        lastReplyAtMillis = d.getTimestamp("lastReplyAt")?.toDate()?.time ?: 0L,
-                        userSeenAtMillis = d.getTimestamp("userSeenAt")?.toDate()?.time ?: 0L
+                        createdAtMillis = d.getMillis("createdAt") ?: nowMillis(),
+                        lastReplyAtMillis = d.getMillis("lastReplyAt") ?: 0L,
+                        userSeenAtMillis = d.getMillis("userSeenAt") ?: 0L
                     )
                 }.sortedByDescending { it.createdAtMillis }
             }
             .catch { e ->
                 if (e is CancellationException) throw e
-                handleFirestoreError(e, OperationType.LIST, "support_tickets")
+                db.report(e, OperationType.LIST, "support_tickets")
                 emit(emptyList())
             }
     }
@@ -425,38 +409,38 @@ class SupportRepository(context: Context, private val auth: FirebaseAuth = Fireb
                     SupportLine(
                         fromSupport = d.getString("from") == "support",
                         text = d.getString("text").orEmpty(),
-                        createdAtMillis = d.getTimestamp("createdAt")?.toDate()?.time ?: System.currentTimeMillis()
+                        createdAtMillis = d.getMillis("createdAt") ?: nowMillis()
                     )
                 }
             }
             .catch { e ->
                 if (e is CancellationException) throw e
-                handleFirestoreError(e, OperationType.LIST, "support_tickets/$ticketId/messages")
+                db.report(e, OperationType.LIST, "support_tickets/$ticketId/messages")
                 emit(emptyList())
             }
 
     /** A follow-up from the author: adds the line and puts the ticket back to "open". */
     suspend fun sendFollowUp(ticketId: String, text: String): Result<Unit> = try {
         col.document(ticketId).collection("messages")
-            .add(mapOf("from" to "user", "text" to text.trim().take(1000), "createdAt" to FieldValue.serverTimestamp())).await()
-        col.document(ticketId).update(mapOf("status" to "open", "lastUserAt" to FieldValue.serverTimestamp())).await()
+            .add(mapOf("from" to "user", "text" to text.trim().take(1000), "createdAt" to ServerTime))
+        col.document(ticketId).update(mapOf("status" to "open", "lastUserAt" to ServerTime))
         Result.success(Unit)
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
-        handleFirestoreError(e, OperationType.CREATE, "support_tickets/$ticketId/messages")
+        db.report(e, OperationType.CREATE, "support_tickets/$ticketId/messages")
         Result.failure(e)
     }
 
     suspend fun markSeen(ticketId: String) {
-        try { col.document(ticketId).update("userSeenAt", FieldValue.serverTimestamp()).await() }
+        try { col.document(ticketId).update("userSeenAt", ServerTime) }
         catch (e: CancellationException) { throw e }
         catch (_: Exception) { }
     }
 
     /** All tickets, newest first (owner only). */
     fun observeAll(): Flow<List<SupportTicket>> =
-        col.orderBy("createdAt", Query.Direction.DESCENDING).limit(100).snapshots()
+        col.orderBy("createdAt", descending = true).limit(100).snapshots()
             .map { qs ->
                 qs.documents.map { d ->
                     SupportTicket(
@@ -467,35 +451,35 @@ class SupportRepository(context: Context, private val auth: FirebaseAuth = Fireb
                         text = d.getString("text").orEmpty(),
                         rideId = d.getString("rideId"),
                         status = d.getString("status") ?: "open",
-                        createdAtMillis = d.getTimestamp("createdAt")?.toDate()?.time ?: 0L
+                        createdAtMillis = d.getMillis("createdAt") ?: 0L
                     )
                 }
             }
             .catch { e ->
                 if (e is CancellationException) throw e
-                handleFirestoreError(e, OperationType.LIST, "support_tickets")
+                db.report(e, OperationType.LIST, "support_tickets")
                 emit(emptyList())
             }
 
     suspend fun resolve(id: String): Result<Unit> = try {
-        col.document(id).update(mapOf("status" to "resolved", "resolvedAt" to FieldValue.serverTimestamp())).await()
+        col.document(id).update(mapOf("status" to "resolved", "resolvedAt" to ServerTime))
         Result.success(Unit)
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
-        handleFirestoreError(e, OperationType.UPDATE, "support_tickets/$id")
+        db.report(e, OperationType.UPDATE, "support_tickets/$id")
         Result.failure(e)
     }
 }
 
 /** A company asks for a business account: the owner checks it and approves. */
-class BusinessRequestRepository(context: Context, private val auth: FirebaseAuth = Firebase.auth) {
-    private val col = db(context).collection("business_requests")
+class BusinessRequestRepository(private val db: Db, private val accounts: Accounts) {
+    private val col = db.collection("business_requests")
 
     data class Request(val company: String, val inn: String, val contact: String, val phone: String, val status: String)
 
     fun observeMine(): Flow<Request?> {
-        val uid = auth.currentUser?.uid ?: return kotlinx.coroutines.flow.flowOf(null)
+        val uid = accounts.uid ?: return kotlinx.coroutines.flow.flowOf(null)
         return col.document(uid).snapshots()
             .map { d ->
                 if (!d.exists()) null else Request(
@@ -511,29 +495,29 @@ class BusinessRequestRepository(context: Context, private val auth: FirebaseAuth
     }
 
     suspend fun submit(company: String, inn: String, contact: String, phone: String): Result<Unit> {
-        val uid = auth.currentUser?.uid ?: return Result.failure(IllegalStateException("Войдите в аккаунт"))
+        val uid = accounts.uid ?: return Result.failure(IllegalStateException("Войдите в аккаунт"))
         return try {
             col.document(uid).set(mapOf(
                 "userId" to uid, "company" to company.trim().take(80), "inn" to inn.filter { it.isDigit() }.take(14),
                 "contact" to contact.trim().take(60), "phone" to phone.trim().take(20),
-                "status" to "pending", "createdAt" to FieldValue.serverTimestamp()
-            )).await()
+                "status" to "pending", "createdAt" to ServerTime
+            ))
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            handleFirestoreError(e, OperationType.WRITE, "business_requests/$uid")
+            db.report(e, OperationType.WRITE, "business_requests/$uid")
             Result.failure(e)
         }
     }
 }
 
 /** Messages from the owner, newest first. */
-class AnnouncementRepository(context: Context) {
-    private val col = db(context).collection("announcements")
+class AnnouncementRepository(private val db: Db) {
+    private val col = db.collection("announcements")
 
     fun observe(): Flow<List<com.example.data.model.Announcement>> =
-        col.orderBy("createdAt", Query.Direction.DESCENDING).limit(60).snapshots()
+        col.orderBy("createdAt", descending = true).limit(60).snapshots()
             .map { qs ->
                 qs.documents.map { d ->
                     com.example.data.model.Announcement(
@@ -541,24 +525,22 @@ class AnnouncementRepository(context: Context) {
                         audience = d.getString("audience").orEmpty(),
                         city = d.getString("city").orEmpty(),
                         text = d.getString("text").orEmpty(),
-                        createdAtMillis = d.getTimestamp("createdAt")?.toDate()?.time ?: System.currentTimeMillis(),
+                        createdAtMillis = d.getMillis("createdAt") ?: nowMillis(),
                         parkId = d.getString("parkId").orEmpty()
                     )
                 }
             }
             .catch { e ->
                 if (e is CancellationException) throw e
-                handleFirestoreError(e, OperationType.LIST, "announcements")
+                db.report(e, OperationType.LIST, "announcements")
                 emit(emptyList())
             }
 }
 
 /** Live status of the signed-in user's driver application: "pending" / "approved" / "rejected" / null. */
-class DriverApplicationWatcher(context: Context, private val auth: FirebaseAuth = Firebase.auth) {
-    private val db = db(context)
-
+class DriverApplicationWatcher(private val db: Db, private val accounts: Accounts) {
     fun observe(): Flow<Pair<String?, String?>> {
-        val uid = auth.currentUser?.uid ?: return emptyFlow()
+        val uid = accounts.uid ?: return emptyFlow()
         return db.collection("driver_applications").document(uid).snapshots()
             .map { s -> if (s.exists()) (s.getString("status") ?: "pending") to s.getString("rejectReason") else null to null }
             .catch { e ->
@@ -571,35 +553,30 @@ class DriverApplicationWatcher(context: Context, private val auth: FirebaseAuth 
 /**
  * Deletes the user's account and personal data (required by Google Play):
  * profile and its subcollections, registration with document photos, driver application,
- * push token, then the Firebase Auth user. Ride records stay for trip history of the other party.
+ * push token, then the account itself. Ride records stay for trip history of the other party.
  */
-class AccountDeletionRepository(context: Context, private val auth: FirebaseAuth = Firebase.auth) {
-    private val db = db(context)
-
+class AccountDeletionRepository(private val db: Db, private val accounts: Accounts) {
     suspend fun deleteEverything(): Result<Unit> {
-        val user = auth.currentUser ?: return Result.failure(IllegalStateException("Войдите в аккаунт"))
-        val uid = user.uid
+        val uid = accounts.uid ?: return Result.failure(IllegalStateException("Войдите в аккаунт"))
         return try {
             val userDoc = db.collection("users").document(uid)
             for (sub in listOf("trips", "saved_places", "family_members", "maintenance_logs")) {
                 runCatching {
-                    userDoc.collection(sub).get().await().documents.forEach { it.reference.delete().await() }
+                    userDoc.collection(sub).get().documents.forEach { it.ref?.delete() }
                 }
             }
-            runCatching { userDoc.delete().await() }
+            runCatching { userDoc.delete() }
             val reg = db.collection("registrations").document(uid)
-            runCatching { reg.collection("photos").get().await().documents.forEach { it.reference.delete().await() } }
-            runCatching { reg.delete().await() }
-            runCatching { db.collection("driver_applications").document(uid).delete().await() }
-            runCatching { db.collection("device_tokens").document(uid).delete().await() }
-            user.delete().await()
+            runCatching { reg.collection("photos").get().documents.forEach { it.ref?.delete() } }
+            runCatching { reg.delete() }
+            runCatching { db.collection("driver_applications").document(uid).delete() }
+            runCatching { db.collection("device_tokens").document(uid).delete() }
+            accounts.deleteUser()
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e
-        } catch (e: FirebaseAuthRecentLoginRequiredException) {
-            Result.failure(IllegalStateException("Для удаления войдите в аккаунт заново и повторите."))
         } catch (e: Exception) {
-            Result.failure(e)
+            Result.failure(if (accounts.needsFreshSignIn(e)) IllegalStateException("Для удаления войдите в аккаунт заново и повторите.") else e)
         }
     }
 }
@@ -609,21 +586,21 @@ class AccountDeletionRepository(context: Context, private val auth: FirebaseAuth
  * "Пригласи друга": every user has a code (KG + 6 letters of the account id).
  * referrals/{code} = { uid } so a friend's code can be checked when they enter it.
  */
-class ReferralRepository(context: Context, private val auth: FirebaseAuth = Firebase.auth) {
-    private val col = db(context).collection("referrals")
+class ReferralRepository(db: Db, private val accounts: Accounts) {
+    private val col = db.collection("referrals")
 
-    fun myCode(): String? = auth.currentUser?.uid?.let { uid ->
+    fun myCode(): String? = accounts.uid?.let { uid ->
         "KG" + uid.filter { it.isLetterOrDigit() }.take(6).uppercase()
     }
 
     /** Registers my code once so friends can use it. */
     suspend fun ensureMyCode() {
-        val uid = auth.currentUser?.uid ?: return
+        val uid = accounts.uid ?: return
         val code = myCode() ?: return
         try {
             val doc = col.document(code)
-            if (!doc.get().await().exists()) {
-                doc.set(mapOf("uid" to uid, "createdAt" to FieldValue.serverTimestamp())).await()
+            if (!doc.get().exists()) {
+                doc.set(mapOf("uid" to uid, "createdAt" to ServerTime))
             }
         } catch (e: CancellationException) {
             throw e
@@ -633,7 +610,7 @@ class ReferralRepository(context: Context, private val auth: FirebaseAuth = Fire
 
     /** Owner uid of the code, or null if there is no such code. */
     suspend fun ownerOf(code: String): String? = try {
-        col.document(code.trim().uppercase()).get().await().getString("uid")
+        col.document(code.trim().uppercase()).get().getString("uid")
     } catch (e: CancellationException) {
         throw e
     } catch (_: Exception) {

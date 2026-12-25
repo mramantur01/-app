@@ -2,6 +2,7 @@
 
 package com.example.ui.screens
 
+import com.example.data.firebase.save
 import com.example.ui.components.inkGreen
 import kotlinx.coroutines.launch
 import com.example.i18n.tripsWordRu
@@ -1097,7 +1098,7 @@ private fun DriverPayQrRow() {
         if (uri != null) {
             busy = true
             scope.launch {
-                val ok = repo.save(uri)
+                val ok = repo.save(context, uri)
                 if (ok) have = true
                 busy = false
                 android.widget.Toast.makeText(context, if (ok) t("QR сохранён", "QR сакталды") else t("Не удалось сохранить QR. Проверьте интернет.", "QR сакталган жок. Интернетти текшериңиз."), android.widget.Toast.LENGTH_LONG).show()
