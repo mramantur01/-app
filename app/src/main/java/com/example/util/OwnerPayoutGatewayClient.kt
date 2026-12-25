@@ -4,13 +4,6 @@ import com.example.data.model.OwnerBankConfig
 import java.net.URI
 import kotlin.math.roundToInt
 
-data class SplitCalculationResult(
-    val grossSom: Int,
-    val commissionPercent: Int,
-    val ownerCommissionSom: Int,
-    val driverNetSom: Int
-)
-
 data class GatewaySettlementResult(
     val deliveredViaLiveGateway: Boolean,
     val referenceCode: String,
@@ -23,30 +16,8 @@ data class GatewaySettlementResult(
  */
 object OwnerPayoutGatewayClient {
 
-    fun calculateOrderSplit(
-        grossSom: Int,
-        commissionPercent: Int,
-        commissionFreeShiftActive: Boolean = false
-    ): SplitCalculationResult {
-        val safeGross = grossSom.coerceAtLeast(0)
-        if (commissionFreeShiftActive) {
-            return SplitCalculationResult(
-                grossSom = safeGross,
-                commissionPercent = 0,
-                ownerCommissionSom = 0,
-                driverNetSom = safeGross
-            )
-        }
-        val pct = commissionPercent.coerceIn(1, 35)
-        val ownerCut = (safeGross * (pct / 100.0)).roundToInt().coerceIn(0, safeGross)
-        val driverCut = (safeGross - ownerCut).coerceAtLeast(0)
-        return SplitCalculationResult(
-            grossSom = safeGross,
-            commissionPercent = pct,
-            ownerCommissionSom = ownerCut,
-            driverNetSom = driverCut
-        )
-    }
+    fun calculateOrderSplit(grossSom: Int, commissionPercent: Int, commissionFreeShiftActive: Boolean = false): SplitCalculationResult =
+        OrderSplit.calculate(grossSom, commissionPercent, commissionFreeShiftActive)
 
     fun maskAccount(raw: String): String {
         val clean = raw.trim()

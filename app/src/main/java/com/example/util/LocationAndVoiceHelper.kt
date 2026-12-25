@@ -31,14 +31,7 @@ object LocationAndVoiceHelper {
     private val plusCode = Regex("\\b[23456789CFGHJMPQRVWX]{4,8}\\+[23456789CFGHJMPQRVWX]{0,3}(?![0-9A-Za-z])")
 
     /** The address without map codes such as "VRMX+V6G". */
-    fun withoutPlusCode(address: String): String {
-        if ('+' !in address) return address
-        return address.split(",")
-            .map { it.replace(plusCode, "").trim() }
-            .filter { it.isNotEmpty() }
-            .joinToString(", ")
-            .ifEmpty { address }
-    }
+    fun withoutPlusCode(address: String): String = com.example.util.withoutPlusCode(address)
 
     fun isNetworkAvailable(context: Context): Boolean {
         val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return true

@@ -39,9 +39,11 @@ class RideShareRepository(
             "etaMin" to etaMin.coerceIn(0, 600),
             "updatedAt" to FieldValue.serverTimestamp()
         )
-        if (ride.driverLat != null && ride.driverLng != null) {
-            data["driverLat"] = ride.driverLat
-            data["driverLng"] = ride.driverLng
+        val lat = ride.driverLat
+        val lng = ride.driverLng
+        if (lat != null && lng != null) {
+            data["driverLat"] = lat
+            data["driverLng"] = lng
         }
         shares.document(token).set(data).await()
         Unit

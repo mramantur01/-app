@@ -1,5 +1,7 @@
 package com.example.data.model
 
+import com.example.util.nowMillis
+
 import com.example.i18n.t
 import com.example.data.firebase.IntercityTrip
 import com.example.data.firebase.RideStatus
@@ -16,7 +18,7 @@ object DemoExamples {
     fun isDemo(id: String): Boolean = id.startsWith("demo-")
 
     /** The real list, or samples while it is empty. */
-    fun rides(real: List<SharedRide>, now: Long = System.currentTimeMillis()): List<SharedRide> {
+    fun rides(real: List<SharedRide>, now: Long = nowMillis()): List<SharedRide> {
         if (!ON || real.isNotEmpty()) return real
         val hour = 3_600_000L
         return listOf(
@@ -27,7 +29,7 @@ object DemoExamples {
         )
     }
 
-    fun intercityTrips(now: Long = System.currentTimeMillis(), from: String = "Бишкек", to: String = ""): List<IntercityTrip> = if (!ON) emptyList() else listOf(
+    fun intercityTrips(now: Long = nowMillis(), from: String = "Бишкек", to: String = ""): List<IntercityTrip> = if (!ON) emptyList() else listOf(
         IntercityTrip(
             id = "demo-trip", driverId = "demo-driver", driverName = t("Азамат (пример)", "Азамат (мисал)"), driverCar = "Toyota Camry",
             driverPlate = "01KG123ABC", fromCity = from.ifBlank { "Бишкек" }, toCity = to.ifBlank { "Чолпон-Ата" }, departureMillis = now + 5 * 3_600_000L,

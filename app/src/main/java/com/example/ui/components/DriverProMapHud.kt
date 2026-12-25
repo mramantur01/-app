@@ -2508,9 +2508,9 @@ private fun DriverRouteRequestDialog(req: RouteRequest, oldPrice: Int?, onAnswer
         title = { Text(t("Пассажир хочет изменить маршрут", "Жүргүнчү маршрутту өзгөрткүсү келет")) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (!req.stopAddress.isNullOrBlank()) {
+                req.stopAddress?.takeIf { it.isNotBlank() }?.let { stop ->
                     Text(t("Остановка по пути", "Жолдогу аялдама"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(req.stopAddress, fontWeight = FontWeight.SemiBold)
+                    Text(stop, fontWeight = FontWeight.SemiBold)
                 }
                 Text(t("Новый адрес", "Жаңы дарек"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(req.dropoffAddress, fontWeight = FontWeight.SemiBold)

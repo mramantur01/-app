@@ -10,7 +10,7 @@ object RouteCorridor {
     fun distanceKm(p: GeoPoint, line: List<GeoPoint>): Double {
         if (line.isEmpty()) return Double.MAX_VALUE
         // Flat approximation around the point: exact enough at city and district distances.
-        val kx = 111.32 * kotlin.math.cos(Math.toRadians(p.lat))
+        val kx = 111.32 * kotlin.math.cos((p.lat * kotlin.math.PI / 180.0))
         val ky = 110.57
         fun x(g: GeoPoint) = (g.lng - p.lng) * kx
         fun y(g: GeoPoint) = (g.lat - p.lat) * ky

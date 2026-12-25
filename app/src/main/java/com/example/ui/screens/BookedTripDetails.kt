@@ -54,7 +54,7 @@ internal fun BookedTripContent(r: SharedRide) {
     val taken = (r.carSeatsTaken ?: mine).coerceIn(mine, total)
     val free = total - taken
     var gallery by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
-    if (gallery && r.driverId != null) CarGalleryDialog(r.driverId, onDismiss = { gallery = false })
+    r.driverId?.let { id -> if (gallery) CarGalleryDialog(id, onDismiss = { gallery = false }) }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.testTag("booked_trip_details")) {
         untilDeparture(r.scheduledAtMillis)?.let { Text(it, color = Color(0xFF00838F), fontWeight = FontWeight.Bold) }
         Text(t("Вы забронировали: $mine мест.", "Сиз брондодуңуз: $mine орун"))

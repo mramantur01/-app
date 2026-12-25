@@ -2,7 +2,8 @@ package com.example.data.model
 
 import com.example.data.firebase.RideStatus
 import com.example.data.firebase.SharedRide
-import com.example.util.OwnerPayoutGatewayClient
+import com.example.util.OrderSplit
+import com.example.util.nowMillis
 
 /**
  * Passenger's request to change the route during a trip. It changes the ride only after
@@ -108,7 +109,7 @@ data class DriverBalance(
             var commission = 0
             var cardPayout = 0
             done.forEach { r ->
-                val split = OwnerPayoutGatewayClient.calculateOrderSplit(r.priceSom, history.rateAt(r.createdAtMillis, commissionPercent))
+                val split = OrderSplit.calculate(r.priceSom, history.rateAt(r.createdAtMillis, commissionPercent))
                 // The driver's share is added only when the bank has confirmed the money reached the service.
                 if (r.paidOnline) cardPayout += split.driverNetSom
                 else commission += r.priceSom - split.driverNetSom
@@ -126,13 +127,13 @@ data class DriverBalance(
         fun intercityCommission(
             trips: List<com.example.data.firebase.IntercityTrip>,
             commissionPercent: Int,
-            now: Long = System.currentTimeMillis(),
+            now: Long = nowMillis(),
             history: List<CommissionPeriod> = emptyList()
         ): Int = trips
             .filter { it.status != com.example.data.firebase.IntercityTrip.CANCELLED && it.departureMillis <= now }
             .sumOf { t ->
                 val gross = (t.seatsTotal - t.seatsLeft).coerceAtLeast(0) * t.pricePerSeat
-                if (gross == 0) 0 else gross - OwnerPayoutGatewayClient.calculateOrderSplit(gross, history.rateAt(t.departureMillis, commissionPercent)).driverNetSom
+                if (gross == 0) 0 else gross - OrderSplit.calculate(gross, history.rateAt(t.departureMillis, commissionPercent)).driverNetSom
             }
 
         /** Tax on the full price of completed orders and departed intercity seats inside each period. */
@@ -140,7 +141,7 @@ data class DriverBalance(
             rides: List<SharedRide>,
             trips: List<com.example.data.firebase.IntercityTrip>,
             periods: List<TaxPeriod>,
-            now: Long = System.currentTimeMillis()
+            now: Long = nowMillis()
         ): Int = periods.sumOf { p ->
             val fromRides = rides.filter { it.status == RideStatus.COMPLETED && p.covers(it.createdAtMillis) }.sumOf { it.priceSom }
             val fromSeats = trips
@@ -150,13 +151,12 @@ data class DriverBalance(
         }
 
         /** What the service takes from one cash order: commission, tax and the park's share. */
-        fun orderFee(priceSom: Int, commissionPercent: Int, periods: List<TaxPeriod>, now: Long = System.currentTimeMillis()): Int =
-            priceSom - OwnerPayoutGatewayClient.calculateOrderSplit(priceSom, commissionPercent).driverNetSom +
+        fun orderFee(priceSom: Int, commissionPercent: Int, periods: List<TaxPeriod>, now: Long = nowMillis()): Int =
+            priceSom - OrderSplit.calculate(priceSom, commissionPercent).driverNetSom +
                 periods.filter { it.covers(now) }.sumOf { it.taxOn(priceSom) }
 
         fun dayKey(millis: Long): Int {
-            val c = java.util.Calendar.getInstance().apply { timeInMillis = millis }
-            return c.get(java.util.Calendar.YEAR) * 1000 + c.get(java.util.Calendar.DAY_OF_YEAR)
+            return com.example.util.dayKey(millis)
         }
     }
 }

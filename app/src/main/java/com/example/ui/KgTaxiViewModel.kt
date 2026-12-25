@@ -4665,7 +4665,7 @@ class KgTaxiViewModel(
                     driverDeaf = shared.driverDeaf,
                     driverPayPhone = shared.driverPayPhone?.takeIf { it.isNotBlank() } ?: r.driverPayPhone,
                     driverId = shared.driverId ?: r.driverId,
-                    driverPoint = if (shared.driverLat != null && shared.driverLng != null) GeoPoint(shared.driverLat, shared.driverLng) else r.driverPoint,
+                    driverPoint = shared.driverLat?.let { lat -> shared.driverLng?.let { lng -> GeoPoint(lat, lng) } } ?: r.driverPoint,
                     driverEtaMin = pickupEtaMinutes(shared, status, r.pickupPoint) ?: r.driverEtaMin,
                     driverCar = listOfNotNull(shared.driverCar, shared.driverPlate)
                         .filter { it.isNotBlank() }.joinToString(" • ").ifBlank { r.driverCar }
