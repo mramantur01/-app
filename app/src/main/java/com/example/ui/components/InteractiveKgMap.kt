@@ -518,17 +518,17 @@ private fun RealGoogleMapsLayer(
         onMapClick = { latLng -> onTapMapPoint(GeoPoint(latLng.latitude, latLng.longitude)) }
     ) {
         Marker(
-            state = MarkerState(position = LatLng(pickupPoint.lat, pickupPoint.lng)),
+            state = markerAt(pickupPoint.lat, pickupPoint.lng),
             title = t("Подача (A)", "Отургузуу (A)")
         )
         waypoints.forEachIndexed { idx, wp ->
             Marker(
-                state = MarkerState(position = LatLng(wp.point.lat, wp.point.lng)),
+                state = markerAt(wp.point.lat, wp.point.lng),
                 title = t("Остановка ${idx + 1}: ${wp.name}", "${idx + 1}-аялдама: ${wp.name}")
             )
         }
         Marker(
-            state = MarkerState(position = LatLng(dropoffPoint.lat, dropoffPoint.lng)),
+            state = markerAt(dropoffPoint.lat, dropoffPoint.lng),
             title = t("Назначение (B)", "Барчу жер (B)")
         )
         Polyline(
@@ -549,7 +549,7 @@ private fun RealGoogleMapsLayer(
         }
         nearbyDrivers.forEach { d ->
             Marker(
-                state = MarkerState(position = LatLng(d.point.lat, d.point.lng)),
+                state = markerAt(d.point.lat, d.point.lng),
                 title = if (d.isEv) "Green EV" else "KG Taxi"
             )
         }
@@ -558,7 +558,7 @@ private fun RealGoogleMapsLayer(
             val pos = activeRide.driverPoint?.let { LatLng(it.lat, it.lng) }
                 ?: interpolateLatLng(polyPoints, activeRide.progress.coerceIn(0f, 1f))
             Marker(
-                state = MarkerState(position = pos),
+                state = markerAt(pos.latitude, pos.longitude),
                 title = activeRide.driverName
             )
         }
@@ -826,3 +826,7 @@ private fun InteractiveVectorKgMapCanvas(
         )
     }
 }
+
+/** A map pin that keeps its state between redraws and moves when the point changes. */
+@Composable
+internal fun markerAt(lat: Double, lng: Double): MarkerState = remember(lat, lng) { MarkerState(position = LatLng(lat, lng)) }

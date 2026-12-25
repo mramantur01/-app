@@ -1608,17 +1608,17 @@ private fun DriverNavigationMapSurface(
             }
             if (gTarget != null) {
                 Marker(
-                    state = MarkerState(position = LatLng(gTarget.pickupPoint.lat, gTarget.pickupPoint.lng)),
+                    state = markerAt(gTarget.pickupPoint.lat, gTarget.pickupPoint.lng),
                     title = t("Подача: ${gTarget.pickupAddress}", "Отургузуу: ${gTarget.pickupAddress}"),
                     icon = com.google.android.gms.maps.model.BitmapDescriptorFactory.defaultMarker(com.google.android.gms.maps.model.BitmapDescriptorFactory.HUE_CYAN)
                 )
                 Marker(
-                    state = MarkerState(position = LatLng(gTarget.dropoffPoint.lat, gTarget.dropoffPoint.lng)),
+                    state = markerAt(gTarget.dropoffPoint.lat, gTarget.dropoffPoint.lng),
                     title = t("Куда: ${gTarget.dropoffAddress}", "Кайда: ${gTarget.dropoffAddress}")
                 )
             } else if (home != null) {
                 Marker(
-                    state = MarkerState(position = LatLng(home.lat, home.lng)),
+                    state = markerAt(home.lat, home.lng),
                     title = t("Дом", "Үй"),
                     icon = com.google.android.gms.maps.model.BitmapDescriptorFactory.defaultMarker(com.google.android.gms.maps.model.BitmapDescriptorFactory.HUE_GREEN)
                 )

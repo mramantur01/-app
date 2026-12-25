@@ -87,7 +87,7 @@ fun FoodOrderScreen(state: KgTaxiUiState, viewModel: KgTaxiViewModel, onDismiss:
     var query by remember { mutableStateOf("") }
     // The cart outlives the venue page: dishes stay while the customer looks at another venue.
     val carts = remember { HashMap<String, androidx.compose.runtime.snapshots.SnapshotStateMap<Int, Int>>() }
-    val counts = carts.getOrPut(openId ?: "") { mutableStateMapOf() }
+    val counts = remember(openId) { carts.getOrPut(openId ?: "") { mutableStateMapOf() } }
     val promos = remember { mutableStateMapOf<String, String>() }
     val promo = promos[openId ?: ""] ?: ""
     val histories = remember { mutableStateMapOf<String, Pair<Int, Long>>() }
