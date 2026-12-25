@@ -7,15 +7,6 @@ import kotlinx.coroutines.CancellationException
 import org.json.JSONArray
 import org.json.JSONObject
 
-enum class OperationType(val value: String) {
-    CREATE("create"),
-    UPDATE("update"),
-    DELETE("delete"),
-    LIST("list"),
-    GET("get"),
-    WRITE("write"),
-}
-
 fun handleFirestoreError(
     exception: Throwable,
     operationType: OperationType,
@@ -56,10 +47,6 @@ fun handleFirestoreError(
     reportFailure(rootError, operationType, path)
     return jsonString
 }
-
-/** "rides/abc123/messages" -> "rides/messages": only the kind of data, never whose it is. */
-fun failureArea(path: String?): String =
-    path.orEmpty().split('/').filterIndexed { i, part -> i % 2 == 0 && part.isNotBlank() }.joinToString("/").ifBlank { "unknown" }
 
 private val reported = java.util.Collections.synchronizedSet(HashSet<String>())
 

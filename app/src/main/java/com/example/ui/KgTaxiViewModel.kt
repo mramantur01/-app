@@ -2814,7 +2814,7 @@ class KgTaxiViewModel(
         }
         parkMirrorJob?.cancel()
         if (AppKind.isDriver && uid != null) parkMirrorJob = viewModelScope.launch {
-            taxiParks.mirrorRides(uid, appContext.getSharedPreferences("kg_park_rides_$uid", android.content.Context.MODE_PRIVATE)).collect { }
+            taxiParks.mirrorRides(uid, com.example.data.db.AndroidKeyValues(appContext.getSharedPreferences("kg_park_rides_$uid", android.content.Context.MODE_PRIVATE))).collect { }
         }
         taxJob?.cancel()
         taxJob = viewModelScope.launch {

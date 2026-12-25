@@ -15,6 +15,8 @@ interface Db {
     suspend fun <T> runTransaction(block: (Tx) -> T): T
     /** The database's reason for [e], or null when [e] did not come from the database. */
     fun errorOf(e: Throwable): DbError?
+    /** Logs a failed call and sends it to the crash reports (no names or ids). */
+    fun report(e: Throwable, operation: com.example.data.firebase.OperationType, path: String?)
 }
 
 interface Query {
@@ -90,12 +92,21 @@ data class ArrayRemove(val items: List<Any?>) : DbValue
 /** Removes the field. */
 data object DeleteField : DbValue
 
-/** A moment stored as a database timestamp (milliseconds since 1970). Read back from nested maps and lists too. */
-data class DbTime(val millis: Long)
+/**
+ * A moment stored as a database timestamp, read back from nested maps and lists too.
+ * Kept to the nanosecond, so a time copied to another document equals the original (the rules compare them).
+ */
+data class DbTime(val seconds: Long, val nanos: Int = 0) {
+    val millis: Long get() = seconds * 1000 + nanos / 1_000_000
+
+    companion object {
+        fun ofMillis(ms: Long) = DbTime(ms.floorDiv(1000L), (ms.mod(1000L) * 1_000_000).toInt())
+    }
+}
 
 /** Why the database refused, the same names as Firestore's error codes. */
 enum class DbError {
-    CANCELLED, UNKNOWN, INVALID_ARGUMENT, DEADLINE_EXCEEDED, NOT_FOUND, ALREADY_EXISTS, PERMISSION_DENIED,
+    OK, CANCELLED, UNKNOWN, INVALID_ARGUMENT, DEADLINE_EXCEEDED, NOT_FOUND, ALREADY_EXISTS, PERMISSION_DENIED,
     RESOURCE_EXHAUSTED, FAILED_PRECONDITION, ABORTED, OUT_OF_RANGE, UNIMPLEMENTED, INTERNAL, UNAVAILABLE,
     DATA_LOSS, UNAUTHENTICATED
 }

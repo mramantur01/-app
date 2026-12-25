@@ -22,7 +22,6 @@ import com.google.firebase.firestore.snapshots
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.tasks.await
-import java.util.Date
 import com.google.firebase.firestore.Query as FsQuery
 
 /** The shared [Db] over the Firebase Android SDK: the same calls the app made before. */
@@ -33,6 +32,9 @@ class AndroidDb(val firestore: FirebaseFirestore) : Db {
     override suspend fun <T> runTransaction(block: (Tx) -> T): T = firestore.runTransaction { t -> block(ATx(t)) }.await()
     override fun errorOf(e: Throwable): DbError? =
         (e as? FirebaseFirestoreException)?.code?.let { code -> DbError.entries.firstOrNull { it.name == code.name } }
+    override fun report(e: Throwable, operation: com.example.data.firebase.OperationType, path: String?) {
+        com.example.data.firebase.handleFirestoreError(e, operation, path)
+    }
 
     companion object {
         @Volatile private var instance: AndroidDb? = null
@@ -56,7 +58,7 @@ fun toNative(v: Any?): Any? = when (v) {
     is ArrayUnion -> FieldValue.arrayUnion(*v.items.map(::toNative).toTypedArray())
     is ArrayRemove -> FieldValue.arrayRemove(*v.items.map(::toNative).toTypedArray())
     is DeleteField -> FieldValue.delete()
-    is DbTime -> Timestamp(Date(v.millis))
+    is DbTime -> Timestamp(v.seconds, v.nanos)
     is Map<*, *> -> v.entries.associate { (k, x) -> k to toNative(x) }
     is List<*> -> v.map(::toNative)
     else -> v
@@ -66,7 +68,7 @@ fun nativeMap(data: Map<String, Any?>): Map<String, Any?> = data.mapValues { toN
 
 /** What the Android SDK reads -> shared values (times inside maps and lists become [DbTime]). */
 fun fromNative(v: Any?): Any? = when (v) {
-    is Timestamp -> DbTime(v.toDate().time)
+    is Timestamp -> DbTime(v.seconds, v.nanoseconds)
     is Map<*, *> -> v.entries.associate { (k, x) -> k to fromNative(x) }
     is List<*> -> v.map(::fromNative)
     else -> v
