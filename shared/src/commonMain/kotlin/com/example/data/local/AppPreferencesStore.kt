@@ -1,17 +1,15 @@
 package com.example.data.local
 
-import android.content.Context
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
-import androidx.datastore.preferences.preferencesDataStore
 import com.example.data.model.OwnerBankConfig
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
-
-private val Context.kgTaxiPrefsDataStore by preferencesDataStore(name = "kg_taxi_prefs")
 
 data class AppPrefsSnapshot(
     val onboardingSeen: Boolean = false,
@@ -26,7 +24,7 @@ data class AppPrefsSnapshot(
     val ownerTotalSettledSom: Int = 0
 )
 
-class AppPreferencesStore(private val context: Context) {
+class AppPreferencesStore(private val store: DataStore<Preferences>) {
     private val keyOnboardingSeen = booleanPreferencesKey("onboarding_seen")
     private val keyWalletBalance = intPreferencesKey("wallet_balance_som")
     private val keyReferralClaimed = booleanPreferencesKey("referral_claimed")
@@ -48,7 +46,7 @@ class AppPreferencesStore(private val context: Context) {
     private val keyOwnerPendingSom = intPreferencesKey("owner_pending_balance_som")
     private val keyOwnerSettledSom = intPreferencesKey("owner_total_settled_som")
 
-    val prefsFlow: Flow<AppPrefsSnapshot> = context.kgTaxiPrefsDataStore.data.map { prefs ->
+    val prefsFlow: Flow<AppPrefsSnapshot> = store.data.map { prefs ->
         AppPrefsSnapshot(
             onboardingSeen = prefs[keyOnboardingSeen] ?: false,
             walletBalanceSom = prefs[keyWalletBalance] ?: 0,
@@ -74,27 +72,27 @@ class AppPreferencesStore(private val context: Context) {
     }
 
     suspend fun setOnboardingSeen(seen: Boolean) {
-        context.kgTaxiPrefsDataStore.edit { it[keyOnboardingSeen] = seen }
+        store.edit { it[keyOnboardingSeen] = seen }
     }
 
     suspend fun setWalletBalance(balanceSom: Int) {
-        context.kgTaxiPrefsDataStore.edit { it[keyWalletBalance] = balanceSom.coerceAtLeast(0) }
+        store.edit { it[keyWalletBalance] = balanceSom.coerceAtLeast(0) }
     }
 
     suspend fun setReferralClaimed(claimed: Boolean) {
-        context.kgTaxiPrefsDataStore.edit { it[keyReferralClaimed] = claimed }
+        store.edit { it[keyReferralClaimed] = claimed }
     }
 
     suspend fun setDisplayCurrencyCode(code: String) {
-        context.kgTaxiPrefsDataStore.edit { it[keyCurrencyCode] = code.uppercase() }
+        store.edit { it[keyCurrencyCode] = code.uppercase() }
     }
 
     suspend fun setBusinessCompanyInn(inn: String) {
-        context.kgTaxiPrefsDataStore.edit { it[keyBusinessInn] = inn.trim() }
+        store.edit { it[keyBusinessInn] = inn.trim() }
     }
 
     suspend fun saveOwnerBankConfig(config: OwnerBankConfig) {
-        context.kgTaxiPrefsDataStore.edit { prefs ->
+        store.edit { prefs ->
             prefs[keyOwnerBankName] = config.bankName.trim()
             prefs[keyOwnerAccount] = config.accountOrCard.trim()
             prefs[keyOwnerBeneficiary] = config.beneficiaryName.trim()
@@ -108,14 +106,14 @@ class AppPreferencesStore(private val context: Context) {
     }
 
     suspend fun saveOwnerBalances(pendingSom: Int, totalSettledSom: Int) {
-        context.kgTaxiPrefsDataStore.edit { prefs ->
+        store.edit { prefs ->
             prefs[keyOwnerPendingSom] = pendingSom.coerceAtLeast(0)
             prefs[keyOwnerSettledSom] = totalSettledSom.coerceAtLeast(0)
         }
     }
 
     suspend fun toggleFavoriteDriver(driverName: String) {
-        context.kgTaxiPrefsDataStore.edit { prefs ->
+        store.edit { prefs ->
             val currentFav = (prefs[keyFavoriteDrivers] ?: emptySet()).toMutableSet()
             val currentBlocked = (prefs[keyBlockedDrivers] ?: emptySet()).toMutableSet()
             if (driverName in currentFav) {
@@ -130,7 +128,7 @@ class AppPreferencesStore(private val context: Context) {
     }
 
     suspend fun toggleBlockedDriver(driverName: String) {
-        context.kgTaxiPrefsDataStore.edit { prefs ->
+        store.edit { prefs ->
             val currentFav = (prefs[keyFavoriteDrivers] ?: emptySet()).toMutableSet()
             val currentBlocked = (prefs[keyBlockedDrivers] ?: emptySet()).toMutableSet()
             if (driverName in currentBlocked) {

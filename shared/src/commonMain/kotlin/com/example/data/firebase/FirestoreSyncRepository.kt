@@ -1,7 +1,7 @@
 package com.example.data.firebase
 
-import android.content.Context
-import com.example.R
+import com.example.data.db.Db
+import com.example.data.db.ServerTime
 import com.example.data.local.LocalFamilyMemberEntity
 import com.example.data.local.LocalMaintenanceEntity
 import com.example.data.local.LocalProfileEntity
@@ -12,35 +12,18 @@ import com.example.data.model.SavedPlaceDto
 import com.example.data.model.TripRecordDto
 import com.example.data.model.UserProfileDto
 import com.example.data.model.VehicleMaintenanceDto
-import com.google.firebase.Firebase
-import com.google.firebase.auth.FirebaseAuth
-import com.google.firebase.auth.auth
-import com.google.firebase.firestore.DocumentSnapshot
-import com.google.firebase.firestore.FieldValue
-import com.google.firebase.firestore.FirebaseFirestore
-import com.google.firebase.firestore.FirebaseFirestoreException
-import com.google.firebase.firestore.snapshots
+import com.example.util.nowMillis
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.tasks.await
 
-class FirestoreSyncRepository(
-    private val db: FirebaseFirestore,
-    private val auth: FirebaseAuth = Firebase.auth
-) {
-    // Always resolve named database from R.string.firestore_database_id
-    constructor(context: Context) : this(
-        FirebaseFirestore.getInstance(
-            context.applicationContext.getString(R.string.firestore_database_id)
-        )
-    )
-
+/** The signed-in user's cloud copy: profile, trips, saved places, family and car service. */
+class FirestoreSyncRepository(private val db: Db, private val currentUid: () -> String?) {
     private fun requireUserId(): String {
-        val uid = auth.currentUser?.uid
+        val uid = currentUid()
         check(!uid.isNullOrBlank()) { "User must be signed in with Google before accessing Firestore." }
         return uid
     }
@@ -54,16 +37,14 @@ class FirestoreSyncRepository(
                 .snapshots()
                 .map { snap ->
                     if (snap.exists()) {
-                        snap.toObject(UserProfileDto::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
+                        UserProfileDto.from(snap)
                     } else null
                 }
                 .catch { error ->
-                    val fsErr = generateSequence(error) { it.cause }
-                        .filterIsInstance<FirebaseFirestoreException>()
-                        .firstOrNull()
+                    val fsErr = databaseError(error)
                     if (fsErr == null && error is CancellationException) throw error
-                    if (auth.currentUser?.uid == uid) {
-                        handleFirestoreError(fsErr ?: error, OperationType.GET, path)
+                    if (currentUid() == uid) {
+                        db.report(fsErr ?: error, OperationType.GET, path)
                     }
                     throw error
                 }
@@ -78,15 +59,13 @@ class FirestoreSyncRepository(
             db.collection("users").document(uid).collection("trips")
                 .snapshots()
                 .map { snap ->
-                    snap.toObjects(TripRecordDto::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
+                    snap.documents.map { TripRecordDto.from(it) }
                 }
                 .catch { error ->
-                    val fsErr = generateSequence(error) { it.cause }
-                        .filterIsInstance<FirebaseFirestoreException>()
-                        .firstOrNull()
+                    val fsErr = databaseError(error)
                     if (fsErr == null && error is CancellationException) throw error
-                    if (auth.currentUser?.uid == uid) {
-                        handleFirestoreError(fsErr ?: error, OperationType.LIST, path)
+                    if (currentUid() == uid) {
+                        db.report(fsErr ?: error, OperationType.LIST, path)
                     }
                     throw error
                 }
@@ -101,15 +80,13 @@ class FirestoreSyncRepository(
             db.collection("users").document(uid).collection("saved_places")
                 .snapshots()
                 .map { snap ->
-                    snap.toObjects(SavedPlaceDto::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
+                    snap.documents.map { SavedPlaceDto.from(it) }
                 }
                 .catch { error ->
-                    val fsErr = generateSequence(error) { it.cause }
-                        .filterIsInstance<FirebaseFirestoreException>()
-                        .firstOrNull()
+                    val fsErr = databaseError(error)
                     if (fsErr == null && error is CancellationException) throw error
-                    if (auth.currentUser?.uid == uid) {
-                        handleFirestoreError(fsErr ?: error, OperationType.LIST, path)
+                    if (currentUid() == uid) {
+                        db.report(fsErr ?: error, OperationType.LIST, path)
                     }
                     throw error
                 }
@@ -124,15 +101,13 @@ class FirestoreSyncRepository(
             db.collection("users").document(uid).collection("family_members")
                 .snapshots()
                 .map { snap ->
-                    snap.toObjects(FamilyMemberDto::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
+                    snap.documents.map { FamilyMemberDto.from(it) }
                 }
                 .catch { error ->
-                    val fsErr = generateSequence(error) { it.cause }
-                        .filterIsInstance<FirebaseFirestoreException>()
-                        .firstOrNull()
+                    val fsErr = databaseError(error)
                     if (fsErr == null && error is CancellationException) throw error
-                    if (auth.currentUser?.uid == uid) {
-                        handleFirestoreError(fsErr ?: error, OperationType.LIST, path)
+                    if (currentUid() == uid) {
+                        db.report(fsErr ?: error, OperationType.LIST, path)
                     }
                     throw error
                 }
@@ -147,15 +122,13 @@ class FirestoreSyncRepository(
             db.collection("users").document(uid).collection("maintenance_logs")
                 .snapshots()
                 .map { snap ->
-                    snap.toObjects(VehicleMaintenanceDto::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
+                    snap.documents.map { VehicleMaintenanceDto.from(it) }
                 }
                 .catch { error ->
-                    val fsErr = generateSequence(error) { it.cause }
-                        .filterIsInstance<FirebaseFirestoreException>()
-                        .firstOrNull()
+                    val fsErr = databaseError(error)
                     if (fsErr == null && error is CancellationException) throw error
-                    if (auth.currentUser?.uid == uid) {
-                        handleFirestoreError(fsErr ?: error, OperationType.LIST, path)
+                    if (currentUid() == uid) {
+                        db.report(fsErr ?: error, OperationType.LIST, path)
                     }
                     throw error
                 }
@@ -163,11 +136,11 @@ class FirestoreSyncRepository(
     }
 
     suspend fun syncProfile(profile: LocalProfileEntity): Result<Unit> {
-        val uid = auth.currentUser?.uid ?: return Result.success(Unit)
+        val uid = currentUid() ?: return Result.success(Unit)
         val path = "users/$uid"
         return try {
             val docRef = db.collection("users").document(uid)
-            val snap = docRef.get().await()
+            val snap = docRef.get()
             val safeName = profile.displayName.trim().ifBlank { "Пользователь KG Taxi" }.take(80)
             val safePayment = if (profile.paymentMethod in setOf("CASH", "MBANK", "ODENGI", "ELCART", "CARD")) profile.paymentMethod else "MBANK"
             val safeLang = if (profile.language in setOf("RU", "KG", "EN")) profile.language else "RU"
@@ -191,10 +164,10 @@ class FirestoreSyncRepository(
                     "language" to safeLang,
                     "darkTheme" to profile.darkTheme,
                     "soundEnabled" to profile.soundEnabled,
-                    "createdAt" to FieldValue.serverTimestamp(),
-                    "updatedAt" to FieldValue.serverTimestamp()
+                    "createdAt" to ServerTime,
+                    "updatedAt" to ServerTime
                 ).filterValues { it != null }
-                docRef.set(createPayload).await()
+                docRef.set(createPayload)
             } else {
                 val updatePayload = mapOf<String, Any>(
                     "displayName" to safeName,
@@ -212,21 +185,21 @@ class FirestoreSyncRepository(
                     "language" to safeLang,
                     "darkTheme" to profile.darkTheme,
                     "soundEnabled" to profile.soundEnabled,
-                    "updatedAt" to FieldValue.serverTimestamp()
+                    "updatedAt" to ServerTime
                 )
-                docRef.update(updatePayload).await()
+                docRef.update(updatePayload)
             }
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            handleFirestoreError(e, OperationType.WRITE, path)
+            db.report(e, OperationType.WRITE, path)
             Result.failure(e)
         }
     }
 
     suspend fun syncTripCreate(trip: LocalTripEntity): Result<Unit> {
-        val uid = auth.currentUser?.uid ?: return Result.success(Unit)
+        val uid = currentUid() ?: return Result.success(Unit)
         val safeId = sanitizeId(trip.id)
         val path = "users/$uid/trips/$safeId"
         return try {
@@ -250,15 +223,15 @@ class FirestoreSyncRepository(
                 "tipSom" to trip.tipSom.coerceIn(0, 100000),
                 "businessTrip" to trip.businessTrip,
                 "lostItemNote" to trip.lostItemNote.take(300),
-                "createdAt" to FieldValue.serverTimestamp(),
-                "updatedAt" to FieldValue.serverTimestamp()
+                "createdAt" to ServerTime,
+                "updatedAt" to ServerTime
             ).filterValues { it != null }
-            docRef.set(payload).await()
+            docRef.set(payload)
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            handleFirestoreError(e, OperationType.CREATE, path)
+            db.report(e, OperationType.CREATE, path)
             Result.failure(e)
         }
     }
@@ -275,9 +248,9 @@ class FirestoreSyncRepository(
      * roles/{uid} = { role: "driver", car: "Toyota Camry 70, белый", plate: "01KG 123 ABC" }.
      */
     suspend fun fetchRoleInfo(): RoleInfo {
-        val uid = auth.currentUser?.uid ?: return RoleInfo()
+        val uid = currentUid() ?: return RoleInfo()
         return try {
-            val snap = db.collection("roles").document(uid).get().await()
+            val snap = db.collection("roles").document(uid).get()
             RoleInfo(
                 role = (snap.getString("role") ?: "passenger").lowercase(),
                 car = snap.getString("car").orEmpty(),
@@ -291,20 +264,20 @@ class FirestoreSyncRepository(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            handleFirestoreError(e, OperationType.GET, "roles/$uid")
+            db.report(e, OperationType.GET, "roles/$uid")
             RoleInfo()
         }
     }
 
     /** The tariffs the owner has opened for the signed-in driver, as they change. */
     fun observeRoleTariffs(): Flow<List<String>> = flow {
-        val uid = auth.currentUser?.uid ?: return@flow
+        val uid = currentUid() ?: return@flow
         emitAll(
             db.collection("roles").document(uid).snapshots()
                 .map { snap -> (snap.get("tariffs") as? List<*>)?.filterIsInstance<String>().orEmpty() }
                 .catch { e ->
                     if (e is CancellationException) throw e
-                    handleFirestoreError(e, OperationType.GET, "roles/$uid")
+                    db.report(e, OperationType.GET, "roles/$uid")
                 }
         )
     }
@@ -323,7 +296,7 @@ class FirestoreSyncRepository(
 
     /** Saves (or updates while still pending) the signed-in user's driver application. */
     suspend fun submitDriverApplication(app: DriverApplication): Result<Unit> {
-        val uid = auth.currentUser?.uid ?: return Result.failure(IllegalStateException("Войдите в аккаунт"))
+        val uid = currentUid() ?: return Result.failure(IllegalStateException("Войдите в аккаунт"))
         val path = "driver_applications/$uid"
         return try {
             db.collection("driver_applications").document(uid).set(
@@ -338,23 +311,23 @@ class FirestoreSyncRepository(
                     "experienceYears" to app.experienceYears.coerceIn(0, 60),
                     "payPhone" to app.payPhone.trim().take(20),
                     "status" to "pending",
-                    "createdAt" to FieldValue.serverTimestamp()
+                    "createdAt" to ServerTime
                 )
-            ).await()
+            )
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            handleFirestoreError(e, OperationType.WRITE, path)
+            db.report(e, OperationType.WRITE, path)
             Result.failure(e)
         }
     }
 
     /** "pending", "approved", "rejected", or null when there is no application. */
     suspend fun fetchDriverApplicationStatus(): String? {
-        val uid = auth.currentUser?.uid ?: return null
+        val uid = currentUid() ?: return null
         return try {
-            val snap = db.collection("driver_applications").document(uid).get().await()
+            val snap = db.collection("driver_applications").document(uid).get()
             if (snap.exists()) snap.getString("status") ?: "pending" else null
         } catch (e: CancellationException) {
             throw e
@@ -391,7 +364,7 @@ class FirestoreSyncRepository(
         carInfo: String?,
         driverId: String? = null
     ): Result<Unit> {
-        val uid = auth.currentUser?.uid ?: return Result.failure(IllegalStateException("not signed in"))
+        val uid = currentUid() ?: return Result.failure(IllegalStateException("not signed in"))
         val safeId = sanitizeId(alertId)
         val path = "sos_alerts/$safeId"
         return try {
@@ -406,20 +379,20 @@ class FirestoreSyncRepository(
                 "carInfo" to carInfo?.take(80),
                 "driverId" to driverId?.take(80),
                 "resolved" to false,
-                "createdAt" to FieldValue.serverTimestamp()
+                "createdAt" to ServerTime
             ).filterValues { it != null }
-            db.collection("sos_alerts").document(safeId).set(payload).await()
+            db.collection("sos_alerts").document(safeId).set(payload)
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            handleFirestoreError(e, OperationType.CREATE, path)
+            db.report(e, OperationType.CREATE, path)
             Result.failure(e)
         }
     }
 
     suspend fun syncTripPostUpdate(tripId: String, rating: Int, tipSom: Int, lostItemNote: String): Result<Unit> {
-        val uid = auth.currentUser?.uid ?: return Result.success(Unit)
+        val uid = currentUid() ?: return Result.success(Unit)
         val safeId = sanitizeId(tripId)
         val path = "users/$uid/trips/$safeId"
         return try {
@@ -429,25 +402,25 @@ class FirestoreSyncRepository(
                     "rating" to rating.coerceIn(0, 5),
                     "tipSom" to tipSom.coerceIn(0, 100000),
                     "lostItemNote" to lostItemNote.take(300),
-                    "updatedAt" to FieldValue.serverTimestamp()
+                    "updatedAt" to ServerTime
                 )
-            ).await()
+            )
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            handleFirestoreError(e, OperationType.UPDATE, path)
+            db.report(e, OperationType.UPDATE, path)
             Result.failure(e)
         }
     }
 
     suspend fun syncSavedPlace(place: LocalSavedPlaceEntity): Result<Unit> {
-        val uid = auth.currentUser?.uid ?: return Result.success(Unit)
+        val uid = currentUid() ?: return Result.success(Unit)
         val safeId = sanitizeId(place.id)
         val path = "users/$uid/saved_places/$safeId"
         return try {
             val docRef = db.collection("users").document(uid).collection("saved_places").document(safeId)
-            val snap = docRef.get().await()
+            val snap = docRef.get()
             if (!snap.exists()) {
                 docRef.set(
                     mapOf(
@@ -459,10 +432,10 @@ class FirestoreSyncRepository(
                         "lng" to place.lng.coerceIn(-180.0, 180.0),
                         "category" to if (place.category in setOf("HOME", "WORK", "FAVORITE", "ROUTE")) place.category else "FAVORITE",
                         "rating" to place.rating.coerceIn(0.0, 5.0),
-                        "createdAt" to FieldValue.serverTimestamp(),
-                        "updatedAt" to FieldValue.serverTimestamp()
+                        "createdAt" to ServerTime,
+                        "updatedAt" to ServerTime
                     )
-                ).await()
+                )
             } else {
                 docRef.update(
                     mapOf(
@@ -472,41 +445,41 @@ class FirestoreSyncRepository(
                         "lat" to place.lat.coerceIn(-90.0, 90.0),
                         "lng" to place.lng.coerceIn(-180.0, 180.0),
                         "rating" to place.rating.coerceIn(0.0, 5.0),
-                        "updatedAt" to FieldValue.serverTimestamp()
+                        "updatedAt" to ServerTime
                     )
-                ).await()
+                )
             }
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            handleFirestoreError(e, OperationType.WRITE, path)
+            db.report(e, OperationType.WRITE, path)
             Result.failure(e)
         }
     }
 
     suspend fun deleteSavedPlace(placeId: String): Result<Unit> {
-        val uid = auth.currentUser?.uid ?: return Result.success(Unit)
+        val uid = currentUid() ?: return Result.success(Unit)
         val safeId = sanitizeId(placeId)
         val path = "users/$uid/saved_places/$safeId"
         return try {
-            db.collection("users").document(uid).collection("saved_places").document(safeId).delete().await()
+            db.collection("users").document(uid).collection("saved_places").document(safeId).delete()
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            handleFirestoreError(e, OperationType.DELETE, path)
+            db.report(e, OperationType.DELETE, path)
             Result.failure(e)
         }
     }
 
     suspend fun syncFamilyMember(member: LocalFamilyMemberEntity): Result<Unit> {
-        val uid = auth.currentUser?.uid ?: return Result.success(Unit)
+        val uid = currentUid() ?: return Result.success(Unit)
         val safeId = sanitizeId(member.id)
         val path = "users/$uid/family_members/$safeId"
         return try {
             val docRef = db.collection("users").document(uid).collection("family_members").document(safeId)
-            val snap = docRef.get().await()
+            val snap = docRef.get()
             if (!snap.exists()) {
                 docRef.set(
                     mapOf(
@@ -516,10 +489,10 @@ class FirestoreSyncRepository(
                         "phone" to member.phone.take(30),
                         "monthlyLimitSom" to member.monthlyLimitSom.coerceIn(0, 500000),
                         "teenControlEnabled" to member.teenControlEnabled,
-                        "createdAt" to FieldValue.serverTimestamp(),
-                        "updatedAt" to FieldValue.serverTimestamp()
+                        "createdAt" to ServerTime,
+                        "updatedAt" to ServerTime
                     )
-                ).await()
+                )
             } else {
                 docRef.update(
                     mapOf(
@@ -528,41 +501,41 @@ class FirestoreSyncRepository(
                         "phone" to member.phone.take(30),
                         "monthlyLimitSom" to member.monthlyLimitSom.coerceIn(0, 500000),
                         "teenControlEnabled" to member.teenControlEnabled,
-                        "updatedAt" to FieldValue.serverTimestamp()
+                        "updatedAt" to ServerTime
                     )
-                ).await()
+                )
             }
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            handleFirestoreError(e, OperationType.WRITE, path)
+            db.report(e, OperationType.WRITE, path)
             Result.failure(e)
         }
     }
 
     suspend fun deleteFamilyMember(memberId: String): Result<Unit> {
-        val uid = auth.currentUser?.uid ?: return Result.success(Unit)
+        val uid = currentUid() ?: return Result.success(Unit)
         val safeId = sanitizeId(memberId)
         val path = "users/$uid/family_members/$safeId"
         return try {
-            db.collection("users").document(uid).collection("family_members").document(safeId).delete().await()
+            db.collection("users").document(uid).collection("family_members").document(safeId).delete()
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            handleFirestoreError(e, OperationType.DELETE, path)
+            db.report(e, OperationType.DELETE, path)
             Result.failure(e)
         }
     }
 
     suspend fun syncMaintenance(item: LocalMaintenanceEntity): Result<Unit> {
-        val uid = auth.currentUser?.uid ?: return Result.success(Unit)
+        val uid = currentUid() ?: return Result.success(Unit)
         val safeId = sanitizeId(item.id)
         val path = "users/$uid/maintenance_logs/$safeId"
         return try {
             val docRef = db.collection("users").document(uid).collection("maintenance_logs").document(safeId)
-            val snap = docRef.get().await()
+            val snap = docRef.get()
             if (!snap.exists()) {
                 docRef.set(
                     mapOf(
@@ -573,10 +546,10 @@ class FirestoreSyncRepository(
                         "currentMileageKm" to item.currentMileageKm.coerceIn(0, 2000000),
                         "fuelLitersPer100Km" to item.fuelLitersPer100Km.coerceIn(0.0, 50.0),
                         "completed" to item.completed,
-                        "createdAt" to FieldValue.serverTimestamp(),
-                        "updatedAt" to FieldValue.serverTimestamp()
+                        "createdAt" to ServerTime,
+                        "updatedAt" to ServerTime
                     )
-                ).await()
+                )
             } else {
                 docRef.update(
                     mapOf(
@@ -586,19 +559,22 @@ class FirestoreSyncRepository(
                         "currentMileageKm" to item.currentMileageKm.coerceIn(0, 2000000),
                         "fuelLitersPer100Km" to item.fuelLitersPer100Km.coerceIn(0.0, 50.0),
                         "completed" to item.completed,
-                        "updatedAt" to FieldValue.serverTimestamp()
+                        "updatedAt" to ServerTime
                     )
-                ).await()
+                )
             }
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            handleFirestoreError(e, OperationType.WRITE, path)
+            db.report(e, OperationType.WRITE, path)
             Result.failure(e)
         }
     }
 
+    /** The database's own error inside [e], if there is one. */
+    private fun databaseError(e: Throwable): Throwable? = generateSequence(e) { it.cause }.firstOrNull { db.errorOf(it) != null }
+
     private fun sanitizeId(raw: String): String =
-        raw.replace(Regex("[^a-zA-Z0-9_\\-]"), "_").take(120).ifBlank { "doc_${System.currentTimeMillis()}" }
+        raw.replace(Regex("[^a-zA-Z0-9_\\-]"), "_").take(120).ifBlank { "doc_${nowMillis()}" }
 }

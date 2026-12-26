@@ -22,6 +22,7 @@ import com.example.data.firebase.SharedRide
 import com.example.data.local.AppPreferencesStore
 import com.example.data.local.KgTaxiDao
 import com.example.data.local.KgTaxiDatabase
+import com.example.data.local.getInstance
 import com.example.data.local.LocalFamilyMemberEntity
 import com.example.data.local.LocalMaintenanceEntity
 import com.example.data.local.LocalProfileEntity
@@ -877,7 +878,7 @@ class KgTaxiViewModel(
                                     tipSom = t.tipSom.toInt(),
                                     businessTrip = t.businessTrip,
                                     lostItemNote = t.lostItemNote,
-                                    createdAtMillis = t.createdAt?.toDate()?.time ?: System.currentTimeMillis()
+                                    createdAtMillis = t.createdAtMillis ?: System.currentTimeMillis()
                                 )
                             }
                         )

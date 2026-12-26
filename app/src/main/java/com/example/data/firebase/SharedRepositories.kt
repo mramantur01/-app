@@ -57,3 +57,5 @@ fun IntercityRepository(context: Context): IntercityRepository {
 fun RegistrationRepository(context: Context): RegistrationRepository = RegistrationRepository(AndroidDb.of(context), AndroidDb.uid)
 
 fun OwnerRepository(context: Context): OwnerRepository = OwnerRepository(AndroidDb.of(context))
+
+fun FirestoreSyncRepository(context: Context): FirestoreSyncRepository = FirestoreSyncRepository(AndroidDb.of(context), AndroidDb.uid)
