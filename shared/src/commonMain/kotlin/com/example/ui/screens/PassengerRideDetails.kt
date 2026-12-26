@@ -123,7 +123,7 @@ fun PassengerRideDetails(ride: SharedRide, onRepeat: (() -> Unit)?, onComplain: 
                             modifier = Modifier.fillMaxWidth().testTag("ride_reverse")
                         ) { Text(t("Обратный маршрут", "Тескери маршрут")) }
                     }
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                         if (ride.status == RideStatus.COMPLETED) {
                             androidx.compose.material3.OutlinedButton(
                                 onClick = {
@@ -143,8 +143,9 @@ fun PassengerRideDetails(ride: SharedRide, onRepeat: (() -> Unit)?, onComplain: 
                         if (finished) onComplain?.let {
                             androidx.compose.material3.OutlinedButton(
                                 onClick = { onClose(); it() },
+                                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp),
                                 modifier = Modifier.weight(1f).testTag("ride_problem")
-                            ) { Text(if (ride.status == RideStatus.COMPLETED) t("Забыл вещь / проблема", "Буюм / көйгөй") else t("Пожаловаться", "Арыздануу"), maxLines = 1) }
+                            ) { Text(if (ride.status == RideStatus.COMPLETED) t("Забыл вещь / проблема", "Буюм / көйгөй") else t("Пожаловаться", "Арыздануу"), textAlign = TextAlign.Center) }
                         }
                     }
                 }
