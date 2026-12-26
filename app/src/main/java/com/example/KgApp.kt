@@ -1,5 +1,8 @@
 package com.example
 
+import com.example.ui.components.hasGoogleMapsKey
+import com.example.ui.components.TripMap
+import com.example.ui.components.GoogleTripMap
 import android.app.Application
 import com.example.data.db.AndroidAccounts
 import com.example.data.db.AndroidDb
@@ -19,6 +22,7 @@ class KgApp : Application() {
         Cloud.database = { AndroidDb.of(this) }
         Cloud.accounts = AndroidAccounts
         Cloud.server = AndroidServerCalls
+        if (hasGoogleMapsKey) TripMap.google = { GoogleTripMap(it) }
         Cloud.onSeatRequest = { tripId -> NewsAlerts.watchRequest(this, tripId) }
     }
 }

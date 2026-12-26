@@ -1,11 +1,15 @@
 package com.example.ui.components
 
+import com.example.util.rememberPhotoTaker
+import com.example.util.readPhoto
+import com.example.util.pickTime
+import com.example.util.pickDate
+import com.example.util.decodeImage
+import com.example.util.formatDate
+import com.example.util.say
+import com.example.util.nowMillis
+import com.example.data.db.phoneContext
 import com.example.i18n.t
-import android.graphics.BitmapFactory
-import android.net.Uri
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.PickVisualMediaRequest
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -24,9 +28,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import org.jetbrains.compose.resources.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -167,43 +169,14 @@ fun CourierPanel(
     onUpdateCourier: (String, String) -> Unit,
     onAttachParcelPhoto: (String?) -> Unit
 ) {
-    // Zero-permission Android Photo Picker (Google Play policy compliant)
-    val context = LocalContext.current
-    val photoPickerLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.PickVisualMedia()
-    ) { uri ->
-        if (uri != null) {
-            onAttachParcelPhoto(uri.toString())
-        }
-    }
-
-    var shot by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
-    val takePhoto = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { taken ->
-        if (taken) shot?.let { onAttachParcelPhoto(it) }
-    }
-    val openCamera = {
-        val dir = java.io.File(context.cacheDir, "delivery").apply { mkdirs() }
-        val file = java.io.File(dir, "parcel_${System.currentTimeMillis()}.jpg")
-        val uri = androidx.core.content.FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
-        shot = uri.toString()
-        takePhoto.launch(uri)
-    }
-    val askCamera = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted -> if (granted) openCamera() }
+    val context = phoneContext()
+    val photos = rememberPhotoTaker("parcel") { onAttachParcelPhoto(it.toString()) }
 
     var parcelThumb by remember { mutableStateOf<ImageBitmap?>(null) }
     LaunchedEffect(state.courierParcelPhotoUri) {
         val rawUri = state.courierParcelPhotoUri
         parcelThumb = if (!rawUri.isNullOrBlank()) {
-            withContext(Dispatchers.IO) {
-                try {
-                    val opts = BitmapFactory.Options().apply { inSampleSize = 4 }
-                    context.contentResolver.openInputStream(Uri.parse(rawUri))?.use { stream ->
-                        BitmapFactory.decodeStream(stream, null, opts)?.asImageBitmap()
-                    }
-                } catch (_: Exception) {
-                    null
-                }
-            }
+            withContext(Dispatchers.Default) { context.readPhoto(rawUri)?.let { runCatching { decodeImage(it, 320) }.getOrNull() } }
         } else null
     }
 
@@ -271,21 +244,13 @@ fun CourierPanel(
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     IconButton(
-                        onClick = {
-                            val allowed = androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.CAMERA) ==
-                                android.content.pm.PackageManager.PERMISSION_GRANTED
-                            if (allowed) openCamera() else askCamera.launch(android.Manifest.permission.CAMERA)
-                        },
+                        onClick = photos.camera,
                         modifier = Modifier.testTag("courier_camera_button")
                     ) {
                         Icon(Icons.Default.PhotoCamera, contentDescription = t("Снять на камеру", "Камерага тартуу"))
                     }
                     FilledTonalButton(
-                        onClick = {
-                            photoPickerLauncher.launch(
-                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-                            )
-                        },
+                        onClick = photos.gallery,
                         modifier = Modifier.testTag("courier_pick_photo_button")
                     ) {
                         Text(if (state.courierParcelPhotoUri != null) "Сменить" else "Выбрать")
@@ -637,30 +602,18 @@ private fun IntercityDeparturePicker(
     departureMillis: Long?,
     onSetDeparture: (Long?) -> Unit
 ) {
-    val context = androidx.compose.ui.platform.LocalContext.current
-    val now = System.currentTimeMillis()
+    val context = phoneContext()
+    val now = nowMillis()
     val earliest = now + 30 * 60_000L
     val latest = now + 14L * 24 * 60 * 60_000L - 60 * 60_000L
     // What the dialogs open with: the chosen time, or tomorrow at 8:00.
-    fun current(): java.util.Calendar = java.util.Calendar.getInstance().apply {
-        timeInMillis = departureMillis ?: com.example.util.departureMillis(1, 8, now)
+    fun current(): Long = departureMillis ?: com.example.util.departureMillis(1, 8, now)
+    fun choose(at: Long) {
+        if (at < earliest) context.say(t("Выберите время минимум через 30 минут", "Кеминде 30 мүнөттөн кийинки убакытты тандаңыз"))
+        else onSetDeparture(at.coerceAtMost(latest))
     }
-    fun choose(c: java.util.Calendar) {
-        if (c.timeInMillis < earliest) android.widget.Toast.makeText(context, t("Выберите время минимум через 30 минут", "Кеминде 30 мүнөттөн кийинки убакытты тандаңыз"), android.widget.Toast.LENGTH_LONG).show()
-        else onSetDeparture(c.timeInMillis.coerceAtMost(latest))
-    }
-    fun pickTime(c: java.util.Calendar) {
-        android.app.TimePickerDialog(context, { _, h, min ->
-            c.set(java.util.Calendar.HOUR_OF_DAY, h); c.set(java.util.Calendar.MINUTE, min); choose(c)
-        }, c.get(java.util.Calendar.HOUR_OF_DAY), c.get(java.util.Calendar.MINUTE), true).show()
-    }
-    fun pickDate() {
-        val c = current()
-        android.app.DatePickerDialog(context, { _, y, m, d -> c.set(y, m, d); choose(c) },
-            c.get(java.util.Calendar.YEAR), c.get(java.util.Calendar.MONTH), c.get(java.util.Calendar.DAY_OF_MONTH))
-            .apply { datePicker.minDate = now - 1000; datePicker.maxDate = latest }
-            .show()
-    }
+    fun pickTime() = context.pickTime(current(), ::choose)
+    fun pickDate() = context.pickDate(current(), min = now - 1000, max = latest, onPicked = ::choose)
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(t("Когда ехать", "Качан жөнөйбүз"), style = MaterialTheme.typography.titleSmall)
@@ -674,8 +627,8 @@ private fun IntercityDeparturePicker(
             OutlinedButton(onClick = ::pickDate, modifier = Modifier.weight(1f).testTag("intercity_date")) {
                 Text(departureMillis?.let { com.example.util.dayMonth(it) } ?: t("Выбрать дату", "Күндү тандоо"))
             }
-            OutlinedButton(onClick = { pickTime(current()) }, modifier = Modifier.weight(1f).testTag("intercity_time")) {
-                Text(departureMillis?.let { java.text.SimpleDateFormat("HH:mm", java.util.Locale.US).format(it) } ?: t("Выбрать время", "Убакытты тандоо"))
+            OutlinedButton(onClick = ::pickTime, modifier = Modifier.weight(1f).testTag("intercity_time")) {
+                Text(departureMillis?.let { formatDate(it, "HH:mm") } ?: t("Выбрать время", "Убакытты тандоо"))
             }
         }
         Text(

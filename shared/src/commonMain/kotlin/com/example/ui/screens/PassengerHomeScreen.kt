@@ -1,5 +1,14 @@
 package com.example.ui.screens
 
+import com.example.util.shareText
+import com.example.util.pickTime
+import com.example.util.pickDate
+import com.example.util.fixed
+import com.example.ui.components.BackHandler
+import com.example.util.say
+import com.example.util.dial
+import com.example.util.nowMillis
+import com.example.data.db.phoneContext
 import com.example.ui.components.inkTurquoise
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.layout.onSizeChanged
@@ -62,7 +71,7 @@ fun PassengerHomeScreen(
         PassengerHomeMenu(state = state, viewModel = viewModel, onOpenMyRides = onOpenMyRides, onRequestGps = onRequestGps, modifier = modifier.swipeSideways(onRight = null, onLeft = { viewModel.openPassengerOrder(state.serviceType) }))
         return
     }
-    androidx.activity.compose.BackHandler(enabled = state.activeRide == null) { viewModel.backToPassengerHome() }
+    BackHandler(enabled = state.activeRide == null) { viewModel.backToPassengerHome() }
     // Food delivery: the courier comes to the customer, so no taxi route on the map.
     val isDelivery = state.activeRide?.serviceType == ServiceType.FOOD
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
@@ -231,15 +240,15 @@ private fun PassengerControlSheet(
     val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
     val searching = destinationFocused || state.searchQuery.isNotBlank()
     val showMap = state.activeRide == null && state.serviceType == ServiceType.TAXI && !searching
-    androidx.activity.compose.BackHandler(enabled = state.activeRide == null && destinationFocused) { focusManager.clearFocus() }
+    BackHandler(enabled = state.activeRide == null && destinationFocused) { focusManager.clearFocus() }
     LaunchedEffect(state.dropoffAddress) { focusManager.clearFocus() }
     // Pulled up, the panel shows the rest of the order options; the map gives up its space.
     // Pushed down, only the handle stays and the map takes the screen.
     var panelLevel by remember { androidx.compose.runtime.mutableIntStateOf(0) }
-    val panelMaxHeight = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * 0.5f).dp
+    val panelMaxHeight = with(androidx.compose.ui.platform.LocalDensity.current) { androidx.compose.ui.platform.LocalWindowInfo.current.containerSize.height.toDp() } * 0.5f
 
     // The panel is easy to put away: back, a touch on the map, or a swipe down anywhere on it.
-    androidx.activity.compose.BackHandler(enabled = showMap && panelLevel == 1) { panelLevel = 0 }
+    BackHandler(enabled = showMap && panelLevel == 1) { panelLevel = 0 }
     val panel = com.example.ui.components.rememberPanelDrag(panelLevel) { panelLevel = it }
     // Heights with the panel closed; the panel may then grow by what the map gives up.
     var closedPanelPx by remember { androidx.compose.runtime.mutableIntStateOf(0) }
@@ -598,7 +607,7 @@ private fun PassengerControlSheet(
         if (!noDestination && !showMap) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Icon(Icons.Default.Route, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
             Text(
-                t("${String.format(java.util.Locale.US, "%.1f", state.routeDistanceKm)} км • ${state.routeDurationMin} мин в пути", "${String.format(java.util.Locale.US, "%.1f", state.routeDistanceKm)} км • жолдо ${state.routeDurationMin} мүн"),
+                t("${state.routeDistanceKm.fixed(1)} км • ${state.routeDurationMin} мин в пути", "${state.routeDistanceKm.fixed(1)} км • жолдо ${state.routeDurationMin} мүн"),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -1269,7 +1278,7 @@ internal fun PassengerPreordersCard(
     onCancel: (String) -> Unit,
     onEdit: (com.example.data.firebase.SharedRide, PreorderChange) -> Unit
 ) {
-    val context = androidx.compose.ui.platform.LocalContext.current
+    val context = phoneContext()
     var confirmId by remember { mutableStateOf<String?>(null) }
     var editing by remember { mutableStateOf<com.example.data.firebase.SharedRide?>(null) }
     var gallery by remember { mutableStateOf<String?>(null) }
@@ -1326,8 +1335,8 @@ internal fun PassengerPreordersCard(
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) {
                         if (booked) {
                             Surface(shape = RoundedCornerShape(10.dp), color = chipColor, contentColor = onAccent, modifier = Modifier.weight(1f).clickable {
-                                if (r.driverPayPhone.isNullOrBlank()) android.widget.Toast.makeText(context, t("Номер водителя пока не указан. Он появится после обновления у водителя.", "Айдоочунун номери азырынча жок. Айдоочу тиркемени жаңыртканда пайда болот."), android.widget.Toast.LENGTH_LONG).show()
-                                else runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_DIAL, android.net.Uri.parse("tel:${r.driverPayPhone}"))) }
+                                if (r.driverPayPhone.isNullOrBlank()) context.say(t("Номер водителя пока не указан. Он появится после обновления у водителя.", "Айдоочунун номери азырынча жок. Айдоочу тиркемени жаңыртканда пайда болот."))
+                                else context.dial(r.driverPayPhone)
                             }) { Text(t("Позвонить", "Чалуу"), modifier = Modifier.padding(vertical = 9.dp).fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Center, style = MaterialTheme.typography.labelLarge) }
                         }
                         if (!booked) Surface(shape = RoundedCornerShape(10.dp), color = chipColor, contentColor = onAccent, modifier = Modifier.weight(1f).clickable { editing = r }) {
@@ -1335,9 +1344,7 @@ internal fun PassengerPreordersCard(
                         }
                         Surface(shape = RoundedCornerShape(10.dp), color = chipColor, contentColor = onAccent, modifier = Modifier.weight(1f).clickable {
                             val text = t("Еду $whenText: ${r.city} → ${r.dropoffAddress}. KG Taxi", "$whenText барам: ${r.city} → ${r.dropoffAddress}. KG Taxi")
-                            runCatching {
-                                context.startActivity(android.content.Intent.createChooser(android.content.Intent(android.content.Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(android.content.Intent.EXTRA_TEXT, text) }, null))
-                            }
+                            context.shareText(text)
                         }) { Text(t("Поделиться", "Бөлүшүү"), modifier = Modifier.padding(vertical = 9.dp).fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Center, style = MaterialTheme.typography.labelLarge) }
                         Surface(shape = RoundedCornerShape(10.dp), color = Color(0xFFB3261E), contentColor = Color.White, modifier = Modifier.weight(1f).clickable { confirmId = r.id }) {
                             Text(t("Отменить", "Жокко чыгаруу"), modifier = Modifier.padding(vertical = 9.dp).fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Center, style = MaterialTheme.typography.labelLarge)
@@ -1570,24 +1577,19 @@ private fun orderLabel(strings: KgStrings, state: KgTaxiUiState): String {
 /** "Когда ехать": now or a chosen date and time (up to 30 days ahead). */
 @Composable
 private fun ScheduleRow(scheduled: Long?, onSet: (Long?) -> Unit) {
-    val context = androidx.compose.ui.platform.LocalContext.current
+    val context = phoneContext()
     fun pick() {
-        val cal = java.util.Calendar.getInstance().apply { timeInMillis = scheduled ?: (System.currentTimeMillis() + 60 * 60_000L) }
-        android.app.DatePickerDialog(context, { _, y, m, d ->
-            android.app.TimePickerDialog(context, { _, h, min ->
-                val c = java.util.Calendar.getInstance().apply { set(y, m, d, h, min, 0) }
-                val t = c.timeInMillis
-                val now = System.currentTimeMillis()
+        val opened = nowMillis()
+        context.pickDate(scheduled ?: (opened + 60 * 60_000L), min = opened - 1000, max = opened + 30L * 24 * 3600_000L) { day ->
+            context.pickTime(day) { at ->
+                val now = nowMillis()
                 when {
-                    t < now + 30 * 60_000L -> android.widget.Toast.makeText(context, t("Выберите время минимум через 30 минут", "Кеминде 30 мүнөттөн кийинки убакытты тандаңыз"), android.widget.Toast.LENGTH_LONG).show()
-                    t > now + 30L * 24 * 3600_000L -> android.widget.Toast.makeText(context, t("Заказать можно не дальше чем на 30 дней", "30 күндөн ары эмес убакытка гана буйрутма берилет"), android.widget.Toast.LENGTH_LONG).show()
-                    else -> onSet(t)
+                    at < now + 30 * 60_000L -> context.say(t("Выберите время минимум через 30 минут", "Кеминде 30 мүнөттөн кийинки убакытты тандаңыз"))
+                    at > now + 30L * 24 * 3600_000L -> context.say(t("Заказать можно не дальше чем на 30 дней", "30 күндөн ары эмес убакытка гана буйрутма берилет"))
+                    else -> onSet(at)
                 }
-            }, cal.get(java.util.Calendar.HOUR_OF_DAY), cal.get(java.util.Calendar.MINUTE), true).show()
-        }, cal.get(java.util.Calendar.YEAR), cal.get(java.util.Calendar.MONTH), cal.get(java.util.Calendar.DAY_OF_MONTH)).apply {
-            datePicker.minDate = System.currentTimeMillis() - 1000
-            datePicker.maxDate = System.currentTimeMillis() + 30L * 24 * 3600_000L
-        }.show()
+            }
+        }
     }
     Surface(
         onClick = { pick() },

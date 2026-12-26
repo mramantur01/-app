@@ -2,9 +2,19 @@
 
 package com.example.ui.components
 
+import com.kgtaxi.shared.res.ic_driver_placeholder
+import com.kgtaxi.shared.res.Res
+import com.example.util.dial
+import com.example.util.writeSms
+import com.example.util.shareText
+import com.example.util.saveToGallery
+import com.example.util.pad2
+import com.example.util.fixed
+import com.example.util.formatDate
+import com.example.util.say
+import com.example.util.nowMillis
+import com.example.data.db.phoneContext
 import com.example.i18n.t
-import android.content.Intent
-import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -21,8 +31,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -67,7 +75,7 @@ fun ActiveTripCard(
     onPayCard: (() -> Unit)? = null,
     hasLinkedCard: Boolean = false
 ) {
-    val context = LocalContext.current
+    val context = phoneContext()
     var open by remember { mutableStateOf(true) }
     // The card stays open all the time; a tap on the header folds it, another tap opens it again.
     LaunchedEffect(ride.status) { open = true }
@@ -94,7 +102,7 @@ fun ActiveTripCard(
         when (ride.status) {
             TripStatus.SEARCHING -> t("Ищем ближайшего водителя...", "Эң жакын айдоочуну издеп жатабыз...")
             TripStatus.ASSIGNED -> if (ride.driverEtaMin > 0) {
-                val at = java.text.SimpleDateFormat("HH:mm", java.util.Locale.US).format(java.util.Date(System.currentTimeMillis() + ride.driverEtaMin * 60_000L))
+                val at = formatDate(nowMillis() + ride.driverEtaMin * 60_000L, "HH:mm")
                 t("Водитель будет через ${ride.driverEtaMin} ${strings.minUnit} (в $at)", "Айдоочу ${ride.driverEtaMin} ${strings.minUnit} кийин келет ($at)")
             } else t("Водитель в пути • уточняем время", "Айдоочу жолдо • убактысын тактап жатабыз")
             TripStatus.ARRIVED -> t("Водитель прибыл на точку подачи!", "Айдоочу отургузуу жерине келди!")
@@ -266,7 +274,7 @@ fun ActiveTripCard(
                             )
                         }
                         Text(
-                            text = if (paidMin > 0) t("+8 с/мин", "+8 с/мүн") else String.format(java.util.Locale.US, "%02d:%02d", mm, ss),
+                            text = if (paidMin > 0) t("+8 с/мин", "+8 с/мүн") else "${mm.pad2()}:${ss.pad2()}",
                             fontFamily = JetBrainsMono,
                             fontWeight = FontWeight.ExtraBold,
                             color = if (paidMin > 0) UberRed else UberGreen
@@ -277,12 +285,12 @@ fun ActiveTripCard(
 
             // Nobody took the order for 5 minutes: offer to wait, pay more or cancel.
             if (ride.status == TripStatus.SEARCHING && ride.searchStartedAt > 0L && onRaisePrice != null) {
-                var now by remember { mutableStateOf(System.currentTimeMillis()) }
+                var now by remember { mutableStateOf(nowMillis()) }
                 var askAfter by remember(ride.tripId) { mutableStateOf(ride.searchStartedAt + 5 * 60_000L) }
                 LaunchedEffect(ride.tripId) {
                     while (true) {
                         kotlinx.coroutines.delay(5_000)
-                        now = System.currentTimeMillis()
+                        now = nowMillis()
                     }
                 }
                 if (now >= askAfter) {
@@ -307,13 +315,13 @@ fun ActiveTripCard(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Button(
-                            onClick = { onRaisePrice(raised); askAfter = System.currentTimeMillis() + 5 * 60_000L },
+                            onClick = { onRaisePrice(raised); askAfter = nowMillis() + 5 * 60_000L },
                             modifier = Modifier.fillMaxWidth().testTag("raise_price_button"),
                             shape = RoundedCornerShape(12.dp)
                         ) { Text(t("Поднять цену: $raised сом (+10%)", "Бааны көтөрүү: $raised сом (+10%)"), fontWeight = FontWeight.Bold) }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                             OutlinedButton(
-                                onClick = { askAfter = System.currentTimeMillis() + 5 * 60_000L },
+                                onClick = { askAfter = nowMillis() + 5 * 60_000L },
                                 modifier = Modifier.weight(1f).testTag("wait_more_button"),
                                 shape = RoundedCornerShape(12.dp)
                             ) { Text(t("Ждать ещё", "Дагы күтөм")) }
@@ -399,7 +407,7 @@ fun ActiveTripCard(
                             modifier = Modifier.fillMaxSize()
                         ) else if (ride.status != com.example.data.model.TripStatus.SEARCHING) androidx.compose.foundation.Image(
                             // Sample picture until the driver has an approved photo.
-                            painter = androidx.compose.ui.res.painterResource(com.example.R.drawable.ic_driver_placeholder),
+                            painter = org.jetbrains.compose.resources.painterResource(Res.drawable.ic_driver_placeholder),
                             contentDescription = t("Водитель", "Айдоочу"),
                             contentScale = androidx.compose.ui.layout.ContentScale.Crop,
                             modifier = Modifier.fillMaxSize()
@@ -535,11 +543,7 @@ fun ActiveTripCard(
             val callPhone = ride.driverPayPhone
             if (ride.status != TripStatus.SEARCHING && !callPhone.isNullOrBlank()) {
                 OutlinedButton(
-                    onClick = {
-                        runCatching {
-                            context.startActivity(android.content.Intent(android.content.Intent.ACTION_DIAL, android.net.Uri.parse("tel:$callPhone")))
-                        }
-                    },
+                    onClick = { context.dial(callPhone) },
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.fillMaxWidth().height(46.dp).testTag("call_driver_button")
                 ) {
@@ -674,11 +678,9 @@ fun ActiveTripCard(
                 OutlinedButton(
                     onClick = {
                         val etaRemaining = ((1f - ride.progress).coerceAtLeast(0.1f) * ride.durationMin).toInt().coerceAtLeast(1)
-                        val routeLink = String.format(
-                            java.util.Locale.US,
-                            "https://www.google.com/maps/dir/?api=1&origin=%.6f,%.6f&destination=%.6f,%.6f",
-                            ride.pickupPoint.lat, ride.pickupPoint.lng, ride.dropoffPoint.lat, ride.dropoffPoint.lng
-                        )
+                        val from = ride.pickupPoint
+                        val to = ride.dropoffPoint
+                        val routeLink = "https://www.google.com/maps/dir/?api=1&origin=${from.lat.fixed(6)},${from.lng.fixed(6)}&destination=${to.lat.fixed(6)},${to.lng.fixed(6)}"
                         val shareText = buildString {
                             append(t("Я еду на KG Taxi • ${ride.city}\n", "KG Taxi менен баратам • ${ride.city}\n"))
                             append(t("Статус: $statusText (осталось ~$etaRemaining мин)\n", "Абалы: $statusText (~$etaRemaining мүн калды)\n"))
@@ -689,11 +691,7 @@ fun ActiveTripCard(
                             else append(t("Маршрут: $routeLink\n", "Маршрут: $routeLink\n"))
                             append(t("Если что-то не так — звоните 112.", "Бир нерсе туура эмес болсо — 112ге чалыңыз."))
                         }
-                        val send = Intent(Intent.ACTION_SEND).apply {
-                            type = "text/plain"
-                            putExtra(Intent.EXTRA_TEXT, shareText)
-                        }
-                        context.startActivity(Intent.createChooser(send, strings.shareRoute))
+                        context.shareText(shareText, title = strings.shareRoute)
                     },
                     shape = RoundedCornerShape(12.dp),
                     contentPadding = PaddingValues(horizontal = 8.dp),
@@ -712,10 +710,7 @@ fun ActiveTripCard(
                             (if (ride.driverCar.isNotBlank()) t("Водитель ${ride.driverName}, ${ride.driverCar}. ", "Айдоочу ${ride.driverName}, ${ride.driverCar}.") else "") +
                             (trackingLink?.invoke()?.let { t("Следить онлайн: $it", "Онлайн көрүү: $it") }
                                 ?: t("Маршрут: https://www.google.com/maps/dir/?api=1&destination=${ride.dropoffPoint.lat},${ride.dropoffPoint.lng}", "Маршрут: https://www.google.com/maps/dir/?api=1&destination=${ride.dropoffPoint.lat},${ride.dropoffPoint.lng}"))
-                        val sms = Intent(Intent.ACTION_SENDTO, android.net.Uri.parse("smsto:" + closePhones.joinToString(";"))).apply {
-                            putExtra("sms_body", text)
-                        }
-                        runCatching { context.startActivity(sms) }
+                        context.writeSms(closePhones, text)
                     },
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.fillMaxWidth().testTag("send_trip_to_close")
@@ -881,7 +876,7 @@ fun PostTripReceiptDialog(
     onCommentVenue: ((String) -> Unit)? = null,
     onDismiss: () -> Unit
 ) {
-    val context = LocalContext.current
+    val context = phoneContext()
     var rating by remember { mutableIntStateOf(5) }
     var tipSom by remember { mutableIntStateOf(0) }
     var tags by remember { mutableStateOf(setOf<String>()) }
@@ -1066,12 +1061,7 @@ fun PostTripReceiptDialog(
                                 appendLine(t("Тариф: ${trip.tariffName} • Водитель: ${trip.driverName} (${trip.driverCar})", "Тариф: ${trip.tariffName} • Айдоочу: ${trip.driverName} (${trip.driverCar})"))
                                 appendLine(t("Итого: $totalWithTip сом (${displayCurrency.formatShort(totalWithTip)}) • Оплата: ${paymentLabelRu(trip.paymentMethod)}", "Жалпы: $totalWithTip сом (${displayCurrency.formatShort(totalWithTip)}) • Төлөм: ${paymentLabelRu(trip.paymentMethod)}"))
                             }
-                            val share = Intent(Intent.ACTION_SEND).apply {
-                                type = "text/plain"
-                                putExtra(Intent.EXTRA_SUBJECT, t("Квитанция KG Taxi #${trip.id.takeLast(6)}", "KG Taxi квитанциясы #${trip.id.takeLast(6)}"))
-                                putExtra(Intent.EXTRA_TEXT, b2bText)
-                            }
-                            context.startActivity(Intent.createChooser(share, t("Поделиться квитанцией", "Квитанцияны бөлүшүү")))
+                            context.shareText(b2bText, title = t("Поделиться квитанцией", "Квитанцияны бөлүшүү"), subject = t("Квитанция KG Taxi #${trip.id.takeLast(6)}", "KG Taxi квитанциясы #${trip.id.takeLast(6)}"))
                         },
                         contentPadding = PaddingValues(horizontal = 8.dp),
                         modifier = Modifier.weight(1f).testTag("share_b2b_receipt_button")
@@ -1317,10 +1307,10 @@ private fun cancelReasonKg(reason: String) = when (reason) {
 /** The driver's bank QR in the order: a small picture; a tap enlarges it, and it can be saved to the gallery. */
 @Composable
 private fun DriverPayQr(driverId: String) {
-    val context = androidx.compose.ui.platform.LocalContext.current
+    val context = phoneContext()
     val data by produceState<String?>(null, driverId) { value = com.example.data.firebase.PayQrRepository(context).fetch(driverId) ?: "" }
     val bitmap = remember(data) {
-        data?.takeIf { it.isNotEmpty() }?.let { runCatching { val b = android.util.Base64.decode(it, android.util.Base64.DEFAULT); android.graphics.BitmapFactory.decodeByteArray(b, 0, b.size) }.getOrNull() }
+        data?.takeIf { it.isNotEmpty() }?.let { com.example.util.PhotoDecode.sampled(it, 1280) }
     }
     var open by remember { mutableStateOf(false) }
     when {
@@ -1340,7 +1330,7 @@ private fun DriverPayQr(driverId: String) {
         }
         else -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             androidx.compose.foundation.Image(
-                bitmap.asImageBitmap(), contentDescription = null,
+                bitmap, contentDescription = null,
                 modifier = Modifier.size(110.dp).clickable { open = true }.testTag("driver_pay_qr_small")
             )
             Text(t("QR водителя для оплаты. Нажмите, чтобы увеличить и сохранить.", "Айдоочунун төлөм QR. Чоңойтуу жана сактоо үчүн басыңыз."), style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
@@ -1351,33 +1341,16 @@ private fun DriverPayQr(driverId: String) {
         title = { Text(t("QR для оплаты", "Төлөм үчүн QR")) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                androidx.compose.foundation.Image(bitmap.asImageBitmap(), contentDescription = null, modifier = Modifier.fillMaxWidth())
+                androidx.compose.foundation.Image(bitmap, contentDescription = null, modifier = Modifier.fillMaxWidth())
                 Text(t("Отсканируйте в приложении банка или сохраните в галерею и выберите картинку в банке.", "Банк тиркемесинде сканерлеңиз же галереяга сактап, банктан сүрөттү тандаңыз."), style = MaterialTheme.typography.bodySmall)
             }
         },
         confirmButton = {
             TextButton(onClick = {
-                val ok = savePayQr(context, bitmap)
-                android.widget.Toast.makeText(context, if (ok) t("QR сохранён в галерею", "QR галереяга сакталды") else t("Не получилось сохранить. Сделайте скриншот.", "Сактоо мүмкүн болгон жок. Скриншот тартыңыз."), android.widget.Toast.LENGTH_LONG).show()
+                val ok = context.saveToGallery(data.orEmpty(), "KGTaxi-QR-${nowMillis()}.jpg")
+                context.say(if (ok) t("QR сохранён в галерею", "QR галереяга сакталды") else t("Не получилось сохранить. Сделайте скриншот.", "Сактоо мүмкүн болгон жок. Скриншот тартыңыз."))
             }, modifier = Modifier.testTag("save_driver_pay_qr")) { Text(t("Сохранить в галерею", "Галереяга сактоо")) }
         },
         dismissButton = { TextButton(onClick = { open = false }) { Text(t("Закрыть", "Жабуу")) } }
     )
 }
-
-private fun savePayQr(context: android.content.Context, bitmap: android.graphics.Bitmap): Boolean = runCatching {
-    val name = "KGTaxi-QR-${System.currentTimeMillis()}.jpg"
-    if (android.os.Build.VERSION.SDK_INT >= 29) {
-        val values = android.content.ContentValues().apply {
-            put(android.provider.MediaStore.Images.Media.DISPLAY_NAME, name)
-            put(android.provider.MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
-            put(android.provider.MediaStore.Images.Media.RELATIVE_PATH, "Pictures/KGTaxi")
-        }
-        val uri = context.contentResolver.insert(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values) ?: return@runCatching false
-        context.contentResolver.openOutputStream(uri)?.use { bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 95, it) } ?: return@runCatching false
-        true
-    } else {
-        @Suppress("DEPRECATION")
-        android.provider.MediaStore.Images.Media.insertImage(context.contentResolver, bitmap, name, null) != null
-    }
-}.getOrDefault(false)

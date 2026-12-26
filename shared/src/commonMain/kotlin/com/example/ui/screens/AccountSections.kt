@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import com.example.util.formatDate
 import com.example.i18n.t
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -18,9 +19,6 @@ import com.example.data.firebase.RideStatus
 import com.example.data.firebase.SharedRide
 import com.example.ui.KgTaxiUiState
 import com.example.ui.KgTaxiViewModel
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
 /** Profile: "Мои поездки" (real orders) with repeat and complaint, support message, delete account. */
 @Composable
@@ -90,7 +88,7 @@ fun AccountExtrasSection(state: KgTaxiUiState, viewModel: KgTaxiViewModel, onClo
 
 /** "Удалить аккаунт навсегда?" — used by both apps. */
 @Composable
-internal fun DeleteAccountDialog(state: KgTaxiUiState, viewModel: KgTaxiViewModel, onDismiss: () -> Unit) {
+fun DeleteAccountDialog(state: KgTaxiUiState, viewModel: KgTaxiViewModel, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = { if (!state.accountDeleting) onDismiss() },
         icon = { Icon(Icons.Default.Warning, contentDescription = null, tint = Color(0xFFC62828)) },
@@ -126,7 +124,7 @@ private fun statusText(s: String, expired: Boolean = false) = when (s) {
 @Composable
 private fun RideRow(ride: SharedRide, onRepeat: () -> Unit, onComplain: () -> Unit, onOpen: () -> Unit) {
     val date = remember(ride.createdAtMillis) {
-        if (ride.createdAtMillis > 0) SimpleDateFormat("dd.MM HH:mm", Locale.US).format(Date(ride.createdAtMillis)) else ""
+        if (ride.createdAtMillis > 0) formatDate(ride.createdAtMillis, "dd.MM HH:mm") else ""
     }
     Surface(onClick = onOpen, shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {

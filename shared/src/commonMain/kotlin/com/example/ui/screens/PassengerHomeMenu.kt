@@ -1,5 +1,12 @@
 package com.example.ui.screens
 
+import com.example.util.shareText
+import com.example.util.hourOfDay
+import com.example.util.formatDate
+import com.example.util.dial
+import com.example.data.db.keyValues
+import com.example.util.nowMillis
+import com.example.data.db.phoneContext
 import com.example.i18n.t
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -48,7 +55,7 @@ fun PassengerHomeMenu(
     // Ask for the location once when the home opens (silent if already allowed).
     androidx.compose.runtime.LaunchedEffect(Unit) { onRequestGps() }
     val firstName = state.profile.displayName.substringBefore(' ').takeIf { it.isNotBlank() && it != "Пассажир" && it != "Гость" }
-    val hour = remember { java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY) }
+    val hour = remember { hourOfDay(nowMillis()) }
     val greeting = when (hour) {
         in 5..11 -> com.example.i18n.t("Доброе утро", "Кутман таң")
         in 12..17 -> com.example.i18n.t("Добрый день", "Кутман күн")
@@ -71,11 +78,11 @@ fun PassengerHomeMenu(
     }
 
     // A section lights up while I have an order in it: turquoise while it waits, red once a driver took it.
-    val homeContext = androidx.compose.ui.platform.LocalContext.current
+    val homeContext = phoneContext()
     val seatTrips by remember(state.signedInUid) {
         state.signedInUid?.let { com.example.data.firebase.IntercityRepository(homeContext).observeMyBookedTrips(it) } ?: kotlinx.coroutines.flow.flowOf(emptyList())
     }.collectAsState(initial = emptyList<com.example.data.firebase.IntercityTrip>())
-    val seatTrip = seatTrips.firstOrNull { it.status == com.example.data.firebase.IntercityTrip.OPEN && it.departureMillis > System.currentTimeMillis() }
+    val seatTrip = seatTrips.firstOrNull { it.status == com.example.data.firebase.IntercityTrip.OPEN && it.departureMillis > nowMillis() }
     val bookedRide = state.passengerPreorders.firstOrNull { it.serviceType == ServiceType.INTERCITY.name && it.status == RideStatus.BOOKED }
     val searchingPre = state.passengerPreorders.any { it.status == RideStatus.SEARCHING && !it.isExpired }
     val takenPre = state.passengerPreorders.any { it.status == RideStatus.BOOKED && it.serviceType != ServiceType.INTERCITY.name }
@@ -235,7 +242,7 @@ fun PassengerHomeMenu(
 
         // The last trip was not rated: stars right here, one tap.
         val unrated = remember(state.passengerRides) {
-            val dayAgo = System.currentTimeMillis() - 24 * 60 * 60 * 1000L
+            val dayAgo = nowMillis() - 24 * 60 * 60 * 1000L
             state.passengerRides.firstOrNull {
                 it.status == RideStatus.COMPLETED && it.driverRating == null && it.driverId != null && it.createdAtMillis >= dayAgo
             }
@@ -580,7 +587,7 @@ private fun MyRidesSheet(
 @Composable
 private fun RideHistoryRow(ride: com.example.data.firebase.SharedRide, onRepeat: () -> Unit, onComplain: () -> Unit, onOpen: () -> Unit) {
     val date = androidx.compose.runtime.remember(ride.createdAtMillis) {
-        if (ride.createdAtMillis > 0) java.text.SimpleDateFormat("dd.MM HH:mm", java.util.Locale.US).format(java.util.Date(ride.createdAtMillis)) else ""
+        if (ride.createdAtMillis > 0) formatDate(ride.createdAtMillis, "dd.MM HH:mm") else ""
     }
     val status = when (ride.status) {
         RideStatus.COMPLETED -> t("Выполнен", "Аткарылды")
@@ -632,8 +639,8 @@ private fun InfoCardFrame(
     collapseKey: String? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    val context = androidx.compose.ui.platform.LocalContext.current
-    val prefs = remember(context) { context.getSharedPreferences("home_ui", android.content.Context.MODE_PRIVATE) }
+    val context = phoneContext()
+    val prefs = remember(context) { context.keyValues("home_ui") }
     var expanded by remember(collapseKey) { mutableStateOf(collapseKey == null) } // optional cards start hidden every time
     Surface(
         shape = RoundedCornerShape(18.dp),
@@ -677,7 +684,7 @@ private fun InfoLine(icon: ImageVector, text: String) {
 /** What keeps a ride safe, plus a quick call to 112. */
 @Composable
 private fun SafetyCard() {
-    val context = androidx.compose.ui.platform.LocalContext.current
+    val context = phoneContext()
     InfoCardFrame(Icons.Default.Shield, com.example.i18n.t("Безопасность", "Коопсуздук"), collapseKey = "safety_expanded") {
         InfoLine(Icons.Default.VerifiedUser, com.example.i18n.t("Водители проверены: паспорт, права и фото авто", "Айдоочулар текшерилген: паспорт, күбөлүк жана унаанын сүрөтү"))
         InfoLine(Icons.Default.Share, com.example.i18n.t("В поездке — «Поделиться» маршрутом с близкими", "Сапарда маршрутту жакындарыңыз менен «Бөлүшүңүз»"))
@@ -686,7 +693,7 @@ private fun SafetyCard() {
         OutlinedButton(
             onClick = {
                 runCatching {
-                    context.startActivity(android.content.Intent(android.content.Intent.ACTION_DIAL, android.net.Uri.parse("tel:112")))
+                    context.dial("112")
                 }
             },
             colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFC62828)),
@@ -786,7 +793,7 @@ private fun SupportCard(sending: Boolean, onSend: (String) -> Unit) {
 /** "Пригласи друга": my code and a share button. */
 @Composable
 private fun InviteFriendCard(code: String, percent: Int) {
-    val context = androidx.compose.ui.platform.LocalContext.current
+    val context = phoneContext()
     InfoCardFrame(Icons.Default.CardGiftcard, com.example.i18n.t("Пригласи друга", "Досуңду чакыр"), collapseKey = "invite_expanded") {
         Text(
             com.example.i18n.t("Отправьте другу свой код. Он получит скидку $percent% на первую поездку.", "Досуңузга кодуңузду жөнөтүңүз. Ал биринчи сапарга $percent% арзандатуу алат."),
@@ -805,11 +812,7 @@ private fun InviteFriendCard(code: String, percent: Int) {
         Button(
             onClick = {
                 val text = t("Еду с KG Taxi. Скачай приложение: https://mramantur-site.vercel.app/ и введи мой код $code — скидка $percent% на первую поездку.", "KG Taxi менен жүрөм. Тиркемени жүктө: https://mramantur-site.vercel.app/ жана $code кодумду киргиз — биринчи сапарга $percent% арзандатуу.")
-                val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
-                    type = "text/plain"
-                    putExtra(android.content.Intent.EXTRA_TEXT, text)
-                }
-                runCatching { context.startActivity(android.content.Intent.createChooser(send, t("Пригласить друга", "Досту чакыруу"))) }
+                context.shareText(text, title = t("Пригласить друга", "Досту чакыруу"))
             },
             colors = ButtonDefaults.buttonColors(containerColor = KgTurquoise, contentColor = Color.White),
             modifier = Modifier.fillMaxWidth().testTag("invite_share")

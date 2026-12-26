@@ -1,5 +1,7 @@
 package com.example.ui.components
 
+import com.example.util.fixed
+import com.example.data.db.phoneContext
 import com.example.i18n.t
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.Canvas
@@ -31,14 +33,29 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.BuildConfig
 import com.example.data.model.*
 import com.example.i18n.KgStrings
 import com.example.ui.theme.*
-import com.google.android.gms.maps.model.CameraPosition
-import com.google.android.gms.maps.model.LatLng
-import com.google.maps.android.compose.*
-import java.util.Locale
+
+/** What the map of a trip shows. */
+class TripMapView(
+    val city: KgCity,
+    val pickupPoint: GeoPoint,
+    val dropoffPoint: GeoPoint,
+    val waypoints: List<KgPlace>,
+    val routePolyline: List<GeoPoint>,
+    val nearbyDrivers: List<NearbyDriverMarker>,
+    val activeRide: ActiveRideState?,
+    val showSurgeHeatmap: Boolean,
+    val showTrafficOverlay: Boolean,
+    val mapLayerStyle: MapLayerStyle,
+    val onTapMapPoint: (GeoPoint) -> Unit
+)
+
+object TripMap {
+    /** The app's own Google map, when it has a key for it. Without one the trip is on the free street map. */
+    var google: (@Composable (TripMapView) -> Unit)? = null
+}
 
 @Composable
 fun InteractiveKgMap(
@@ -71,20 +88,17 @@ fun InteractiveKgMap(
     modifier: Modifier = Modifier
 ) {
     var locateTaps by remember(activeRide?.status) { androidx.compose.runtime.mutableIntStateOf(0) }
-    val hasValidMapsKey = remember {
-        BuildConfig.MAPS_API_KEY.isNotBlank() &&
-            !BuildConfig.MAPS_API_KEY.contains("YOUR_GOOGLE_MAPS_API_KEY")
-    }
-    var forceVectorMap by remember { mutableStateOf(!hasValidMapsKey) }
-    val useGoogleMaps = hasValidMapsKey && !offlineMode && !forceVectorMap
+    val google = TripMap.google
+    var forceVectorMap by remember { mutableStateOf(google == null) }
+    val useGoogleMaps = google != null && !offlineMode && !forceVectorMap
 
     Box(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(bottomStart = 24.dp, bottomEnd = 24.dp))
     ) {
-        if (useGoogleMaps) {
-            RealGoogleMapsLayer(
+        if (google != null && useGoogleMaps) {
+            google(TripMapView(
                 city = city,
                 pickupPoint = pickupPoint,
                 dropoffPoint = dropoffPoint,
@@ -96,13 +110,13 @@ fun InteractiveKgMap(
                 showTrafficOverlay = showTrafficOverlay,
                 mapLayerStyle = mapLayerStyle,
                 onTapMapPoint = onTapMapPoint
-            )
+            ))
         } else if (!offlineMode) {
             // Free real street map (OpenStreetMap) when there is no Google Maps key.
             val carNow = activeRide?.driverPoint
             val beforePickup = activeRide != null && activeRide.status != com.example.data.model.TripStatus.IN_PROGRESS &&
                 activeRide.status != com.example.data.model.TripStatus.COMPLETED
-            val ctx = androidx.compose.ui.platform.LocalContext.current
+            val ctx = phoneContext()
             // The street the car is on now, and its road to the passenger; refreshed when the car has moved ~100 m.
             val carKey = carNow?.let { "${(it.lat * 1000).toInt()},${(it.lng * 1000).toInt()}" }
             val carStreet by produceState<String?>(null, carKey) {
@@ -231,7 +245,7 @@ fun InteractiveKgMap(
                     modifier = Modifier.size(18.dp)
                 )
                 Text(
-                    text = "${String.format(Locale.US, "%.1f", distanceKm)} ${strings.kmUnit}",
+                    text = "${distanceKm.fixed(1)} ${strings.kmUnit}",
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onPrimary,
                     fontFamily = JetBrainsMono
@@ -459,7 +473,7 @@ fun InteractiveKgMap(
                 Surface(
                     shape = RoundedCornerShape(10.dp),
                     color = MaterialTheme.colorScheme.surface.copy(alpha = 0.88f),
-                    modifier = Modifier.clickable { if (hasValidMapsKey) forceVectorMap = !forceVectorMap }
+                    modifier = Modifier.clickable { if (google != null) forceVectorMap = !forceVectorMap }
                 ) {
                     Text(
                         text = if (useGoogleMaps) "Google Maps" else if (offlineMode) t("Офлайн КР", "Офлайн КР") else t("Карта КР", "КР картасы"),
@@ -471,108 +485,6 @@ fun InteractiveKgMap(
             }
         }
     }
-}
-
-@Composable
-private fun RealGoogleMapsLayer(
-    city: KgCity,
-    pickupPoint: GeoPoint,
-    dropoffPoint: GeoPoint,
-    waypoints: List<KgPlace>,
-    routePolyline: List<GeoPoint>,
-    nearbyDrivers: List<NearbyDriverMarker>,
-    activeRide: ActiveRideState?,
-    showSurgeHeatmap: Boolean,
-    showTrafficOverlay: Boolean,
-    mapLayerStyle: MapLayerStyle,
-    onTapMapPoint: (GeoPoint) -> Unit
-) {
-    val cameraState = rememberCameraPositionState {
-        position = CameraPosition.fromLatLngZoom(LatLng(city.center.lat, city.center.lng), 12.8f)
-    }
-    LaunchedEffect(city.name) {
-        cameraState.position = CameraPosition.fromLatLngZoom(LatLng(city.center.lat, city.center.lng), 12.8f)
-    }
-
-    val polyPoints = remember(routePolyline, pickupPoint, dropoffPoint) {
-        if (routePolyline.size >= 2) {
-            routePolyline.map { LatLng(it.lat, it.lng) }
-        } else {
-            listOf(
-                LatLng(pickupPoint.lat, pickupPoint.lng),
-                LatLng((pickupPoint.lat + dropoffPoint.lat) / 2.0 + 0.002, (pickupPoint.lng + dropoffPoint.lng) / 2.0 - 0.002),
-                LatLng(dropoffPoint.lat, dropoffPoint.lng)
-            )
-        }
-    }
-
-    GoogleMap(
-        modifier = Modifier.fillMaxSize(),
-        cameraPositionState = cameraState,
-        properties = MapProperties(
-            isTrafficEnabled = showTrafficOverlay,
-            mapType = if (mapLayerStyle == MapLayerStyle.SATELLITE) MapType.HYBRID else MapType.NORMAL,
-            mapStyleOptions = googleMapStyle(com.example.ui.theme.isAppDark() && mapLayerStyle != MapLayerStyle.SATELLITE)
-        ),
-        uiSettings = MapUiSettings(zoomControlsEnabled = false, myLocationButtonEnabled = false),
-        onMapClick = { latLng -> onTapMapPoint(GeoPoint(latLng.latitude, latLng.longitude)) }
-    ) {
-        Marker(
-            state = markerAt(pickupPoint.lat, pickupPoint.lng),
-            title = t("Подача (A)", "Отургузуу (A)")
-        )
-        waypoints.forEachIndexed { idx, wp ->
-            Marker(
-                state = markerAt(wp.point.lat, wp.point.lng),
-                title = t("Остановка ${idx + 1}: ${wp.name}", "${idx + 1}-аялдама: ${wp.name}")
-            )
-        }
-        Marker(
-            state = markerAt(dropoffPoint.lat, dropoffPoint.lng),
-            title = t("Назначение (B)", "Барчу жер (B)")
-        )
-        Polyline(
-            points = polyPoints,
-            color = UberBlue,
-            width = 11f
-        )
-        if (showSurgeHeatmap) {
-            city.activeSurgeZones.forEach { zone ->
-                Circle(
-                    center = LatLng(zone.center.lat, zone.center.lng),
-                    radius = zone.radiusKm * 500.0,
-                    fillColor = UberRed.copy(alpha = 0.24f),
-                    strokeColor = UberAmber,
-                    strokeWidth = 2f
-                )
-            }
-        }
-        nearbyDrivers.forEach { d ->
-            Marker(
-                state = markerAt(d.point.lat, d.point.lng),
-                title = if (d.isEv) "Green EV" else "KG Taxi"
-            )
-        }
-        if (activeRide != null && polyPoints.size >= 2) {
-            // Real ride: live GPS position of the driver. Demo ride: position along the route.
-            val pos = activeRide.driverPoint?.let { LatLng(it.lat, it.lng) }
-                ?: interpolateLatLng(polyPoints, activeRide.progress.coerceIn(0f, 1f))
-            Marker(
-                state = markerAt(pos.latitude, pos.longitude),
-                title = activeRide.driverName
-            )
-        }
-    }
-}
-
-private fun interpolateLatLng(points: List<LatLng>, fraction: Float): LatLng {
-    if (points.size < 2) return points.first()
-    val scaled = fraction.coerceIn(0f, 1f) * (points.size - 1)
-    val idx = scaled.toInt().coerceIn(0, points.size - 2)
-    val localT = scaled - idx
-    val a = points[idx]
-    val b = points[idx + 1]
-    return LatLng(a.latitude + (b.latitude - a.latitude) * localT, a.longitude + (b.longitude - a.longitude) * localT)
 }
 
 @Composable
@@ -828,5 +740,3 @@ private fun InteractiveVectorKgMapCanvas(
 }
 
 /** A map pin that keeps its state between redraws and moves when the point changes. */
-@Composable
-internal fun markerAt(lat: Double, lng: Double): MarkerState = remember(lat, lng) { MarkerState(position = LatLng(lat, lng)) }

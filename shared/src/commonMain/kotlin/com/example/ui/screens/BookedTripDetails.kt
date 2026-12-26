@@ -1,5 +1,8 @@
 package com.example.ui.screens
 
+import com.example.util.dial
+import com.example.util.nowMillis
+import com.example.data.db.phoneContext
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.foundation.layout.*
@@ -23,7 +26,7 @@ import com.example.data.model.SharedTrip
 import com.example.i18n.t
 
 /** Time to departure in words: «через 2 ч 15 мин», or that the car sets off soon. */
-internal fun untilDeparture(at: Long?, now: Long = System.currentTimeMillis()): String? {
+internal fun untilDeparture(at: Long?, now: Long = nowMillis()): String? {
     val left = (at ?: return null) - now
     return when {
         left <= 0 -> t("время выезда пришло", "чыгуу убактысы келди")
@@ -48,7 +51,7 @@ internal fun SeatScheme(mine: Int, others: Int, total: Int = SharedTrip.SEATS) {
 /** What a booked pre-order shows: the trip, the driver, how full the car is. */
 @Composable
 internal fun BookedTripContent(r: SharedRide) {
-    val context = androidx.compose.ui.platform.LocalContext.current
+    val context = phoneContext()
     val mine = r.seats ?: 1
     val total = r.carSeatsTotal ?: SharedTrip.SEATS
     val taken = (r.carSeatsTaken ?: mine).coerceIn(mine, total)
@@ -68,7 +71,7 @@ internal fun BookedTripContent(r: SharedRide) {
         )
         Text(t("Места на схеме условные: водитель посадит вас на месте, которое свободно.", "Схемадагы орундар шарттуу: айдоочу сизди бош орунга отургузат."), style = MaterialTheme.typography.bodySmall)
         if (!r.driverPayPhone.isNullOrBlank()) Button(
-            onClick = { runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_DIAL, android.net.Uri.parse("tel:${r.driverPayPhone}"))) } },
+            onClick = { context.dial(r.driverPayPhone) },
             modifier = Modifier.fillMaxWidth().testTag("booked_call_driver")
         ) { Text(t("Позвонить водителю", "Айдоочуга чалуу")) }
         else Text(t("Водитель не указал телефон. Напишите в поддержку, если нужно связаться.", "Айдоочу телефонун көрсөткөн жок. Байланышуу керек болсо колдоого жазыңыз."), style = MaterialTheme.typography.bodySmall)
@@ -94,7 +97,7 @@ internal fun MyOrderPage(
 ) {
     androidx.compose.ui.window.Dialog(
         onDismissRequest = onDismiss,
-        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
+        properties = com.example.ui.components.wholeScreenDialog()
     ) {
         Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize().testTag("my_order_page")) {
             Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -111,7 +114,7 @@ internal fun MyOrderPage(
 /** Photos of the driver's car: the sides, the cabin, the trunk. Swipe sideways. */
 @Composable
 internal fun CarGalleryDialog(driverId: String, onDismiss: () -> Unit) {
-    val context = androidx.compose.ui.platform.LocalContext.current
+    val context = phoneContext()
     val repo = androidx.compose.runtime.remember { com.example.data.firebase.IntercityRepository(context) }
     val shots by androidx.compose.runtime.produceState<List<Pair<com.example.data.firebase.RegPhoto, String>>?>(null, driverId) { value = repo.fetchCarShots(driverId) }
     AlertDialog(
@@ -144,7 +147,7 @@ internal fun CarGalleryDialog(driverId: String, onDismiss: () -> Unit) {
 /** A small photo of the driver's car (the front one) for the corner of a card. */
 @Composable
 internal fun CarCornerPhoto(driverId: String) {
-    val context = androidx.compose.ui.platform.LocalContext.current
+    val context = phoneContext()
     val repo = androidx.compose.runtime.remember { com.example.data.firebase.IntercityRepository(context) }
     val photo by androidx.compose.runtime.produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, driverId) {
         val data = repo.fetchCarPhoto(driverId) ?: return@produceState

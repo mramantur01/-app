@@ -1,5 +1,8 @@
 package com.example.ui.screens
 
+import com.example.util.fixed
+import com.example.util.dial
+import com.example.data.db.phoneContext
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -47,7 +50,7 @@ internal fun DriverPassengerOrders(
     onTakeMore: (String) -> Unit = {},
     presetTo: String? = null
 ) {
-    val context = androidx.compose.ui.platform.LocalContext.current
+    val context = phoneContext()
     val carSeats = com.example.util.CarSeats.get(context)
     var to by remember { mutableStateOf("") }
     val all = orders.filter { it.serviceType == "INTERCITY" }
@@ -77,7 +80,7 @@ internal fun DriverPassengerOrders(
                                 Text(r.passengerName.ifBlank { t("Пассажир", "Жүргүнчү") } + " · " + t("${r.seats ?: 1} мест.", "${r.seats ?: 1} орун") + " · ${r.priceSom} " + t("сом", "сом"), fontWeight = FontWeight.SemiBold)
                                 Text(r.pickupAddress, style = MaterialTheme.typography.bodySmall)
                                 if (r.passengerPhone.isNotBlank()) OutlinedButton(
-                                    onClick = { runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_DIAL, android.net.Uri.parse("tel:${r.passengerPhone}"))) } },
+                                    onClick = { context.dial(r.passengerPhone) },
                                     modifier = Modifier.fillMaxWidth()
                                 ) { Text(t("Позвонить", "Чалуу")) }
                             }
@@ -111,7 +114,7 @@ internal fun DriverPassengerOrders(
 }
 
 /** Booked passengers going the same way at about the same time are one trip. */
-internal fun groupBooked(list: List<SharedRide>): List<List<SharedRide>> {
+fun groupBooked(list: List<SharedRide>): List<List<SharedRide>> {
     val out = mutableListOf<MutableList<SharedRide>>()
     for (r in list.sortedBy { it.scheduledAtMillis ?: Long.MAX_VALUE }) {
         val g = out.firstOrNull { g -> com.example.data.model.SharedTrip.sameTrip(g.first(), r) }
@@ -122,7 +125,7 @@ internal fun groupBooked(list: List<SharedRide>): List<List<SharedRide>> {
 
 /** My own offer for every open intercity order: it decides which tab the order is on. */
 @Composable
-internal fun rememberMyOffers(orders: List<SharedRide>, myUid: String?, repo: IntercityRepository): Map<String, RideOffer?> =
+fun rememberMyOffers(orders: List<SharedRide>, myUid: String?, repo: IntercityRepository): Map<String, RideOffer?> =
     orders.associate { r ->
         r.id to key(r.id) {
             remember(r.id, myUid) { myUid?.let { repo.observeMyOffer(r.id, it) } ?: kotlinx.coroutines.flow.flowOf(null) }.collectAsState(initial = null).value
@@ -131,7 +134,7 @@ internal fun rememberMyOffers(orders: List<SharedRide>, myUid: String?, repo: In
 
 /** Two big tabs at the top of a page. */
 @Composable
-internal fun TwoTabs(first: String, second: String, selected: Int, color: Color, padded: Boolean = true, secondNew: Int = 0, onSelect: (Int) -> Unit) {
+fun TwoTabs(first: String, second: String, selected: Int, color: Color, padded: Boolean = true, secondNew: Int = 0, onSelect: (Int) -> Unit) {
     val swipe = com.example.ui.components.LocalSwipeTabs.current
     androidx.compose.runtime.SideEffect {
         swipe?.right = if (selected == 1) ({ onSelect(0) }) else null
@@ -256,7 +259,7 @@ private fun OrderCard(
 /** Passenger: drivers' offers for my pre-order, shown inside the teal card (white text). */
 @Composable
 internal fun PreorderOffersView(ride: SharedRide, onMessage: (String) -> Unit) {
-    val context = androidx.compose.ui.platform.LocalContext.current
+    val context = phoneContext()
     val repo = remember { IntercityRepository(context) }
     val scope = rememberCoroutineScope()
     val offers by remember(ride.id) { repo.observeOffers(ride.id) }.collectAsState(initial = emptyList())
@@ -268,7 +271,7 @@ internal fun PreorderOffersView(ride: SharedRide, onMessage: (String) -> Unit) {
                 Text(o.name, fontWeight = FontWeight.Bold)
                 Text(listOf(o.car, o.plate).filter { it.isNotBlank() }.joinToString(" · "), style = MaterialTheme.typography.bodyMedium)
                 Text(
-                    listOfNotNull(if (o.ratingAvg > 0) "★ ${"%.1f".format(o.ratingAvg)}" else null, if (o.trips > 0) t("${o.trips} поездок", "${o.trips} сапар") else null).joinToString(" · "),
+                    listOfNotNull(if (o.ratingAvg > 0) "★ ${o.ratingAvg.fixed(1)}" else null, if (o.trips > 0) t("${o.trips} поездок", "${o.trips} сапар") else null).joinToString(" · "),
                     style = MaterialTheme.typography.bodySmall
                 )
                 Text(t("${o.priceSom} сом за весь заказ", "${o.priceSom} сом бүт буйрутма үчүн"), color = Color(0xFF00838F), fontWeight = FontWeight.Bold)

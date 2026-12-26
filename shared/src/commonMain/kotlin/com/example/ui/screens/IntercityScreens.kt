@@ -1,19 +1,27 @@
 package com.example.ui.screens
 
+import com.example.util.shareText
+import com.example.util.pickTime
+import com.example.util.pickDate
+import com.example.util.momentOf
+import com.example.util.millisOf
+import com.example.util.fixed
+import com.example.util.dial
+import com.example.util.dayKey
+import com.example.util.formatDate
+import com.example.ui.components.BackHandler
+import com.example.data.db.keyValues
+import com.example.util.nowMillis
+import com.example.data.db.PhoneContext
+import com.example.data.db.phoneContext
 import com.example.ui.components.inkTurquoise
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.ExpandLess
 import com.example.i18n.t
 import com.example.ui.components.swipeSideways
-import android.app.DatePickerDialog
-import android.app.TimePickerDialog
-import android.content.Context
-import android.content.Intent
-import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -29,7 +37,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -50,44 +57,37 @@ import com.example.ui.theme.KgTurquoiseDark
 import com.example.ui.components.DriverGreen
 import com.example.ui.components.DriverGreenDark
 import kotlinx.coroutines.launch
-import java.text.SimpleDateFormat
-import java.util.Calendar
-import java.util.Locale
 
 private fun tripTime(millis: Long): String {
-    val now = Calendar.getInstance()
-    val t = Calendar.getInstance().apply { timeInMillis = millis }
-    val time = SimpleDateFormat("HH:mm", Locale.US).format(millis)
-    val days = t.get(Calendar.DAY_OF_YEAR) - now.get(Calendar.DAY_OF_YEAR)
-    return when {
-        t.get(Calendar.YEAR) == now.get(Calendar.YEAR) && days == 0 -> t("сегодня $time", "бүгүн $time")
-        t.get(Calendar.YEAR) == now.get(Calendar.YEAR) && days == 1 -> t("завтра $time", "эртең $time")
-        else -> SimpleDateFormat("EE, d MMMM", com.example.i18n.dateLocale).format(millis) + " $time"
+    val time = formatDate(millis, "HH:mm")
+    return when (dayKey(millis) - dayKey(nowMillis())) {
+        0 -> t("сегодня $time", "бүгүн $time")
+        1 -> t("завтра $time", "эртең $time")
+        else -> formatDate(millis, "EE, d MMMM") + " $time"
     }
 }
 
 /** True when the trip leaves at another time than the passenger first saw on this phone. */
-private fun departureChanged(context: Context, trip: IntercityTrip): Boolean {
-    val prefs = context.getSharedPreferences("intercity_seen", Context.MODE_PRIVATE)
+private fun departureChanged(context: PhoneContext, trip: IntercityTrip): Boolean {
+    val prefs = context.keyValues("intercity_seen")
     val seen = prefs.getLong(trip.id, 0L)
     if (seen == 0L) prefs.edit().putLong(trip.id, trip.departureMillis).apply()
     return seen != 0L && seen != trip.departureMillis
 }
 
-private fun shareTrip(context: Context, trip: IntercityTrip) {
+private fun shareTrip(context: PhoneContext, trip: IntercityTrip) {
     val text = listOf(
         "KG Taxi: ${trip.fromCity} → ${trip.toCity}",
-        SimpleDateFormat("d MMMM HH:mm", com.example.i18n.dateLocale).format(trip.departureMillis),
+        formatDate(trip.departureMillis, "d MMMM HH:mm"),
         t("Свободных мест: ${trip.seatsLeft}, ${trip.pricePerSeat} сом за место", "Бош орун: ${trip.seatsLeft}, бир орун ${trip.pricePerSeat} сом"),
         trip.comment,
         "https://mramantur-site.vercel.app/"
     ).filter { it.isNotBlank() }.joinToString("\n")
-    val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
-    runCatching { context.startActivity(Intent.createChooser(send, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+    context.shareText(text)
 }
 
-private fun dial(context: Context, phone: String) {
-    runCatching { context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$phone")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+private fun dial(context: PhoneContext, phone: String) {
+    context.dial(phone)
 }
 
 /** True when the page is a bottom tab: no own window and no back arrow. */
@@ -124,7 +124,7 @@ private fun FullPage(title: String, tag: String, onDismiss: () -> Unit, backArro
  * [regions]: a whole region can be chosen too (for filtering).
  */
 @Composable
-internal fun CityField(label: String, value: String, emptyText: String, tag: String, regions: Boolean = false, filled: Boolean = false, card: Boolean = false, onPick: (String) -> Unit) {
+fun CityField(label: String, value: String, emptyText: String, tag: String, regions: Boolean = false, filled: Boolean = false, card: Boolean = false, onPick: (String) -> Unit) {
     var open by remember { mutableStateOf(false) }
     // The same look as the pickup card above it.
     if (card) Surface(onClick = { open = true }, shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.fillMaxWidth().testTag(tag)) {
@@ -179,7 +179,7 @@ internal fun CityField(label: String, value: String, emptyText: String, tag: Str
 }
 
 @Composable
-internal fun TripCard(
+fun TripCard(
     trip: IntercityTrip, top: (@Composable ColumnScope.() -> Unit)? = null,
     /** Driver's list: null = always open; otherwise the card folds and a tap on the header toggles it. */
     open: Boolean? = null, onToggle: () -> Unit = {}, badge: String? = null,
@@ -224,7 +224,7 @@ fun IntercityTripsScreen(
     /** 0 = drivers' trips, 1 = my orders. */
     startTab: Int = 0
 ) {
-    val context = LocalContext.current
+    val context = phoneContext()
     val repo = remember { IntercityRepository(context) }
     val scope = rememberCoroutineScope()
     val me = state.signedInUid
@@ -298,14 +298,14 @@ fun IntercityTripsScreen(
                         } else if (trip.status == IntercityTrip.STARTED) Text(
                             t("Водитель выехал. Хорошей дороги! Спасибо, что ездите с KG Taxi.", "Айдоочу жолго чыкты. Жолуңуз шыдыр болсун! KG Taxi менен жүргөнүңүзгө рахмат."),
                             color = inkTurquoise(), fontWeight = FontWeight.SemiBold, modifier = Modifier.testTag("trip_started_note")
-                        ) else if (trip.status == IntercityTrip.OPEN && trip.departureMillis < System.currentTimeMillis()) Text(
+                        ) else if (trip.status == IntercityTrip.OPEN && trip.departureMillis < nowMillis()) Text(
                             t("Время выезда прошло. Если машины ещё нет, позвоните водителю.", "Жолго чыгуу убактысы өттү. Унаа жок болсо, айдоочуга чалыңыз."),
                             color = inkTurquoise(), fontWeight = FontWeight.SemiBold, modifier = Modifier.testTag("trip_left_note")
                         )
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             val p = phone
                             if (!p.isNullOrBlank()) Button(onClick = { dial(context, p) }, modifier = Modifier.testTag("trip_call_driver")) { Text(t("Позвонить водителю", "Айдоочуга чалуу")) }
-                            if (trip.status == IntercityTrip.OPEN && trip.departureMillis > System.currentTimeMillis()) OutlinedButton(
+                            if (trip.status == IntercityTrip.OPEN && trip.departureMillis > nowMillis()) OutlinedButton(
                                 onClick = { scope.launch { repo.cancelBooking(trip.id).onFailure { message = t("Не удалось отменить бронь: ${it.message}", "Бронду жокко чыгаруу ишке ашкан жок: ${it.message}") }.onSuccess { message = t("Бронь отменена", "Брон жокко чыгарылды") } } },
                                 modifier = Modifier.testTag("trip_cancel_booking")
                             ) { Text(t("Отменить бронь", "Бронду жокко чыгаруу")) }
@@ -419,7 +419,7 @@ internal fun TripCarPhoto(trip: IntercityTrip, repo: IntercityRepository) {
 }
 
 @Composable
-internal fun TripCarPhotoView(photo: androidx.compose.ui.graphics.ImageBitmap?, height: androidx.compose.ui.unit.Dp = 105.dp) {
+fun TripCarPhotoView(photo: androidx.compose.ui.graphics.ImageBitmap?, height: androidx.compose.ui.unit.Dp = 105.dp) {
     Box(
         Modifier.fillMaxWidth().height(height).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.outline.copy(alpha = 0.18f)).testTag("trip_car_photo"),
         contentAlignment = Alignment.Center
@@ -431,7 +431,7 @@ internal fun TripCarPhotoView(photo: androidx.compose.ui.graphics.ImageBitmap?, 
 
 /** The booking window: the cabin map, the phone, the total and the discount request. */
 @Composable
-internal fun TripBookingContent(
+fun TripBookingContent(
     trip: IntercityTrip, chosen: Set<Int>, onToggle: (Int) -> Unit, phone: String, onPhone: (String) -> Unit,
     enabled: Boolean, onAskDiscount: () -> Unit, header: (@Composable () -> Unit)? = null
 ) {
@@ -511,7 +511,7 @@ private fun bookingError(e: Throwable): String {
 
 /** The tile itself (no database): all tiles have the same parts, so the grid stays even. */
 @Composable
-internal fun TripTile(trip: IntercityTrip, photo: @Composable () -> Unit, chip: String?, onChoose: () -> Unit, modifier: Modifier = Modifier, onChat: (() -> Unit)? = null) {
+fun TripTile(trip: IntercityTrip, photo: @Composable () -> Unit, chip: String?, onChoose: () -> Unit, modifier: Modifier = Modifier, onChat: (() -> Unit)? = null) {
     Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceVariant, modifier = modifier.testTag("trip_card")) {
         Column(Modifier.padding(10.dp).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Box {
@@ -588,7 +588,7 @@ private fun Stepper(label: String, value: Int, min: Int, max: Int, onChange: (In
 /** Driver: a passenger asks for a discount; one tap gives −100 / −200 / −300, another price, or refuses. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun DiscountRequestCard(trip: IntercityTrip, r: TripRequest, onAnswer: (Int?) -> Unit) {
+fun DiscountRequestCard(trip: IntercityTrip, r: TripRequest, onAnswer: (Int?) -> Unit) {
     val full = r.seatIds.size * trip.pricePerSeat
     var own by remember(r.passengerId) { mutableStateOf(false) }
     var text by remember(r.passengerId) { mutableStateOf("") }
@@ -624,7 +624,7 @@ internal fun DiscountRequestCard(trip: IntercityTrip, r: TripRequest, onAnswer: 
 fun DriverIntercityScreen(state: KgTaxiUiState, viewModel: KgTaxiViewModel, onDismiss: () -> Unit, asTab: Boolean = false) {
     com.example.ui.components.DriverPageTheme(darkCards = true) {
     CompositionLocalProvider(LocalAsTab provides asTab) {
-    val context = LocalContext.current
+    val context = phoneContext()
     val repo = remember { IntercityRepository(context) }
     val scope = rememberCoroutineScope()
     val me = state.signedInUid
@@ -641,7 +641,7 @@ fun DriverIntercityScreen(state: KgTaxiUiState, viewModel: KgTaxiViewModel, onDi
     if (creating || editing != null || template != null) {
         val close = { creating = false; editing = null; template = null }
         // Back closes the form first, not the whole tab.
-        androidx.activity.compose.BackHandler(onBack = close)
+        BackHandler(onBack = close)
         NewTripScreen(state, viewModel, repo, editing, template, onDone = { close(); message = it }, onDismiss = close)
     } else {
     FullPage(
@@ -800,7 +800,7 @@ fun DriverIntercityScreen(state: KgTaxiUiState, viewModel: KgTaxiViewModel, onDi
                     if (trip.status == IntercityTrip.COMPLETED) {
                         val stars by remember(trip.id) { repo.observeRatings(trip.id) }.collectAsState(initial = emptyList<Int>())
                         Text(
-                            t("Рейс завершён", "Рейс аяктады") + if (stars.isEmpty()) "" else t(" • оценок: ${stars.size} • ★ ${"%.1f".format(java.util.Locale.US, stars.average())}", " • баа: ${stars.size} • ★ ${"%.1f".format(java.util.Locale.US, stars.average())}"),
+                            t("Рейс завершён", "Рейс аяктады") + if (stars.isEmpty()) "" else t(" • оценок: ${stars.size} • ★ ${stars.average().fixed(1)}", " • баа: ${stars.size} • ★ ${stars.average().fixed(1)}"),
                             color = (if (com.example.ui.components.LocalDarkCards.current) com.example.ui.components.DriverGreenBright else DriverGreenDark), fontWeight = FontWeight.Bold, modifier = Modifier.testTag("trip_completed_note")
                         )
                     } else if (trip.canStart()) {
@@ -825,8 +825,8 @@ fun DriverIntercityScreen(state: KgTaxiUiState, viewModel: KgTaxiViewModel, onDi
                         ) { Text(t("Поменять время", "Убакытты өзгөртүү"), fontWeight = FontWeight.Bold) }
                     }
                     DriverTripActions(
-                        upcoming = trip.departureMillis > System.currentTimeMillis() && trip.status == IntercityTrip.OPEN,
-                        departed = trip.departureMillis <= System.currentTimeMillis(),
+                        upcoming = trip.departureMillis > nowMillis() && trip.status == IntercityTrip.OPEN,
+                        departed = trip.departureMillis <= nowMillis(),
                         onEdit = { editing = trip },
                         onShare = { shareTrip(context, trip) },
                         onRepeat = { template = TripDraft.again(trip, back = false) },
@@ -891,10 +891,10 @@ private fun filledInput() = OutlinedTextFieldDefaults.colors(
 )
 
 /** What a repeated or return trip starts from. */
-internal data class TripDraft(val from: String, val to: String, val departure: Long, val seats: Int, val price: Int, val comment: String) {
+data class TripDraft(val from: String, val to: String, val departure: Long, val seats: Int, val price: Int, val comment: String) {
     companion object {
         /** The next day (or later) at the same hour; [back] swaps the two towns. */
-        fun again(trip: IntercityTrip, back: Boolean, now: Long = System.currentTimeMillis()): TripDraft {
+        fun again(trip: IntercityTrip, back: Boolean, now: Long = nowMillis()): TripDraft {
             var departure = trip.departureMillis
             do departure += 24 * 60 * 60_000L while (departure <= now)
             return TripDraft(
@@ -910,7 +910,7 @@ internal data class TripDraft(val from: String, val to: String, val departure: L
 }
 
 @Composable
-internal fun DriverTripActions(upcoming: Boolean, onEdit: () -> Unit, onShare: () -> Unit, onRepeat: () -> Unit, onBack: () -> Unit, onCancel: () -> Unit, departed: Boolean = !upcoming) {
+fun DriverTripActions(upcoming: Boolean, onEdit: () -> Unit, onShare: () -> Unit, onRepeat: () -> Unit, onBack: () -> Unit, onCancel: () -> Unit, departed: Boolean = !upcoming) {
     @Composable
     fun RowScope.Action(label: String, tag: String, onClick: () -> Unit) {
         OutlinedButton(onClick = onClick, shape = RoundedCornerShape(12.dp), contentPadding = PaddingValues(horizontal = 6.dp), modifier = Modifier.weight(1f).testTag(tag)) {
@@ -953,20 +953,20 @@ private fun NewTripScreen(
     onDone: (String) -> Unit,
     onDismiss: () -> Unit
 ) {
-    val context = LocalContext.current
+    val context = phoneContext()
     val scope = rememberCoroutineScope()
     val booked = editing?.let { it.seatsTotal - it.seatsLeft } ?: 0
     var from by remember { mutableStateOf(editing?.fromCity ?: draft?.from ?: state.selectedCity.name) }
     var to by remember { mutableStateOf(editing?.toCity ?: draft?.to ?: "") }
     var departure by remember {
-        mutableStateOf(editing?.departureMillis ?: draft?.departure ?: Calendar.getInstance().apply { add(Calendar.DAY_OF_YEAR, 1); set(Calendar.HOUR_OF_DAY, 8); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0) }.timeInMillis)
+        mutableStateOf(editing?.departureMillis ?: draft?.departure ?: momentOf(nowMillis()).let { millisOf(it.year, it.month, it.day + 1, 8) })
     }
     var seats by remember { mutableStateOf(editing?.seatsTotal ?: draft?.seats ?: 4) }
     var price by remember { mutableStateOf((editing?.pricePerSeat ?: draft?.price)?.toString().orEmpty()) }
     var comment by remember { mutableStateOf(editing?.comment ?: draft?.comment ?: "") }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
-    val now = System.currentTimeMillis()
+    val now = nowMillis()
     val priceSom = price.toIntOrNull() ?: 0
     val problem = when {
         editing == null && state.appConfig.prepaid && state.driverBalance.accountSom <= 0 -> t("На счету нет денег. Пополните счёт, чтобы опубликовать поездку.", "Эсепте акча жок. Сапар жарыялоо үчүн эсепти толуктаңыз.")
@@ -978,14 +978,8 @@ private fun NewTripScreen(
         else -> null
     }
 
-    fun pickDate() {
-        val c = Calendar.getInstance().apply { timeInMillis = departure }
-        DatePickerDialog(context, { _, y, m, d -> departure = (c.clone() as Calendar).apply { set(y, m, d) }.timeInMillis }, c.get(Calendar.YEAR), c.get(Calendar.MONTH), c.get(Calendar.DAY_OF_MONTH)).show()
-    }
-    fun pickTime() {
-        val c = Calendar.getInstance().apply { timeInMillis = departure }
-        TimePickerDialog(context, { _, h, min -> departure = (c.clone() as Calendar).apply { set(Calendar.HOUR_OF_DAY, h); set(Calendar.MINUTE, min) }.timeInMillis }, c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE), true).show()
-    }
+    fun pickDate() = context.pickDate(departure) { departure = it }
+    fun pickTime() = context.pickTime(departure) { departure = it }
 
     com.example.ui.components.DriverPageTheme(darkCards = true) {
     FullPage(
@@ -1023,10 +1017,10 @@ private fun NewTripScreen(
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = ::pickDate, shape = RoundedCornerShape(12.dp), colors = filledField(), modifier = Modifier.weight(1f).height(50.dp).testTag("trip_date")) {
-                    Text(SimpleDateFormat("EE, d MMM", com.example.i18n.dateLocale).format(departure))
+                    Text(formatDate(departure, "EE, d MMM"))
                 }
                 OutlinedButton(onClick = ::pickTime, shape = RoundedCornerShape(12.dp), colors = filledField(), modifier = Modifier.weight(1f).height(50.dp).testTag("trip_time")) {
-                    Text(SimpleDateFormat("HH:mm", Locale.US).format(departure))
+                    Text(formatDate(departure, "HH:mm"))
                 }
             }
             Stepper(if (booked > 0) t("Всего мест (занято $booked)", "Бардык орун (ээленгени $booked)") else t("Свободных мест", "Бош орундар"), seats, maxOf(1, booked), 8) { seats = it }

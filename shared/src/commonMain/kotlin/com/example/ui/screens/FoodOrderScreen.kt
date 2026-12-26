@@ -1,5 +1,10 @@
 package com.example.ui.screens
 
+import com.kgtaxi.shared.res.Res
+import com.example.util.momentOf
+import com.example.ui.components.BackHandler
+import com.example.util.nowMillis
+import com.example.data.db.phoneContext
 import com.example.i18n.t
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
@@ -67,14 +72,14 @@ fun FoodOrderScreen(state: KgTaxiUiState, viewModel: KgTaxiViewModel, onDismiss:
     var itemsError by remember { mutableStateOf(false) }
 
     // Cafes and shops of the city. With none added, the page is just the shopping list, as before.
-    val context = androidx.compose.ui.platform.LocalContext.current
+    val context = phoneContext()
     val city = state.selectedCity.name
     val real by remember(city) { com.example.data.firebase.ShopRepository(context).observe(city) }.collectAsState(emptyList())
     val shops = if (real.isEmpty() && com.example.data.model.DemoExamples.ON) listOf(demoShop(city)) else real
     // Places from the open map: no menu, choosing one fills "where to buy".
     val mapPlaces by produceState(emptyList<Pair<com.example.data.model.Shop, com.example.data.model.GeoPoint>>()) {
-        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-            runCatching { com.example.data.model.Places.parse(context.assets.open("places.tsv").bufferedReader().use { it.readText() }) }.getOrDefault(emptyList())
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            runCatching { com.example.data.model.Places.parse(Res.readBytes("files/places.tsv").decodeToString()) }.getOrDefault(emptyList())
         }
     }
     val places = remember(mapPlaces, city, state.pickupPoint) { com.example.data.model.Places.nearest(mapPlaces, city, state.pickupPoint) }
@@ -106,7 +111,7 @@ fun FoodOrderScreen(state: KgTaxiUiState, viewModel: KgTaxiViewModel, onDismiss:
         }
     }
 
-    val minuteOfDay = remember(kind, openId, byList) { java.util.Calendar.getInstance().let { it.get(java.util.Calendar.HOUR_OF_DAY) * 60 + it.get(java.util.Calendar.MINUTE) } }
+    val minuteOfDay = remember(kind, openId, byList) { momentOf(nowMillis()).let { it.hour * 60 + it.minute } }
     val found = remember(places, kind, query, openOnly, allDay, minuteOfDay) {
         com.example.data.model.ShopCart.find(places, kind.id, query).filter { p ->
             val o = com.example.data.model.Places.openAt(p.hours, minuteOfDay)
@@ -131,19 +136,19 @@ fun FoodOrderScreen(state: KgTaxiUiState, viewModel: KgTaxiViewModel, onDismiss:
         val c = carts.getValue(sh.id)
         val sum = com.example.data.model.ShopCart.totalSom(sh, c)
         val h = histories[sh.id] ?: (0 to 0L)
-        val nowMs = System.currentTimeMillis()
-        val cal = java.util.Calendar.getInstance()
-        val weekend = cal.get(java.util.Calendar.DAY_OF_WEEK).let { d -> d == java.util.Calendar.SATURDAY || d == java.util.Calendar.SUNDAY }
+        val nowMs = nowMillis()
+        val now = momentOf(nowMs)
+        val weekend = now.weekDay == 7 || now.weekDay == 1
         CartPart(
             sh, c, sum,
             com.example.data.model.ShopCart.best(sh, c, h.first, h.second, nowMs, promos[sh.id] ?: ""),
-            com.example.data.model.ShopCart.closedUntil(sh, nowMs, weekend, cal.get(java.util.Calendar.HOUR_OF_DAY) * 60 + cal.get(java.util.Calendar.MINUTE)),
+            com.example.data.model.ShopCart.closedUntil(sh, nowMs, weekend, now.hour * 60 + now.minute),
             sh.minOrderSom > 0 && sum < sh.minOrderSom
         )
     }
 
     // A page under the app header (logo, language, profile), not a window over it.
-    androidx.activity.compose.BackHandler(onBack = back)
+    BackHandler(onBack = back)
     Surface(modifier = modifier.fillMaxSize().testTag("food_screen"), color = MaterialTheme.colorScheme.background) {
             Column(Modifier.fillMaxSize().imePadding()) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -170,7 +175,7 @@ fun FoodOrderScreen(state: KgTaxiUiState, viewModel: KgTaxiViewModel, onDismiss:
                                     onValueChange = { promos[open.id] = it.filter { c -> c.isLetterOrDigit() }.take(12).uppercase() },
                                     label = { Text(t("Промокод", "Промокод")) },
                                     supportingText = if (promo.isBlank()) null else ({
-                                        Text(if (com.example.data.model.ShopCart.promoOk(open, promo, System.currentTimeMillis())) t("Код принят", "Код кабыл алынды") else t("Код не подходит", "Код туура келбейт"))
+                                        Text(if (com.example.data.model.ShopCart.promoOk(open, promo, nowMillis())) t("Код принят", "Код кабыл алынды") else t("Код не подходит", "Код туура келбейт"))
                                     }),
                                     singleLine = true,
                                     modifier = Modifier.fillMaxWidth().testTag("promo_code")
