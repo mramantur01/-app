@@ -140,7 +140,7 @@ object KyrgyzstanRoutingClient {
             val props = f.obj("properties") ?: continue
             if (props.str("countrycode").uppercase() != "KG") continue
             val at = f.obj("geometry").arr("coordinates") ?: continue
-            val away = KgGeoCatalog.haversineKm(GeoPoint(at.num(1), at.num(0)), point)
+            val away = KgGeoCatalog.straightKm(GeoPoint(at.num(1), at.num(0)), point)
             if (away.isNaN() || away > 0.15) continue
             val street = props.str("street").ifBlank { if (props.str("osm_key") == "highway") props.str("name") else "" }.ifBlank { continue }
             // The number only of the house the point is at, not of a neighbour's.

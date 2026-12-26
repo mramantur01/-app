@@ -50,7 +50,7 @@ fun rememberHeading(on: Boolean, position: GeoPoint?): Float? {
         val from = last
         if (from == null) { last = p; return@LaunchedEffect }
         // Less than 15 m is GPS noise, not movement.
-        if (KgGeoCatalog.haversineKm(from, p) >= 0.015) {
+        if (KgGeoCatalog.straightKm(from, p) >= 0.015) {
             heading = courseBetween(from, p)
             movedAt = System.currentTimeMillis()
             last = p

@@ -177,7 +177,7 @@ object KgSettlements {
     /** The settlement closest to a point (null outside Kyrgyzstan). */
     fun nearest(point: GeoPoint): KgSettlement? {
         if (point.lat !in 39.1..43.3 || point.lng !in 69.2..80.3) return null
-        return all.minByOrNull { KgGeoCatalog.haversineKm(it.point, point) }
+        return all.minByOrNull { KgGeoCatalog.straightKm(it.point, point) }
     }
 
     fun byName(name: String): KgSettlement? = all.firstOrNull { it.name.equals(name, ignoreCase = true) }

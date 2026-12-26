@@ -2589,8 +2589,8 @@ private fun nextOrdersNear(state: KgTaxiUiState, active: DriverIncomingOrder): L
     if (!com.example.util.NextOrderPolicy.ready(state.driverNav?.remainingMin) ||
         state.driverOrderStage != DriverOrderStage.IN_TRIP
     ) emptyList()
-    else state.driverRadarOrders.filter { it.id != active.id && KgGeoCatalog.haversineKm(active.dropoffPoint, it.pickupPoint) <= 3.0 }
-        .sortedBy { KgGeoCatalog.haversineKm(active.dropoffPoint, it.pickupPoint) }
+    else state.driverRadarOrders.filter { it.id != active.id && KgGeoCatalog.straightKm(active.dropoffPoint, it.pickupPoint) <= 3.0 }
+        .sortedBy { KgGeoCatalog.straightKm(active.dropoffPoint, it.pickupPoint) }
 
 @Composable
 private fun DriverRadarChip(label: String, onClick: () -> Unit) {

@@ -18,7 +18,7 @@ object QueueSpots {
         QueueSpot("bishkek2", "Вокзал Бишкек-2", "Бишкек-2 вокзалы", GeoPoint(42.8644, 74.6055), 0.5)
     )
 
-    fun at(point: GeoPoint): QueueSpot? = all.firstOrNull { KgGeoCatalog.haversineKm(point, it.point) <= it.radiusKm }
+    fun at(point: GeoPoint): QueueSpot? = all.firstOrNull { KgGeoCatalog.straightKm(point, it.point) <= it.radiusKm }
 }
 
 data class QueueEntry(val uid: String, val joinedAtMillis: Long, val updatedAtMillis: Long)

@@ -407,11 +407,12 @@ object KgGeoCatalog {
             ?: KgSettlements.byName(name)?.let { KgSettlements.cityFor(it) }
             ?: cities.first()
 
-    /** The road estimate between two points, never under 0.8 km (the shortest ride). */
+    /** For prices only: the road estimate between two points, never under 0.8 km (the shortest ride). How far something is: [straightKm]. */
     fun haversineKm(a: GeoPoint, b: GeoPoint): Double =
         // Apply realistic urban/mountain road winding factor (1.28x)
         max(0.8, (straightKm(a, b) * 1.28 * 10.0).roundToInt() / 10.0)
 
+    /** How far apart two points really are, in a straight line. */
     fun straightKm(a: GeoPoint, b: GeoPoint): Double {
         val r = 6371.0
         val dLat = ((b.lat - a.lat) * kotlin.math.PI / 180.0)
@@ -432,8 +433,8 @@ object KgGeoCatalog {
      * A street must never be guessed: the driver would go to a wrong one.
      */
     fun placeWithoutStreet(city: KgCity, point: GeoPoint): String {
-        val landmark = city.landmarks.minByOrNull { haversineKm(it.point, point) }
-        if (landmark != null && haversineKm(landmark.point, point) < 0.15) return "${landmark.name} (${landmark.address})"
+        val landmark = city.landmarks.minByOrNull { straightKm(it.point, point) }
+        if (landmark != null && straightKm(landmark.point, point) < 0.15) return "${landmark.name} (${landmark.address})"
         return "Точка на карте, ${KgSettlements.nearest(point)?.name ?: city.name}"
     }
 

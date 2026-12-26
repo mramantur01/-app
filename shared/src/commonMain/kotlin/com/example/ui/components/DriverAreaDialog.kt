@@ -72,7 +72,7 @@ fun DriverAreaDialog(
                                 DriverChoiceChip("$v ${t("км", "км")}", km == v, { km = v }, Modifier.testTag("area_km_$v"))
                             }
                         }
-                        if (KgGeoCatalog.haversineKm(me, center) > km) Text(
+                        if (KgGeoCatalog.straightKm(me, center) > km) Text(
                             t("Вы сейчас не в этом круге — заказы придут, когда будете внутри.", "Азыр бул тегеректе эмессиз — ичине киргенде буйрутма келет."),
                             style = MaterialTheme.typography.bodySmall,
                             color = Color(0xFFE65100)

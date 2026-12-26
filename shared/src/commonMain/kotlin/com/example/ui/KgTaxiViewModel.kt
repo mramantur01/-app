@@ -1118,7 +1118,7 @@ class KgTaxiViewModel(
                 _uiState.update { it.copy(driverGpsPoint = gps.point) }
                 autoAdvanceTrip(gps.point)
                 // Keep the road home starting at the car.
-                if (s.driverHomeModeOn && s.driverAcceptedOrder == null && homeLineFrom?.let { KgGeoCatalog.haversineKm(it, gps.point) > 0.3 } == true) buildHomeLine()
+                if (s.driverHomeModeOn && s.driverAcceptedOrder == null && homeLineFrom?.let { KgGeoCatalog.straightKm(it, gps.point) > 0.3 } == true) buildHomeLine()
                 if (s.driverOnline && s.driverAcceptedOrder == null) updateDriverQueue(com.example.data.firebase.QueueSpots.at(gps.point))
                 // Two readings in a row, so a car on the border of two places does not flip back and forth.
                 if (s.driverOnline && s.driverAcceptedOrder == null && gps.matchedCityName != s.selectedCity.name) {
@@ -1191,7 +1191,7 @@ class KgTaxiViewModel(
         val st = _uiState.value
         val spot = com.example.data.firebase.QueueSpots.all.firstOrNull { it.id == st.driverQueueSpotId } ?: return true
         if (st.driverQueuePosition <= 1 || createdAtMillis <= 0L) return true
-        if (KgGeoCatalog.haversineKm(order.pickupPoint, spot.point) > spot.radiusKm) return true
+        if (KgGeoCatalog.straightKm(order.pickupPoint, spot.point) > spot.radiusKm) return true
         val delayMs = ((st.driverQueuePosition - 1) * 15_000L).coerceAtMost(90_000L)
         return nowMillis() - createdAtMillis >= delayMs
     }
@@ -1494,7 +1494,7 @@ class KgTaxiViewModel(
             _uiState.update {
                 it.copy(
                     driverArea = area,
-                    driverOutsideArea = area != null && KgGeoCatalog.haversineKm(me, area.center) > area.km,
+                    driverOutsideArea = area != null && KgGeoCatalog.straightKm(me, area.center) > area.km,
                     statusBanner = if (area == null) t("Работаете по всему городу", "Бүт шаар боюнча иштейсиз") else t("Мой район сохранён", "Менин районум сакталды")
                 )
             }
@@ -4134,7 +4134,7 @@ class KgTaxiViewModel(
         if (status != TripStatus.ASSIGNED) return null
         val lat = shared.driverLat ?: return null
         val lng = shared.driverLng ?: return null
-        val roadKm = KgGeoCatalog.haversineKm(GeoPoint(lat, lng), pickup) * 1.35
+        val roadKm = KgGeoCatalog.straightKm(GeoPoint(lat, lng), pickup) * 1.35
         return max(1, kotlin.math.ceil(roadKm / 25.0 * 60.0).toInt())
     }
 
@@ -4556,7 +4556,7 @@ class KgTaxiViewModel(
                 val st = _uiState.value
                 val home = st.driverHomePoint
                 val area = st.driverArea
-                val outsideArea = area != null && KgGeoCatalog.haversineKm(myPoint, area.center) > area.km
+                val outsideArea = area != null && KgGeoCatalog.straightKm(myPoint, area.center) > area.km
                 if (outsideArea != st.driverOutsideArea) _uiState.update { it.copy(driverOutsideArea = outsideArea) }
                 val favoritePassengers = DriverWorkPrefs.favoritePassengers(appContext)
                 val orders = open.map { it.toDriverOrder(myPoint) }
@@ -4569,7 +4569,7 @@ class KgTaxiViewModel(
                     .filter { o -> o.serviceType != ServiceType.FOOD || st.isCourier || st.driverTakesDelivery }
                     .filter { o -> st.driverTakesPets || o.passengerWishes?.contains("с животным") != true }
                     // "Мой район": the driver and the passenger are both inside the circle.
-                    .filter { o -> area == null || o.serviceType == ServiceType.INTERCITY || (!outsideArea && KgGeoCatalog.haversineKm(o.pickupPoint, area.center) <= area.km) }
+                    .filter { o -> area == null || o.serviceType == ServiceType.INTERCITY || (!outsideArea && KgGeoCatalog.straightKm(o.pickupPoint, area.center) <= area.km) }
                     // A courier without a car (only the "Курьер" tariff) sees only deliveries.
                     .filter { o -> st.driverAllowedTariffs != setOf("courier") || o.serviceType == ServiceType.FOOD }
                     // Without the optional documents a new order shows up a few seconds later.
@@ -4648,7 +4648,7 @@ class KgTaxiViewModel(
         val dropoff = GeoPoint(dropoffLat, dropoffLng)
         // Straight-line distance times a typical road factor; the accepted order is then measured on the real road.
         val tripKm = KgGeoCatalog.haversineKm(pickup, dropoff)
-        val toPickupKm = KgGeoCatalog.haversineKm(driverPoint, pickup)
+        val toPickupKm = (KgGeoCatalog.straightKm(driverPoint, pickup) * 1.28 * 10).roundToInt() / 10.0
         val split = OwnerPayoutGatewayClient.calculateOrderSplit(
             grossSom = priceSom,
             commissionPercent = _uiState.value.ownerBankConfig.commissionPercent
@@ -4903,14 +4903,14 @@ class KgTaxiViewModel(
             return
         }
         val step = autoTrip.onFix(
-            KgGeoCatalog.haversineKm(point, order.pickupPoint), stage == DriverOrderStage.WAITING_AT_PICKUP,
+            KgGeoCatalog.straightKm(point, order.pickupPoint), stage == DriverOrderStage.WAITING_AT_PICKUP,
             DriverWorkPrefs.autoArrive(appContext), DriverWorkPrefs.autoStart(appContext)
         )
         when {
             step == com.example.util.AutoTripStatus.Step.ARRIVE -> startArriving(order.id)
             step == com.example.util.AutoTripStatus.Step.START && "stage" !in com.example.util.Busy -> advanceDriverOrderStage()
             // Drove past: the slide goes back.
-            KgGeoCatalog.haversineKm(point, order.pickupPoint) > com.example.util.AutoTripStatus.NEAR_KM -> stopArriving()
+            KgGeoCatalog.straightKm(point, order.pickupPoint) > com.example.util.AutoTripStatus.NEAR_KM -> stopArriving()
         }
     }
 
@@ -5595,7 +5595,7 @@ class KgTaxiViewModel(
             while (true) {
                 val here = _uiState.value.pickupPoint
                 val now = upTimeMillis()
-                val moved = readFrom?.let { KgGeoCatalog.haversineKm(it, here) > 0.5 } ?: true
+                val moved = readFrom?.let { KgGeoCatalog.straightKm(it, here) > 0.5 } ?: true
                 // Every 30 seconds, or at once when the pickup place moves; nothing while the app is not on screen.
                 if ((moved || now - readAt >= 30_000) && onScreen()) {
                     repo.nearest(cityName, here.lat, here.lng).onSuccess { applyNearbyCars(it) }
@@ -5617,7 +5617,7 @@ class KgTaxiViewModel(
         }
         _uiState.update { st ->
             val pickup = st.pickupPoint
-            val nearestKm = free.minOfOrNull { KgGeoCatalog.haversineKm(pickup, GeoPoint(it.lat, it.lng)) * 1.35 }
+            val nearestKm = free.minOfOrNull { KgGeoCatalog.straightKm(pickup, GeoPoint(it.lat, it.lng)) * 1.35 }
             // City traffic: about 25 km/h on the way, plus a minute to set off.
             val eta = nearestKm?.takeIf { it <= 15.0 }?.let { (it / 25.0 * 60.0).roundToInt() + 1 }
             st.copy(nearbyDrivers = markers, pickupEtaMin = eta)

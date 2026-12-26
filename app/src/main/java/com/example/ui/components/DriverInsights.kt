@@ -190,7 +190,7 @@ internal fun monthChangePercent(now: Int, before: Int): Int? =
 /** Kilometres of the trips: the straight line from pickup to drop-off, plus the turns of the streets. */
 internal fun drivenKm(trips: List<SharedRide>): Double = trips.sumOf { r ->
     if (r.pickupLat == 0.0 || r.dropoffLat == 0.0) 0.0
-    else com.example.data.model.KgGeoCatalog.haversineKm(
+    else com.example.data.model.KgGeoCatalog.straightKm(
         com.example.data.model.GeoPoint(r.pickupLat, r.pickupLng), com.example.data.model.GeoPoint(r.dropoffLat, r.dropoffLng)
     ) * 1.3
 }
