@@ -39,8 +39,23 @@ targets:
         script: |
           cd "$SRCROOT/.."
           ./gradlew :shared:embedAndSignAppleFrameworkForXcode --no-configuration-cache --console=plain
+  # Opens the pages one by one and takes their pictures (GitHub's Mac runs it).
+  KGTaxiWalk:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [walk]
+    dependencies:
+      - target: KGTaxi
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.kgtaxi.app.walk
+        GENERATE_INFOPLIST_FILE: YES
+        ARCHS: arm64
 schemes:
   KGTaxi:
     build:
       targets:
         KGTaxi: all
+        KGTaxiWalk: [test]
+    test:
+      targets: [KGTaxiWalk]

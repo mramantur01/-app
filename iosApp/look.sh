@@ -3,7 +3,7 @@
 APP="$1"; OUT="$2"; ID=com.kgtaxi.app
 PHONE=$(xcrun simctl list devices available | grep -E "^ +iPhone 17 \(" | tail -1 | grep -oE "[0-9A-F-]{36}")
 [ -n "$PHONE" ] || PHONE=$(xcrun simctl list devices available | grep -E "^ +iPhone" | tail -1 | grep -oE "[0-9A-F-]{36}")
-echo "phone $PHONE"; [ -d "$APP" ] || { echo "no app at $APP"; exit 1; }
+echo "phone $PHONE"; echo "$PHONE" > "$OUT/phone.txt"; [ -d "$APP" ] || { echo "no app at $APP"; exit 1; }
 xcrun simctl boot "$PHONE"; xcrun simctl bootstatus "$PHONE" -b >/dev/null
 xcrun simctl spawn "$PHONE" defaults write "Apple Global Domain" AppleLanguages -array ru
 xcrun simctl spawn "$PHONE" defaults write "Apple Global Domain" AppleLocale -string ru_KG
