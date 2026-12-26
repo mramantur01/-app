@@ -22,9 +22,11 @@ object LocationAndVoiceHelper {
     /** The address without map codes such as "VRMX+V6G". */
     fun withoutPlusCode(address: String): String = com.example.util.withoutPlusCode(address)
 
+    /** [withAddress] = false: only the point, without waiting for the name of the street. */
     suspend fun fetchCurrentLocation(
         context: PhoneContext,
-        activeCity: KgCity
+        activeCity: KgCity,
+        withAddress: Boolean = true
     ): GpsLookupResult = withContext(Dispatchers.Default) {
         val rawPoint = context.whereAmI()
         if (rawPoint != null) {
@@ -39,7 +41,7 @@ object LocationAndVoiceHelper {
             val effectivePoint = if (insideKg) rawPoint else activeCity.center
             GpsLookupResult(
                 point = effectivePoint,
-                address = reverseGeocode(context, targetCity, effectivePoint),
+                address = if (withAddress) reverseGeocode(context, targetCity, effectivePoint) else "",
                 matchedCityName = targetCity.name,
                 fromRealGps = insideKg
             )
@@ -47,12 +49,16 @@ object LocationAndVoiceHelper {
             val fallbackPoint = activeCity.center
             GpsLookupResult(
                 point = fallbackPoint,
-                address = KgGeoCatalog.reverseGeocodeFallback(activeCity, fallbackPoint),
+                address = KgGeoCatalog.placeWithoutStreet(activeCity, fallbackPoint),
                 matchedCityName = activeCity.name,
                 fromRealGps = false
             )
         }
     }
+
+    /** Only the street, by the phone's own maps; null when they do not know it. For things that move and ask often. */
+    suspend fun streetOnly(context: PhoneContext, point: GeoPoint): String? =
+        context.streetAt(point)?.street?.takeIf { it.isNotBlank() && !plusCode.containsMatchIn(it) }
 
     suspend fun reverseGeocode(context: PhoneContext, city: KgCity, point: GeoPoint): String = withContext(Dispatchers.Default) {
         val found = context.streetAt(point)
@@ -61,8 +67,8 @@ object LocationAndVoiceHelper {
         // The settlement of THIS point, not the passenger's city (a Bishkek address must not say "Кант").
         val place = found?.town?.takeIf { it.isNotBlank() } ?: KgSettlements.nearest(point)?.name ?: city.name
         when {
-            // The phone does not know: the curated street model of Kyrgyzstan.
-            street.isNullOrBlank() -> KgGeoCatalog.reverseGeocodeFallback(city, point)
+            // The phone does not know (no Google on it, a new street): ask the open map.
+            street.isNullOrBlank() -> KyrgyzstanRoutingClient.streetNear(point)?.let { "$it, $place" } ?: KgGeoCatalog.placeWithoutStreet(city, point)
             !house.isNullOrBlank() && house != street -> "$street, $house, $place"
             else -> "$street, $place"
         }

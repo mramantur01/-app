@@ -97,6 +97,15 @@ actual suspend fun PhoneContext.whereAmI(): GeoPoint? {
     }
 }
 
+@SuppressLint("MissingPermission")
+actual fun PhoneContext.lastKnownPlace(): GeoPoint? = runCatching {
+    val manager = getSystemService(Context.LOCATION_SERVICE) as android.location.LocationManager
+    manager.getProviders(true).mapNotNull { runCatching { manager.getLastKnownLocation(it) }.getOrNull() }
+        .filter { SystemClock.elapsedRealtimeNanos() - it.elapsedRealtimeNanos < 600_000_000_000L }
+        .maxByOrNull { it.elapsedRealtimeNanos }
+        ?.let { GeoPoint(it.latitude, it.longitude) }
+}.getOrNull()
+
 actual fun upTimeMillis(): Long = SystemClock.elapsedRealtime()
 
 actual fun PhoneContext.copyText(text: String) {

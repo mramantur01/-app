@@ -427,14 +427,14 @@ object KgGeoCatalog {
         return max(4, ((distanceKm / avgSpeedKmh) * 60.0).roundToInt() + 2)
     }
 
-    fun reverseGeocodeFallback(city: KgCity, point: GeoPoint): String {
-        val nearestLandmark = city.landmarks.minByOrNull { haversineKm(it.point, point) }
-        if (nearestLandmark != null && haversineKm(nearestLandmark.point, point) < 0.7) {
-            return "${nearestLandmark.name} (${nearestLandmark.address})"
-        }
-        val idx = (abs(((point.lat * 10000).toInt() + (point.lng * 10000).toInt())) % city.streets.size)
-        val house = (abs((point.lat * 100000).toInt()) % 180) + 1
-        return "${city.streets[idx]}, $house, ${city.name}"
+    /**
+     * What to call a place whose street nobody knows: a well-known place right there, otherwise honestly a point on the map.
+     * A street must never be guessed: the driver would go to a wrong one.
+     */
+    fun placeWithoutStreet(city: KgCity, point: GeoPoint): String {
+        val landmark = city.landmarks.minByOrNull { haversineKm(it.point, point) }
+        if (landmark != null && haversineKm(landmark.point, point) < 0.15) return "${landmark.name} (${landmark.address})"
+        return "Точка на карте, ${KgSettlements.nearest(point)?.name ?: city.name}"
     }
 
     fun hourlyDemandForecast(city: KgCity): List<HourlyDemandPoint> {

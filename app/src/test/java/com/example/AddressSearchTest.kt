@@ -25,6 +25,22 @@ class AddressSearchTest {
         assertEquals(1, KyrgyzstanRoutingClient.rankPlaces("ахунб", found).size)
     }
 
+    private fun near(props: String, lat: Double, lng: Double) =
+        """{"features":[{"properties":{$props,"countrycode":"KG"},"geometry":{"coordinates":[$lng,$lat]}}]}"""
+
+    @Test fun theStreetAtAPointComesFromTheMap() {
+        val here = GeoPoint(42.8746, 74.5698)
+        val house = """"osm_key":"building","street":"улица Токтогула","housenumber":"259""""
+        assertEquals("улица Токтогула, 259", KyrgyzstanRoutingClient.parseStreet(near(house, 42.8743056, 74.5695247), here))
+        // A neighbour's house: only the street.
+        assertEquals("улица Токтогула", KyrgyzstanRoutingClient.parseStreet(near(house, 42.8738, 74.5698), here))
+        // Too far away, or a place without a street: nothing is made up.
+        assertEquals(null, KyrgyzstanRoutingClient.parseStreet(near(house, 42.8700, 74.5698), here))
+        assertEquals(null, KyrgyzstanRoutingClient.parseStreet(near(""""osm_key":"shop","name":"Берёзка"""", 42.8746, 74.5698), here))
+        assertEquals("улица Киевская", KyrgyzstanRoutingClient.parseStreet(near(""""osm_key":"highway","name":"улица Киевская"""", 42.8746, 74.5698), here))
+        assertEquals(null, KyrgyzstanRoutingClient.parseStreet("", here))
+    }
+
     @org.junit.Test fun aMarketIsSearchedAsBazaar() {
         org.junit.Assert.assertEquals("Ош базар", com.example.util.KyrgyzstanRoutingClient.marketName("Ошский рынок"))
         org.junit.Assert.assertEquals("Орто-Сай базар", com.example.util.KyrgyzstanRoutingClient.marketName("Орто-Сай рынок"))

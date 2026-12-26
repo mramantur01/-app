@@ -73,7 +73,8 @@ final class Walk: XCTestCase {
         tap("destination_search_input"); shot("search_keyboard")
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5), "the keyboard did not open")
         if app.keyboards.count > 0 { app.typeText("Манаса 40") }
-        Thread.sleep(forTimeInterval: 7); shot("search_typed"); words("search_typed")
+        Thread.sleep(forTimeInterval: 6); shot("search_typed"); words("search_typed")
+        Thread.sleep(forTimeInterval: 7); shot("search_later")
     }
 
     /// The map with a pin in the middle: it must open where the passenger is.

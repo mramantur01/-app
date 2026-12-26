@@ -13,9 +13,12 @@ import androidx.core.content.FileProvider
 import com.example.data.db.PhoneContext
 import com.example.data.model.GeoPoint
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.asExecutor
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.Locale
+import kotlin.coroutines.resume
 
 actual fun PhoneContext.isOnline(): Boolean {
     val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return true
@@ -68,11 +71,15 @@ actual suspend fun PhoneContext.shareFile(name: String, text: String, title: Str
 private val russian = Locale.Builder().setLanguage("ru").setRegion("KG").build()
 
 @Suppress("DEPRECATION")
-actual suspend fun PhoneContext.streetAt(point: GeoPoint): StreetName? = withContext(Dispatchers.IO) {
-    try {
-        val first = if (Geocoder.isPresent()) Geocoder(this@streetAt, russian).getFromLocation(point.lat, point.lng, 1)?.firstOrNull() else null
-        first?.let { StreetName(it.thoroughfare, it.subThoroughfare ?: it.featureName, it.locality) }
-    } catch (_: Exception) {
-        null
+actual suspend fun PhoneContext.streetAt(point: GeoPoint): StreetName? = suspendCancellableCoroutine { wait ->
+    // The phone's answer can hang on bad internet and cannot be stopped: whoever asked may leave without it.
+    Dispatchers.IO.asExecutor().execute {
+        val found = try {
+            val first = if (Geocoder.isPresent()) Geocoder(this, russian).getFromLocation(point.lat, point.lng, 1)?.firstOrNull() else null
+            first?.let { StreetName(it.thoroughfare, it.subThoroughfare ?: it.featureName, it.locality) }
+        } catch (_: Exception) {
+            null
+        }
+        if (wait.isActive) wait.resume(found)
     }
 }

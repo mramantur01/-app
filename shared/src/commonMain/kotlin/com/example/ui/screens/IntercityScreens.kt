@@ -115,7 +115,10 @@ private fun FullPage(title: String, tag: String, onDismiss: () -> Unit, backArro
         }
     }
     if (asTab) page()
-    else Dialog(onDismissRequest = onDismiss, properties = com.example.ui.components.wholeScreenDialog()) { page() }
+    else Dialog(onDismissRequest = onDismiss, properties = com.example.ui.components.wholeScreenDialog()) {
+        com.example.ui.components.WholeScreenBars(dark = com.example.ui.theme.isAppDark())
+        page()
+    }
 }
 
 /**

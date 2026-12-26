@@ -1,5 +1,6 @@
 package com.example.ui
 
+import com.example.util.lastKnownPlace
 import com.example.util.SoundKind
 import com.example.data.model.rateAt
 import com.example.i18n.t
@@ -1024,7 +1025,7 @@ class KgTaxiViewModel(
                 val target = if (stage == DriverOrderStage.IN_TRIP) order.dropoffPoint else order.pickupPoint
                 val key = order.id + stage.name
                 val gps = withTimeoutOrNull(7_000) {
-                    runCatching { LocationAndVoiceHelper.fetchCurrentLocation(appContext, s.selectedCity) }.getOrNull()
+                    runCatching { LocationAndVoiceHelper.fetchCurrentLocation(appContext, s.selectedCity, withAddress = false) }.getOrNull()
                 } ?: continue
                 if (!gps.fromRealGps) continue
                 val pos = gps.point
@@ -1110,7 +1111,7 @@ class KgTaxiViewModel(
                     continue
                 }
                 val gps = withTimeoutOrNull(7_000) {
-                    runCatching { LocationAndVoiceHelper.fetchCurrentLocation(appContext, s.selectedCity) }.getOrNull()
+                    runCatching { LocationAndVoiceHelper.fetchCurrentLocation(appContext, s.selectedCity, withAddress = false) }.getOrNull()
                 } ?: continue
                 if (!gps.fromRealGps) continue
                 driverFix = gps.point
@@ -1123,8 +1124,9 @@ class KgTaxiViewModel(
                 if (s.driverOnline && s.driverAcceptedOrder == null && gps.matchedCityName != s.selectedCity.name) {
                     if (gps.matchedCityName == otherCity) {
                         applyCity(KgGeoCatalog.cityByName(gps.matchedCityName))
+                        val address = LocationAndVoiceHelper.reverseGeocode(appContext, _uiState.value.selectedCity, gps.point)
                         _uiState.update {
-                            it.copy(pickupPoint = gps.point, pickupAddress = gps.address, statusBanner = t("Теперь заказы: ${gps.matchedCityName}", "Эми буйрутмалар: ${gps.matchedCityName}"))
+                            it.copy(pickupPoint = gps.point, pickupAddress = address, statusBanner = t("Теперь заказы: ${gps.matchedCityName}", "Эми буйрутмалар: ${gps.matchedCityName}"))
                         }
                         otherCity = ""
                     } else {
@@ -1588,7 +1590,7 @@ class KgTaxiViewModel(
     fun locateDriver(announce: Boolean = true) {
         viewModelScope.launch {
             val gps = withTimeoutOrNull(8_000) {
-                runCatching { LocationAndVoiceHelper.fetchCurrentLocation(appContext, _uiState.value.selectedCity) }.getOrNull()
+                runCatching { LocationAndVoiceHelper.fetchCurrentLocation(appContext, _uiState.value.selectedCity, withAddress = false) }.getOrNull()
             }
             if (gps == null || !gps.fromRealGps) {
                 if (announce) _uiState.update { it.copy(statusBanner = t("Не нашли, где вы. Включите геолокацию в телефоне.", "Сиз кайдасыз — таба алган жокпуз. Телефондо геолокацияны иштетиңиз.")) }
@@ -1841,9 +1843,10 @@ class KgTaxiViewModel(
                 if (active.isEmpty()) idle++ else {
                     idle = 0
                     val gps = withTimeoutOrNull(8_000) {
-                        runCatching { LocationAndVoiceHelper.fetchCurrentLocation(appContext, _uiState.value.selectedCity) }.getOrNull()
+                        runCatching { LocationAndVoiceHelper.fetchCurrentLocation(appContext, _uiState.value.selectedCity, withAddress = false) }.getOrNull()
                     }
-                    if (gps != null) active.forEach { rides.updateDriverLocation(it.id, gps.point.lat, gps.point.lng) }
+                    // Without a signal there is only the middle of the city: the car is not there.
+                    if (gps?.fromRealGps == true) active.forEach { rides.updateDriverLocation(it.id, gps.point.lat, gps.point.lng) }
                 }
                 delay(15_000)
             }
@@ -2932,7 +2935,7 @@ class KgTaxiViewModel(
     /** Detects the settlement by GPS (on start, when a driver goes on the line, on "Моё местоположение"). */
     fun detectCityByGps() {
         viewModelScope.launch {
-            val res = LocationAndVoiceHelper.fetchCurrentLocation(appContext, _uiState.value.selectedCity)
+            val res = LocationAndVoiceHelper.fetchCurrentLocation(appContext, _uiState.value.selectedCity, withAddress = false)
             if (!res.fromRealGps) return@launch
             cityFromGps = true
             val city = KgGeoCatalog.cityByName(res.matchedCityName)
@@ -2943,6 +2946,11 @@ class KgTaxiViewModel(
     fun locateMyGps(confirm: Boolean = false) {
         viewModelScope.launch {
             val res = LocationAndVoiceHelper.fetchCurrentLocation(appContext, _uiState.value.selectedCity)
+            if (!res.fromRealGps && (confirm || _uiState.value.pickupConfirmed)) {
+                // Without a signal there is only the middle of the city: it must not become the place where the driver comes.
+                _uiState.update { it.copy(statusBanner = t("Не нашли, где вы. Включите геолокацию в телефоне.", "Сиз кайдасыз — таба алган жокпуз. Телефондо геолокацияны иштетиңиз.")) }
+                return@launch
+            }
             if (res.fromRealGps) cityFromGps = true
             val matchedCity = KgGeoCatalog.cityByName(res.matchedCityName)
             _uiState.update {
@@ -2950,7 +2958,7 @@ class KgTaxiViewModel(
                     selectedCity = matchedCity,
                     pickupPoint = res.point,
                     pickupAddress = res.address,
-                    pickupConfirmed = it.pickupConfirmed || res.fromRealGps || confirm,
+                    pickupConfirmed = res.fromRealGps,
                     // An old destination left in another city: clear it ("Куда едем?").
                     dropoffAddress = if (it.serviceType == ServiceType.TAXI && KgGeoCatalog.haversineKm(res.point, it.dropoffPoint) > 40.0) "" else it.dropoffAddress,
                     dropoffPoint = if (it.serviceType == ServiceType.TAXI && KgGeoCatalog.haversineKm(res.point, it.dropoffPoint) > 40.0) res.point else it.dropoffPoint,
@@ -4691,10 +4699,10 @@ class KgTaxiViewModel(
             var sentAt = 0L
             while (driverRideId == rideId) {
                 val gps = withTimeoutOrNull(8_000) {
-                    runCatching { LocationAndVoiceHelper.fetchCurrentLocation(appContext, _uiState.value.selectedCity) }.getOrNull()
+                    runCatching { LocationAndVoiceHelper.fetchCurrentLocation(appContext, _uiState.value.selectedCity, withAddress = false) }.getOrNull()
                 }
                 val now = upTimeMillis()
-                if (gps != null && com.example.util.PresencePolicy.shouldShareOnRide(sentPoint?.let { com.example.util.TurnByTurnNavigator.meters(it, gps.point) }, now - sentAt) &&
+                if (gps != null && gps.fromRealGps && com.example.util.PresencePolicy.shouldShareOnRide(sentPoint?.let { com.example.util.TurnByTurnNavigator.meters(it, gps.point) }, now - sentAt) &&
                     rides.updateDriverLocation(rideId, gps.point.lat, gps.point.lng).isSuccess
                 ) {
                     sentPoint = gps.point
@@ -5895,10 +5903,19 @@ class KgTaxiViewModel(
         viewModelScope.launch {
             // 1. Where are we? Wait at most 3 s for GPS, otherwise use the last known point.
             val gps = withTimeoutOrNull(3_000) {
-                runCatching { LocationAndVoiceHelper.fetchCurrentLocation(appContext, s.selectedCity) }.getOrNull()
+                runCatching { LocationAndVoiceHelper.fetchCurrentLocation(appContext, s.selectedCity, withAddress = false) }.getOrNull()
             }
-            val point = gps?.point ?: activeRide?.pickupPoint ?: s.pickupPoint
-            val address = gps?.address ?: activeRide?.pickupAddress ?: s.pickupAddress
+            val place = EmergencyHelper.sosPlace(
+                gps = gps,
+                carWithPassenger = activeRide?.takeIf { it.status == TripStatus.IN_PROGRESS }?.driverPoint,
+                lastSeen = appContext.lastKnownPlace(),
+                pickup = activeRide?.pickupPoint ?: s.pickupPoint
+            )
+            val point = place.point
+            // The street is good to have, but the call does not wait for it long.
+            val address = if (place.exact) withTimeoutOrNull(2_000) { runCatching { LocationAndVoiceHelper.reverseGeocode(appContext, s.selectedCity, point) }.getOrNull() }
+                ?: KgGeoCatalog.placeWithoutStreet(s.selectedCity, point)
+            else t("${activeRide?.pickupAddress ?: s.pickupAddress} (место подачи, сигнала GPS нет)", "${activeRide?.pickupAddress ?: s.pickupAddress} (отургузуу жери, GPS белгиси жок)")
             val city = activeRide?.city ?: s.selectedCity.name
 
             // 2. First the taxi park (and the dispatcher): a shared alert with the place, the driver and the car.

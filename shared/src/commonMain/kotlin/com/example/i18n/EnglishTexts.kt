@@ -850,6 +850,8 @@ private fun english4() = arrayOf(
     "Сохранить маршрут офлайн", "Save route offline",
     "Введите ещё пару букв…", "Type a couple more letters…",
     "Ищем адрес…", "Looking for the address…",
+    "Пока не нашли такой адрес. Измените его или укажите место на карте.", "We haven't found this address yet. Change it or mark the place on the map.",
+    "{1} (место подачи, сигнала GPS нет)", "{1} (pickup point, no GPS signal)",
     "Нет в списке — указать на карте", "Not in the list — pick on the map",
     "Откуда на карте", "From on the map",
     "Куда на карте", "To on the map",

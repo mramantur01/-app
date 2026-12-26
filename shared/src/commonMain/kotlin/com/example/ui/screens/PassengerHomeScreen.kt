@@ -513,8 +513,11 @@ private fun PassengerControlSheet(
                 if (state.searchQuery.isNotBlank()) {
                     Column(modifier = Modifier.fillMaxWidth().testTag("destination_suggestions")) {
                         if (matchingPlaces.isEmpty()) {
+                            val waited by androidx.compose.runtime.produceState(false, state.searchQuery) { value = false; kotlinx.coroutines.delay(8_000); value = true }
                             Text(
-                                if (state.searchQuery.trim().length < 2) t("Введите ещё пару букв…", "Дагы бир-эки тамга жазыңыз…") else t("Ищем адрес…", "Дарек изделүүдө…"),
+                                if (state.searchQuery.trim().length < 2) t("Введите ещё пару букв…", "Дагы бир-эки тамга жазыңыз…")
+                                else if (!waited) t("Ищем адрес…", "Дарек изделүүдө…")
+                                else t("Пока не нашли такой адрес. Измените его или укажите место на карте.", "Мындай дарек табыла элек. Аны өзгөртүңүз же жерди картадан көрсөтүңүз."),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.padding(start = 30.dp, top = 4.dp, bottom = 4.dp)

@@ -116,11 +116,10 @@ class KgTaxiCoreUnitTest {
     }
 
     @Test
-    fun `reverse geocode fallback formats valid street and city`() {
+    fun `a place without a street is a landmark or a point on the map, never an invented street`() {
         val bishkek = KgGeoCatalog.cityByName("Бишкек")
-        val addr = KgGeoCatalog.reverseGeocodeFallback(bishkek, GeoPoint(42.8764, 74.6037))
-        assertTrue(addr.contains("Бишкек"))
-        assertTrue(addr.isNotBlank())
+        assertEquals("Площадь Ала-Тоо (пр. Чуй 194, Бишкек)", KgGeoCatalog.placeWithoutStreet(bishkek, GeoPoint(42.8764, 74.6037)))
+        assertEquals("Точка на карте, Бишкек", KgGeoCatalog.placeWithoutStreet(bishkek, GeoPoint(42.8700, 74.5800)))
     }
 
     @Test

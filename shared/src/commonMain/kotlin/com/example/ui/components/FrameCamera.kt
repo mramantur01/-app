@@ -114,6 +114,7 @@ private fun FrameCameraDialog(kind: RegPhoto, onClose: () -> Unit, onShot: (Phot
     val camera = rememberLiveCamera(front, flash)
 
     Dialog(onDismissRequest = onClose, properties = wholeScreenDialog()) {
+        WholeScreenBars(dark = true)
         Box(Modifier.fillMaxSize().background(Color.Black).testTag("frame_camera")) {
             LiveCameraView(camera, Modifier.fillMaxSize())
             FrameOverlay(frame, mirrored = kind == RegPhoto.CAR_RIGHT)

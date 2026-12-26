@@ -40,6 +40,8 @@ expect fun PhoneContext.pickTime(at: Long, onPicked: (Long) -> Unit)
 
 /** Where the phone is now, or null when there is no permission, no GPS or no answer. */
 expect suspend fun PhoneContext.whereAmI(): GeoPoint?
+/** Where the phone last was in the past ten minutes, at once and without a new search. */
+expect fun PhoneContext.lastKnownPlace(): GeoPoint?
 
 /** Milliseconds since the phone was switched on: does not jump when the clock is changed. */
 expect fun upTimeMillis(): Long

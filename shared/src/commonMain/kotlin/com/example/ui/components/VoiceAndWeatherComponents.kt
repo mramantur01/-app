@@ -297,6 +297,7 @@ fun MeetAndGreetPlacardDialog(
         onDismissRequest = onDismiss,
         properties = wholeScreenDialog()
     ) {
+        WholeScreenBars(dark = true)
         Box(
             modifier = Modifier
                 .fillMaxSize()

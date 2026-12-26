@@ -51,6 +51,7 @@ fun MapPointPickerDialog(
         keyboard?.hide()
     }
     Dialog(onDismissRequest = onDismiss, properties = wholeScreenDialog()) {
+        WholeScreenBars(dark = com.example.ui.theme.isAppDark())
         Surface(color = Color.White, modifier = Modifier.fillMaxSize().testTag("map_point_picker")) {
             Box(modifier = Modifier.fillMaxSize()) {
                 OsmMapLayer(

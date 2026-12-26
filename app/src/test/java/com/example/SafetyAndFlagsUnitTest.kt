@@ -14,6 +14,17 @@ import org.junit.Test
 class SafetyAndFlagsUnitTest {
 
     @Test
+    fun `SOS never names the middle of the city as the passenger's place`() {
+        val here = GeoPoint(42.81, 74.55); val car = GeoPoint(42.82, 74.56); val before = GeoPoint(42.83, 74.57); val pickup = GeoPoint(42.84, 74.58)
+        fun gps(real: Boolean) = com.example.util.GpsLookupResult(if (real) here else GeoPoint(42.8746, 74.5698), "", "Бишкек", real)
+        fun place(point: GeoPoint, exact: Boolean) = EmergencyHelper.SosPlace(point, exact)
+        assertEquals(place(here, true), EmergencyHelper.sosPlace(gps(true), car, before, pickup))
+        assertEquals(place(car, true), EmergencyHelper.sosPlace(gps(false), car, before, pickup))
+        assertEquals(place(before, true), EmergencyHelper.sosPlace(null, null, before, pickup))
+        assertEquals(place(pickup, false), EmergencyHelper.sosPlace(gps(false), null, null, pickup))
+    }
+
+    @Test
     fun sosMessage_containsLocationLinkAndEmergencyNumber() {
         val msg = EmergencyHelper.buildSosMessage(
             passengerName = "Айбек",

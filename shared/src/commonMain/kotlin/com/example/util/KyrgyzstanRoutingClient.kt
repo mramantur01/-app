@@ -131,6 +131,25 @@ object KyrgyzstanRoutingClient {
         rankPlaces(q, searchNominatim(q, cityName) + photon)
     }
 
+    /** The street and the house at [point] by the open map ("улица Токтогула, 259"), or null when it knows none right there. */
+    suspend fun streetNear(point: GeoPoint): String? =
+        httpGet("https://photon.komoot.io/reverse?lat=${point.lat}&lon=${point.lng}&limit=4", timeoutSec = 4)?.let { parseStreet(it, point) }
+
+    fun parseStreet(body: String, point: GeoPoint): String? {
+        for (f in parseJson(body).arr("features") ?: return null) {
+            val props = f.obj("properties") ?: continue
+            if (props.str("countrycode").uppercase() != "KG") continue
+            val at = f.obj("geometry").arr("coordinates") ?: continue
+            val away = KgGeoCatalog.haversineKm(GeoPoint(at.num(1), at.num(0)), point)
+            if (away.isNaN() || away > 0.15) continue
+            val street = props.str("street").ifBlank { if (props.str("osm_key") == "highway") props.str("name") else "" }.ifBlank { continue }
+            // The number only of the house the point is at, not of a neighbour's.
+            val house = props.str("housenumber").takeIf { it.isNotBlank() && away < 0.05 }
+            return listOfNotNull(street, house).joinToString(", ")
+        }
+        return null
+    }
+
     fun marketName(query: String): String =
         query.replace("ошский рынок", "Ош базар", ignoreCase = true).replace("рынок", "базар", ignoreCase = true)
 

@@ -29,6 +29,7 @@ import platform.Foundation.URLQueryAllowedCharacterSet
 import platform.Foundation.create
 import platform.Foundation.stringByAddingPercentEncodingWithAllowedCharacters
 import platform.Foundation.timeIntervalSince1970
+import platform.Foundation.timeIntervalSinceNow
 import platform.UIKit.NSTextAlignmentCenter
 import platform.UIKit.UIActivityViewController
 import platform.UIKit.UIAlertAction
@@ -197,6 +198,9 @@ actual suspend fun PhoneContext.whereAmI(): GeoPoint? = withContext(Dispatchers.
     listener = null
     fix?.coordinate?.useContents { GeoPoint(latitude, longitude) }
 }
+
+actual fun PhoneContext.lastKnownPlace(): GeoPoint? =
+    CLLocationManager().location?.takeIf { it.timestamp.timeIntervalSinceNow > -600.0 }?.coordinate?.useContents { GeoPoint(latitude, longitude) }
 
 actual fun upTimeMillis(): Long = (NSProcessInfo.processInfo.systemUptime * 1000).toLong()
 
