@@ -1,0 +1,46 @@
+# The Xcode project of KG Taxi for iPhone. It is made from this file on a Mac: `xcodegen generate` in this folder,
+# then `XCODEPROJ_PATH=$PWD/KGTaxi.xcodeproj ../gradlew -p .. :shared:integrateLinkagePackage` (Firebase).
+name: KGTaxi
+options:
+  bundleIdPrefix: com.kgtaxi
+  deploymentTarget:
+    iOS: "16.0"
+settings:
+  base:
+    MARKETING_VERSION: "3.77"
+    CURRENT_PROJECT_VERSION: "98"
+    SWIFT_VERSION: "5.0"
+    # Set from outside: -xcconfig, or on the command line.
+    FIREBASE_URL_SCHEME: com.googleusercontent.apps.none
+    MAPBOX_TOKEN: ""
+targets:
+  KGTaxi:
+    type: application
+    platform: iOS
+    sources:
+      - path: iosApp
+        excludes: ["Info.plist", "*.entitlements"]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.kgtaxi.app
+        INFOPLIST_FILE: iosApp/Info.plist
+        CODE_SIGN_ENTITLEMENTS: iosApp/KGTaxi.entitlements
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        TARGETED_DEVICE_FAMILY: "1"
+        # The Kotlin part is built for Apple processors only, the simulator's included.
+        ARCHS: arm64
+        # The Gradle step below reads the whole repository.
+        ENABLE_USER_SCRIPT_SANDBOXING: NO
+        FRAMEWORK_SEARCH_PATHS: $(inherited) $(SRCROOT)/../shared/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)
+        OTHER_LDFLAGS: $(inherited) -framework Shared
+    preBuildScripts:
+      - name: Kotlin
+        basedOnDependencyAnalysis: false
+        script: |
+          cd "$SRCROOT/.."
+          ./gradlew :shared:embedAndSignAppleFrameworkForXcode --no-configuration-cache --console=plain
+schemes:
+  KGTaxi:
+    build:
+      targets:
+        KGTaxi: all

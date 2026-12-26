@@ -24,3 +24,6 @@ debug.keystore
 # Release signing keys never go to git
 *.jks
 keystore.properties
+
+# Made on a Mac from iosApp/project.yml
+/iosApp/*.xcodeproj

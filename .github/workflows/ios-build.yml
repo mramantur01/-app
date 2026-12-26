@@ -1,0 +1,87 @@
+# Builds KG Taxi for iPhone on GitHub's Mac and opens it on a virtual iPhone.
+# Pictures and logs go to the branch "ios-results" (it always holds only the last run).
+name: iPhone build
+
+on:
+  push:
+    branches: ["ios/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: iphone-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  iphone:
+    runs-on: macos-26
+    timeout-minutes: 90
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.4.1.app/Contents/Developer
+      OUT: ${{ github.workspace }}/ios-out
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - uses: android-actions/setup-android@v3
+
+      - uses: gradle/actions/setup-gradle@v5
+        with:
+          cache-read-only: false
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.konan
+            ~/Library/Caches/org.swift.swiftpm
+          key: konan-${{ hashFiles('gradle/libs.versions.toml') }}
+
+      - name: Prepare
+        run: |
+          mkdir -p "$OUT"; chmod +x gradlew
+          { sw_vers; xcodebuild -version; sysctl -n hw.memsize hw.ncpu; xcrun simctl list devices available | grep -E "^--|iPhone"; } | tee "$OUT/mac.txt"
+          HOMEBREW_NO_AUTO_UPDATE=1 brew install xcodegen
+          mkdir -p ~/.gradle && printf 'org.gradle.workers.max=2\norg.gradle.configuration-cache=false\n' >> ~/.gradle/gradle.properties
+
+      # Until the iPhone app is registered in Firebase, it starts with an empty address book: no sign-in, no database.
+      - name: Stand-in Firebase settings
+        run: |
+          P=iosApp/iosApp/GoogleService-Info.plist; [ -f "$P" ] && exit 0
+          B=/usr/libexec/PlistBuddy
+          for kv in "API_KEY $(printf 'A%.0s' $(seq 39))" "GCM_SENDER_ID 123456789012" "GOOGLE_APP_ID 1:123456789012:ios:0123456789abcdef012345" \
+                    "PROJECT_ID kgtaxi-placeholder" "BUNDLE_ID com.kgtaxi.app" "STORAGE_BUCKET kgtaxi-placeholder.appspot.com" "PLIST_VERSION 1"; do
+            $B -c "Add :${kv%% *} string ${kv#* }" "$P"
+          done
+
+      - name: Xcode project
+        run: |
+          set -o pipefail
+          cd iosApp && xcodegen generate && cd ..
+          XCODEPROJ_PATH="$PWD/iosApp/KGTaxi.xcodeproj" ./gradlew :shared:integrateLinkagePackage --console=plain --stacktrace 2>&1 | tee "$OUT/project.log"
+          git status --short | tee -a "$OUT/project.log"
+
+      - name: Build
+        run: |
+          set -o pipefail
+          xcodebuild -project iosApp/KGTaxi.xcodeproj -scheme KGTaxi -configuration Debug -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build/ios CODE_SIGN_IDENTITY=- build 2>&1 \
+            | tee build-full.log | grep -vE "^\s*(cd|export|/Applications|builtin-|clang|swiftc) " | grep -E "error|warning: |e: |w: |BUILD|Task .*(FAILED|link|embed)|What went wrong|^\*|Undefined|ld:|symbol" | cut -c1-400 | tee "$OUT/build.log"
+
+      - name: Virtual iPhone
+        run: bash iosApp/look.sh build/ios/Build/Products/Debug-iphonesimulator/KGTaxi.app "$OUT"
+
+      - name: Keep the results
+        if: always()
+        run: |
+          [ -f build-full.log ] && tail -c 300000 build-full.log > "$OUT/build-end.log"
+          cp ~/Library/Logs/DiagnosticReports/KGTaxi*.ips "$OUT/" 2>/dev/null || true
+          cd "$OUT" && echo "${{ github.sha }} ${{ job.status }}" > commit.txt && ls -la
+          git init -q -b ios-results && git add -A
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -q -m "iPhone build of ${{ github.sha }}"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" ios-results

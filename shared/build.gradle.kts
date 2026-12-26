@@ -19,8 +19,14 @@ kotlin {
     androidResources { enable = true }
   }
   compilerOptions { freeCompilerArgs.add("-Xexpect-actual-classes") }
-  iosArm64()
-  iosSimulatorArm64()
+  listOf(iosArm64(), iosSimulatorArm64()).forEach { phone ->
+    // What the Xcode project in iosApp/ builds into the app. Static: Firebase for iPhone cannot be linked otherwise.
+    phone.binaries.framework {
+      baseName = "Shared"
+      isStatic = true
+      binaryOption("bundleId", "com.kgtaxi.shared")
+    }
+  }
 
   sourceSets {
     commonMain.dependencies {

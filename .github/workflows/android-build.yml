@@ -9,6 +9,8 @@ name: Android build
 
 on:
   push:
+    # The iPhone branches have their own build.
+    branches-ignore: ["ios/**", "ios-results"]
   pull_request:
   workflow_dispatch:
 
@@ -124,7 +126,7 @@ jobs:
       - name: Unit tests
         run: |
           set -o pipefail
-          gradle testDebugUnitTest 2>&1 | tee test.log
+          gradle testPassengerDebugUnitTest testDriverDebugUnitTest 2>&1 | tee test.log
 
       # Turn the key error lines into annotations, visible on the run page without opening logs.
       - name: Report errors
@@ -144,7 +146,7 @@ jobs:
         if: always()
         with:
           name: kg-taxi-debug-apk
-          path: app/build/outputs/apk/debug/*.apk
+          path: app/build/outputs/apk/*/debug/*.apk
           if-no-files-found: warn
 
       - uses: actions/upload-artifact@v4
