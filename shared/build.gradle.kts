@@ -21,9 +21,13 @@ kotlin {
     commonMain.dependencies {
       api(libs.compose.runtime.mp)
       implementation(libs.kotlinx.coroutines.core)
+      implementation(libs.kotlinx.serialization.json)
       // The phone's own database and settings; both libraries work on iPhone too.
       api(libs.androidx.room.runtime)
       api(libs.androidx.datastore.preferences.core)
+    }
+    androidMain.dependencies {
+      implementation(libs.okhttp)
     }
     iosMain.dependencies {
       implementation(libs.androidx.sqlite.bundled)

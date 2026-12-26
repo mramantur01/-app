@@ -1,11 +1,11 @@
 package com.example.util
 
 import com.example.data.model.GeoPoint
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import okhttp3.OkHttpClient
-import org.json.JSONObject
-import java.util.concurrent.TimeUnit
+import kotlinx.serialization.json.JsonArray
+import kotlin.math.PI
 import kotlin.math.roundToInt
 
 /** One manoeuvre of the route: where it is and what to do there. */
@@ -44,56 +44,53 @@ data class NavGuidance(
  */
 object TurnByTurnNavigator {
 
+    private fun radians(degrees: Double): Double = degrees / 180.0 * PI
+
     /** Exact straight-line distance in metres (the app-wide helper rounds for prices and is too coarse here). */
     fun meters(a: GeoPoint, b: GeoPoint): Double {
-        val dLat = Math.toRadians(b.lat - a.lat)
-        val dLng = Math.toRadians(b.lng - a.lng)
+        val dLat = radians(b.lat - a.lat)
+        val dLng = radians(b.lng - a.lng)
         val h = kotlin.math.sin(dLat / 2).let { it * it } +
-            kotlin.math.cos(Math.toRadians(a.lat)) * kotlin.math.cos(Math.toRadians(b.lat)) * kotlin.math.sin(dLng / 2).let { it * it }
+            kotlin.math.cos(radians(a.lat)) * kotlin.math.cos(radians(b.lat)) * kotlin.math.sin(dLng / 2).let { it * it }
         return 2 * 6_371_000.0 * kotlin.math.asin(kotlin.math.sqrt(h.coerceIn(0.0, 1.0)))
     }
 
-    private val client: OkHttpClient by lazy {
-        OkHttpClient.Builder().connectTimeout(8, TimeUnit.SECONDS).readTimeout(8, TimeUnit.SECONDS).build()
-    }
-
-    suspend fun fetchRoute(from: GeoPoint, to: GeoPoint): NavRoute? = withContext(Dispatchers.IO) {
+    suspend fun fetchRoute(from: GeoPoint, to: GeoPoint): NavRoute? = withContext(Dispatchers.Default) {
         try {
-            val body = RoadServer.fetch(client, "${from.lng},${from.lat};${to.lng},${to.lat}", "overview=full&geometries=geojson&steps=true", traffic = true)
+            val body = RoadServer.fetch("${from.lng},${from.lat};${to.lng},${to.lat}", "overview=full&geometries=geojson&steps=true", traffic = true)
             body?.let { parse(it, to) }
+        } catch (e: CancellationException) {
+            throw e
         } catch (_: Exception) {
             null
         }
     }
 
-    internal fun parse(body: String, target: GeoPoint): NavRoute? {
-        val root = JSONObject(body)
-        if (root.optString("code") != "Ok") return null
-        val route = root.optJSONArray("routes")?.optJSONObject(0) ?: return null
-        val coords = route.optJSONObject("geometry")?.optJSONArray("coordinates") ?: return null
-        val line = (0 until coords.length()).mapNotNull { i ->
-            val p = coords.optJSONArray(i) ?: return@mapNotNull null
-            GeoPoint(p.optDouble(1), p.optDouble(0))
+    fun parse(body: String, target: GeoPoint): NavRoute? {
+        val root = parseJson(body)
+        if (root.str("code") != "Ok") return null
+        val route = root.arr("routes")?.firstOrNull() ?: return null
+        val coords = route.obj("geometry").arr("coordinates") ?: return null
+        val line = coords.mapNotNull { item ->
+            val p = item as? JsonArray ?: return@mapNotNull null
+            GeoPoint(p.num(1), p.num(0))
         }
         val steps = mutableListOf<NavStep>()
-        val legs = route.optJSONArray("legs")
-        for (l in 0 until (legs?.length() ?: 0)) {
-            val arr = legs!!.optJSONObject(l).optJSONArray("steps") ?: continue
-            for (i in 0 until arr.length()) {
-                val st = arr.optJSONObject(i) ?: continue
-                val m = st.optJSONObject("maneuver") ?: continue
-                val loc = m.optJSONArray("location") ?: continue
+        for (leg in route.arr("legs").orEmpty()) {
+            for (st in leg.arr("steps").orEmpty()) {
+                val m = st.obj("maneuver") ?: continue
+                val loc = m.arr("location") ?: continue
                 steps += NavStep(
-                    type = m.optString("type"),
-                    modifier = m.optString("modifier"),
-                    street = st.optString("name"),
-                    location = GeoPoint(loc.optDouble(1), loc.optDouble(0)),
-                    exit = m.optInt("exit", 0)
+                    type = m.str("type"),
+                    modifier = m.str("modifier"),
+                    street = st.str("name"),
+                    location = GeoPoint(loc.num(1), loc.num(0)),
+                    exit = m.num("exit").let { if (it.isNaN()) 0 else it.toInt() }
                 )
             }
         }
         if (line.size < 2) return null
-        return NavRoute(line, steps, route.optDouble("distance"), route.optDouble("duration"), target)
+        return NavRoute(line, steps, route.num("distance"), route.num("duration"), target)
     }
 
     /** Distance from the driver to the route line, in metres. */
@@ -167,8 +164,11 @@ object TurnByTurnNavigator {
         }
     }
 
+    /** 1250 metres -> "1,3". */
+    private fun kmText(m: Int): String = ((m + 50) / 100).let { "${it / 10},${it % 10}" }
+
     fun distanceLabel(m: Int): String = when {
-        m >= 1000 -> String.format(java.util.Locale("ru"), "%.1f км", m / 1000.0)
+        m >= 1000 -> "${kmText(m)} км"
         m >= 100 -> "${(m / 50) * 50} м"
         else -> "${(m / 10).coerceAtLeast(1) * 10} м"
     }
@@ -182,7 +182,7 @@ object TurnByTurnNavigator {
     }
 
     private fun spokenDistance(m: Int): String = when {
-        m >= 1000 -> String.format(java.util.Locale("ru"), "%.1f километра", m / 1000.0)
+        m >= 1000 -> "${kmText(m)} километра"
         else -> "${(m / 50).coerceAtLeast(1) * 50} метров"
     }
 }

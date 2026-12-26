@@ -5,10 +5,6 @@ import com.example.data.model.GeoPoint
 import com.example.data.model.KgMountainPass
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import okhttp3.OkHttpClient
-import okhttp3.Request
-import java.util.Locale
-import java.util.concurrent.TimeUnit
 import kotlin.math.roundToInt
 
 /**
@@ -17,69 +13,26 @@ import kotlin.math.roundToInt
  */
 object KgWeatherAndPassesClient {
 
-    private val client: OkHttpClient by lazy {
-        OkHttpClient.Builder()
-            .connectTimeout(5, TimeUnit.SECONDS)
-            .readTimeout(6, TimeUnit.SECONDS)
-            .build()
-    }
-
     suspend fun fetchCityWeatherAndAqi(
         cityName: String,
         point: GeoPoint,
         offlineMode: Boolean
-    ): CityWeatherInfo = withContext(Dispatchers.IO) {
+    ): CityWeatherInfo = withContext(Dispatchers.Default) {
         if (!offlineMode) {
-            try {
-                val weatherUrl = String.format(
-                    Locale.US,
-                    "https://api.open-meteo.com/v1/forecast?latitude=%.4f&longitude=%.4f&current=temperature_2m,wind_speed_10m,weather_code&timezone=Asia%%2FBishkek",
-                    point.lat,
-                    point.lng
-                )
-                val wReq = Request.Builder()
-                    .url(weatherUrl)
-                    .header("User-Agent", "KGTaxiAndroid/1.0")
-                    .build()
-                val wBody = client.newCall(wReq).execute().use { resp ->
-                    if (resp.isSuccessful) resp.body?.string() else null
-                }
-
-                val aqiUrl = String.format(
-                    Locale.US,
-                    "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=%.4f&longitude=%.4f&current=us_aqi,pm2_5",
-                    point.lat,
-                    point.lng
-                )
-                val aReq = Request.Builder()
-                    .url(aqiUrl)
-                    .header("User-Agent", "KGTaxiAndroid/1.0")
-                    .build()
-                val aBody = try {
-                    client.newCall(aReq).execute().use { resp ->
-                        if (resp.isSuccessful) resp.body?.string() else null
-                    }
-                } catch (_: Exception) {
-                    null
-                }
-
-                if (!wBody.isNullOrBlank()) {
-                    val parsed = parseOpenMeteoWeather(cityName, wBody, aBody)
-                    if (parsed != null) return@withContext parsed
-                }
-            } catch (_: Exception) {
-                // Fallback below
-            }
+            val at = "latitude=${point.lat.fixed(4)}&longitude=${point.lng.fixed(4)}"
+            val weather = httpGet("https://api.open-meteo.com/v1/forecast?$at&current=temperature_2m,wind_speed_10m,weather_code&timezone=Asia%2FBishkek", timeoutSec = 6)
+            val air = httpGet("https://air-quality-api.open-meteo.com/v1/air-quality?$at&current=us_aqi,pm2_5", timeoutSec = 6)
+            if (!weather.isNullOrBlank()) parseOpenMeteoWeather(cityName, weather, air)?.let { return@withContext it }
         }
         offlineFallbackWeather(cityName)
     }
 
-    internal fun parseOpenMeteoWeather(
+    fun parseOpenMeteoWeather(
         cityName: String,
         weatherJson: String,
         aqiJson: String?
     ): CityWeatherInfo? {
-        val currentBlock = Regex(""""current"\s*:\s*\{([^}]*)\}""", RegexOption.DOT_MATCHES_ALL)
+        val currentBlock = Regex(""""current"\s*:\s*\{([^}]*)\}""")
             .find(weatherJson)?.groupValues?.getOrNull(1) ?: return null
         val temp = Regex(""""temperature_2m"\s*:\s*(-?[0-9]+(?:\.[0-9]+)?)""")
             .find(currentBlock)?.groupValues?.getOrNull(1)?.toDoubleOrNull() ?: return null
@@ -89,7 +42,7 @@ object KgWeatherAndPassesClient {
             .find(currentBlock)?.groupValues?.getOrNull(1)?.toIntOrNull() ?: 0
 
         val aqi = if (!aqiJson.isNullOrBlank()) {
-            val aqiBlock = Regex(""""current"\s*:\s*\{([^}]*)\}""", RegexOption.DOT_MATCHES_ALL)
+            val aqiBlock = Regex(""""current"\s*:\s*\{([^}]*)\}""")
                 .find(aqiJson)?.groupValues?.getOrNull(1).orEmpty()
             Regex(""""us_aqi"\s*:\s*([0-9]+)""").find(aqiBlock)?.groupValues?.getOrNull(1)?.toIntOrNull()
         } else null

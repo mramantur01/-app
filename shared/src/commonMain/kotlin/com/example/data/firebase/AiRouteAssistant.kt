@@ -1,14 +1,17 @@
 package com.example.data.firebase
 
-import android.util.Log
-import com.google.firebase.Firebase
-import com.google.firebase.ai.ai
-import com.google.firebase.ai.type.content
+import com.example.util.httpGet
+import com.example.util.logProblem
+import com.example.util.obj
+import com.example.util.parseJson
+import com.example.util.str
+import com.example.util.urlEncode
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 
 private const val AI_TAG = "KgAiRouteAssistant"
 
@@ -18,25 +21,24 @@ sealed interface AiStreamEvent {
     data class Error(val message: String) : AiStreamEvent
 }
 
-class AiRouteAssistant {
-    private val model by lazy {
-        Firebase.ai.generativeModel(
-            modelName = "gemini-3.8-flash",
-            systemInstruction = content {
-                text(
-                    """
-                    Ты — встроенный ИИ-помощник приложения KG Taxi по планированию маршрутов и поездок по Кыргызстану.
-                    Помогай пользователям на том языке, на котором они пишут (Русский, Кыргызча или English).
-                    Отвечай лаконично, структурированно и практично:
-                    - Знаешь все города Кыргызстана (Бишкек, Ош, Чолпон-Ата, Каракол, Джалал-Абад, Талас, Нарын, Баткен), аэропорты Манас (FRU) и Ош (OSS), перевалы Тоо-Ашуу и Боомское ущелье, экскурсии (Ала-Арча, Башня Бурана, Чункурчак, Иссык-Куль) и популярные заведения (Navat, Faiza, Adriano Coffee).
-                    - Оценивай примерное время в пути, километраж, ориентировочную стоимость в сомах (KGS) и рекомендуемый тариф KG Taxi (Эконом, Комфорт, Бизнес, Минивэн, Леди-такси, Green EV, Почасовая 650 сом/ч или Межгород).
-                    - Давай советы по погоде, трафику и расходу топлива при необходимости.
-                    """.trimIndent()
-                )
-            }
-        )
-    }
+/** The Gemini model, reached the phone's own way. */
+interface AiModel {
+    /** The answer piece by piece, as it is being written. */
+    fun stream(prompt: String): Flow<String>
+    suspend fun answer(prompt: String): String?
+}
 
+/** Who the model is in KG Taxi. */
+val AI_ROLE = """
+    Ты — встроенный ИИ-помощник приложения KG Taxi по планированию маршрутов и поездок по Кыргызстану.
+    Помогай пользователям на том языке, на котором они пишут (Русский, Кыргызча или English).
+    Отвечай лаконично, структурированно и практично:
+    - Знаешь все города Кыргызстана (Бишкек, Ош, Чолпон-Ата, Каракол, Джалал-Абад, Талас, Нарын, Баткен), аэропорты Манас (FRU) и Ош (OSS), перевалы Тоо-Ашуу и Боомское ущелье, экскурсии (Ала-Арча, Башня Бурана, Чункурчак, Иссык-Куль) и популярные заведения (Navat, Faiza, Adriano Coffee).
+    - Оценивай примерное время в пути, километраж, ориентировочную стоимость в сомах (KGS) и рекомендуемый тариф KG Taxi (Эконом, Комфорт, Бизнес, Минивэн, Леди-такси, Green EV, Почасовая 650 сом/ч или Межгород).
+    - Давай советы по погоде, трафику и расходу топлива при необходимости.
+""".trimIndent()
+
+class AiRouteAssistant(private val model: AiModel) {
     fun streamRouteAdvice(
         userPrompt: String,
         cityContext: String,
@@ -46,8 +48,7 @@ class AiRouteAssistant {
         val accumulated = StringBuilder()
         try {
             withTimeout(60_000L) {
-                model.generateContentStream(fullPrompt).collect { chunk ->
-                    val piece = chunk.text.orEmpty()
+                model.stream(fullPrompt).collect { piece ->
                     if (piece.isNotEmpty()) {
                         accumulated.append(piece)
                         emit(AiStreamEvent.Chunk(accumulated.toString()))
@@ -60,13 +61,13 @@ class AiRouteAssistant {
                 emit(AiStreamEvent.Error("Модель вернула пустой ответ. Попробуйте переформулировать запрос."))
             }
         } catch (e: TimeoutCancellationException) {
-            Log.e(AI_TAG, "Gemini route stream timed out", e)
+            logProblem(AI_TAG, "Gemini route stream timed out")
             emit(AiStreamEvent.Error("Истекло время ожидания ответа (60 сек). Попробуйте ещё раз."))
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            Log.e(AI_TAG, "Gemini route generation failed", e)
-            emit(AiStreamEvent.Error(e.localizedMessage ?: "Ошибка связи с ИИ-ассистентом."))
+            logProblem(AI_TAG, "Gemini route generation failed: $e")
+            emit(AiStreamEvent.Error(e.message ?: "Ошибка связи с ИИ-ассистентом."))
         }
     }
 
@@ -84,31 +85,22 @@ class AiRouteAssistant {
         val langName = when (target) { "KG" -> "Кыргызча (Kyrgyz)"; "EN" -> "English"; else -> "Русский (Russian)" }
         try {
             val prompt = "Переведи это короткое сообщение из чата такси на язык $langName. Верни ТОЛЬКО перевод без кавычек и пояснений:\n$text"
-            val out = withTimeout(12_000L) { model.generateContent(prompt) }.text?.trim()
+            val out = withTimeoutOrNull(12_000L) { model.answer(prompt) }?.trim()
             if (!out.isNullOrBlank()) return out
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            Log.w(AI_TAG, "Gemini translation failed: ${e.message}")
+            logProblem(AI_TAG, "Gemini translation failed: ${e.message}")
         }
-        return kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-            try {
-                val kyrgyzLetters = text.any { it in "өүңӨҮҢ" }
-                val cyrillic = text.any { it in 'А'..'я' || it == 'ё' || it == 'Ё' }
-                val source = when { kyrgyzLetters -> "ky"; cyrillic -> "ru"; else -> "en" }
-                val to = when (target) { "KG" -> "ky"; "EN" -> "en"; else -> "ru" }
-                if (source == to) return@withContext text
-                val q = java.net.URLEncoder.encode(text, "UTF-8")
-                val conn = java.net.URL("https://api.mymemory.translated.net/get?q=$q&langpair=$source|$to").openConnection() as java.net.HttpURLConnection
-                conn.connectTimeout = 8_000; conn.readTimeout = 8_000
-                val body = conn.inputStream.bufferedReader().readText()
-                val json = org.json.JSONObject(body)
-                json.getJSONObject("responseData").getString("translatedText").takeIf { it.isNotBlank() && !it.contains("MYMEMORY WARNING", true) }
-            } catch (e: Exception) {
-                Log.w(AI_TAG, "Fallback translation failed: ${e.message}")
-                null
-            }
-        }
+        val kyrgyzLetters = text.any { it in "өүңӨҮҢ" }
+        val cyrillic = text.any { it in 'А'..'я' || it == 'ё' || it == 'Ё' }
+        val source = when { kyrgyzLetters -> "ky"; cyrillic -> "ru"; else -> "en" }
+        val to = when (target) { "KG" -> "ky"; "EN" -> "en"; else -> "ru" }
+        if (source == to) return text
+        val body = httpGet("https://api.mymemory.translated.net/get?q=${urlEncode(text)}&langpair=$source%7C$to")
+        if (body == null) logProblem(AI_TAG, "Fallback translation failed")
+        return body?.let { parseJson(it) }.obj("responseData").str("translatedText")
+            .takeIf { it.isNotBlank() && !it.contains("MYMEMORY WARNING", true) }
     }
 
     suspend fun translateChatMessage(
@@ -125,13 +117,12 @@ class AiRouteAssistant {
             try {
                 val prompt = "Переведи это короткое сообщение из чата такси на язык $langName. " +
                     "Верни ТОЛЬКО перевод без кавычек и пояснений:\n$text"
-                val resp = withTimeout(15_000L) { model.generateContent(prompt) }
-                val out = resp.text?.trim()
+                val out = withTimeoutOrNull(15_000L) { model.answer(prompt) }?.trim()
                 if (!out.isNullOrBlank()) return out
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                Log.w(AI_TAG, "Chat translation fallback used: ${e.message}")
+                logProblem(AI_TAG, "Chat translation fallback used: ${e.message}")
             }
         }
         return offlinePhraseTranslate(text, targetLangCode)
@@ -161,9 +152,8 @@ class AiRouteAssistant {
                 LUGGAGE=<true|false>
                 Команда пользователя: "$transcript"
             """.trimIndent()
-            val resp = withTimeout(12_000L) { model.generateContent(prompt) }
-            val text = resp.text.orEmpty()
-            fun field(key: String): String? = Regex("""(?m)^$key\s*=\s*(.+)$""")
+            val text = withTimeoutOrNull(12_000L) { model.answer(prompt) } ?: return localParsed
+            fun field(key: String): String? = Regex("""^$key\s*=\s*(.+)$""", RegexOption.MULTILINE)
                 .find(text)?.groupValues?.getOrNull(1)?.trim()?.takeIf { it.isNotBlank() && !it.equals("none", true) && !it.equals("null", true) }
 
             val pickup = field("PICKUP") ?: localParsed.pickupQuery
@@ -328,13 +318,12 @@ class AiRouteAssistant {
                     Расскажи 3 коротких, ярких и достоверных факта о месте «$topic» на языке $langLabel.
                     Формат: 4-5 предложений без markdown-звёздочек, удобно для прослушивания в дороге.
                 """.trimIndent()
-                val resp = withTimeout(18_000L) { model.generateContent(prompt) }
-                val text = resp.text?.trim()
+                val text = withTimeoutOrNull(18_000L) { model.answer(prompt) }?.trim()
                 if (!text.isNullOrBlank()) return text
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                Log.w(AI_TAG, "Tour guide offline fallback used: ${e.message}")
+                logProblem(AI_TAG, "Tour guide offline fallback used: ${e.message}")
             }
         }
         return offlineTourGuideFallback(topic, languageCode)
