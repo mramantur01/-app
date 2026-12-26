@@ -6,6 +6,7 @@ import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import com.kgtaxi.shared.res.Res
@@ -19,13 +20,18 @@ internal val LocalMono = staticCompositionLocalOf<FontFamily> { FontFamily.Monos
 /** For codes, sums and times. */
 val JetBrainsMono: FontFamily @Composable @ReadOnlyComposable get() = LocalMono.current
 
+/**
+ * The files hold one weight only. Asking them for a bold one changes nothing in Latin letters, but the phone then
+ * draws the Russian ones (which the files do not have) bold, and one line gets two kinds of letters.
+ */
+private val ONE_WEIGHT = FontVariation.Settings()
 private val WEIGHTS = listOf(FontWeight.Normal, FontWeight.Medium, FontWeight.SemiBold, FontWeight.Bold)
 
 @Composable
-internal fun textFont(): FontFamily = FontFamily(WEIGHTS.map { Font(Res.font.plus_jakarta_sans, it) })
+internal fun textFont(): FontFamily = FontFamily(WEIGHTS.map { Font(Res.font.plus_jakarta_sans, it, variationSettings = ONE_WEIGHT) })
 
 @Composable
-internal fun monoFont(): FontFamily = FontFamily((WEIGHTS - FontWeight.SemiBold).map { Font(Res.font.jetbrains_mono, it) })
+internal fun monoFont(): FontFamily = FontFamily((WEIGHTS - FontWeight.SemiBold).map { Font(Res.font.jetbrains_mono, it, variationSettings = ONE_WEIGHT) })
 
 internal fun kgTypography(font: FontFamily, mono: FontFamily) = Typography(
     displaySmall = TextStyle(
