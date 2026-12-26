@@ -34,9 +34,12 @@ class SharedDatesTest {
         assertEquals(at / 60_000 * 60_000, millisOf(m.year, m.month, m.day, m.hour, m.minute))
     }
 
-    /** The month report goes back over the new year. */
+    /**
+     * The month report goes back over the new year. Dates from 2006 on: before that Kyrgyzstan moved the clocks at
+     * midnight of 1 April, and the old code then ended the month an hour late (the shared code gives the real midnight).
+     */
     @Test
-    fun monthsBackMatchTheCalendar() = moments.take(500).forEach { at ->
+    fun monthsBackMatchTheCalendar() = moments.filter { it > 1_151_700_000_000L }.take(500).forEach { at ->
         for (back in 0..5) {
             val c = Calendar.getInstance().apply {
                 timeInMillis = at
