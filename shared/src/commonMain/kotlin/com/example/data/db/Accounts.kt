@@ -28,6 +28,11 @@ interface Accounts {
     /** Why signing in did not work, or null for anything else (no internet, for example). */
     fun problemOf(e: Throwable): SignInProblem?
     fun signOut()
+    /**
+     * Asks the person once more where the phone's maker wants it (an Apple account on iPhone), before anything is
+     * deleted. Null: go on. Otherwise the words to show, and nothing may be deleted.
+     */
+    suspend fun confirmDeletion(): String? = null
     /** Deletes the account itself; the user's data is removed before this. Fails when nobody is signed in. */
     suspend fun deleteUser()
     /** True when deleting was refused only because the user signed in too long ago. */

@@ -29,21 +29,22 @@ import java.time.Duration
 @Config(sdk = [36], qualifiers = "w380dp-h780dp-xxhdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class SignInShotTest {
-    private fun draw(mode: String, apple: Boolean = false) {
+    private fun draw(mode: String, apple: Boolean = false, dark: Boolean = false) {
         Cloud.accounts = Offline.of(Accounts::class.java) as Accounts
         val activity = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
-        activity.setContent { KgTaxiTheme { SignInDialog(onSignInWithGoogle = {}, onDismiss = {}, startMode = mode, onSignInWithApple = if (apple) ({}) else null) } }
+        activity.setContent { KgTaxiTheme(darkTheme = dark) { SignInDialog(onSignInWithGoogle = {}, onDismiss = {}, startMode = mode, onSignInWithApple = if (apple) ({}) else null) } }
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(600))
         val view = ShadowDialog.getLatestDialog().window!!.decorView
         val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
         view.draw(Canvas(bitmap))
-        File("build/sign_in_$mode${if (apple) "_apple" else ""}.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        File("build/sign_in_$mode${if (apple) "_apple" else ""}${if (dark) "_dark" else ""}.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
         val colours = (0 until 400).map { bitmap.getPixel((it * 37) % bitmap.width, (it * 101) % bitmap.height) }.toSet()
         assertTrue("the window is empty", colours.size > 2)
     }
 
     @Test fun firstPage() = draw("choice")
     @Test fun firstPageOnIphone() = draw("choice", apple = true)
+    @Test fun firstPageOnIphoneAtNight() = draw("choice", apple = true, dark = true)
     @Test fun byEmail() = draw("email")
     @Test fun register() = draw("register")
 }

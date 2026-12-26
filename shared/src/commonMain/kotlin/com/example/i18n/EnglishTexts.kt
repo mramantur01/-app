@@ -115,6 +115,8 @@ private fun english0() = arrayOf(
     "Не получилось отвязать карту. Проверьте интернет и повторите.", "Couldn't remove the card. Check your internet and try again.",
     "Аккаунт и данные удалены", "Account and data deleted",
     "Не удалось удалить аккаунт", "Couldn't delete the account",
+    "Аккаунт не удалён: вы не подтвердили вход через Apple.", "The account was not deleted: you did not confirm the Apple sign-in.",
+    "Аккаунт не удалён: Apple не подтвердил вход. Проверьте интернет и что на телефоне тот же Apple ID.", "The account was not deleted: Apple did not confirm the sign-in. Check your internet and that the phone uses the same Apple ID.",
     "Скоро заканчивается: {1}. Продлите, чтобы работать без штрафов.", "Expiring soon: {1}. Renew to keep working without fines.",
     "Документы водителя", "Driver documents",
     "У вас последняя версия.", "You have the latest version.",

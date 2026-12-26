@@ -1,5 +1,7 @@
 package com.example.data.db
 
+import com.example.i18n.t
+import com.example.ui.IosSignIn
 import com.example.ui.SignedInUser
 import com.example.util.AppKind
 import com.example.util.RegistrationDraft
@@ -21,6 +23,7 @@ import com.google.firebase.auth.PhoneAuthProvider
 import com.google.firebase.functions.FirebaseFunctions
 import com.google.firebase.functions.FirebaseFunctionsException
 import kotlinx.cinterop.ExperimentalForeignApi
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
@@ -114,6 +117,27 @@ object IosAccounts : Accounts {
 
     /** Android never fails here; the iPhone may, when its key storage is locked. */
     override fun signOut() { runCatching { auth.signOut() }.onFailure { logProblem("Auth", "sign out: ${it::class.simpleName}") } }
+    /** Apple wants its sign-in taken back together with the account, and that needs a fresh answer from its window. */
+    override suspend fun confirmDeletion(): String? {
+        if (user.providerData.none { it.providerId == "apple.com" }) return null
+        val code = when (val answer = IosSignIn.appleAgain()) {
+            is IosSignIn.Again.Confirmed -> answer.code
+            IosSignIn.Again.Closed -> return t("Аккаунт не удалён: вы не подтвердили вход через Apple.", "Аккаунт өчүрүлгөн жок: Apple аркылуу кирүүнү ырастаган жоксуз.")
+            IosSignIn.Again.Failed -> return t(
+                "Аккаунт не удалён: Apple не подтвердил вход. Проверьте интернет и что на телефоне тот же Apple ID.",
+                "Аккаунт өчүрүлгөн жок: Apple кирүүнү ырастаган жок. Интернетти жана телефондо ошол эле Apple ID экенин текшериңиз."
+            )
+        }
+        // The person asked to be deleted: a problem between the servers must not keep the account alive.
+        try {
+            auth.revokeAccessToken(code).await()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            logProblem("Auth", "apple sign-in not taken back: ${e::class.simpleName}")
+        }
+        return null
+    }
     override suspend fun deleteUser() { user.delete().await() }
     override fun needsFreshSignIn(e: Throwable): Boolean = e is FirebaseAuthRecentLoginRequiredException
 }

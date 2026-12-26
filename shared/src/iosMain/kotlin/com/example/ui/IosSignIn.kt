@@ -24,6 +24,7 @@ import platform.AuthenticationServices.ASAuthorizationScopeFullName
 import platform.AuthenticationServices.ASPresentationAnchor
 import platform.CoreCrypto.CC_SHA256
 import platform.CoreCrypto.CC_SHA256_DIGEST_LENGTH
+import platform.Foundation.NSData
 import platform.Foundation.NSError
 import platform.Foundation.NSString
 import platform.Foundation.NSUTF8StringEncoding
@@ -56,9 +57,43 @@ internal object IosSignIn {
 
     /** The same for Apple. The name and the e-mail come only on the very first sign-in. */
     suspend fun apple(): String? = problemOf {
+        enter(askApple(listOf(ASAuthorizationScopeFullName, ASAuthorizationScopeEmail)).credential)
+    }
+
+    /** How the signed-in person answered Apple's window for the second time. */
+    sealed interface Again {
+        /** [code]: with it Apple's sign-in can be taken back, within five minutes. */
+        class Confirmed(val code: String) : Again
+        data object Closed : Again
+        data object Failed : Again
+    }
+
+    /** Opens Apple's window for somebody already signed in; another Apple account counts as a failure. */
+    suspend fun appleAgain(): Again = try {
+        val answer = askApple(emptyList<Any>())
+        val person = checkNotNull(FIRAuth.auth().currentUser()) { "not signed in" }
+        suspendCancellableCoroutine { wait ->
+            person.reauthenticateWithCredential(answer.credential) { result, error ->
+                // For another person's Apple account both come: the answer and the error.
+                if (error == null && result != null) wait.resume(Unit) else wait.resumeWithException(refused(error))
+            }
+        }
+        Again.Confirmed(checkNotNull(answer.code) { "no code from Apple" })
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        if (e is Refused && closedByPerson(e.error)) Again.Closed
+        else Again.Failed.also { logProblem("Auth", "apple again: ${(e as? Refused)?.error?.run { "$domain $code" } ?: e::class.simpleName}") }
+    } finally {
+        open = null
+    }
+
+    private class FromApple(val credential: FIRAuthCredential, val code: String?)
+
+    private suspend fun askApple(scopes: List<Any?>): FromApple {
         val secret = List(32) { LETTERS[secureRandomInt(LETTERS.length)] }.joinToString("")
         val request = ASAuthorizationAppleIDProvider().createRequest()
-        request.requestedScopes = listOf(ASAuthorizationScopeFullName, ASAuthorizationScopeEmail)
+        request.requestedScopes = scopes
         request.nonce = sha256(secret)
         val answer = suspendCancellableCoroutine { wait ->
             val listener = AppleAnswer(
@@ -71,9 +106,11 @@ internal object IosSignIn {
             open = listOf(listener, window)
             window.performRequests()
         }
-        val token = answer.identityToken?.let { NSString.create(it, NSUTF8StringEncoding)?.toString() } ?: error("no token from Apple")
-        enter(FIROAuthProvider.appleCredentialWithIDToken(token, rawNonce = secret, fullName = answer.fullName))
+        val token = answer.identityToken?.text() ?: error("no token from Apple")
+        return FromApple(FIROAuthProvider.appleCredentialWithIDToken(token, rawNonce = secret, fullName = answer.fullName), answer.authorizationCode?.text())
     }
+
+    private fun NSData.text(): String? = NSString.create(this, NSUTF8StringEncoding)?.toString()
 
     private const val LETTERS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
     /** Held while a sign-in window is open. */

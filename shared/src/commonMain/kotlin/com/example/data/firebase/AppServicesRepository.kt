@@ -556,8 +556,10 @@ class DriverApplicationWatcher(private val db: Db, private val accounts: Account
  * push token, then the account itself. Ride records stay for trip history of the other party.
  */
 class AccountDeletionRepository(private val db: Db, private val accounts: Accounts) {
-    suspend fun deleteEverything(): Result<Unit> {
+    /** [first] runs when the person has confirmed, before the data goes; its words stop the deletion. */
+    suspend fun deleteEverything(first: suspend () -> String? = { null }): Result<Unit> {
         val uid = accounts.uid ?: return Result.failure(IllegalStateException("Войдите в аккаунт"))
+        (accounts.confirmDeletion() ?: first())?.let { return Result.failure(IllegalStateException(it)) }
         return try {
             val userDoc = db.collection("users").document(uid)
             for (sub in listOf("trips", "saved_places", "family_members", "maintenance_logs")) {
