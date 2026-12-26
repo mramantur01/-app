@@ -18,13 +18,6 @@ import androidx.core.content.ContextCompat
 import com.example.MainActivity
 import com.example.R
 
-enum class SoundCue {
-    DRIVER_ASSIGNED,
-    DRIVER_ARRIVED,
-    TRIP_COMPLETED,
-    RIDE_CHECK_ALERT
-}
-
 object SoundAndNotificationManager {
     private const val CHANNEL_TRIPS = "kg_taxi_trips_v3"
     private const val CHANNEL_ALERTS = "kg_taxi_alerts_v3"

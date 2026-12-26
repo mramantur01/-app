@@ -29,6 +29,8 @@ import com.example.ui.KgTaxiUiState
 import com.example.ui.KgTaxiViewModel
 import com.example.ui.components.PhotoActionsDialog
 import com.example.util.MyData
+import com.example.util.photo
+import com.example.util.savePhoto
 
 /** The passenger's own photo, or null. */
 @Composable

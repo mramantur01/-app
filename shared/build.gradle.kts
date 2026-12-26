@@ -35,10 +35,12 @@ kotlin {
       // The phone's own database and settings; both libraries work on iPhone too.
       api(libs.androidx.room.runtime)
       api(libs.androidx.datastore.preferences.core)
+      api(libs.androidx.lifecycle.viewmodel)
     }
     androidMain.dependencies {
       implementation(libs.okhttp)
       implementation(libs.androidx.core.ktx)
+      implementation(libs.androidx.browser)
       implementation(libs.androidx.activity.compose)
       implementation(libs.androidx.lifecycle.runtime.compose)
       implementation(libs.play.services.location)

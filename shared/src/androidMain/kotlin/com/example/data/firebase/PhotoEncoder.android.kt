@@ -1,6 +1,6 @@
 package com.example.data.firebase
 
-import android.content.Context
+import com.example.data.db.PhoneContext
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
@@ -9,8 +9,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 
-/** Shrinks a camera photo to max 1280 px and JPEG ~60% so it fits a Firestore document. */
-suspend fun encodePhoto(context: Context, uri: Uri): String? = withContext(Dispatchers.IO) {
+actual typealias PhotoRef = Uri
+
+actual suspend fun encodePhoto(context: PhoneContext, uri: PhotoRef): String? = withContext(Dispatchers.IO) {
     try {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }

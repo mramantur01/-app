@@ -17,9 +17,7 @@ object PreorderReminder {
     private const val BEFORE_MS = 30 * 60_000L
     private const val PASSENGER_BEFORE_MS = 60 * 60_000L
 
-    data class Booked(val rideId: String, val departureMillis: Long, val route: String, val driverFound: Boolean = true)
-
-    fun sync(context: Context, booked: List<Booked>, passenger: Boolean = false) {
+    fun sync(context: Context, booked: List<BookedTrip>, passenger: Boolean = false) {
         val app = context.applicationContext
         val am = app.getSystemService(AlarmManager::class.java) ?: return
         val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -40,7 +38,7 @@ object PreorderReminder {
     private const val KEY_LATE_TOLD = "late_told"
 
     /** The passenger is told once, at the departure time, that no driver was found and the time should be moved. */
-    fun syncLate(context: Context, waiting: List<Booked>, now: Long = System.currentTimeMillis()) {
+    fun syncLate(context: Context, waiting: List<BookedTrip>, now: Long = System.currentTimeMillis()) {
         val app = context.applicationContext
         val am = app.getSystemService(AlarmManager::class.java) ?: return
         val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)

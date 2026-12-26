@@ -54,7 +54,7 @@ private fun keyWindow(): UIWindow? =
     UIApplication.sharedApplication.windows.mapNotNull { it as? UIWindow }.let { all -> all.firstOrNull { it.isKeyWindow() } ?: all.firstOrNull() }
 
 /** The screen in front: a new window opens over it. */
-private fun frontScreen(): UIViewController? {
+internal fun frontScreen(): UIViewController? {
     var c = keyWindow()?.rootViewController ?: return null
     while (true) c = c.presentedViewController ?: return c
 }

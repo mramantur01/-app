@@ -1,15 +1,15 @@
 package com.example.util
 
-import android.content.Context
+import com.example.data.db.PhoneContext
 import android.speech.tts.TextToSpeech
 import java.util.Locale
 
 /** Speaks short phrases for the driver ("Новый заказ…"). */
-object VoiceAnnouncer {
+actual object VoiceAnnouncer {
     private var tts: TextToSpeech? = null
     private var ready = false
 
-    fun speak(context: Context, text: String) {
+    actual fun speak(context: PhoneContext, text: String) {
         val engine = tts
         if (engine != null && ready) {
             engine.speak(text, TextToSpeech.QUEUE_FLUSH, null, "kg_${System.currentTimeMillis()}")

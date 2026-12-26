@@ -44,7 +44,7 @@ import com.example.ui.components.SignInDialog
 import com.example.ui.components.TopHeaderBar
 import com.example.ui.screens.*
 import com.example.ui.theme.KgTaxiTheme
-import com.example.util.LocationAndVoiceHelper
+import com.example.util.buildVoiceRecognizerIntent
 import com.example.util.PdfReportExporter
 import com.google.firebase.Firebase
 import com.google.firebase.auth.auth
@@ -288,7 +288,7 @@ fun KgTaxiAppRoot() {
             return@launchVoice
         }
         try {
-            val intent = LocationAndVoiceHelper.buildVoiceRecognizerIntent(
+            val intent = buildVoiceRecognizerIntent(
                 langCode = state.language.code,
                 prompt = strings.voiceSearch
             )
