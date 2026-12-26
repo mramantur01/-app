@@ -13,13 +13,13 @@ enum class SoundCue {
 /** A pre-order with an agreed time: the phone reminds of it. */
 data class BookedTrip(val rideId: String, val departureMillis: Long, val route: String, val driverFound: Boolean = true)
 
+/** The kinds of signals whose melody can be chosen. */
+enum class SoundKind { NEW_ORDER, TRIPS, MESSAGES, OTHER }
+
 /**
  * What the app logic asks of the phone's own system: sounds, notifications, work while the app is closed, updates.
  * Android and iPhone do these in their own ways, so each app brings its own answer.
  */
-/** The kinds of signals whose melody can be chosen. */
-enum class SoundKind { NEW_ORDER, TRIPS, MESSAGES, OTHER }
-
 interface PhoneJobs {
     /** False when the phone does not let an app's signals have different melodies. */
     val canChooseMelody: Boolean

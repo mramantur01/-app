@@ -37,6 +37,8 @@ moshiKotlinCodegen = "1.15.2"
 datastorePreferences = "1.1.7"
 robolectric = "4.16.1"
 firebaseBom = "35.1.0"
+# Firebase for iPhone, called from Kotlin.
+firebaseIos = "3.0.0"
 secretsGradlePlugin = "2.0.1"
 googleServices = "4.5.0"
 credentials = "1.5.0"
@@ -111,6 +113,10 @@ firebase-auth = { group = "com.google.firebase", name = "firebase-auth" }
 firebase-messaging = { group = "com.google.firebase", name = "firebase-messaging" }
 firebase-crashlytics = { group = "com.google.firebase", name = "firebase-crashlytics" }
 firebase-functions = { group = "com.google.firebase", name = "firebase-functions" }
+firebase-ios-firestore = { module = "dev.gitlive:firebase-firestore", version.ref = "firebaseIos" }
+firebase-ios-auth = { module = "dev.gitlive:firebase-auth", version.ref = "firebaseIos" }
+firebase-ios-functions = { module = "dev.gitlive:firebase-functions", version.ref = "firebaseIos" }
+firebase-ios-crashlytics = { module = "dev.gitlive:firebase-crashlytics", version.ref = "firebaseIos" }
 androidx-browser = { group = "androidx.browser", name = "browser", version = "1.8.0" }
 zxing-core = { group = "com.google.zxing", name = "core", version = "3.5.3" }
 androidx-credentials = { group = "androidx.credentials", name = "credentials", version.ref = "credentials" }

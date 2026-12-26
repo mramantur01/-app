@@ -53,6 +53,11 @@ kotlin {
     iosMain.dependencies {
       implementation(libs.androidx.sqlite.bundled)
       implementation(libs.compose.backhandler.mp)
+      // The database, sign-in, server calls and crash reports.
+      implementation(libs.firebase.ios.firestore)
+      implementation(libs.firebase.ios.auth)
+      implementation(libs.firebase.ios.functions)
+      implementation(libs.firebase.ios.crashlytics)
     }
   }
 }
