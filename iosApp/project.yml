@@ -20,6 +20,9 @@ targets:
     sources:
       - path: iosApp
         excludes: ["Info.plist", "*.entitlements"]
+    # Without at least one framework Xcode has no list where the task below could add Firebase.
+    dependencies:
+      - sdk: UserNotifications.framework
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.kgtaxi.app

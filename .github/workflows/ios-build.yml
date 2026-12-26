@@ -35,12 +35,14 @@ jobs:
         with:
           cache-read-only: false
 
-      - uses: actions/cache@v4
+      # Kept after a failed build too: the first build takes long because of these downloads.
+      - uses: actions/cache/restore@v4
         with:
-          path: |
+          path: &kept |
             ~/.konan
             ~/Library/Caches/org.swift.swiftpm
-          key: konan-${{ hashFiles('gradle/libs.versions.toml') }}
+          key: konan-${{ hashFiles('gradle/libs.versions.toml') }}-${{ github.run_id }}
+          restore-keys: konan-${{ hashFiles('gradle/libs.versions.toml') }}-
 
       - name: Prepare
         run: |
@@ -64,7 +66,10 @@ jobs:
           set -o pipefail
           cd iosApp && xcodegen generate && cd ..
           XCODEPROJ_PATH="$PWD/iosApp/KGTaxi.xcodeproj" ./gradlew :shared:integrateLinkagePackage --console=plain --stacktrace 2>&1 | tee "$OUT/project.log"
-          git status --short | tee -a "$OUT/project.log"
+          linked() { grep -q "KotlinMultiplatformLinkedPackage in Frameworks" iosApp/KGTaxi.xcodeproj/project.pbxproj; }
+          linked || { echo "Firebase was not added, writing it in" | tee -a "$OUT/project.log"; (cd iosApp && xcodegen generate -s project-linked.yml); }
+          cp iosApp/KGTaxi.xcodeproj/project.pbxproj "$OUT/project.pbxproj.txt"
+          linked || { echo "Firebase is not in the Xcode project" | tee -a "$OUT/project.log"; exit 1; }
 
       - name: Build
         run: |
@@ -82,6 +87,12 @@ jobs:
           TEST_RUNNER_OUT="$OUT" xcodebuild test -project iosApp/KGTaxi.xcodeproj -scheme KGTaxi -configuration Debug \
             -destination "id=$(cat "$OUT/phone.txt")" -derivedDataPath build/ios CODE_SIGN_IDENTITY=- 2>&1 \
             | tee -a build-full.log | grep -E "error:|Test Case|Executed|BUILD|TEST|What went wrong" | cut -c1-300 | tee "$OUT/walk.log"
+
+      - uses: actions/cache/save@v4
+        if: always()
+        with:
+          path: *kept
+          key: konan-${{ hashFiles('gradle/libs.versions.toml') }}-${{ github.run_id }}
 
       - name: Keep the results
         if: always()

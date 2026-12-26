@@ -1,0 +1,9 @@
+# The same project with the Firebase package written in by hand: for the case when Kotlin's own task did not do it.
+include: [project.yml]
+packages:
+  KotlinMultiplatformLinkedPackage:
+    path: KotlinMultiplatformLinkedPackage
+targets:
+  KGTaxi:
+    dependencies:
+      - package: KotlinMultiplatformLinkedPackage
