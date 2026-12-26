@@ -39,3 +39,8 @@ private class LockedMap<K : Any, V : Any> : AbstractMutableMap<K, V>() {
 }
 
 actual fun secureRandomInt(bound: Int): Int = arc4random_uniform(bound.toUInt()).toInt()
+
+actual class OneAtATime {
+    private val lock = NSRecursiveLock()
+    actual fun <T> alone(block: () -> T): T { lock.lock(); try { return block() } finally { lock.unlock() } }
+}

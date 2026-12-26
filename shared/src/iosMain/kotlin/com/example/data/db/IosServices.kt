@@ -56,6 +56,8 @@ object IosAccounts : Accounts {
     override val isAnonymous: Boolean get() = auth.currentUser?.isAnonymous == true
     override val email: String? get() = auth.currentUser?.email
 
+    val now: SignedInUser? get() = auth.currentUser?.let(::IosPerson)
+
     /** Who is signed in, now and after every change. */
     fun person(): Flow<SignedInUser?> = callbackFlow {
         val listener = FirebaseAuth.AuthStateListener { trySend(it.currentUser?.let(::IosPerson)) }

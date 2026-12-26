@@ -1,12 +1,8 @@
 package com.example.data.firebase
 
 import android.content.Context
-import com.example.R
+import com.example.data.db.Cloud
 import com.example.util.SoundAndNotificationManager
-import com.google.firebase.Firebase
-import com.google.firebase.auth.auth
-import com.google.firebase.firestore.FieldValue
-import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.messaging.FirebaseMessaging
 import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
@@ -43,29 +39,12 @@ class KgTaxiMessagingService : FirebaseMessagingService() {
     }
 }
 
-/**
- * Keeps the push token up to date, with the city and whether the driver is on the line. The two apps
- * write to different places (passenger: device_tokens/{uid}, driver: driver_tokens/{uid}), so one
- * account using both does not overwrite its own address.
- */
+/** Keeps the push token up to date, with the city and whether the driver is on the line. */
 object PushTokenRegistry {
-
-    suspend fun update(context: Context, city: String, driverOnline: Boolean) {
-        val uid = Firebase.auth.currentUser?.uid ?: return
+    suspend fun update(city: String, driverOnline: Boolean) {
+        if (Cloud.accounts.uid == null) return
         try {
-            val token = FirebaseMessaging.getInstance().token.await()
-            val db = FirebaseFirestore.getInstance(
-                context.applicationContext.getString(R.string.firestore_database_id)
-            )
-            db.collection(if (com.example.util.AppKind.isDriver) "driver_tokens" else "device_tokens").document(uid).set(
-                mapOf(
-                    "userId" to uid,
-                    "token" to token,
-                    "city" to city.take(50),
-                    "driverOnline" to driverOnline,
-                    "updatedAt" to FieldValue.serverTimestamp()
-                )
-            ).await()
+            savePushAddress(FirebaseMessaging.getInstance().token.await(), city, driverOnline)
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {

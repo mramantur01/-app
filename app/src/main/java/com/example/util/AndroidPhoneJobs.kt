@@ -25,10 +25,10 @@ class AndroidPhoneJobs(private val app: Context) : PhoneJobs {
         intercityOrderId: String?, myTrips: Boolean, message: Boolean
     ) = SoundAndNotificationManager.postNotification(app, title, body, isHighPriority, notificationId, intercityOrderId, myTrips, message)
 
-    override fun scheduleNews() = NewsAlerts.schedule(app)
-    override suspend fun checkNews() = NewsAlerts.check(app)
-    override fun tellRideNews(ride: SharedRide) = NewsAlerts.publish(app, NewsAlerts.passengerRides(listOf(ride), emptyMap(), emptySet()))
-    override fun rideIsMine(rideId: String) = NewsAlerts.mine(app, rideId)
+    override fun scheduleNews() = NewsWorker.schedule(app)
+    override suspend fun checkNews() = NewsAlerts.check(app, this)
+    override fun tellRideNews(ride: SharedRide) = NewsAlerts.publish(app, this, NewsAlerts.passengerRides(listOf(ride), emptyMap(), emptySet()))
+    override fun rideIsMine(rideId: String) = NewsAlerts.mine(app, this, rideId)
 
     override fun scheduleBookings() = BookingAlerts.schedule(app)
     override fun checkBookings(trips: List<IntercityTrip>) = BookingAlerts.check(app, trips)
@@ -59,6 +59,6 @@ class AndroidPhoneJobs(private val app: Context) : PhoneJobs {
     override fun updateDownloaded(): Boolean = updateFile?.exists() == true
     override fun installUpdate() = AppUpdater.install(app, checkNotNull(updateFile) { "no update downloaded" })
 
-    override suspend fun updatePushToken(city: String, driverOnline: Boolean) = PushTokenRegistry.update(app, city, driverOnline)
+    override suspend fun updatePushToken(city: String, driverOnline: Boolean) = PushTokenRegistry.update(city, driverOnline)
     override fun crashReportsFor(uid: String) = FirebaseCrashlytics.getInstance().setUserId(uid)
 }

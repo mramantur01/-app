@@ -18,6 +18,7 @@ import platform.CoreLocation.CLLocationManager
 import platform.CoreLocation.CLLocationManagerDelegateProtocol
 import platform.CoreLocation.kCLAuthorizationStatusAuthorizedAlways
 import platform.CoreLocation.kCLAuthorizationStatusAuthorizedWhenInUse
+import platform.CoreLocation.kCLAuthorizationStatusNotDetermined
 import platform.CoreLocation.kCLLocationAccuracyBest
 import platform.Foundation.NSCharacterSet
 import platform.Foundation.NSError
@@ -54,6 +55,9 @@ import kotlin.coroutines.resume
 
 private fun keyWindow(): UIWindow? =
     UIApplication.sharedApplication.windows.mapNotNull { it as? UIWindow }.let { all -> all.firstOrNull { it.isKeyWindow() } ?: all.firstOrNull() }
+
+/** The app's window, for the phone's own dialogs that need one. */
+internal fun appWindow(): UIWindow = keyWindow() ?: UIWindow()
 
 /** The screen in front: a new window opens over it. */
 internal fun frontScreen(): UIViewController? {
@@ -151,6 +155,28 @@ actual fun PhoneContext.pickTime(at: Long, onPicked: (Long) -> Unit) =
 private class OneFix(val done: (CLLocation?) -> Unit) : NSObject(), CLLocationManagerDelegateProtocol {
     override fun locationManager(manager: CLLocationManager, didUpdateLocations: List<*>) = done(didUpdateLocations.lastOrNull() as? CLLocation)
     override fun locationManager(manager: CLLocationManager, didFailWithError: NSError) = done(null)
+}
+
+/** Hears the person's answer about the place. The iPhone calls it at once too, before the question. */
+private class PlaceAnswer(val done: () -> Unit) : NSObject(), CLLocationManagerDelegateProtocol {
+    override fun locationManagerDidChangeAuthorization(manager: CLLocationManager) {
+        if (manager.authorizationStatus != kCLAuthorizationStatusNotDetermined) done()
+    }
+}
+
+/** Asks once to use the place while the app is open, and waits for the answer; later the iPhone answers by itself. */
+internal suspend fun askForPlace() = withContext(Dispatchers.Main) {
+    val manager = CLLocationManager()
+    if (manager.authorizationStatus != kCLAuthorizationStatusNotDetermined) return@withContext
+    var listener: PlaceAnswer? = null
+    suspendCancellableCoroutine { wait ->
+        // The manager does not hold its listener: keep it here until the answer.
+        listener = PlaceAnswer { if (wait.isActive) wait.resume(Unit) }
+        manager.delegate = listener
+        manager.requestWhenInUseAuthorization()
+    }
+    manager.delegate = null
+    listener = null
 }
 
 actual suspend fun PhoneContext.whereAmI(): GeoPoint? = withContext(Dispatchers.Main) {

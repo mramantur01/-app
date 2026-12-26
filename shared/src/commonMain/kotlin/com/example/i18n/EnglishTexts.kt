@@ -981,6 +981,7 @@ private fun english5() = arrayOf(
     "Войдите, чтобы заказывать такси", "Sign in to order taxis",
     "Бонусы: {1}", "Bonuses: {1}",
     "Войти через Google", "Sign in with Google",
+    "Войти с Apple", "Sign in with Apple",
     "Адрес", "Address",
     "Имя", "Name",
     "Телефон (для водителя и SOS)", "Phone (for the driver and SOS)",

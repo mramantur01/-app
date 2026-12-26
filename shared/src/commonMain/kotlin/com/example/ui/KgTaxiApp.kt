@@ -44,6 +44,8 @@ interface SignedInUser {
 interface PhoneFrame {
     /** Opens the phone's own sign-in window. [onEnd] gets the text of the problem; null when it went well or the person changed their mind. */
     fun signIn(onEnd: (problem: String?) -> Unit)
+    /** The same with an Apple account; null where the phone has none (Android). */
+    val signInWithApple: ((onEnd: (problem: String?) -> Unit) -> Unit)? get() = null
     fun signOut()
     /** Asks to use the place and to show notifications, then finds the person on the map. */
     fun askPlace()
@@ -109,10 +111,10 @@ fun KgTaxiApp(state: KgTaxiUiState, authUser: SignedInUser?, viewModel: KgTaxiVi
         }
     }
 
-    val signInWithAccount: () -> Unit = {
+    fun signInBy(window: (onEnd: (problem: String?) -> Unit) -> Unit) {
         isSigningIn = true
         authError = null
-        phone.signIn { problem ->
+        window { problem ->
             isSigningIn = false
             if (problem != null) authError = problem
         }
@@ -421,7 +423,8 @@ fun KgTaxiApp(state: KgTaxiUiState, authUser: SignedInUser?, viewModel: KgTaxiVi
             if (showSignInDialog) {
                 SignInDialog(
                     startMode = signInStartMode,
-                    onSignInWithGoogle = signInWithAccount,
+                    onSignInWithGoogle = { signInBy(phone::signIn) },
+                    onSignInWithApple = phone.signInWithApple?.let { window -> { signInBy(window) } },
                     onGuest = { phone -> viewModel.updateProfile { it.copy(phone = phone) } },
                     onRegister = { phone, name, mail -> viewModel.updateProfile { it.copy(phone = phone, displayName = name, email = mail.ifBlank { it.email }) } },
                     orderWaiting = viewModel.hasPendingRide(),

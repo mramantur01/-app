@@ -21,6 +21,11 @@ expect fun secureRandomInt(bound: Int): Int
 /** A map that several threads may read and fill at once. */
 expect fun <K : Any, V : Any> concurrentMap(): MutableMap<K, V>
 
+/** A lock: what runs under the same one never runs twice at once. */
+expect class OneAtATime() {
+    fun <T> alone(block: () -> T): T
+}
+
 /** 12.5 -> "12.50" for decimals = 2. Always a dot, like Locale.US. */
 fun Double.fixed(decimals: Int): String {
     var factor = 1L

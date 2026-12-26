@@ -116,6 +116,7 @@ firebase-functions = { group = "com.google.firebase", name = "firebase-functions
 firebase-ios-firestore = { module = "dev.gitlive:firebase-firestore", version.ref = "firebaseIos" }
 firebase-ios-auth = { module = "dev.gitlive:firebase-auth", version.ref = "firebaseIos" }
 firebase-ios-functions = { module = "dev.gitlive:firebase-functions", version.ref = "firebaseIos" }
+firebase-ios-messaging = { module = "dev.gitlive:firebase-messaging", version.ref = "firebaseIos" }
 firebase-ios-crashlytics = { module = "dev.gitlive:firebase-crashlytics", version.ref = "firebaseIos" }
 androidx-browser = { group = "androidx.browser", name = "browser", version = "1.8.0" }
 zxing-core = { group = "com.google.zxing", name = "core", version = "3.5.3" }

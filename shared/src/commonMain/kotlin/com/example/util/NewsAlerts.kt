@@ -1,13 +1,8 @@
 package com.example.util
 
-import android.content.Context
-import androidx.work.Constraints
-import androidx.work.CoroutineWorker
-import androidx.work.ExistingPeriodicWorkPolicy
-import androidx.work.NetworkType
-import androidx.work.PeriodicWorkRequestBuilder
-import androidx.work.WorkManager
-import androidx.work.WorkerParameters
+import com.example.data.db.KeyValues
+import com.example.data.db.PhoneContext
+import com.example.data.db.keyValues
 import com.example.data.firebase.IntercityRepository
 import com.example.data.firebase.IntercityTrip
 import com.example.data.firebase.RideOffer
@@ -16,7 +11,6 @@ import com.example.data.firebase.RideStatus
 import com.example.data.firebase.SharedRide
 import com.example.data.firebase.TripRequest
 import com.example.i18n.t
-import java.util.concurrent.TimeUnit
 
 /** One thing to tell. [key] is remembered, so it is told only once. A silent one is only remembered. */
 data class News(val key: String, val title: String = "", val body: String = "", val myTrips: Boolean = false) {
@@ -28,7 +22,7 @@ object NewsAlerts {
     private const val PREFS = "news_alerts"
     private const val KEY_TOLD = "told"
     private const val KEY_ASKED = "asked"
-    private const val WORK_NAME = "news_check"
+    private val lock = OneAtATime()
 
     private fun route(r: SharedRide) =
         if (r.serviceType == "INTERCITY") "${r.city} → ${r.dropoffAddress}" else "${r.pickupAddress} → ${r.dropoffAddress}"
@@ -99,11 +93,10 @@ object NewsAlerts {
     }
 
     /** Shows what is new and remembers it. */
-    @Synchronized
-    fun publish(context: Context, news: List<News>) {
+    fun publish(context: PhoneContext, phone: PhoneJobs, news: List<News>) = lock.alone {
         val told = told(context).toMutableSet()
         news.filter { told.add(it.key) && !it.silent }.take(5).forEach {
-            SoundAndNotificationManager.postNotification(context, it.title, it.body, notificationId = it.key.hashCode(), myTrips = it.myTrips)
+            phone.postNotification(it.title, it.body, notificationId = it.key.hashCode(), myTrips = it.myTrips)
         }
         // Oldest first, so the list can be kept short.
         val all = (stored(context, KEY_TOLD) + news.map { it.key }).distinct().takeLast(600)
@@ -111,11 +104,10 @@ object NewsAlerts {
     }
 
     /** The driver took this order himself: nothing to announce. */
-    fun mine(context: Context, rideId: String) = publish(context, listOf(News("chosen_$rideId")))
+    fun mine(context: PhoneContext, phone: PhoneJobs, rideId: String) = publish(context, phone, listOf(News("chosen_$rideId")))
 
     /** The passenger asked for a discount on this trip: watch for the answer. */
-    @Synchronized
-    fun watchRequest(context: Context, tripId: String) {
+    fun watchRequest(context: PhoneContext, tripId: String) = lock.alone {
         val asked = (stored(context, KEY_ASKED) - tripId + tripId).takeLast(20)
         prefs(context).edit().putString(KEY_ASKED, asked.joinToString("\\n")).apply()
         // A new request may get the same answer again.
@@ -123,42 +115,29 @@ object NewsAlerts {
         prefs(context).edit().putString(KEY_TOLD, told.joinToString("\\n")).apply()
     }
 
-    private fun told(context: Context): Set<String> = stored(context, KEY_TOLD).toSet()
+    private fun told(context: PhoneContext): Set<String> = stored(context, KEY_TOLD).toSet()
 
-    private fun stored(context: Context, key: String): List<String> =
+    private fun stored(context: PhoneContext, key: String): List<String> =
         prefs(context).getString(key, "").orEmpty().split("\\n").filter { it.isNotEmpty() }
 
-    private fun prefs(context: Context) = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    private fun prefs(context: PhoneContext): KeyValues = context.keyValues(PREFS)
 
     /** One look at everything of this account. Throws when the data cannot be read. */
-    suspend fun check(context: Context) {
+    suspend fun check(context: PhoneContext, phone: PhoneJobs) {
         val rides = RideRepository(context)
         val intercity = IntercityRepository(context)
         val told = told(context)
         if (AppKind.isDriver) {
-            publish(context, driverRides(rides.fetchMyRides(asDriver = true), told))
+            publish(context, phone, driverRides(rides.fetchMyRides(asDriver = true), told))
             val asks = intercity.fetchMyDriverTrips().filter { it.status == IntercityTrip.OPEN }.flatMap { driverRequests(it, intercity.fetchRequests(it.id)) }
-            publish(context, asks)
+            publish(context, phone, asks)
         } else {
             val mine = rides.fetchMyRides(asDriver = false)
             val offers = mine.filter { it.scheduledAtMillis != null && it.status == RideStatus.SEARCHING && !it.isExpired }
                 .associate { it.id to intercity.fetchOffers(it.id) }
-            publish(context, passengerRides(mine, offers, told))
-            publish(context, passengerTrips(intercity.fetchMyBookedTrips(), told))
-            publish(context, stored(context, KEY_ASKED).mapNotNull { requestAnswer(it, intercity.fetchMyRequest(it)) })
+            publish(context, phone, passengerRides(mine, offers, told))
+            publish(context, phone, passengerTrips(intercity.fetchMyBookedTrips(), told))
+            publish(context, phone, stored(context, KEY_ASKED).mapNotNull { requestAnswer(it, intercity.fetchMyRequest(it)) })
         }
     }
-
-    fun schedule(context: Context) {
-        val request = PeriodicWorkRequestBuilder<NewsWorker>(15, TimeUnit.MINUTES)
-            .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
-            .build()
-        WorkManager.getInstance(context).enqueueUniquePeriodicWork(WORK_NAME, ExistingPeriodicWorkPolicy.KEEP, request)
-    }
-}
-
-/** The background look at the orders. */
-class NewsWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
-    override suspend fun doWork(): Result =
-        runCatching { NewsAlerts.check(applicationContext) }.fold({ Result.success() }, { Result.retry() })
 }

@@ -58,7 +58,9 @@ fun SignInDialog(
     onGuest: (String) -> Unit = {},
     onRegister: (phone: String, name: String, email: String) -> Unit = { _, _, _ -> },
     orderWaiting: Boolean = false,
-    startMode: String = "choice"
+    startMode: String = "choice",
+    /** Only on iPhone: Apple asks for it wherever one can sign in with Google. */
+    onSignInWithApple: (() -> Unit)? = null
 ) {
     val context = phoneContext()
     val scope = rememberCoroutineScope()
@@ -266,6 +268,7 @@ fun SignInDialog(
                         modifier = Modifier.fillMaxWidth(),
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center
                     )
+                    onSignInWithApple?.let { apple -> AppleSignInButton(enabled = !busy) { onDismiss(); apple() } }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                         OutlinedButton(
                             onClick = { onDismiss(); onSignInWithGoogle() },
@@ -307,6 +310,7 @@ fun SignInDialog(
                         modifier = Modifier.fillMaxWidth(),
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center
                     )
+                    onSignInWithApple?.let { apple -> AppleSignInButton(enabled = !busy) { onDismiss(); apple() } }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                         OutlinedButton(
                             onClick = { onDismiss(); onSignInWithGoogle() },

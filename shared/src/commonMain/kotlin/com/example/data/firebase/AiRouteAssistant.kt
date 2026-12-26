@@ -28,6 +28,8 @@ interface AiModel {
     suspend fun answer(prompt: String): String?
 }
 
+const val AI_MODEL_NAME = "gemini-3.8-flash"
+
 /** Who the model is in KG Taxi. */
 val AI_ROLE = """
     Ты — встроенный ИИ-помощник приложения KG Taxi по планированию маршрутов и поездок по Кыргызстану.

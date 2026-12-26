@@ -19,3 +19,7 @@ actual fun <K : Any, V : Any> concurrentMap(): MutableMap<K, V> = ConcurrentHash
 private val secure = java.security.SecureRandom()
 
 actual fun secureRandomInt(bound: Int): Int = secure.nextInt(bound)
+
+actual class OneAtATime {
+    actual fun <T> alone(block: () -> T): T = synchronized(this) { block() }
+}

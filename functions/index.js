@@ -55,7 +55,12 @@ async function send(tokens, title, body, data = {}, channelId = "kg_taxi_trips",
   const res = await getMessaging().sendEachForMulticast(
     dataOnly
       ? { tokens: list, data: { ...data, title, body }, android: { priority: "high" } }
-      : { tokens: list, notification: { title, body }, data, android: { priority: "high", notification: { channelId } } }
+      : {
+        tokens: list, notification: { title, body }, data,
+        android: { priority: "high", notification: { channelId } },
+        // An iPhone shows a push without a sound unless it is asked for one.
+        apns: { payload: { aps: { sound: "default" } } },
+      }
   );
   // Forget tokens of uninstalled apps.
   const dead = [];

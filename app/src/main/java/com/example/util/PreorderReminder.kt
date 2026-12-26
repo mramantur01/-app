@@ -5,7 +5,6 @@ import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import com.example.i18n.t
 
 /**
  * Reminds the driver 30 minutes before a booked pre-order, and the passenger 1 hour before their pre-order.
@@ -14,8 +13,6 @@ import com.example.i18n.t
 object PreorderReminder {
     private const val PREFS = "preorder_reminders"
     private const val KEY_IDS = "ids"
-    private const val BEFORE_MS = 30 * 60_000L
-    private const val PASSENGER_BEFORE_MS = 60 * 60_000L
 
     fun sync(context: Context, booked: List<BookedTrip>, passenger: Boolean = false) {
         val app = context.applicationContext
@@ -25,7 +22,7 @@ object PreorderReminder {
         val now = System.currentTimeMillis()
         val keep = mutableSetOf<String>()
         booked.forEach { b ->
-            val at = b.departureMillis - if (passenger) PASSENGER_BEFORE_MS else BEFORE_MS
+            val at = TripReminder.at(b.departureMillis, passenger)
             if (at <= now) return@forEach
             runCatching { am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pending(app, b.rideId, b.route, b.departureMillis, passenger, b.driverFound)) }
             keep += b.rideId
@@ -65,8 +62,8 @@ object PreorderReminder {
     internal fun showLate(context: Context, rideId: String, route: String) {
         SoundAndNotificationManager.postNotification(
             context,
-            t("Время поездки вышло", "Сапардын убактысы өттү"),
-            t("$route. Водитель не найден? Нажмите «Изменить» и выберите новое время.", "$route. Айдоочу табылган жокпу? «Өзгөртүү» баскычын басып, жаңы убакыт тандаңыз."),
+            TripReminder.lateTitle(),
+            TripReminder.lateBody(route),
             notificationId = rideId.hashCode() + 2
         )
     }
@@ -101,21 +98,11 @@ class PreorderReminderReceiver : BroadcastReceiver() {
         val route = intent.getStringExtra("route").orEmpty()
         intent.getStringExtra("lateRide")?.let { PreorderReminder.showLate(context, it, route); return }
         val departure = intent.getLongExtra("departure", 0L)
-        val time = if (departure > 0) java.text.SimpleDateFormat("HH:mm", java.util.Locale.US).format(java.util.Date(departure)) else ""
-        if (intent.getBooleanExtra("passenger", false)) {
-            val found = intent.getBooleanExtra("driverFound", true)
-            SoundAndNotificationManager.postNotification(
-                context,
-                t("Ваша поездка через 1 час", "Сапарыңыз 1 сааттан кийин"),
-                if (found) t("Выезд в $time: $route. Водитель уже назначен, будьте готовы.", "$time чыгуу: $route. Айдоочу дайындалган, даяр болуңуз.")
-                else t("Выезд в $time: $route. Водитель ещё не найден, мы продолжаем искать.", "$time чыгуу: $route. Айдоочу азырынча табыла элек, издеп жатабыз.")
-            )
-            return
-        }
+        val passenger = intent.getBooleanExtra("passenger", false)
         SoundAndNotificationManager.postNotification(
             context,
-            t("Предзаказ через 30 минут", "Алдын ала буйрутма 30 мүнөттөн кийин"),
-            t("Выезд в $time: $route. Откройте приложение и начните поездку.", "$time чыгуу: $route. Тиркемени ачып, сапарды баштаңыз.")
+            TripReminder.title(passenger),
+            TripReminder.body(route, departure, passenger, intent.getBooleanExtra("driverFound", true))
         )
     }
 }
