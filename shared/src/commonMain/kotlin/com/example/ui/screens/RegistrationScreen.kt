@@ -1,15 +1,15 @@
 package com.example.ui.screens
 
+import com.example.util.readPhoto
+import com.example.util.photoAt
+import com.example.util.decodeImage
+import com.example.data.firebase.PhotoRef
+import com.example.ui.components.BackHandler
+import com.example.data.db.phoneContext
 import com.example.util.looksLikeEmail
 import com.example.util.openDriverApp
 import com.example.i18n.t
 import com.example.util.AppKind
-import android.graphics.BitmapFactory
-import android.net.Uri
-import androidx.activity.compose.BackHandler
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.PickVisualMediaRequest
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -31,15 +31,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.core.content.FileProvider
 import com.example.data.firebase.DriverRegistration
 import com.example.data.firebase.RegPhoto
 import com.example.data.firebase.RegistrationInfo
@@ -52,7 +49,6 @@ import com.example.ui.theme.KgTurquoiseLight
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.File
 
 private val DRIVER_ID_PHOTOS = listOf(RegPhoto.PASSPORT, RegPhoto.PASSPORT_BACK, RegPhoto.LICENSE, RegPhoto.LICENSE_BACK)
 
@@ -96,12 +92,12 @@ fun RegistrationScreen(
     /** The driver app with nobody signed in: the phone code is the sign-in. */
     signedOut: Boolean = false,
     onGoogle: () -> Unit = {},
-    onRegisterPassenger: (name: String, phone: String, passport: String, photos: Map<RegPhoto, Uri>) -> Unit,
-    onRegisterDriver: (DriverRegistration, Map<RegPhoto, Uri>) -> Unit,
+    onRegisterPassenger: (name: String, phone: String, passport: String, photos: Map<RegPhoto, PhotoRef>) -> Unit,
+    onRegisterDriver: (DriverRegistration, Map<RegPhoto, PhotoRef>) -> Unit,
     onClose: () -> Unit
 ) {
     val driverStatus = registration?.driverStatus
-    val appContext = androidx.compose.ui.platform.LocalContext.current
+    val appContext = phoneContext()
     val draft = remember { com.example.util.RegistrationDraft.load(appContext) }
     val savedStep = DRIVER_STEPS.firstOrNull { it.name == draft["step"] }
     // Driver app: "who are you" then the phone, then the map; the documents come later, from the GO button.
@@ -123,7 +119,7 @@ fun RegistrationScreen(
     // Shared form state (kept across steps).
     var fullName by rememberSaveable { mutableStateOf(draft["fullName"] ?: defaultName.takeIf { it != "Пассажир" && it != "Гость" }.orEmpty()) }
     var phone by rememberSaveable { mutableStateOf(draft["phone"] ?: defaultPhone) }
-    var email by rememberSaveable { mutableStateOf(draft["email"] ?: com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.email.orEmpty()) }
+    var email by rememberSaveable { mutableStateOf(draft["email"] ?: com.example.data.db.Cloud.accounts.email.orEmpty()) }
     val emailOk = looksLikeEmail(email.trim())
     var passport by rememberSaveable { mutableStateOf("") }
     var license by rememberSaveable { mutableStateOf("") }
@@ -147,7 +143,7 @@ fun RegistrationScreen(
     var year by rememberSaveable { mutableStateOf<Int?>(draft["year"]?.toIntOrNull()) }
     var color by rememberSaveable { mutableStateOf(draft["color"].orEmpty()) }
     var plate by rememberSaveable { mutableStateOf(draft["plate"].orEmpty()) }
-    val regContext = androidx.compose.ui.platform.LocalContext.current
+    val regContext = phoneContext()
     val phoneCodes = remember { com.example.data.firebase.PhoneCodeRepository(regContext) }
     val phoneCodeRemote by produceState(false) { value = phoneCodes.isOn() }
     // Signed out, the SMS code is the only way in, so it is always on.
@@ -160,11 +156,10 @@ fun RegistrationScreen(
     val smsScope = rememberCoroutineScope()
     var carSeats by rememberSaveable { mutableStateOf(if (com.example.util.CarSeats.isSet(regContext)) com.example.util.CarSeats.get(regContext) else 0) }
     val photos = remember {
-        mutableStateMapOf<RegPhoto, Uri>().apply {
+        mutableStateMapOf<RegPhoto, PhotoRef>().apply {
             // Only shots whose file is still there; the system may have cleared the cache.
             RegPhoto.entries.forEach { kind ->
-                val uri = draft["photo_${kind.id}"]?.let(Uri::parse) ?: return@forEach
-                if (runCatching { appContext.contentResolver.openInputStream(uri)?.close() }.isSuccess) put(kind, uri)
+                draft["photo_${kind.id}"]?.let(appContext::photoAt)?.let { put(kind, it) }
             }
         }
     }
@@ -408,7 +403,7 @@ fun RegistrationScreen(
                         Text(t("Как вы работаете", "Кантип иштейсиз"), fontWeight = FontWeight.SemiBold, color = KgInk)
                         ChipRow(listOf("Самозанятый", "ИП", "Через таксопарк"), workType, ::choiceLabel) { workType = it }
                         if (workType == "Через таксопарк") {
-                            val context = androidx.compose.ui.platform.LocalContext.current
+                            val context = phoneContext()
                             val parkNames by produceState(emptyList<String>()) { value = com.example.data.firebase.TaxiParkRepository(context).activeNames() }
                             // A chosen park is picked from the list; "Другой" lets the driver type one that is not there.
                             var otherPark by rememberSaveable { mutableStateOf(false) }
@@ -881,18 +876,13 @@ private fun CameraOnlyNote() {
 }
 
 @Composable
-internal fun PhotoSlot(kind: RegPhoto, uri: Uri?, onRemove: (() -> Unit)? = null, onPicked: (Uri) -> Unit) {
-    val context = LocalContext.current
+fun PhotoSlot(kind: RegPhoto, uri: PhotoRef?, onRemove: (() -> Unit)? = null, onPicked: (PhotoRef) -> Unit) {
+    val context = phoneContext()
     val camera = com.example.ui.components.rememberFrameCamera(onPicked)
     var preview by remember(uri) { mutableStateOf<ImageBitmap?>(null) }
     LaunchedEffect(uri) {
         preview = uri?.let { u ->
-            withContext(Dispatchers.IO) {
-                runCatching {
-                    val opts = BitmapFactory.Options().apply { inSampleSize = 8 }
-                    context.contentResolver.openInputStream(u)?.use { BitmapFactory.decodeStream(it, null, opts) }?.asImageBitmap()
-                }.getOrNull()
-            }
+            withContext(Dispatchers.Default) { context.readPhoto(u.toString())?.let { runCatching { decodeImage(it, 320) }.getOrNull() } }
         }
     }
 

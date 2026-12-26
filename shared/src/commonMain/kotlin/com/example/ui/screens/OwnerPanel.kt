@@ -1,7 +1,10 @@
 package com.example.ui.screens
 
-import android.graphics.BitmapFactory
-import android.util.Base64
+import com.example.util.formatDate
+import com.example.util.dial
+import com.example.util.say
+import com.example.util.nowMillis
+import com.example.data.db.phoneContext
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -15,9 +18,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -357,9 +358,9 @@ private fun NumField(value: String, onChange: (String) -> Unit, label: String, m
 
 @Composable
 private fun TicketRow(t: com.example.data.firebase.SupportTicket, onResolve: (String) -> Unit) {
-    val context = LocalContext.current
+    val context = phoneContext()
     val date = remember(t.createdAtMillis) {
-        if (t.createdAtMillis > 0) java.text.SimpleDateFormat("dd.MM HH:mm", java.util.Locale.US).format(java.util.Date(t.createdAtMillis)) else ""
+        if (t.createdAtMillis > 0) formatDate(t.createdAtMillis, "dd.MM HH:mm") else ""
     }
     Surface(shape = RoundedCornerShape(14.dp), color = if (t.status == "open") Color(0xFFFFF8E1) else Color(0xFFF7FAFA), modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -371,11 +372,7 @@ private fun TicketRow(t: com.example.data.firebase.SupportTicket, onResolve: (St
             Text(t.text, color = KgInk)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (t.phone.isNotBlank()) {
-                    TextButton(onClick = {
-                        runCatching {
-                            context.startActivity(android.content.Intent(android.content.Intent.ACTION_DIAL, android.net.Uri.parse("tel:${t.phone}")))
-                        }
-                    }) { Text("Позвонить ${t.phone}") }
+                    TextButton(onClick = { context.dial(t.phone) }) { Text("Позвонить ${t.phone}") }
                 }
                 if (t.status == "open") {
                     TextButton(onClick = { onResolve(t.id) }) { Text("Решено") }
@@ -532,7 +529,7 @@ private val EXTRA_TARIFFS = listOf("econom_plus", "airport", "child", "lady", "i
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun DriverTariffsDialog(d: OwnerDriver, onClose: () -> Unit) {
-    val context = LocalContext.current
+    val context = phoneContext()
     val scope = rememberCoroutineScope()
     var on by remember { mutableStateOf(d.tariffs.toSet()) }
     var saving by remember { mutableStateOf(false) }
@@ -576,7 +573,7 @@ private fun DriverTariffsDialog(d: OwnerDriver, onClose: () -> Unit) {
                     scope.launch {
                         val r = com.example.data.firebase.OwnerRepository(context).setDriverTariffs(d.uid, on.toList())
                         saving = false
-                        android.widget.Toast.makeText(context, if (r.isSuccess) "Сохранено" else "Не удалось сохранить", android.widget.Toast.LENGTH_SHORT).show()
+                        context.say(if (r.isSuccess) "Сохранено" else "Не удалось сохранить", long = false)
                         if (r.isSuccess) onClose()
                     }
                 },
@@ -590,7 +587,7 @@ private fun DriverTariffsDialog(d: OwnerDriver, onClose: () -> Unit) {
 /** Owner enters the ОСАГО and техосмотр end dates of one driver. */
 @Composable
 private fun DriverDocsDialog(d: OwnerDriver, onClose: () -> Unit) {
-    val context = LocalContext.current
+    val context = phoneContext()
     val scope = rememberCoroutineScope()
     var insurance by remember { mutableStateOf(d.insuranceUntil) }
     var inspection by remember { mutableStateOf(d.inspectionUntil) }
@@ -627,7 +624,7 @@ private fun DriverDocsDialog(d: OwnerDriver, onClose: () -> Unit) {
                     scope.launch {
                         val r = com.example.data.firebase.OwnerRepository(context).setDocDates(d.uid, insurance, inspection, taxiLicense)
                         saving = false
-                        android.widget.Toast.makeText(context, if (r.isSuccess) "Сохранено" else "Не удалось сохранить", android.widget.Toast.LENGTH_SHORT).show()
+                        context.say(if (r.isSuccess) "Сохранено" else "Не удалось сохранить", long = false)
                         if (r.isSuccess) onClose()
                     }
                 }
@@ -735,10 +732,10 @@ private fun PhotoPreview(title: String, base64: String) {
 @Composable
 private fun OwnerMissingCarsMap(state: KgTaxiUiState) {
     val points = state.ownerStats.unserved
-    val context = androidx.compose.ui.platform.LocalContext.current
+    val context = phoneContext()
     val repo = remember { com.example.data.firebase.DriverLocationRepository(context) }
     val all by remember { repo.observeAll() }.collectAsState(initial = emptyList())
-    val now = System.currentTimeMillis()
+    val now = nowMillis()
     val cars = all.filter { now - it.updatedAtMillis < com.example.data.firebase.DriverLocationRepository.STALE_AFTER_MS }
     Text("Где не хватило машин", fontWeight = FontWeight.Bold, color = KgInk)
     if (points.isEmpty()) {
@@ -757,7 +754,7 @@ private fun OwnerMissingCarsMap(state: KgTaxiUiState) {
     val center = remember(points) {
         com.example.data.model.GeoPoint(points.map { it.lat }.average(), points.map { it.lng }.average())
     }
-    val carColor = android.graphics.Color.rgb(0, 131, 143)
+    val carColor = 0xFF00838F.toInt()
     com.example.ui.components.OsmMapLayer(
         center = center,
         centerKey = "owner_missing_${points.size}",
@@ -778,14 +775,14 @@ private fun OwnerMissingCarsMap(state: KgTaxiUiState) {
 /** One glance: rides today, cars on the line now, money drivers owe. */
 @Composable
 private fun OwnerNowSummary(state: KgTaxiUiState, onLoadBalances: () -> Unit) {
-    val context = androidx.compose.ui.platform.LocalContext.current
+    val context = phoneContext()
     val repo = remember { com.example.data.firebase.DriverLocationRepository(context) }
     val all by remember { repo.observeAll() }.collectAsState(initial = emptyList())
-    var now by remember { mutableStateOf(System.currentTimeMillis()) }
+    var now by remember { mutableStateOf(nowMillis()) }
     LaunchedEffect(Unit) {
         while (true) {
             kotlinx.coroutines.delay(30_000)
-            now = System.currentTimeMillis()
+            now = nowMillis()
         }
     }
     LaunchedEffect(state.ownerDrivers.size) { if (state.ownerDrivers.isNotEmpty()) onLoadBalances() }

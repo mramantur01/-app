@@ -5,6 +5,7 @@ interface Accounts {
     /** The signed-in user's id, or null. */
     val uid: String?
     val isAnonymous: Boolean
+    val email: String?
     /** Signs in with a token our server gave (the phone code sign-in). */
     suspend fun signInWithToken(token: String)
     suspend fun signInAnonymously()

@@ -11,6 +11,9 @@ class PhotoTaker(val camera: () -> Unit, val gallery: () -> Unit)
 @Composable
 expect fun rememberPhotoTaker(name: String, onTaken: (PhotoRef) -> Unit): PhotoTaker
 
+/** The photo kept earlier at [address] (see [PhotoRef.toString]), or null when its file is gone. */
+expect fun PhoneContext.photoAt(address: String): PhotoRef?
+
 /** The file of the photo at [address] (see [PhotoRef.toString]), or null when it is gone. */
 expect suspend fun PhoneContext.readPhoto(address: String): ByteArray?
 

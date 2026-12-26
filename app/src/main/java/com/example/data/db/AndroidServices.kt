@@ -25,6 +25,7 @@ import kotlinx.coroutines.tasks.await
 object AndroidAccounts : Accounts {
     override val uid: String? get() = Firebase.auth.currentUser?.uid
     override val isAnonymous: Boolean get() = Firebase.auth.currentUser?.isAnonymous == true
+    override val email: String? get() = Firebase.auth.currentUser?.email
     override suspend fun signInWithToken(token: String) { Firebase.auth.signInWithCustomToken(token).await() }
     override suspend fun signInAnonymously() { Firebase.auth.signInAnonymously().await() }
     override suspend fun createWithEmail(mail: String, password: String) {

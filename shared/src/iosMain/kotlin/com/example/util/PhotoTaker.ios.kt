@@ -14,6 +14,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import platform.Foundation.NSData
 import platform.Foundation.NSDataBase64DecodingIgnoreUnknownCharacters
+import platform.Foundation.NSFileManager
 import platform.Foundation.NSTemporaryDirectory
 import platform.Foundation.create
 import platform.Foundation.dataWithContentsOfFile
@@ -64,6 +65,9 @@ actual fun rememberPhotoTaker(name: String, onTaken: (PhotoRef) -> Unit): PhotoT
         )
     }
 }
+
+actual fun PhoneContext.photoAt(address: String): PhotoRef? =
+    if (NSFileManager.defaultManager.fileExistsAtPath(address)) PhotoFile(address) else null
 
 actual suspend fun PhoneContext.readPhoto(address: String): ByteArray? = withContext(Dispatchers.Default) {
     fileBytes(address)

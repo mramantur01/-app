@@ -51,6 +51,9 @@ actual fun rememberPhotoTaker(name: String, onTaken: (PhotoRef) -> Unit): PhotoT
     )
 }
 
+actual fun PhoneContext.photoAt(address: String): PhotoRef? =
+    Uri.parse(address).takeIf { uri -> runCatching { contentResolver.openInputStream(uri)?.close() }.isSuccess }
+
 actual suspend fun PhoneContext.readPhoto(address: String): ByteArray? = withContext(Dispatchers.IO) {
     runCatching { contentResolver.openInputStream(Uri.parse(address))?.use { it.readBytes() } }.getOrNull()
 }

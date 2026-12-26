@@ -1,20 +1,9 @@
 package com.example.ui.components
 
-import android.Manifest
-import android.content.Context
-import android.content.pm.PackageManager
-import android.graphics.Bitmap
-import android.graphics.BitmapFactory
-import android.graphics.Matrix
-import android.media.ExifInterface
-import android.net.Uri
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.camera.core.CameraSelector
-import androidx.camera.core.ImageCapture
-import androidx.camera.core.ImageCaptureException
-import androidx.camera.view.LifecycleCameraController
-import androidx.camera.view.PreviewView
+import com.example.data.firebase.PhotoRef
+import com.example.util.say
+import com.example.util.nowMillis
+import com.example.data.db.phoneContext
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -41,23 +30,32 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import androidx.core.content.ContextCompat
-import androidx.core.content.FileProvider
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.data.firebase.RegPhoto
 import com.example.i18n.t
-import java.io.File
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
+
+/** The phone's camera, live on the screen. */
+expect class LiveCamera {
+    /** Takes a picture and keeps it upright in a file that begins with [name]. [onDone] gets null when it did not work. */
+    fun shoot(name: String, onDone: (PhotoRef?) -> Unit)
+}
+
+@Composable
+expect fun rememberLiveCamera(front: Boolean, flash: Boolean): LiveCamera
+
+@Composable
+expect fun LiveCameraView(camera: LiveCamera, modifier: Modifier)
+
+/** [allowed]: the app may use the camera. [ask] shows the phone's own question. */
+class CameraPermission(val allowed: Boolean, val ask: () -> Unit)
+
+@Composable
+expect fun rememberCameraPermission(onRefused: () -> Unit): CameraPermission
 
 /** The outline drawn over the camera, so the driver knows what has to be inside. */
 enum class PhotoFrame { FACE, FACE_AND_DOC, CARD, SHEET, CAR_END, CAR_SIDE, SEATS_FRONT, SEATS_BACK, TRUNK }
@@ -89,52 +87,34 @@ private fun frameHint(kind: RegPhoto): String = when (frameFor(kind)) {
  * Call the returned function to take a photo of that kind.
  */
 @Composable
-fun rememberFrameCamera(onShot: (Uri) -> Unit): (RegPhoto) -> Unit {
-    val context = LocalContext.current
+fun rememberFrameCamera(onShot: (PhotoRef) -> Unit): (RegPhoto) -> Unit {
+    val context = phoneContext()
     // Saved: the screen may restart while the permission question is shown.
     var wanted by rememberSaveable { mutableStateOf<String?>(null) }
-    var allowed by remember { mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) }
-    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
-        allowed = ok
-        if (!ok) {
-            wanted = null
-            android.widget.Toast.makeText(context, t("Разрешите камеру, чтобы сделать фото.", "Сүрөт тартуу үчүн камерага уруксат бериңиз."), android.widget.Toast.LENGTH_LONG).show()
-        }
-    }
+    val permission = rememberCameraPermission(onRefused = {
+        wanted = null
+        context.say(t("Разрешите камеру, чтобы сделать фото.", "Сүрөт тартуу үчүн камерага уруксат бериңиз."))
+    })
     val kind = wanted?.let { name -> RegPhoto.entries.firstOrNull { it.name == name } }
-    if (kind != null && allowed) FrameCameraDialog(kind, onClose = { wanted = null }, onShot = { wanted = null; onShot(it) })
+    if (kind != null && permission.allowed) FrameCameraDialog(kind, onClose = { wanted = null }, onShot = { wanted = null; onShot(it) })
     return { k ->
         wanted = k.name
-        if (!allowed) ask.launch(Manifest.permission.CAMERA)
+        if (!permission.allowed) permission.ask()
     }
 }
 
 @Composable
-private fun FrameCameraDialog(kind: RegPhoto, onClose: () -> Unit, onShot: (Uri) -> Unit) {
-    val context = LocalContext.current
-    val owner = LocalLifecycleOwner.current
-    val scope = rememberCoroutineScope()
+private fun FrameCameraDialog(kind: RegPhoto, onClose: () -> Unit, onShot: (PhotoRef) -> Unit) {
+    val context = phoneContext()
     val frame = frameFor(kind)
     var front by rememberSaveable { mutableStateOf(frame == PhotoFrame.FACE || frame == PhotoFrame.FACE_AND_DOC) }
     var flash by rememberSaveable { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
-    val controller = remember { LifecycleCameraController(context) }
-    DisposableEffect(owner) {
-        controller.bindToLifecycle(owner)
-        onDispose { controller.unbind() }
-    }
-    LaunchedEffect(front) {
-        val selector = if (front) CameraSelector.DEFAULT_FRONT_CAMERA else CameraSelector.DEFAULT_BACK_CAMERA
-        runCatching { controller.cameraSelector = selector }
-    }
-    LaunchedEffect(flash) { controller.imageCaptureFlashMode = if (flash) ImageCapture.FLASH_MODE_ON else ImageCapture.FLASH_MODE_OFF }
+    val camera = rememberLiveCamera(front, flash)
 
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Box(Modifier.fillMaxSize().background(Color.Black).testTag("frame_camera")) {
-            AndroidView(
-                factory = { PreviewView(it).apply { this.controller = controller; scaleType = PreviewView.ScaleType.FILL_CENTER } },
-                modifier = Modifier.fillMaxSize()
-            )
+            LiveCameraView(camera, Modifier.fillMaxSize())
             FrameOverlay(frame, mirrored = kind == RegPhoto.CAR_RIGHT)
             Column(Modifier.align(Alignment.TopCenter).statusBarsPadding().fillMaxWidth().padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Box(Modifier.fillMaxWidth()) {
@@ -161,27 +141,11 @@ private fun FrameCameraDialog(kind: RegPhoto, onClose: () -> Unit, onShot: (Uri)
                         .background(if (busy) Color.Gray else Color.White)
                         .clickable(enabled = !busy) {
                             busy = true
-                            val dir = File(context.cacheDir, "reg_photos").apply { mkdirs() }
-                            val file = File(dir, "${kind.id}_${System.currentTimeMillis()}.jpg")
-                            val failed = {
+                            camera.shoot(kind.id) { photo ->
                                 busy = false
-                                android.widget.Toast.makeText(context, t("Не получилось снять. Попробуйте ещё раз.", "Тартылган жок. Кайра аракет кылыңыз."), android.widget.Toast.LENGTH_SHORT).show()
+                                if (photo != null) onShot(photo)
+                                else context.say(t("Не получилось снять. Попробуйте ещё раз.", "Тартылган жок. Кайра аракет кылыңыз."), long = false)
                             }
-                            runCatching {
-                                controller.takePicture(
-                                    ImageCapture.OutputFileOptions.Builder(file).build(),
-                                    ContextCompat.getMainExecutor(context),
-                                    object : ImageCapture.OnImageSavedCallback {
-                                        override fun onImageSaved(result: ImageCapture.OutputFileResults) {
-                                            scope.launch {
-                                                withContext(Dispatchers.IO) { runCatching { turnUpright(file) } }
-                                                onShot(FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file))
-                                            }
-                                        }
-                                        override fun onError(exception: ImageCaptureException) = failed()
-                                    }
-                                )
-                            }.onFailure { failed() }
                         }
                         .testTag("frame_camera_shutter")
                 )
@@ -196,23 +160,6 @@ private fun FrameCameraDialog(kind: RegPhoto, onClose: () -> Unit, onShot: (Uri)
 @Composable
 private fun RoundButton(onClick: () -> Unit, content: @Composable () -> Unit) {
     Box(Modifier.size(52.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.5f)).clickable(onClick = onClick), contentAlignment = Alignment.Center) { content() }
-}
-
-/** Saves the picture turned the way it was taken, so every later reader sees it upright. */
-private fun turnUpright(file: File) {
-    val degrees = when (ExifInterface(file.path).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)) {
-        ExifInterface.ORIENTATION_ROTATE_90 -> 90f
-        ExifInterface.ORIENTATION_ROTATE_180 -> 180f
-        ExifInterface.ORIENTATION_ROTATE_270 -> 270f
-        else -> return
-    }
-    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-    BitmapFactory.decodeFile(file.path, bounds)
-    var sample = 1
-    while (maxOf(bounds.outWidth, bounds.outHeight) / sample > 2560) sample *= 2
-    val bmp = BitmapFactory.decodeFile(file.path, BitmapFactory.Options().apply { inSampleSize = sample }) ?: return
-    val turned = Bitmap.createBitmap(bmp, 0, 0, bmp.width, bmp.height, Matrix().apply { postRotate(degrees) }, true)
-    file.outputStream().use { turned.compress(Bitmap.CompressFormat.JPEG, 90, it) }
 }
 
 /** Dashed outline for the thing being photographed. */

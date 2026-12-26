@@ -45,6 +45,8 @@ kotlin {
       implementation(libs.androidx.lifecycle.runtime.compose)
       implementation(libs.play.services.location)
       implementation(libs.kotlinx.coroutines.play.services)
+      implementation(libs.androidx.camera.core)
+      implementation(libs.androidx.camera.view)
       // The free street map.
       implementation(libs.osmdroid)
     }
