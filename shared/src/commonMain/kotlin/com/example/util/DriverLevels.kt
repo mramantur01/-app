@@ -1,7 +1,5 @@
 package com.example.util
 
-import java.util.Calendar
-
 /**
  * Driver levels: points for the month's completed trips. A level earned this month or last month is
  * held, so it does not drop on the first day of a new month.
@@ -19,10 +17,7 @@ object DriverLevels {
     /** One completed trip: when it was and the passenger's mark, if any. */
     data class Trip(val atMillis: Long, val stars: Int?)
 
-    private fun month(millis: Long): Int = Calendar.getInstance().run {
-        timeInMillis = millis
-        get(Calendar.YEAR) * 12 + get(Calendar.MONTH)
-    }
+    private fun month(millis: Long): Int = momentOf(millis).run { year * 12 + month }
 
     fun tripPoints(trip: Trip): Int = TRIP_POINTS + if (trip.stars == 5) FIVE_STAR_POINTS else 0
 

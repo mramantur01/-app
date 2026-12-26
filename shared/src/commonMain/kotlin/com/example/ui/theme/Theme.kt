@@ -1,6 +1,5 @@
 package com.example.ui.theme
 
-import android.app.Activity
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -11,11 +10,9 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
-import androidx.core.view.WindowCompat
 
 // Light theme: white and turquoise, no black (passenger side and registration).
 private val LightColors = lightColorScheme(
@@ -82,6 +79,10 @@ private val UberShapes = Shapes(
     extraLarge = RoundedCornerShape(28.dp)
 )
 
+/** The clock and the battery at the top of the phone stay readable on the app's background. */
+@Composable
+internal expect fun SystemBars(darkTheme: Boolean)
+
 @Composable
 fun KgTaxiTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
@@ -89,22 +90,14 @@ fun KgTaxiTheme(
     content: @Composable () -> Unit
 ) {
     val colorScheme = if (darkTheme) DarkColors else LightColors
-    val view = LocalView.current
-    if (!view.isInEditMode) {
-        SideEffect {
-            val window = (view.context as? Activity)?.window
-            if (window != null) {
-                WindowCompat.getInsetsController(window, view).apply {
-                    isAppearanceLightStatusBars = !darkTheme
-                    isAppearanceLightNavigationBars = !darkTheme
-                }
-            }
-        }
-    }
+    SystemBars(darkTheme)
+    val text = textFont()
+    val mono = monoFont()
+    val typography = remember(text, mono) { kgTypography(text, mono) }
 
     MaterialTheme(
         colorScheme = colorScheme,
-        typography = Typography,
+        typography = typography,
         shapes = UberShapes,
         // Text with no colour of its own must follow the theme; the default is black,
         // which was invisible on the dark screens.
@@ -112,6 +105,7 @@ fun KgTaxiTheme(
             val base = androidx.compose.ui.platform.LocalDensity.current
             CompositionLocalProvider(
                 LocalContentColor provides colorScheme.onBackground,
+                LocalMono provides mono,
                 androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(base.density, base.fontScale * textScale),
                 content = content
             )

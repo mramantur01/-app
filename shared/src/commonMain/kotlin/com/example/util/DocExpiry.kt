@@ -9,9 +9,9 @@ object DocExpiry {
     const val WARN_DAYS = 14
 
     /** Days left including today; negative when already expired; null when the date is empty or wrong. */
-    fun daysLeft(date: String, now: Long = System.currentTimeMillis()): Int? {
+    fun daysLeft(date: String, now: Long = nowMillis()): Int? {
         val end = parseRuDate(date.trim()) ?: return null
-        return Math.floorDiv(end + 86_400_000L - now, 86_400_000L).toInt()
+        return (end + 86_400_000L - now).floorDiv(86_400_000L).toInt()
     }
 
     fun isSoon(date: String): Boolean = daysLeft(date)?.let { it <= WARN_DAYS } == true

@@ -22,7 +22,7 @@ import kotlinx.coroutines.launch
 
 /** The talk before the booking: texts only, no phone numbers (they open after the booking). */
 @Composable
-internal fun TripChatContent(
+fun TripChatContent(
     messages: List<TripMessage>, iAmDriver: Boolean, input: String, onInput: (String) -> Unit,
     onSend: () -> Unit, error: String?
 ) {
@@ -64,7 +64,7 @@ internal fun TripChatContent(
 
 /** A window with the talk of [passengerId] and the driver of [trip]. */
 @Composable
-internal fun TripChatDialog(
+fun TripChatDialog(
     trip: IntercityTrip, passengerId: String, passengerName: String, iAmDriver: Boolean,
     repo: IntercityRepository, onDismiss: () -> Unit
 ) {

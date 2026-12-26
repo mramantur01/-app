@@ -1,6 +1,7 @@
 package com.example.util
 
-import android.content.Context
+import com.example.data.db.PhoneContext
+import com.example.data.db.keyValues
 
 /**
  * Passenger's close people (family and trusted contacts), kept on the phone.
@@ -13,19 +14,19 @@ object PassengerPeople {
     private const val KEY = "people"
     const val MAX = 5
 
-    fun load(c: Context): List<ClosePerson> =
-        c.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY, "").orEmpty()
+    fun load(c: PhoneContext): List<ClosePerson> =
+        c.keyValues(PREFS).getString(KEY, "").orEmpty()
             .split('\n').mapNotNull { line ->
                 val p = line.split('\t')
                 if (p.size != 3 || p[1].isBlank()) null else ClosePerson(p[0], p[1], p[2] == "1")
             }
 
-    fun save(c: Context, list: List<ClosePerson>) {
+    fun save(c: PhoneContext, list: List<ClosePerson>) {
         val text = list.take(MAX).joinToString("\n") { p ->
             listOf(p.name.replace('\t', ' ').replace('\n', ' '), p.phone.replace('\t', ' ').replace('\n', ' '), if (p.shareTrips) "1" else "0")
                 .joinToString("\t")
         }
-        c.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY, text).apply()
+        c.keyValues(PREFS).edit().putString(KEY, text).apply()
     }
 }
 

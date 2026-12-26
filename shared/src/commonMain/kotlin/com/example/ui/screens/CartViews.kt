@@ -13,17 +13,17 @@ import androidx.compose.ui.unit.dp
 import com.example.i18n.t
 
 /** A line of the shopping list: what to buy and how many. */
-internal data class CartLine(val name: String, val qty: Int)
+data class CartLine(val name: String, val qty: Int)
 
 /** The longest list an order can carry. */
 internal const val CART_TEXT_MAX = 220
 
 /** The list as the courier reads it: "Лагман ×2, Чай". */
-internal fun cartText(lines: List<CartLine>): String =
+fun cartText(lines: List<CartLine>): String =
     lines.joinToString(", ") { if (it.qty > 1) "${it.name} ×${it.qty}" else it.name }
 
 /** The list with one more of [name]; unchanged when the name is empty or the order cannot hold it. */
-internal fun addToCart(lines: List<CartLine>, name: String): List<CartLine> {
+fun addToCart(lines: List<CartLine>, name: String): List<CartLine> {
     val clean = name.trim().replace(",", " ").replace("×", "x")
     if (clean.isEmpty()) return lines
     val at = lines.indexOfFirst { it.name.equals(clean, ignoreCase = true) }
@@ -32,7 +32,7 @@ internal fun addToCart(lines: List<CartLine>, name: String): List<CartLine> {
 }
 
 /** One more or one less of the line; at zero the line leaves the list. */
-internal fun changeQty(lines: List<CartLine>, at: Int, by: Int): List<CartLine> {
+fun changeQty(lines: List<CartLine>, at: Int, by: Int): List<CartLine> {
     val qty = (lines[at].qty + by).coerceAtMost(99)
     val next = if (qty <= 0) lines.filterIndexed { i, _ -> i != at }
     else lines.mapIndexed { i, l -> if (i == at) l.copy(qty = qty) else l }
@@ -41,7 +41,7 @@ internal fun changeQty(lines: List<CartLine>, at: Int, by: Int): List<CartLine> 
 
 /** Typing a thing, putting it in the cart and changing how many. */
 @Composable
-internal fun ShoppingCartEditor(lines: List<CartLine>, hint: String, isError: Boolean, onChange: (List<CartLine>) -> Unit) {
+fun ShoppingCartEditor(lines: List<CartLine>, hint: String, isError: Boolean, onChange: (List<CartLine>) -> Unit) {
     var name by remember { mutableStateOf("") }
     var full by remember { mutableStateOf(false) }
     val add = {
@@ -87,7 +87,7 @@ internal fun ShoppingCartEditor(lines: List<CartLine>, hint: String, isError: Bo
 
 /** How the order will be paid. The card is taken by the bank's own page once it is connected, never typed here. */
 @Composable
-internal fun PaymentRow() {
+fun PaymentRow() {
     OutlinedCard(Modifier.fillMaxWidth()) {
         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Default.CreditCard, contentDescription = null)

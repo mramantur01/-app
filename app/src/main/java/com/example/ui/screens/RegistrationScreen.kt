@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import com.example.util.openDriverApp
 import com.example.i18n.t
 import com.example.util.AppKind
 import android.graphics.BitmapFactory
@@ -969,23 +970,4 @@ fun formatRuDateInput(raw: String): String {
             append(ch)
         }
     }
-}
-
-/** "ДД.ММ.ГГГГ" -> millis at the start of that day, or null. */
-fun parseRuDate(s: String): Long? {
-    if (s.length != 10) return null
-    return runCatching {
-        val f = java.text.SimpleDateFormat("dd.MM.yyyy", java.util.Locale.US).apply { isLenient = false }
-        f.parse(s)?.time
-    }.getOrNull()
-}
-
-/** Full years from a birth date "ДД.ММ.ГГГГ". */
-fun ageFromRuDate(s: String): Int? {
-    val born = parseRuDate(s) ?: return null
-    val b = java.util.Calendar.getInstance().apply { timeInMillis = born }
-    val now = java.util.Calendar.getInstance()
-    var age = now.get(java.util.Calendar.YEAR) - b.get(java.util.Calendar.YEAR)
-    if (now.get(java.util.Calendar.DAY_OF_YEAR) < b.get(java.util.Calendar.DAY_OF_YEAR)) age--
-    return age.takeIf { it in 0..120 }
 }

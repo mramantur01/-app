@@ -1,6 +1,5 @@
 package com.example.util
 
-import platform.Foundation.NSCalendar
 import platform.Foundation.NSCalendarUnitDay
 import platform.Foundation.NSCalendarUnitHour
 import platform.Foundation.NSCalendarUnitYear
@@ -12,18 +11,18 @@ import platform.posix.arc4random_uniform
 
 actual fun nowMillis(): Long = (NSDate().timeIntervalSince1970 * 1000).toLong()
 
-actual fun currentYear(): Int = NSCalendar.currentCalendar.component(NSCalendarUnitYear, fromDate = NSDate()).toInt()
+actual fun currentYear(): Int = gregorian.component(NSCalendarUnitYear, fromDate = NSDate()).toInt()
 
 actual fun dayKey(millis: Long): Int {
     val date = NSDate.dateWithTimeIntervalSince1970(millis / 1000.0)
-    val cal = NSCalendar.currentCalendar
+    val cal = gregorian
     val year = cal.component(NSCalendarUnitYear, fromDate = date).toInt()
     val day = cal.ordinalityOfUnit(NSCalendarUnitDay, inUnit = NSCalendarUnitYear, forDate = date).toInt()
     return year * 1000 + day
 }
 
 actual fun hourOfDay(millis: Long): Int =
-    NSCalendar.currentCalendar.component(NSCalendarUnitHour, fromDate = NSDate.dateWithTimeIntervalSince1970(millis / 1000.0)).toInt()
+    gregorian.component(NSCalendarUnitHour, fromDate = NSDate.dateWithTimeIntervalSince1970(millis / 1000.0)).toInt()
 
 actual fun <K : Any, V : Any> concurrentMap(): MutableMap<K, V> = LockedMap()
 

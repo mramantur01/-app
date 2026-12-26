@@ -42,7 +42,7 @@ internal fun tripSeatName(seat: Int, total: Int): String = when {
 }
 
 /** "Спереди, Сзади слева": the seats as words. */
-internal fun tripSeatNames(seats: Collection<Int>, total: Int): String = seats.sorted().joinToString(", ") { tripSeatName(it, total) }
+fun tripSeatNames(seats: Collection<Int>, total: Int): String = seats.sorted().joinToString(", ") { tripSeatName(it, total) }
 
 /**
  * The cabin seen from above: the driver and the front seat, then the rows behind.
@@ -50,7 +50,7 @@ internal fun tripSeatNames(seats: Collection<Int>, total: Int): String = seats.s
  * With [onToggle] == null the map only shows the seats.
  */
 @Composable
-internal fun TripSeatMap(
+fun TripSeatMap(
     total: Int,
     taken: Set<Int>,
     selected: Set<Int> = emptySet(),

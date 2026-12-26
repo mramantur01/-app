@@ -9,8 +9,6 @@ import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 
-data class UpdateInfo(val versionCode: Int, val versionName: String, val url: String, val notes: String)
-
 /**
  * For installs from the website (not Google Play): reads version.json from the site and
  * tells if a newer APK is there. Google Play installs update through Play, so they are skipped.

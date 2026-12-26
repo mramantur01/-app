@@ -12,5 +12,5 @@ import androidx.compose.ui.unit.Dp
  * last lines are hidden. Read this outside the Dialog and pad the dialog's bottom with it.
  */
 @Composable
-internal fun dialogHiddenBottom(): Dp =
+fun dialogHiddenBottom(): Dp =
     with(LocalDensity.current) { (WindowInsets.statusBars.getTop(this) + WindowInsets.navigationBars.getBottom(this)).toDp() }

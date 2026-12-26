@@ -1,6 +1,8 @@
 package com.example.ui.screens
 
 import androidx.compose.foundation.clickable
+import com.example.util.isDriverInstalled
+import com.example.util.openDriverApp
 import com.example.i18n.t
 import android.content.Intent
 import androidx.activity.compose.BackHandler

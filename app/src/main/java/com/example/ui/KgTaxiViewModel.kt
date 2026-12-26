@@ -34,6 +34,7 @@ import com.example.util.EmergencyHelper
 import com.example.util.KgWeatherAndPassesClient
 import com.example.util.KyrgyzstanRoutingClient
 import com.example.util.AppKind
+import com.example.util.openDriverApp
 import com.example.util.LocationAndVoiceHelper
 import com.example.util.OwnerPayoutGatewayClient
 import com.example.util.SoundAndNotificationManager

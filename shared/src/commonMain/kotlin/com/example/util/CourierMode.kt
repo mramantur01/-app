@@ -1,5 +1,8 @@
 package com.example.util
 
+import com.example.data.db.PhoneContext
+import com.example.data.db.keyValues
+
 /** A courier works without a car: the app hides "Межгород" and "Авто" for them. */
 object CourierMode {
     /**
@@ -10,7 +13,7 @@ object CourierMode {
     fun isCourierOnly(tariffs: Set<String>, approved: Boolean, chosenRole: String?): Boolean =
         if (tariffs.isNotEmpty()) tariffs == setOf("courier") else !approved && chosenRole == "courier"
 
-    private fun prefs(context: android.content.Context) = context.getSharedPreferences("driver_reg_role", android.content.Context.MODE_PRIVATE)
-    fun saveRole(context: android.content.Context, role: String) = prefs(context).edit().putString("role", role).apply()
-    fun savedRole(context: android.content.Context): String? = prefs(context).getString("role", null)
+    private fun prefs(context: PhoneContext) = context.keyValues("driver_reg_role")
+    fun saveRole(context: PhoneContext, role: String) = prefs(context).edit().putString("role", role).apply()
+    fun savedRole(context: PhoneContext): String? = prefs(context).getString("role", null)
 }

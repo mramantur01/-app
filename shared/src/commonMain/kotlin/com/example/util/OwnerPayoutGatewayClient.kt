@@ -1,7 +1,6 @@
 package com.example.util
 
 import com.example.data.model.OwnerBankConfig
-import java.net.URI
 import kotlin.math.roundToInt
 
 data class GatewaySettlementResult(
@@ -64,9 +63,12 @@ object OwnerPayoutGatewayClient {
     fun isSafePublicHttpsUrl(rawUrl: String): Boolean {
         if (rawUrl.isBlank()) return false
         return try {
-            val uri = URI(rawUrl.trim())
-            if (!uri.scheme.equals("https", ignoreCase = true)) return false
-            val host = uri.host?.lowercase() ?: return false
+            val url = rawUrl.trim()
+            if (!url.startsWith("https://", ignoreCase = true) || url.any { it.isWhitespace() }) return false
+            // Between "https://" and the path: no name before "@", no port, an IPv6 address without its brackets.
+            val address = url.drop(8).takeWhile { it != '/' && it != '?' && it != '#' }.substringAfterLast('@')
+            val host = (if (address.startsWith("[")) address.drop(1).substringBefore(']') else address.substringBefore(':')).lowercase()
+            if (host.isBlank()) return false
             if (host == "localhost" || host.endsWith(".local") || host.endsWith(".internal")) return false
             if (host == "127.0.0.1" || host == "::1" || host == "0.0.0.0" || host == "169.254.169.254") return false
             if (host.startsWith("10.") || host.startsWith("192.168.") || host.startsWith("169.254.")) return false
