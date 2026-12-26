@@ -67,9 +67,25 @@ private fun uiColor(argb: Int): UIColor = UIColor.colorWithRed(
 
 private class PinNote(val pin: OsmPin) : MKPointAnnotation()
 
+/** Apple's map that tells when it has got its size on the screen. */
+private class SizedMap : MKMapView(frame = CGRectMake(0.0, 0.0, 0.0, 0.0)) {
+    var sized = false
+    var onSized: (() -> Unit)? = null
+
+    override fun layoutSubviews() {
+        super.layoutSubviews()
+        if (sized || bounds.useContents { size.width < 1.0 || size.height < 1.0 }) return
+        sized = true
+        onSized?.invoke()
+    }
+}
+
 /** Apple's map and everything it reports back. */
 private class AppleMap : NSObject(), MKMapViewDelegateProtocol {
-    val view = MKMapView()
+    val view = SizedMap()
+    /** A map without a size forgets the place it is given and stays in the ocean at 0, 0: the last place asked for waits here. */
+    private var waiting: ((animated: Boolean) -> Unit)? = null
+    private var heading = 0.0
     var onTap: ((GeoPoint) -> Unit)? = null
     var onPin: ((OsmPin) -> Unit)? = null
     var onCenter: ((GeoPoint) -> Unit)? = null
@@ -82,6 +98,15 @@ private class AppleMap : NSObject(), MKMapViewDelegateProtocol {
         view.showsCompass = false
         view.pitchEnabled = false
         view.addGestureRecognizer(UITapGestureRecognizer(target = this, action = NSSelectorFromString("tapped:")))
+        view.onSized = {
+            waiting?.invoke(false)
+            waiting = null
+            turn(heading.toFloat())
+        }
+    }
+
+    private fun move(animated: Boolean, go: (animated: Boolean) -> Unit) {
+        if (view.sized) go(animated) else waiting = go
     }
 
     @ObjCAction
@@ -94,14 +119,14 @@ private class AppleMap : NSObject(), MKMapViewDelegateProtocol {
     }
 
     /** [zoom] as in the street map tiles: each step is twice as close. */
-    fun show(center: GeoPoint, zoom: Double, animated: Boolean) {
-        val (w, h) = view.bounds.useContents { size.width to size.height }.let { if (it.first < 1.0) 390.0 to 700.0 else it }
+    fun show(center: GeoPoint, zoom: Double, animated: Boolean) = move(animated) { smoothly ->
+        val (w, h) = view.bounds.useContents { size.width to size.height }
         val lng = 360.0 / 2.0.pow(zoom) * (w / 256.0)
         val lat = lng * (h / w) * cos(center.lat * kotlin.math.PI / 180)
-        view.setRegion(MKCoordinateRegionMake(center.native(), MKCoordinateSpanMake(lat.coerceAtMost(120.0), lng.coerceAtMost(300.0))), animated)
+        view.setRegion(MKCoordinateRegionMake(center.native(), MKCoordinateSpanMake(lat.coerceAtMost(120.0), lng.coerceAtMost(300.0))), smoothly)
     }
 
-    fun fit(points: List<GeoPoint>, bottomCovered: Boolean) {
+    fun fit(points: List<GeoPoint>, bottomCovered: Boolean) = move(animated = false) {
         val top = points.maxOf { it.lat }; val bottom = points.minOf { it.lat }
         val right = points.maxOf { it.lng }; val left = points.minOf { it.lng }
         val span = (top - bottom).coerceAtLeast(0.005)
@@ -116,9 +141,12 @@ private class AppleMap : NSObject(), MKMapViewDelegateProtocol {
         )
     }
 
-    fun turn(heading: Float?) {
+    fun turn(to: Float?) {
+        heading = (to ?: 0f).toDouble()
+        // Without a need the camera is not touched: that would stop the map on its way to a new place.
+        if (!view.sized || kotlin.math.abs(view.camera.heading - heading) < 0.5) return
         val camera = view.camera.copy() as platform.MapKit.MKMapCamera
-        camera.heading = (heading ?: 0f).toDouble()
+        camera.heading = heading
         view.setCamera(camera, animated = true)
     }
 
@@ -192,6 +220,7 @@ private class AppleMap : NSObject(), MKMapViewDelegateProtocol {
     }
 
     override fun mapView(mapView: MKMapView, regionDidChangeAnimated: Boolean) {
+        if (!view.sized) return
         val (lat, latSpan) = mapView.region.useContents { center.latitude to span.latitudeDelta }
         val height = mapView.bounds.useContents { size.height }
         if (height > 1.0) metersPerPoint = latSpan * 111_320.0 / height

@@ -260,7 +260,8 @@ private fun PassengerControlSheet(
     panel.lowRange = closedPanelPx.coerceAtLeast(1).toFloat()
     LaunchedEffect(panelLevel) { if (panelLevel != 1) scrollState.animateScrollTo(0) }
 
-    Column(modifier = modifier.navigationBarsPadding()) {
+    // The order bar below goes down to the edge of the screen and keeps its buttons above the phone's own bar itself.
+    Column(modifier = if (state.activeRide == null) modifier else modifier.navigationBarsPadding()) {
     // While an address is typed the map only shrinks to nothing: building it again each time froze slow phones.
     val mapBuilt = state.activeRide == null && state.serviceType == ServiceType.TAXI
     if (mapBuilt) OrderRouteMap(state, onBack = viewModel::backToPassengerHome, onLocate = { viewModel.locateMyGps() }, onTapMap = if (state.activeRide == null && state.serviceType == ServiceType.TAXI) ({ p -> tappedForDest = p; pickStopOnMapForDest = true }) else null, modifier = (if (showMap) Modifier.weight(1f) else Modifier.height(0.dp).clipToBounds()).fillMaxWidth().onSizeChanged { if (showMap && panelLevel == 0 && panel.progress == 0f) closedMapPx = it.height }.pointerInput(Unit) {
@@ -925,7 +926,7 @@ private fun PassengerControlSheet(
     if (state.activeRide == null) {
         Surface(color = MaterialTheme.colorScheme.surface, shadowElevation = 10.dp) {
             Column(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+                modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 14.dp, vertical = 10.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
         val scheduled = state.taxiScheduledMillis.takeIf { state.serviceType == ServiceType.TAXI }

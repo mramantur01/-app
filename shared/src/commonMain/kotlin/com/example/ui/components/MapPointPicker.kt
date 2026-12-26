@@ -19,7 +19,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import com.example.data.model.GeoPoint
 import com.example.ui.theme.KgInk
 import com.example.ui.theme.KgTurquoise
@@ -51,7 +50,7 @@ fun MapPointPickerDialog(
         focus.clearFocus(force = true)
         keyboard?.hide()
     }
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    Dialog(onDismissRequest = onDismiss, properties = wholeScreenDialog()) {
         Surface(color = Color.White, modifier = Modifier.fillMaxSize().testTag("map_point_picker")) {
             Box(modifier = Modifier.fillMaxSize()) {
                 OsmMapLayer(
@@ -110,7 +109,7 @@ fun MapPointPickerDialog(
                     containerColor = Color.White,
                     contentColor = KgTurquoise,
                     shape = androidx.compose.foundation.shape.CircleShape,
-                    modifier = Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(end = 16.dp, bottom = 144.dp).testTag("map_picker_locate")
+                    modifier = Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(end = 16.dp, bottom = 88.dp).testTag("map_picker_locate")
                 ) {
                     if (locating) CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp, color = KgTurquoise)
                     else Icon(Icons.Default.MyLocation, contentDescription = t("Моё местоположение", "Менин жайгашкан жерим"))
@@ -119,7 +118,7 @@ fun MapPointPickerDialog(
                     onClick = { onPicked(center) },
                     colors = ButtonDefaults.buttonColors(containerColor = KgTurquoise, contentColor = Color.White),
                     shape = RoundedCornerShape(16.dp),
-                    modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(start = 16.dp, end = 16.dp, bottom = 72.dp).fillMaxWidth().height(56.dp).testTag("map_point_done")
+                    modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(start = 16.dp, end = 16.dp, bottom = 16.dp).fillMaxWidth().height(56.dp).testTag("map_point_done")
                 ) { Text(com.example.i18n.t("Готово", "Даяр"), fontWeight = FontWeight.Bold) }
             }
         }

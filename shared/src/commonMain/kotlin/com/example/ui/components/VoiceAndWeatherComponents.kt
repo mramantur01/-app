@@ -19,7 +19,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import com.example.data.model.CityWeatherInfo
 import com.example.data.model.DisplayCurrency
 import com.example.data.model.KgMountainPass
@@ -296,7 +295,7 @@ fun MeetAndGreetPlacardDialog(
 ) {
     Dialog(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
+        properties = wholeScreenDialog()
     ) {
         Box(
             modifier = Modifier

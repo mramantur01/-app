@@ -37,7 +37,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import com.example.data.firebase.RegPhoto
 import com.example.i18n.t
 
@@ -114,7 +113,7 @@ private fun FrameCameraDialog(kind: RegPhoto, onClose: () -> Unit, onShot: (Phot
     var busy by remember { mutableStateOf(false) }
     val camera = rememberLiveCamera(front, flash)
 
-    Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    Dialog(onDismissRequest = onClose, properties = wholeScreenDialog()) {
         Box(Modifier.fillMaxSize().background(Color.Black).testTag("frame_camera")) {
             LiveCameraView(camera, Modifier.fillMaxSize())
             FrameOverlay(frame, mirrored = kind == RegPhoto.CAR_RIGHT)

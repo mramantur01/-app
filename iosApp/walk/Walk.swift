@@ -48,7 +48,7 @@ final class Walk: XCTestCase {
     func test1Home() {
         shot("home"); words("home")
         app.swipeUp(); Thread.sleep(forTimeInterval: 2); shot("home_below")
-        app.swipeDown(); tap("theme_toggle"); shot("home_night")
+        app.swipeDown(); tap("theme_toggle"); shot("home_other_theme")
         tap("theme_toggle", pause: 1)
     }
 
@@ -60,16 +60,26 @@ final class Walk: XCTestCase {
 
     func test3Preorder() { tap("home_tile_preorder"); shot("preorder") }
 
-    func test4Intercity() { tap("home_tile_intercity"); shot("intercity") }
+    func test4Intercity() {
+        tap("home_tile_intercity"); shot("intercity")
+        tap("Направление"); shot("intercity_cities")
+        let search = find("city_search")
+        if search.exists { search.tap(); Thread.sleep(forTimeInterval: 2); shot("intercity_keyboard") }
+    }
 
     /// Up to the page with the prices; the order button is not touched.
     func test5Search() {
         tap("home_search"); shot("search")
-        let field = app.textFields.firstMatch
-        if field.waitForExistence(timeout: 4) { field.tap() }
-        Thread.sleep(forTimeInterval: 2); shot("search_keyboard")
-        if app.keyboards.count > 0 { app.typeText("Манаса 35") }
+        tap("destination_search_input"); shot("search_keyboard")
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5), "the keyboard did not open")
+        if app.keyboards.count > 0 { app.typeText("Манаса 40") }
         Thread.sleep(forTimeInterval: 7); shot("search_typed"); words("search_typed")
+    }
+
+    /// The map with a pin in the middle: it must open where the passenger is.
+    func test8Pin() {
+        tap("home_search"); tap("pick_dropoff_on_map", pause: 6); shot("pin")
+        tap("map_point_done", pause: 8); shot("prices"); words("prices")
     }
 
     func test6Trips() { tap("Мои поездки"); shot("trips") }

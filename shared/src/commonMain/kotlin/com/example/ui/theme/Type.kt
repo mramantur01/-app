@@ -27,11 +27,17 @@ val JetBrainsMono: FontFamily @Composable @ReadOnlyComposable get() = LocalMono.
 private val ONE_WEIGHT = FontVariation.Settings()
 private val WEIGHTS = listOf(FontWeight.Normal, FontWeight.Medium, FontWeight.SemiBold, FontWeight.Bold)
 
-@Composable
-internal fun textFont(): FontFamily = FontFamily(WEIGHTS.map { Font(Res.font.plus_jakarta_sans, it, variationSettings = ONE_WEIGHT) })
+/**
+ * True: the app brings its own letters. An iPhone always draws the missing Russian ones bold next to thin Latin ones,
+ * so there the phone's own font is used for everything.
+ */
+internal expect val ownLetters: Boolean
 
 @Composable
-internal fun monoFont(): FontFamily = FontFamily((WEIGHTS - FontWeight.SemiBold).map { Font(Res.font.jetbrains_mono, it, variationSettings = ONE_WEIGHT) })
+internal fun textFont(): FontFamily = if (!ownLetters) FontFamily.Default else FontFamily(WEIGHTS.map { Font(Res.font.plus_jakarta_sans, it, variationSettings = ONE_WEIGHT) })
+
+@Composable
+internal fun monoFont(): FontFamily = if (!ownLetters) FontFamily.Default else FontFamily((WEIGHTS - FontWeight.SemiBold).map { Font(Res.font.jetbrains_mono, it, variationSettings = ONE_WEIGHT) })
 
 internal fun kgTypography(font: FontFamily, mono: FontFamily) = Typography(
     displaySmall = TextStyle(
