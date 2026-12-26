@@ -1,15 +1,17 @@
 package com.example.util
 
+import com.example.data.firebase.PhotoRef
+import com.example.data.db.PhoneContext
 import android.content.Context
-import android.net.Uri
 import java.io.File
 
-// The passenger's own picture. It stays on the phone.
+private fun file(c: Context): File = File(c.filesDir, "my_photo.jpg")
 
-fun MyData.photo(c: Context): File = File(c.filesDir, "my_photo.jpg")
+actual fun MyData.photo(c: PhoneContext): ByteArray? = file(c).takeIf { it.exists() }?.readBytes()
 
-/** Copies a camera or gallery photo, made smaller. False when it cannot be read. */
-fun MyData.savePhoto(c: Context, uri: Uri): Boolean = runCatching {
+actual fun MyData.deletePhoto(c: PhoneContext) { file(c).delete() }
+
+actual fun MyData.savePhoto(c: PhoneContext, uri: PhotoRef): Boolean = runCatching {
     val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
     c.contentResolver.openInputStream(uri)?.use { android.graphics.BitmapFactory.decodeStream(it, null, bounds) }
     var sample = 1
@@ -27,5 +29,5 @@ fun MyData.savePhoto(c: Context, uri: Uri): Boolean = runCatching {
     val upright = if (turn == 0f) bitmap else android.graphics.Bitmap.createBitmap(
         bitmap, 0, 0, bitmap.width, bitmap.height, android.graphics.Matrix().apply { postRotate(turn) }, true
     )
-    photo(c).outputStream().use { upright.compress(android.graphics.Bitmap.CompressFormat.JPEG, 85, it) }
+    file(c).outputStream().use { upright.compress(android.graphics.Bitmap.CompressFormat.JPEG, 85, it) }
 }.getOrDefault(false)

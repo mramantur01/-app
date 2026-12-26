@@ -1,5 +1,8 @@
 package com.example.util
 
+import android.provider.Settings
+import android.content.ClipboardManager
+import android.content.ClipData
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
@@ -95,3 +98,11 @@ actual suspend fun PhoneContext.whereAmI(): GeoPoint? {
 }
 
 actual fun upTimeMillis(): Long = SystemClock.elapsedRealtime()
+
+actual fun PhoneContext.copyText(text: String) {
+    (getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("code", text))
+}
+
+actual fun PhoneContext.openNotificationSettings() {
+    open(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName))
+}

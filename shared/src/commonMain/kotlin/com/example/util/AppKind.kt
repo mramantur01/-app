@@ -4,6 +4,8 @@ package com.example.util
 object AppKind {
     /** Set by the app before anything else runs. */
     var isDriver: Boolean = false
+    /** The version people see: "3.76". */
+    var version: String = ""
 
     const val DRIVER_PAGE_URL = "https://mramantur-site.vercel.app/download.html?app=driver"
 }

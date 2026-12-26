@@ -1,9 +1,10 @@
 package com.example.ui.components
 
+import com.example.util.looksLikeEmail
+import com.example.data.db.SignInProblem
+import com.example.data.db.Cloud
+import com.example.data.db.phoneContext
 import com.example.i18n.t
-import android.app.Activity
-import android.content.Context
-import android.content.ContextWrapper
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
@@ -34,31 +35,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
-import com.google.firebase.FirebaseException
-import com.google.firebase.FirebaseTooManyRequestsException
-import com.google.firebase.auth.FirebaseAuthInvalidCredentialsException
-import com.google.firebase.auth.FirebaseAuthInvalidUserException
-import com.google.firebase.auth.FirebaseAuthUserCollisionException
-import com.google.firebase.auth.FirebaseAuthWeakPasswordException
-import com.google.firebase.auth.PhoneAuthCredential
-import com.google.firebase.auth.PhoneAuthOptions
-import com.google.firebase.auth.PhoneAuthProvider
-import com.google.firebase.Firebase
-import com.google.firebase.auth.auth
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.tasks.await
-import java.util.concurrent.TimeUnit
-
-internal tailrec fun Context.findActivity(): Activity? = when (this) {
-    is Activity -> this
-    is ContextWrapper -> baseContext.findActivity()
-    else -> null
-}
 
 /**
  * Sign-in choice: by phone number with an SMS code (Firebase Phone Auth) or with Google.
@@ -79,13 +60,13 @@ fun SignInDialog(
     orderWaiting: Boolean = false,
     startMode: String = "choice"
 ) {
-    val context = LocalContext.current
+    val context = phoneContext()
     val scope = rememberCoroutineScope()
+    val accounts = Cloud.accounts
     val driver = com.example.util.AppKind.isDriver
     var phoneInput by remember { mutableStateOf("") }
     var codeInput by remember { mutableStateOf("") }
     var verificationId by remember { mutableStateOf<String?>(null) }
-    var resendToken by remember { mutableStateOf<PhoneAuthProvider.ForceResendingToken?>(null) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var mode by remember { mutableStateOf(startMode) }
@@ -111,7 +92,7 @@ fun SignInDialog(
             return
         }
         val mail = regEmail.trim()
-        if (mail.isNotEmpty() && !android.util.Patterns.EMAIL_ADDRESS.matcher(mail).matches()) {
+        if (mail.isNotEmpty() && !looksLikeEmail(mail)) {
             error = t("Почта написана неверно.", "Почта туура эмес жазылган.")
             return
         }
@@ -123,12 +104,8 @@ fun SignInDialog(
         error = null
         scope.launch {
             try {
-                val user = Firebase.auth.currentUser ?: Firebase.auth.signInAnonymously().await().user
-                if (mail.isNotEmpty() && user != null) {
-                    runCatching {
-                        user.linkWithCredential(com.google.firebase.auth.EmailAuthProvider.getCredential(mail, regPass)).await()
-                    }
-                }
+                if (accounts.uid == null) accounts.signInAnonymously()
+                if (mail.isNotEmpty()) runCatching { accounts.addEmail(mail, regPass) }
                 onRegister(phone, regName.trim(), mail)
                 busy = false
                 onDismiss()
@@ -139,17 +116,17 @@ fun SignInDialog(
         }
     }
 
-    fun emailMessage(e: Exception): String = when (e) {
-        is FirebaseAuthWeakPasswordException -> t("Пароль слишком простой: нужно минимум 6 символов.", "Сыр сөз өтө жөнөкөй: кеминде 6 белги керек.")
-        is FirebaseAuthUserCollisionException -> t("Эта почта уже зарегистрирована. Нажмите «Войти».", "Бул почта катталган. «Кирүү» баскычын басыңыз.")
-        is FirebaseAuthInvalidUserException, is FirebaseAuthInvalidCredentialsException -> t("Неверная почта или пароль.", "Почта же сыр сөз туура эмес.")
+    fun emailMessage(e: Exception): String = when (accounts.problemOf(e)) {
+        SignInProblem.WEAK_PASSWORD -> t("Пароль слишком простой: нужно минимум 6 символов.", "Сыр сөз өтө жөнөкөй: кеминде 6 белги керек.")
+        SignInProblem.MAIL_TAKEN -> t("Эта почта уже зарегистрирована. Нажмите «Войти».", "Бул почта катталган. «Кирүү» баскычын басыңыз.")
+        SignInProblem.NO_USER, SignInProblem.WRONG_DATA -> t("Неверная почта или пароль.", "Почта же сыр сөз туура эмес.")
         else -> t("Не удалось: ${e.message ?: t("нет интернета", "интернет жок")}", "Болбой калды: ${e.message ?: t("нет интернета", "интернет жок")}")
     }
 
     /** E-mail and password: create an account (and send the confirmation letter) or sign in. */
     fun emailAuth(create: Boolean) {
         val mail = emailInput.trim()
-        if (!android.util.Patterns.EMAIL_ADDRESS.matcher(mail).matches()) {
+        if (!looksLikeEmail(mail)) {
             error = t("Введите почту, например name@mail.com", "Почтаны жазыңыз, мисалы name@mail.com")
             return
         }
@@ -168,11 +145,10 @@ fun SignInDialog(
         scope.launch {
             try {
                 if (create) {
-                    val res = Firebase.auth.createUserWithEmailAndPassword(mail, passInput).await()
-                    runCatching { res.user?.sendEmailVerification()?.await() }
+                    accounts.createWithEmail(mail, passInput)
                     regNumber?.let { onGuest(it) }
                 } else {
-                    Firebase.auth.signInWithEmailAndPassword(mail, passInput).await()
+                    accounts.signInWithEmail(mail, passInput)
                 }
                 busy = false
                 onDismiss()
@@ -185,7 +161,7 @@ fun SignInDialog(
 
     fun resetPassword() {
         val mail = emailInput.trim()
-        if (!android.util.Patterns.EMAIL_ADDRESS.matcher(mail).matches()) {
+        if (!looksLikeEmail(mail)) {
             error = t("Сначала введите почту.", "Алгач почтаны жазыңыз.")
             return
         }
@@ -193,7 +169,7 @@ fun SignInDialog(
         error = null
         scope.launch {
             try {
-                Firebase.auth.sendPasswordResetEmail(mail).await()
+                accounts.sendPasswordLetter(mail)
                 info = t("Письмо для смены пароля отправлено на $mail.", "Сыр сөздү алмаштыруу каты $mail дарегине жөнөтүлдү.")
             } catch (e: Exception) {
                 error = emailMessage(e)
@@ -202,19 +178,17 @@ fun SignInDialog(
         }
     }
 
-    fun signInWith(credential: PhoneAuthCredential) {
+    fun signInWith(signIn: suspend () -> Unit) {
         busy = true
         scope.launch {
             try {
-                Firebase.auth.signInWithCredential(credential).await()
+                signIn()
                 busy = false
                 onDismiss()
-            } catch (e: FirebaseAuthInvalidCredentialsException) {
-                busy = false
-                error = t("Неверный код. Проверьте SMS и попробуйте ещё раз.", "Код туура эмес. SMSти текшерип, кайра аракет кылыңыз.")
             } catch (e: Exception) {
                 busy = false
-                error = t("Не удалось войти: ${e.message ?: t("нет интернета", "интернет жок")}", "Кирүү мүмкүн болгон жок: ${e.message ?: t("нет интернета", "интернет жок")}")
+                error = if (accounts.problemOf(e).let { it == SignInProblem.WRONG_DATA || it == SignInProblem.WEAK_PASSWORD }) t("Неверный код. Проверьте SMS и попробуйте ещё раз.", "Код туура эмес. SMSти текшерип, кайра аракет кылыңыз.")
+                else t("Не удалось войти: ${e.message ?: t("нет интернета", "интернет жок")}", "Кирүү мүмкүн болгон жок: ${e.message ?: t("нет интернета", "интернет жок")}")
             }
         }
     }
@@ -225,45 +199,27 @@ fun SignInDialog(
             error = t("Введите номер в формате 0555 123 456 или +996 555 123 456", "Номерди 0555 123 456 же +996 555 123 456 түрүндө жазыңыз")
             return
         }
-        val activity = context.findActivity()
-        if (activity == null) {
-            error = t("Не удалось открыть проверку номера", "Номерди текшерүүнү ачуу мүмкүн болгон жок")
-            return
-        }
         busy = true
         error = null
-        val callbacks = object : PhoneAuthProvider.OnVerificationStateChangedCallbacks() {
-            override fun onVerificationCompleted(credential: PhoneAuthCredential) {
-                // Android read the SMS by itself.
-                signInWith(credential)
-            }
-
-            override fun onVerificationFailed(e: FirebaseException) {
+        val opened = accounts.sendSms(
+            context, phone, resend,
+            onSent = { id -> busy = false; verificationId = id },
+            // Android read the SMS by itself.
+            onRead = { signIn -> signInWith(signIn) },
+            onFailed = { e ->
                 busy = false
-                val notPaid = e.message?.let { "BILLING_NOT_ENABLED" in it || "OPERATION_NOT_ALLOWED" in it || "not allowed" in it } == true
-                error = if (notPaid) t("Вход по SMS пока не включён. Войдите через Google или почту.", "SMS менен кирүү азырынча иштебейт. Google же почта менен кириңиз.")
-                else when (e) {
-                    is FirebaseTooManyRequestsException -> t("Слишком много попыток. Попробуйте позже.", "Аракет өтө көп болду. Кийинчерээк аракет кылыңыз.")
-                    is FirebaseAuthInvalidCredentialsException -> t("Неверный номер телефона.", "Телефон номери туура эмес.")
+                error = when (accounts.problemOf(e)) {
+                    SignInProblem.SMS_OFF -> t("Вход по SMS пока не включён. Войдите через Google или почту.", "SMS менен кирүү азырынча иштебейт. Google же почта менен кириңиз.")
+                    SignInProblem.TOO_MANY -> t("Слишком много попыток. Попробуйте позже.", "Аракет өтө көп болду. Кийинчерээк аракет кылыңыз.")
+                    SignInProblem.WRONG_DATA, SignInProblem.WEAK_PASSWORD -> t("Неверный номер телефона.", "Телефон номери туура эмес.")
                     else -> t("Не удалось отправить SMS: ${e.message ?: t("ошибка", "ката")}", "SMS жөнөтүү мүмкүн болгон жок: ${e.message ?: t("ошибка", "ката")}")
                 }
             }
-
-            override fun onCodeSent(id: String, token: PhoneAuthProvider.ForceResendingToken) {
-                busy = false
-                verificationId = id
-                resendToken = token
-            }
+        )
+        if (!opened) {
+            busy = false
+            error = t("Не удалось открыть проверку номера", "Номерди текшерүүнү ачуу мүмкүн болгон жок")
         }
-        val builder = PhoneAuthOptions.newBuilder(Firebase.auth)
-            .setPhoneNumber(phone)
-            .setTimeout(60L, TimeUnit.SECONDS)
-            .setActivity(activity)
-            .setCallbacks(callbacks)
-        val token = resendToken
-        if (resend && token != null) builder.setForceResendingToken(token)
-        Firebase.auth.setLanguageCode("ru")
-        PhoneAuthProvider.verifyPhoneNumber(builder.build())
     }
 
     AlertDialog(
@@ -298,7 +254,7 @@ fun SignInDialog(
                     OutlinedButton(
                         onClick = {
                             val id = verificationId ?: return@OutlinedButton
-                            signInWith(PhoneAuthProvider.getCredential(id, codeInput))
+                            signInWith { accounts.signInWithSms(id, codeInput) }
                         },
                         enabled = !busy && verificationId != null && codeInput.length == 6,
                         modifier = Modifier.fillMaxWidth().testTag("confirm_sms_code")
@@ -471,7 +427,7 @@ fun SignInDialog(
                     Button(
                         onClick = {
                             val id = verificationId ?: return@Button
-                            signInWith(PhoneAuthProvider.getCredential(id, codeInput))
+                            signInWith { accounts.signInWithSms(id, codeInput) }
                         },
                         enabled = !busy && codeInput.length == 6,
                         modifier = Modifier.fillMaxWidth().testTag("confirm_sms_code")

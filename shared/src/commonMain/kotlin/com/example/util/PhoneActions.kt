@@ -14,6 +14,12 @@ expect fun PhoneContext.writeSms(phones: List<String>, text: String): Boolean
 /** The phone's own window "send with…". */
 expect fun PhoneContext.shareText(text: String, title: String? = null, subject: String? = null)
 
+/** Puts [text] where "paste" takes it from. */
+expect fun PhoneContext.copyText(text: String)
+
+/** The phone's own page with the notifications of this app. */
+expect fun PhoneContext.openNotificationSettings()
+
 /** Opens a web page or another app's link. */
 expect fun PhoneContext.openLink(url: String): Boolean
 

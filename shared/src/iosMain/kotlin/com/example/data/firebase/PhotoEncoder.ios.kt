@@ -24,16 +24,22 @@ class PhotoFile(val path: String) : PhotoRef() {
     override fun toString(): String = path
 }
 
-actual suspend fun encodePhoto(context: PhoneContext, uri: PhotoRef): String? = withContext(Dispatchers.Default) {
-    val photo = (uri as? PhotoFile)?.let { UIImage.imageWithContentsOfFile(it.path) } ?: return@withContext null
+/** The upright picture with no side longer than [maxSide] pixels. */
+internal fun UIImage.smaller(maxSide: Double): UIImage? {
     // The size in real pixels.
-    val (width, height) = photo.size.useContents { width * photo.scale to height * photo.scale }
-    if (width <= 0 || height <= 0) return@withContext null
-    val scale = minOf(1.0, 1280.0 / maxOf(width, height))
-    UIGraphicsBeginImageContextWithOptions(CGSizeMake(width * scale, height * scale), true, 1.0)
-    photo.drawInRect(CGRectMake(0.0, 0.0, width * scale, height * scale))
+    val (width, height) = size.useContents { width * scale to height * scale }
+    if (width <= 0 || height <= 0) return null
+    val k = minOf(1.0, maxSide / maxOf(width, height))
+    UIGraphicsBeginImageContextWithOptions(CGSizeMake(width * k, height * k), true, 1.0)
+    drawInRect(CGRectMake(0.0, 0.0, width * k, height * k))
     val small = UIGraphicsGetImageFromCurrentImageContext()
     UIGraphicsEndImageContext()
+    return small
+}
+
+actual suspend fun encodePhoto(context: PhoneContext, uri: PhotoRef): String? = withContext(Dispatchers.Default) {
+    val photo = (uri as? PhotoFile)?.let { UIImage.imageWithContentsOfFile(it.path) } ?: return@withContext null
+    val small = photo.smaller(1280.0)
     var quality = 0.6
     var data = UIImageJPEGRepresentation(small ?: return@withContext null, quality) ?: return@withContext null
     while (data.length > 450_000u && quality > 0.25) {

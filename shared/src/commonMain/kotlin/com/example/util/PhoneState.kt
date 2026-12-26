@@ -11,8 +11,8 @@ expect fun PhoneContext.watchOnline(onChange: (Boolean) -> Unit): () -> Unit
 expect fun PhoneContext.isOnScreen(): Boolean
 /** Opens a web page in a window over the app; the back button returns to the app. */
 expect fun PhoneContext.openPage(url: String)
-/** Saves [text] as the file [name] and opens the phone's window "send with…". */
-expect suspend fun PhoneContext.shareFile(name: String, text: String, title: String)
+/** Saves [text] as the file [name] and opens the phone's window "send with…". [subject], [message] and [email] are for a letter. */
+expect suspend fun PhoneContext.shareFile(name: String, text: String, title: String, subject: String? = null, message: String? = null, email: String? = null)
 
 /** What the phone's own maps call a place. */
 data class StreetName(val street: String?, val house: String?, val town: String?)

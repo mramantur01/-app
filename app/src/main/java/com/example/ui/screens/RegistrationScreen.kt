@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import com.example.util.looksLikeEmail
 import com.example.util.openDriverApp
 import com.example.i18n.t
 import com.example.util.AppKind
@@ -123,7 +124,7 @@ fun RegistrationScreen(
     var fullName by rememberSaveable { mutableStateOf(draft["fullName"] ?: defaultName.takeIf { it != "Пассажир" && it != "Гость" }.orEmpty()) }
     var phone by rememberSaveable { mutableStateOf(draft["phone"] ?: defaultPhone) }
     var email by rememberSaveable { mutableStateOf(draft["email"] ?: com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.email.orEmpty()) }
-    val emailOk = android.util.Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches()
+    val emailOk = looksLikeEmail(email.trim())
     var passport by rememberSaveable { mutableStateOf("") }
     var license by rememberSaveable { mutableStateOf("") }
     var experience by rememberSaveable { mutableStateOf(draft["experience"].orEmpty()) }
@@ -960,14 +961,3 @@ private fun OptionCheck(text: String, checked: Boolean, onChange: (Boolean) -> U
 
 const val MIN_DRIVER_AGE = 21
 const val MIN_DRIVER_EXPERIENCE = 3
-
-/** Typing helper: keeps digits and puts dots, "01011990" -> "01.01.1990". */
-fun formatRuDateInput(raw: String): String {
-    val d = raw.filter { it.isDigit() }.take(8)
-    return buildString {
-        d.forEachIndexed { i, ch ->
-            if (i == 2 || i == 4) append('.')
-            append(ch)
-        }
-    }
-}

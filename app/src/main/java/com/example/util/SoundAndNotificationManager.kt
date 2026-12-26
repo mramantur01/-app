@@ -118,9 +118,6 @@ object SoundAndNotificationManager {
         }
     }
 
-    /** The kinds of signals whose melody can be chosen. */
-    enum class SoundKind { NEW_ORDER, TRIPS, MESSAGES, OTHER }
-
     fun openNewOrderSoundSettings(context: Context) = openSoundSettings(context, SoundKind.NEW_ORDER)
 
     /** The phone's own screen for this notification channel: melody, volume, vibration. */

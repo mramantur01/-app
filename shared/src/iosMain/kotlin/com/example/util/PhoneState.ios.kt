@@ -15,6 +15,7 @@ import platform.Foundation.NSString
 import platform.Foundation.NSTemporaryDirectory
 import platform.Foundation.NSURL
 import platform.Foundation.NSUTF8StringEncoding
+import platform.Foundation.setValue
 import platform.Foundation.writeToFile
 import platform.Network.nw_path_get_status
 import platform.Network.nw_path_monitor_create
@@ -66,13 +67,14 @@ actual fun PhoneContext.openPage(url: String) {
 }
 
 @Suppress("CAST_NEVER_SUCCEEDS")
-actual suspend fun PhoneContext.shareFile(name: String, text: String, title: String) {
+actual suspend fun PhoneContext.shareFile(name: String, text: String, title: String, subject: String?, message: String?, email: String?) {
     val path = NSTemporaryDirectory() + name
     val saved = withContext(Dispatchers.Default) { (text as NSString).writeToFile(path, atomically = true, encoding = NSUTF8StringEncoding, error = null) }
     if (!saved) return
     withContext(Dispatchers.Main) {
         val screen = frontScreen() ?: return@withContext
-        val sheet = UIActivityViewController(activityItems = listOf(NSURL.fileURLWithPath(path)), applicationActivities = null)
+        val sheet = UIActivityViewController(activityItems = listOfNotNull(message, NSURL.fileURLWithPath(path)), applicationActivities = null)
+        subject?.let { sheet.setValue(it, forKey = "subject") }
         // On an iPad the window must hang on something.
         sheet.popoverPresentationController?.sourceView = screen.view
         screen.presentViewController(sheet, animated = true, completion = null)

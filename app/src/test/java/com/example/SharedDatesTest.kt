@@ -34,6 +34,22 @@ class SharedDatesTest {
         assertEquals(at / 60_000 * 60_000, millisOf(m.year, m.month, m.day, m.hour, m.minute))
     }
 
+    /** The month report goes back over the new year. */
+    @Test
+    fun monthsBackMatchTheCalendar() = moments.take(500).forEach { at ->
+        for (back in 0..5) {
+            val c = Calendar.getInstance().apply {
+                timeInMillis = at
+                set(Calendar.DAY_OF_MONTH, 1); set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0)
+                set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0); add(Calendar.MONTH, -back)
+            }
+            val m = momentOf(at)
+            assertEquals(c.timeInMillis, millisOf(m.year, m.month - back, 1))
+            c.add(Calendar.MONTH, 1)
+            assertEquals(c.timeInMillis, millisOf(m.year, m.month - back + 1, 1))
+        }
+    }
+
     @Test
     fun textsMatchTheOldFormat() = moments.take(500).forEach { at ->
         for (p in listOf("dd.MM.yyyy HH:mm", "d MMMM", "EE, d MMM", "LLLL yyyy")) {

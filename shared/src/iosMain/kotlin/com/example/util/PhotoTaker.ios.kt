@@ -66,8 +66,13 @@ actual fun rememberPhotoTaker(name: String, onTaken: (PhotoRef) -> Unit): PhotoT
 }
 
 actual suspend fun PhoneContext.readPhoto(address: String): ByteArray? = withContext(Dispatchers.Default) {
-    val data = NSData.dataWithContentsOfFile(address) ?: return@withContext null
-    ByteArray(data.length.toInt()).also { all -> if (all.isNotEmpty()) all.usePinned { memcpy(it.addressOf(0), data.bytes, data.length) } }
+    fileBytes(address)
+}
+
+/** The whole file, or null when there is none. */
+internal fun fileBytes(path: String): ByteArray? {
+    val data = NSData.dataWithContentsOfFile(path) ?: return null
+    return ByteArray(data.length.toInt()).also { all -> if (all.isNotEmpty()) all.usePinned { memcpy(it.addressOf(0), data.bytes, data.length) } }
 }
 
 actual fun PhoneContext.saveToGallery(picture: String, name: String): Boolean {

@@ -17,6 +17,7 @@ import com.example.util.RoadServer
 class KgApp : Application() {
     init {
         AppKind.isDriver = BuildConfig.DRIVER_APP
+        AppKind.version = BuildConfig.VERSION_NAME
         RoadServer.mapboxToken = BuildConfig.MAPBOX_TOKEN
         RegistrationDraft.account = { AndroidAccounts.uid }
         Cloud.database = { AndroidDb.of(this) }

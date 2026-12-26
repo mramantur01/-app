@@ -1,11 +1,25 @@
 package com.example.ui.screens
 
+import com.example.util.shareText
+import com.example.util.shareFile
+import com.example.util.openNotificationSettings
+import com.example.util.openLink
+import com.example.util.nowMillis
+import com.example.util.momentOf
+import com.example.util.millisOf
+import com.example.util.looksLikeEmail
+import com.example.util.formatDate
+import com.example.util.copyText
+import kotlinx.coroutines.launch
+import com.example.ui.components.BackHandler
+import com.example.util.say
+import com.example.util.dial
+import com.example.data.db.keyValues
+import com.example.data.db.phoneContext
 import androidx.compose.foundation.clickable
 import com.example.util.isDriverInstalled
 import com.example.util.openDriverApp
 import com.example.i18n.t
-import android.content.Intent
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -22,7 +36,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -61,7 +74,7 @@ fun ProfileWalletOverlay(
     var driverInfoOpen by remember { mutableStateOf(false) }
     if (driverInfoOpen) BecomeDriverDialog(onClose = { driverInfoOpen = false; onDismiss() }, onCancel = { driverInfoOpen = false })
     BackHandler { if (section != null) section = null else onDismiss() }
-    val context = LocalContext.current
+    val context = phoneContext()
 
     var nameInput by remember(state.profile.displayName) { mutableStateOf(state.profile.displayName) }
     var homeInput by remember(state.profile.homeAddress) { mutableStateOf(state.profile.homeAddress) }
@@ -264,14 +277,7 @@ fun ProfileWalletOverlay(
                     onTopUpWallet = viewModel::topUpWallet,
                     onOpenQrPay = { showWalletQrDialog = true },
                     onShareReferral = {
-                        val share = Intent(Intent.ACTION_SEND).apply {
-                            type = "text/plain"
-                            putExtra(
-                                Intent.EXTRA_TEXT,
-                                t("Присоединяйся к KG Taxi! Используй мой код ${state.referralCode} и получи 250 сом на первую поездку по Кыргызстану.", "KG Taxi'ге кошул! Менин ${state.referralCode} кодумду колдонуп, Кыргызстан боюнча биринчи сапарга 250 сом ал.")
-                            )
-                        }
-                        context.startActivity(Intent.createChooser(share, t("Поделиться кодом KG Taxi", "KG Taxi кодун бөлүшүү")))
+                        context.shareText(t("Присоединяйся к KG Taxi! Используй мой код ${state.referralCode} и получи 250 сом на первую поездку по Кыргызстану.", "KG Taxi'ге кошул! Менин ${state.referralCode} кодумду колдонуп, Кыргызстан боюнча биринчи сапарга 250 сом ал."), title = t("Поделиться кодом KG Taxi", "KG Taxi кодун бөлүшүү"))
                     },
                     onClaimReferralBonus = viewModel::claimReferralBonus
                 )
@@ -672,7 +678,7 @@ private fun PassengerProfileMenu(state: KgTaxiUiState, onOpen: (String) -> Unit,
     // The driver app shows this only before the driver is let in: no passenger things there.
     val driver = com.example.util.AppKind.isDriver
     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth().testTag("profile_menu")) {
-        if ((!state.isSignedIn || (com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.isAnonymous == true && com.example.ui.components.normalizeKgPhone(state.profile.phone) == null)) && !driver) {
+        if ((!state.isSignedIn || (com.example.data.db.Cloud.accounts.isAnonymous && com.example.ui.components.normalizeKgPhone(state.profile.phone) == null)) && !driver) {
             Surface(shape = RoundedCornerShape(14.dp), color = KgTurquoiseLight, modifier = Modifier.fillMaxWidth().padding(bottom = 14.dp)) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(t("Вы не вошли в аккаунт", "Сиз аккаунтка кире элексиз"), fontWeight = FontWeight.Bold, color = KgTurquoiseDark)
@@ -845,7 +851,7 @@ private fun MyCardSection(cards: List<com.example.data.model.SavedCard>, onLink:
 /** Promo code, my discounts (bonuses and history) and the code to invite a friend. */
 @Composable
 private fun PromoSection(state: KgTaxiUiState, viewModel: KgTaxiViewModel) {
-    val context = LocalContext.current
+    val context = phoneContext()
     LaunchedEffect(Unit) { viewModel.loadPromoHistory() }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(t("Промокод", "Промокод"), fontWeight = FontWeight.Bold)
@@ -895,16 +901,11 @@ private fun PromoSection(state: KgTaxiUiState, viewModel: KgTaxiViewModel) {
                     Text(t("Друг получит скидку ${state.appConfig.referralPercent}% на первую поездку.", "Досуңуз биринчи сапарга ${state.appConfig.referralPercent}% арзандатуу алат."), style = MaterialTheme.typography.bodySmall, color = KgTurquoiseDark)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(onClick = {
-                            val send = Intent(Intent.ACTION_SEND).apply {
-                                type = "text/plain"
-                                putExtra(Intent.EXTRA_TEXT, t("Мой код в KG Taxi: $code — скидка на первую поездку. Скачать: https://mramantur-site.vercel.app/", "KG Taxi'деги кодум: $code — биринчи сапарга арзандатуу. Жүктөө: https://mramantur-site.vercel.app/"))
-                            }
-                            context.startActivity(Intent.createChooser(send, t("Поделиться кодом", "Кодду бөлүшүү")))
+                            context.shareText(t("Мой код в KG Taxi: $code — скидка на первую поездку. Скачать: https://mramantur-site.vercel.app/", "KG Taxi'деги кодум: $code — биринчи сапарга арзандатуу. Жүктөө: https://mramantur-site.vercel.app/"), title = t("Поделиться кодом", "Кодду бөлүшүү"))
                         }, modifier = Modifier.weight(1f)) { Text(t("Поделиться", "Бөлүшүү")) }
                         OutlinedButton(onClick = {
-                            (context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager)
-                                .setPrimaryClip(android.content.ClipData.newPlainText("code", code))
-                            android.widget.Toast.makeText(context, t("Код скопирован", "Код көчүрүлдү"), android.widget.Toast.LENGTH_SHORT).show()
+                            context.copyText(code)
+                            context.say(t("Код скопирован", "Код көчүрүлдү"), long = false)
                         }, modifier = Modifier.weight(1f)) { Text(t("Копировать", "Көчүрүү")) }
                     }
                 }
@@ -916,7 +917,7 @@ private fun PromoSection(state: KgTaxiUiState, viewModel: KgTaxiViewModel) {
 /** Safety: SOS, PIN code, sending the trip to close people. */
 @Composable
 private fun SafetySection(state: KgTaxiUiState, onOpenFamily: () -> Unit, onOpenSupport: () -> Unit) {
-    val context = LocalContext.current
+    val context = phoneContext()
     var shareHelp by remember { mutableStateOf(false) }
     val sharing = state.passengerPeople.filter { it.shareTrips }
     val red = Color(0xFFC62828)
@@ -933,7 +934,7 @@ private fun SafetySection(state: KgTaxiUiState, onOpenFamily: () -> Unit, onOpen
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min)) {
             Tile(Icons.Default.Call, "112", t("Позвонить", "Чалуу"), Color(0xFFFDECEA), red, "safety_call_112", Modifier.weight(1f)) {
-                runCatching { context.startActivity(Intent(Intent.ACTION_DIAL, android.net.Uri.parse("tel:112"))) }
+                context.dial("112")
             }
             Tile(
                 Icons.Default.Group, t("Близкие", "Жакындар"),
@@ -976,7 +977,7 @@ private fun ticketStatus(status: String): Pair<String, Boolean> = when (status) 
 }
 
 private fun fmtWhen(ms: Long): String =
-    java.text.SimpleDateFormat("d MMM, HH:mm", com.example.i18n.dateLocale).format(java.util.Date(ms))
+    formatDate(ms, "d MMM, HH:mm")
 
 /** Message to support: topic, a list of my messages with their state, and the conversation. */
 @Composable
@@ -1077,9 +1078,9 @@ private fun SupportBubble(fromSupport: Boolean, text: String, whenMs: Long) {
 /** About the app: logo and version, help, documents and the site. */
 @Composable
 private fun InfoSection(state: KgTaxiUiState, viewModel: KgTaxiViewModel, onHowTo: () -> Unit, onSupport: () -> Unit) {
-    val context = LocalContext.current
+    val context = phoneContext()
     var faqOpen by remember { mutableStateOf(false) }
-    fun open(url: String) = runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url))) }
+    fun open(url: String) = context.openLink(url)
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) {
             Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.primary, modifier = Modifier.size(60.dp)) {
@@ -1091,7 +1092,7 @@ private fun InfoSection(state: KgTaxiUiState, viewModel: KgTaxiViewModel, onHowT
         Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.fillMaxWidth()) {
             Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text(t("Версия ${com.example.BuildConfig.VERSION_NAME}", "Версия ${com.example.BuildConfig.VERSION_NAME}"), fontWeight = FontWeight.Medium)
+                    Text(t("Версия ${com.example.util.AppKind.version}", "Версия ${com.example.util.AppKind.version}"), fontWeight = FontWeight.Medium)
                     Text(state.updateAvailable?.let { t("Есть новая версия ${it.versionName}", "Жаңы версия бар ${it.versionName}") } ?: t("Проверьте, нет ли обновления", "Жаңыртуу бар-жогун текшериңиз"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 OutlinedButton(onClick = { viewModel.checkForUpdate(manual = true) }, modifier = Modifier.testTag("info_check_update")) { Text(t("Проверить", "Текшерүү")) }
@@ -1142,8 +1143,8 @@ private fun InfoSection(state: KgTaxiUiState, viewModel: KgTaxiViewModel, onHowT
 /** Language, sounds and notifications. */
 @Composable
 private fun GeneralSettingsSection(state: KgTaxiUiState, viewModel: KgTaxiViewModel) {
-    val context = LocalContext.current
-    val prefs = remember { context.getSharedPreferences("app_settings", android.content.Context.MODE_PRIVATE) }
+    val context = phoneContext()
+    val prefs = remember { context.keyValues("app_settings") }
     var promoNotes by remember { mutableStateOf(prefs.getBoolean("promo_notifications", true)) }
     Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.fillMaxWidth().testTag("general_settings")) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1155,7 +1156,7 @@ private fun GeneralSettingsSection(state: KgTaxiUiState, viewModel: KgTaxiViewMo
                 Text(t("Звуки в приложении", "Тиркемедеги үндөр"), modifier = Modifier.weight(1f))
                 Switch(checked = state.soundEnabled, onCheckedChange = { viewModel.toggleSound() })
             }
-            com.example.ui.components.SoundChoices(driver = com.example.util.AppKind.isDriver)
+            com.example.ui.components.SoundChoices(viewModel, driver = com.example.util.AppKind.isDriver)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(t("Акции и скидки", "Акциялар жана арзандатуулар"))
@@ -1163,11 +1164,7 @@ private fun GeneralSettingsSection(state: KgTaxiUiState, viewModel: KgTaxiViewMo
                 }
                 Switch(checked = promoNotes, onCheckedChange = { promoNotes = it; prefs.edit().putBoolean("promo_notifications", it).apply() })
             }
-            TextButton(onClick = {
-                runCatching {
-                    context.startActivity(android.content.Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, context.packageName))
-                }
-            }) { Text(t("Настройки уведомлений телефона", "Телефондун билдирме жөндөөлөрү")) }
+            TextButton(onClick = { context.openNotificationSettings() }) { Text(t("Настройки уведомлений телефона", "Телефондун билдирме жөндөөлөрү")) }
         }
     }
 }
@@ -1176,7 +1173,7 @@ private fun GeneralSettingsSection(state: KgTaxiUiState, viewModel: KgTaxiViewMo
 /** Explains the two-app setup before sending a passenger to the driver app. */
 @Composable
 private fun BecomeDriverDialog(onClose: () -> Unit, onCancel: () -> Unit) {
-    val context = androidx.compose.ui.platform.LocalContext.current
+    val context = phoneContext()
     val installed = remember { com.example.util.AppKind.isDriverInstalled(context) }
     AlertDialog(
         onDismissRequest = onCancel,
@@ -1187,11 +1184,7 @@ private fun BecomeDriverDialog(onClose: () -> Unit, onCancel: () -> Unit) {
                 Text(t("Для работы нужно отдельное приложение «KG Driver». Вход в него тот же, что и здесь.", "Иштөө үчүн өзүнчө «KG Driver» тиркемеси керек. Кирүү ушул эле."))
                 Text(t("1. Установите приложение\n2. Заполните анкету о себе\n3. Таксопарк проверит ваши документы", "1. Тиркемени орнотуңуз\n2. Өзүңүз жөнүндө анкета толтуруңуз\n3. Таксопарк документтериңизди текшерет"))
                 TextButton(onClick = {
-                    val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
-                        type = "text/plain"
-                        putExtra(android.content.Intent.EXTRA_TEXT, t("Работай водителем в KG Taxi. Скачать приложение: ", "KG Taxi айдоочусу бол. Тиркемени жүктөө: ") + com.example.util.AppKind.DRIVER_PAGE_URL)
-                    }
-                    context.startActivity(android.content.Intent.createChooser(send, t("Отправить ссылку", "Шилтемени жөнөтүү")))
+                    context.shareText(t("Работай водителем в KG Taxi. Скачать приложение: ", "KG Taxi айдоочусу бол. Тиркемени жүктөө: ") + com.example.util.AppKind.DRIVER_PAGE_URL, title = t("Отправить ссылку", "Шилтемени жөнөтүү"))
                 }) { Text(t("Отправить ссылку другу", "Шилтемени досуңузга жөнөтүү")) }
             }
         },
@@ -1251,8 +1244,8 @@ private fun SettingsRow(icon: androidx.compose.ui.graphics.vector.ImageVector, t
 /** Payment, business account, ride wishes, text size, updates and account deletion. */
 @Composable
 private fun SettingsMore(state: KgTaxiUiState, viewModel: KgTaxiViewModel) {
-    val context = LocalContext.current
-    val prefs = remember { context.getSharedPreferences("app_settings", android.content.Context.MODE_PRIVATE) }
+    val context = phoneContext()
+    val prefs = remember { context.keyValues("app_settings") }
     var tripNotes by remember { mutableStateOf(prefs.getBoolean("trip_notifications", true)) }
     var businessOpen by remember { mutableStateOf(false) }
     var deleteOpen by remember { mutableStateOf(false) }
@@ -1334,7 +1327,7 @@ private fun SettingsMore(state: KgTaxiUiState, viewModel: KgTaxiViewModel) {
     }
     Surface(shape = RoundedCornerShape(16.dp), color = card, modifier = Modifier.fillMaxWidth()) {
         SettingsRow(
-            Icons.Default.Refresh, t("Версия ${com.example.BuildConfig.VERSION_NAME}", "Версия ${com.example.BuildConfig.VERSION_NAME}"),
+            Icons.Default.Refresh, t("Версия ${com.example.util.AppKind.version}", "Версия ${com.example.util.AppKind.version}"),
             trailing = t("Проверить обновление", "Жаңыртууну текшерүү"),
             modifier = Modifier.testTag("settings_check_update"),
             onClick = { viewModel.checkForUpdate(manual = true) }
@@ -1374,7 +1367,7 @@ private fun BusinessRequestDialog(phone: String, email: String, onClose: () -> U
             }
         },
         confirmButton = {
-            Button(onClick = { onSend(company, inn, contact, ph, mail.trim()) }, enabled = company.trim().length >= 2 && inn.length == 14 && contact.isNotBlank() && ph.filter(Char::isDigit).length >= 9 && (mail.isBlank() || android.util.Patterns.EMAIL_ADDRESS.matcher(mail.trim()).matches())) {
+            Button(onClick = { onSend(company, inn, contact, ph, mail.trim()) }, enabled = company.trim().length >= 2 && inn.length == 14 && contact.isNotBlank() && ph.filter(Char::isDigit).length >= 9 && (mail.isBlank() || looksLikeEmail(mail.trim()))) {
                 Text(t("Отправить заявку", "Арыз жөнөтүү"))
             }
         },
@@ -1479,19 +1472,15 @@ private fun BusinessSection(
                 }
             }
         }
-        val context = LocalContext.current
+        val context = phoneContext()
+        val scope = rememberCoroutineScope()
         // Month report: pick the month (this one and five before), see every work trip, send a table to the accountant.
         var monthBack by remember { mutableStateOf(0) }
         val (monthStart, monthEnd) = remember(monthBack) {
-            val c = java.util.Calendar.getInstance().apply {
-                set(java.util.Calendar.DAY_OF_MONTH, 1); set(java.util.Calendar.HOUR_OF_DAY, 0); set(java.util.Calendar.MINUTE, 0)
-                set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0); add(java.util.Calendar.MONTH, -monthBack)
-            }
-            val start = c.timeInMillis
-            c.add(java.util.Calendar.MONTH, 1)
-            start to c.timeInMillis
+            val now = momentOf(nowMillis())
+            millisOf(now.year, now.month - monthBack, 1) to millisOf(now.year, now.month - monthBack + 1, 1)
         }
-        val monthTitle = remember(monthStart, com.example.i18n.Lang.en) { java.text.SimpleDateFormat("LLLL yyyy", com.example.i18n.dateLocale).format(java.util.Date(monthStart)).replaceFirstChar { it.uppercase() } }
+        val monthTitle = remember(monthStart, com.example.i18n.Lang.en) { formatDate(monthStart, "LLLL yyyy").replaceFirstChar { it.uppercase() } }
         val work = state.trips.filter { it.businessTrip && it.createdAtMillis in monthStart until monthEnd && it.status.equals("COMPLETED", ignoreCase = true) }
             .sortedBy { it.createdAtMillis }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -1514,13 +1503,12 @@ private fun BusinessSection(
             }
         }
         if (work.isNotEmpty()) {
-            val rowFmt = java.text.SimpleDateFormat("d.MM HH:mm", java.util.Locale("ru"))
             Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.fillMaxWidth().testTag("business_trip_list")) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     work.forEach { tr ->
                         Row(verticalAlignment = Alignment.Top) {
                             Column(Modifier.weight(1f)) {
-                                Text(rowFmt.format(java.util.Date(tr.createdAtMillis)), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(formatDate(tr.createdAtMillis, "d.MM HH:mm"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 Text("${tr.pickupAddress} → ${tr.dropoffAddress}", style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                             }
                             Text("${tr.totalPriceSom} ${t("сом", "сом")}", fontWeight = FontWeight.Medium, style = MaterialTheme.typography.bodyMedium)
@@ -1531,13 +1519,12 @@ private fun BusinessSection(
         }
         OutlinedButton(
             onClick = {
-                val fmt = java.text.SimpleDateFormat("dd.MM.yyyy HH:mm", java.util.Locale("ru"))
                 fun csv(v: String) = "\"" + v.replace("\"", "\"\"") + "\""
                 val table = buildString {
                     append('\uFEFF')
                     appendLine(listOf(t("Дата и время", "Күнү жана убактысы"), t("Откуда", "Кайдан"), t("Куда", "Кайда"), t("Водитель", "Айдоочу"), t("Машина", "Унаа"), t("Сумма, сом", "Суммасы, сом"), t("Заказ №", "Буйрутма №")).joinToString(";"))
                     work.forEach {
-                        appendLine(listOf(fmt.format(java.util.Date(it.createdAtMillis)), it.pickupAddress, it.dropoffAddress, it.driverName, it.driverCar, it.totalPriceSom.toString(), it.id.takeLast(8)).joinToString(";") { v -> csv(v) })
+                        appendLine(listOf(formatDate(it.createdAtMillis, "dd.MM.yyyy HH:mm"), it.pickupAddress, it.dropoffAddress, it.driverName, it.driverCar, it.totalPriceSom.toString(), it.id.takeLast(8)).joinToString(";") { v -> csv(v) })
                     }
                     appendLine(listOf("", "", "", "", t("ИТОГО", "ЖАЛПЫ"), work.sumOf { it.totalPriceSom }.toString(), "").joinToString(";") { v -> csv(v) })
                 }
@@ -1545,23 +1532,16 @@ private fun BusinessSection(
                     append(t("Рабочие поездки: ", "Жумуш сапарлары: ")).append(monthTitle).append('\n')
                     if (state.profile.companyName.isNotBlank()) append(state.profile.companyName).append(" • ИНН ").append(state.businessCompanyInn).append('\n')
                     append('\n')
-                    work.forEach { append(fmt.format(java.util.Date(it.createdAtMillis))).append("\n").append(it.pickupAddress).append(" → ").append(it.dropoffAddress).append("\n").append(it.driverName).append(" • ").append(it.totalPriceSom).append(" сом\n\n") }
+                    work.forEach { append(formatDate(it.createdAtMillis, "dd.MM.yyyy HH:mm")).append("\n").append(it.pickupAddress).append(" → ").append(it.dropoffAddress).append("\n").append(it.driverName).append(" • ").append(it.totalPriceSom).append(" сом\n\n") }
                     append(t("Итого: ${work.size} поездок, ${work.sumOf { it.totalPriceSom }} сом", "Жалпы: ${work.size} сапар, ${work.sumOf { it.totalPriceSom }} сом"))
                 }
-                val send = Intent(Intent.ACTION_SEND).apply {
-                    type = "text/csv"
-                    putExtra(Intent.EXTRA_SUBJECT, "KG Taxi: " + monthTitle)
-                    putExtra(Intent.EXTRA_TEXT, body)
-                    state.profile.companyEmail.takeIf { it.contains("@") && it != "receipts@company.kg" }?.let { putExtra(Intent.EXTRA_EMAIL, arrayOf(it)) }
-                    runCatching {
-                        val dir = java.io.File(context.cacheDir, "exports").apply { mkdirs() }
-                        val file = java.io.File(dir, "kgtaxi-work-trips-${java.text.SimpleDateFormat("yyyy-MM", java.util.Locale.US).format(java.util.Date(monthStart))}.csv")
-                        file.writeText(table)
-                        putExtra(Intent.EXTRA_STREAM, androidx.core.content.FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file))
-                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                    }
+                scope.launch {
+                    context.shareFile(
+                        "kgtaxi-work-trips-${formatDate(monthStart, "yyyy-MM")}.csv", table, t("Отчёт за месяц", "Айлык отчёт"),
+                        subject = "KG Taxi: " + monthTitle, message = body,
+                        email = state.profile.companyEmail.takeIf { it.contains("@") && it != "receipts@company.kg" }
+                    )
                 }
-                context.startActivity(Intent.createChooser(send, t("Отчёт за месяц", "Айлык отчёт")))
             },
             enabled = work.isNotEmpty(),
             modifier = Modifier.fillMaxWidth().testTag("business_report")
@@ -1588,7 +1568,7 @@ private fun BusinessSection(
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 if (br == null || br.status == "rejected") {
-                    val isGuest = !state.isSignedIn || (com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.isAnonymous == true && com.example.ui.components.normalizeKgPhone(state.profile.phone) == null)
+                    val isGuest = !state.isSignedIn || (com.example.data.db.Cloud.accounts.isAnonymous && com.example.ui.components.normalizeKgPhone(state.profile.phone) == null)
                     if (isGuest) {
                         Button(
                             onClick = onSignInWithGoogle,

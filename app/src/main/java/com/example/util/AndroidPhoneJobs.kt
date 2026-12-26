@@ -9,6 +9,8 @@ import java.io.File
 
 /** [PhoneJobs] on Android: notifications, background checks, services and the updater of this app. */
 class AndroidPhoneJobs(private val app: Context) : PhoneJobs {
+    override val canChooseMelody = true
+    override fun chooseMelody(kind: SoundKind) = SoundAndNotificationManager.openSoundSettings(app, kind)
     override fun ensureChannels() = SoundAndNotificationManager.ensureChannels(app)
     override fun setSoundOn(on: Boolean) = SoundAndNotificationManager.setSoundOn(app, on)
     override fun playCue(cue: SoundCue, soundEnabled: Boolean) = SoundAndNotificationManager.playCue(cue, soundEnabled)

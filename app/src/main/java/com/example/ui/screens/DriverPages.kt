@@ -481,7 +481,7 @@ internal fun DriverSettingsPage(state: KgTaxiUiState, viewModel: KgTaxiViewModel
             Text(t("Звук уведомлений", "Билдирүү үнү"), Modifier.weight(1f))
             Switch(checked = state.soundEnabled, onCheckedChange = { viewModel.toggleSound() }, modifier = Modifier.testTag("setting_sound"))
         }
-        LineCard { com.example.ui.components.SoundChoices(driver = true) }
+        LineCard { com.example.ui.components.SoundChoices(viewModel, driver = true) }
         SectionTitle(t("Навигация", "Навигация"))
         Text(t("Навигатор во время заказа", "Буйрутма учурундагы навигатор"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

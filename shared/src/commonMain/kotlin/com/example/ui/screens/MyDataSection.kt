@@ -1,8 +1,13 @@
 package com.example.ui.screens
 
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.PickVisualMediaRequest
-import androidx.activity.result.contract.ActivityResultContracts
+import com.example.util.savePhoto
+import com.example.util.rememberPhotoTaker
+import com.example.util.photo
+import com.example.util.deletePhoto
+import com.example.util.decodeImage
+import com.example.util.say
+import com.example.util.nowMillis
+import com.example.data.db.phoneContext
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -17,9 +22,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -29,40 +32,23 @@ import com.example.ui.KgTaxiUiState
 import com.example.ui.KgTaxiViewModel
 import com.example.ui.components.PhotoActionsDialog
 import com.example.util.MyData
-import com.example.util.photo
-import com.example.util.savePhoto
 
 /** The passenger's own photo, or null. */
 @Composable
 fun rememberMyPhoto(version: Int = 0): ImageBitmap? {
-    val context = LocalContext.current
-    return remember(version) {
-        val file = MyData.photo(context)
-        if (file.exists()) android.graphics.BitmapFactory.decodeFile(file.path)?.asImageBitmap() else null
-    }
+    val context = phoneContext()
+    return remember(version) { MyData.photo(context)?.let { decodeImage(it, 900) } }
 }
 
 @Composable
 private fun MyPhoto() {
-    val context = LocalContext.current
+    val context = phoneContext()
     var version by remember { mutableIntStateOf(0) }
     var choosing by remember { mutableStateOf(false) }
-    var shot by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
-    fun take(uri: android.net.Uri) {
+    val taker = rememberPhotoTaker("me") { uri ->
         if (MyData.savePhoto(context, uri)) version++
-        else android.widget.Toast.makeText(context, t("Не удалось открыть фото. Снимите ещё раз.", "Сүрөт ачылган жок. Кайра тартыңыз."), android.widget.Toast.LENGTH_SHORT).show()
+        else context.say(t("Не удалось открыть фото. Снимите ещё раз.", "Сүрөт ачылган жок. Кайра тартыңыз."), long = false)
     }
-    val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { taken ->
-        if (taken) shot?.let { take(android.net.Uri.parse(it)) }
-    }
-    val openCamera = {
-        val dir = java.io.File(context.cacheDir, "delivery").apply { mkdirs() }
-        val uri = androidx.core.content.FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", java.io.File(dir, "me_${System.currentTimeMillis()}.jpg"))
-        shot = uri.toString()
-        camera.launch(uri)
-    }
-    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { if (it) openCamera() }
-    val gallery = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri -> if (uri != null) take(uri) }
     val photo = rememberMyPhoto(version)
 
     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth().clickable { choosing = true }.testTag("my_photo")) {
@@ -72,12 +58,9 @@ private fun MyPhoto() {
     }
     if (choosing) PhotoActionsDialog(
         title = t("Ваше фото", "Сүрөтүңүз"),
-        onCamera = {
-            val allowed = androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.CAMERA) == android.content.pm.PackageManager.PERMISSION_GRANTED
-            if (allowed) openCamera() else permission.launch(android.Manifest.permission.CAMERA)
-        },
-        onGallery = { gallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
-        onDelete = if (photo != null) ({ MyData.photo(context).delete(); version++ }) else null,
+        onCamera = taker.camera,
+        onGallery = taker.gallery,
+        onDelete = if (photo != null) ({ MyData.deletePhoto(context); version++ }) else null,
         onDismiss = { choosing = false }
     )
 }
@@ -94,7 +77,7 @@ private fun Field(value: String, onChange: (String) -> Unit, label: String, tag:
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun MyDataSection(state: KgTaxiUiState, viewModel: KgTaxiViewModel, saveLabel: String) {
-    val context = LocalContext.current
+    val context = phoneContext()
     var name by remember(state.profile.displayName) { mutableStateOf(state.profile.displayName) }
     var phone by remember(state.profile.phone) { mutableStateOf(state.profile.phone) }
     var email by remember(state.profile.email) { mutableStateOf(state.profile.email) }
@@ -165,7 +148,7 @@ fun MyDataSection(state: KgTaxiUiState, viewModel: KgTaxiViewModel, saveLabel: S
                     MyData.setText(context, "second_phone", second)
                     viewModel.updatePreferences { it.copy(secondPhone = second.trim()) }
                     viewModel.updateProfile { it.copy(displayName = name.trim().ifBlank { it.displayName }, phone = phone.trim(), email = email.trim()) }
-                    android.widget.Toast.makeText(context, t("Сохранено", "Сакталды"), android.widget.Toast.LENGTH_SHORT).show()
+                    context.say(t("Сохранено", "Сакталды"), long = false)
                 },
                 modifier = Modifier.align(Alignment.End).testTag("save_profile_addresses_button")
             ) { Text(saveLabel) }

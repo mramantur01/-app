@@ -2,6 +2,8 @@
 
 package com.example.util
 
+import platform.UIKit.UIApplicationOpenSettingsURLString
+import platform.UIKit.UIPasteboard
 import com.example.data.db.PhoneContext
 import com.example.data.model.GeoPoint
 import com.example.i18n.t
@@ -171,3 +173,7 @@ actual suspend fun PhoneContext.whereAmI(): GeoPoint? = withContext(Dispatchers.
 }
 
 actual fun upTimeMillis(): Long = (NSProcessInfo.processInfo.systemUptime * 1000).toLong()
+
+actual fun PhoneContext.copyText(text: String) { UIPasteboard.generalPasteboard.string = text }
+
+actual fun PhoneContext.openNotificationSettings() { openLink(UIApplicationOpenSettingsURLString) }

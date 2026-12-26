@@ -1,5 +1,7 @@
 package com.example.ui.components
 
+import com.example.util.SoundKind
+import com.example.ui.KgTaxiViewModel
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
@@ -8,18 +10,15 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.i18n.t
-import com.example.util.SoundAndNotificationManager
-import com.example.util.SoundAndNotificationManager.SoundKind
 
 /** A melody for each kind of signal; the phone's own screen opens to choose and listen. */
 @Composable
-fun SoundChoices(driver: Boolean) {
-    val context = LocalContext.current
+fun SoundChoices(viewModel: KgTaxiViewModel, driver: Boolean) {
+    if (!viewModel.canChooseMelody) return
     val rows = listOfNotNull(
         if (driver) SoundKind.NEW_ORDER to t("Новый заказ", "Жаңы буйрутма") else null,
         SoundKind.TRIPS to t("Поездки и предзаказы", "Сапарлар жана алдын ала буйрутмалар"),
@@ -30,7 +29,7 @@ fun SoundChoices(driver: Boolean) {
         Text(t("Мелодии", "Обондор"), fontWeight = FontWeight.Bold)
         rows.forEach { (kind, name) ->
             Row(
-                Modifier.fillMaxWidth().clickable { SoundAndNotificationManager.openSoundSettings(context, kind) }
+                Modifier.fillMaxWidth().clickable { viewModel.chooseMelody(kind) }
                     .testTag("sound_${kind.name.lowercase()}").padding(vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {

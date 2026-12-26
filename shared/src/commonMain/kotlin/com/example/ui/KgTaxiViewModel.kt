@@ -1,5 +1,6 @@
 package com.example.ui
 
+import com.example.util.SoundKind
 import com.example.data.model.rateAt
 import com.example.i18n.t
 import com.example.util.DriverWorkPrefs
@@ -2779,6 +2780,9 @@ class KgTaxiViewModel(
         val next = all[(all.indexOf(_uiState.value.mapLayerStyle) + 1) % all.size]
         setMapLayerStyle(next)
     }
+
+    val canChooseMelody: Boolean get() = phoneJobs.canChooseMelody
+    fun chooseMelody(kind: SoundKind) = phoneJobs.chooseMelody(kind)
 
     fun toggleSound() {
         val on = !_uiState.value.soundEnabled

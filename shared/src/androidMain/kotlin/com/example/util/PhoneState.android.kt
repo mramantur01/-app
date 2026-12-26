@@ -47,15 +47,20 @@ actual fun PhoneContext.openPage(url: String) {
     }
 }
 
-actual suspend fun PhoneContext.shareFile(name: String, text: String, title: String) {
+actual suspend fun PhoneContext.shareFile(name: String, text: String, title: String, subject: String?, message: String?, email: String?) {
     val file = withContext(Dispatchers.IO) {
-        val dir = File(cacheDir, "exports").apply { mkdirs() }
-        File(dir, name).apply { writeText(text) }
+        // No room on the phone: the letter still goes, without the file.
+        runCatching { File(File(cacheDir, "exports").apply { mkdirs() }, name).apply { writeText(text) } }.getOrNull()
     }
     val send = Intent(Intent.ACTION_SEND).apply {
         type = "text/csv"
-        putExtra(Intent.EXTRA_STREAM, FileProvider.getUriForFile(this@shareFile, "$packageName.fileprovider", file))
-        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        if (file != null) {
+            putExtra(Intent.EXTRA_STREAM, FileProvider.getUriForFile(this@shareFile, "$packageName.fileprovider", file))
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        subject?.let { putExtra(Intent.EXTRA_SUBJECT, it) }
+        message?.let { putExtra(Intent.EXTRA_TEXT, it) }
+        email?.let { putExtra(Intent.EXTRA_EMAIL, arrayOf(it)) }
     }
     runCatching { startActivity(Intent.createChooser(send, title).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
 }
