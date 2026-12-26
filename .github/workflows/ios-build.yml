@@ -86,7 +86,7 @@ jobs:
           set -o pipefail
           TEST_RUNNER_OUT="$OUT" xcodebuild test -project iosApp/KGTaxi.xcodeproj -scheme KGTaxi -configuration Debug \
             -destination "id=$(cat "$OUT/phone.txt")" -derivedDataPath build/ios CODE_SIGN_IDENTITY=- 2>&1 \
-            | tee -a build-full.log | grep -E "error:|Test Case|Executed|BUILD|TEST|What went wrong" | cut -c1-300 | tee "$OUT/walk.log"
+            | tee -a build-full.log | grep -E "error:|^Test Case|Executed|^BUILD|^\*\*|What went wrong" | cut -c1-300 | tee "$OUT/walk.log"
 
       - uses: actions/cache/save@v4
         if: always()

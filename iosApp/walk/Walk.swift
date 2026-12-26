@@ -12,7 +12,10 @@ final class Walk: XCTestCase {
         // The iPhone's own question about notifications.
         let allow = phone.buttons["Разрешить"]
         if allow.waitForExistence(timeout: 8) { allow.tap() }
-        Thread.sleep(forTimeInterval: 3)
+        // The greeting is shown until it is passed once.
+        let skip = find("Пропустить")
+        if skip.waitForExistence(timeout: 6) { shot("greeting"); skip.tap() }
+        Thread.sleep(forTimeInterval: 4)
     }
 
     private func shot(_ name: String) {
@@ -45,22 +48,34 @@ final class Walk: XCTestCase {
     func test1Home() {
         shot("home"); words("home")
         app.swipeUp(); Thread.sleep(forTimeInterval: 2); shot("home_below")
+        app.swipeDown(); tap("theme_toggle"); shot("home_night")
+        tap("theme_toggle", pause: 1)
     }
 
     func test2Food() {
-        tap("Еда"); shot("food")
+        tap("home_tile_food"); shot("food"); words("food")
         back(); shot("food_back")
-        XCTAssertTrue(find("Куда едем?").exists, "the way back did not lead home")
+        XCTAssertTrue(find("home_search").exists, "the way back did not lead home")
     }
 
-    func test3Preorder() { tap("Предзаказ"); shot("preorder") }
+    func test3Preorder() { tap("home_tile_preorder"); shot("preorder") }
 
-    func test4Intercity() { tap("Межгород"); shot("intercity") }
+    func test4Intercity() { tap("home_tile_intercity"); shot("intercity") }
 
+    /// Up to the page with the prices; the order button is not touched.
     func test5Search() {
-        tap("Куда едем?"); shot("search")
-        app.typeText("Манаса"); Thread.sleep(forTimeInterval: 5); shot("search_typed")
+        tap("home_search"); shot("search")
+        let field = app.textFields.firstMatch
+        if field.waitForExistence(timeout: 4) { field.tap() }
+        Thread.sleep(forTimeInterval: 2); shot("search_keyboard")
+        if app.keyboards.count > 0 { app.typeText("Манаса 35") }
+        Thread.sleep(forTimeInterval: 7); shot("search_typed"); words("search_typed")
     }
 
     func test6Trips() { tap("Мои поездки"); shot("trips") }
+
+    func test7Account() {
+        tap("header_profile_button"); shot("account"); words("account")
+        tap("Войти"); shot("sign_in"); words("sign_in")
+    }
 }
