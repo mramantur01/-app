@@ -1,7 +1,9 @@
 package com.example.ui.screens
 
-import android.content.Intent
-import android.net.Uri
+import com.example.util.showOnMap
+import com.example.util.dial
+import com.example.util.nowMillis
+import com.example.data.db.phoneContext
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -15,7 +17,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -46,7 +47,7 @@ fun DriverTripScreen(
     onStep: (SharedRide) -> Unit,
     onDismiss: () -> Unit
 ) {
-    val context = LocalContext.current
+    val context = phoneContext()
     val repo = remember { IntercityRepository(context) }
     val myTrips by remember { repo.uid?.let { repo.observeMyDriverTrips(it) } ?: kotlinx.coroutines.flow.flowOf(emptyList<IntercityTrip>()) }
         .collectAsState(initial = emptyList<IntercityTrip>())
@@ -76,7 +77,7 @@ fun DriverTripScreen(
 }
 
 @Composable
-internal fun DriverTripPage(
+fun DriverTripPage(
     state: KgTaxiUiState,
     anchor: SharedRide,
     myTrips: List<IntercityTrip>,
@@ -88,7 +89,7 @@ internal fun DriverTripPage(
     onStep: (SharedRide) -> Unit,
     onDismiss: () -> Unit
 ) {
-    val context = LocalContext.current
+    val context = phoneContext()
     val scope = rememberCoroutineScope()
 
     val members = SharedTrip.members(state.driverHistory, anchor)
@@ -99,7 +100,7 @@ internal fun DriverTripPage(
     val departure = anchor.scheduledAtMillis ?: 0L
     val published = myTrips.firstOrNull { it.fromCity == anchor.city && it.toCity == toCity && abs(it.departureMillis - departure) <= 60 * 60_000L }
     val inApp = published?.let { it.seatsTotal - it.seatsLeft } ?: 0
-    val carSeats = com.example.util.CarSeats.get(androidx.compose.ui.platform.LocalContext.current)
+    val carSeats = com.example.util.CarSeats.get(phoneContext())
     val free = SharedTrip.freeSeats(members, inApp, carSeats)
     val started = members.any { it.status != RideStatus.BOOKED }
     val fitting = SharedTrip.suggestions(state.driverOpenPreorders, anchor, free)
@@ -166,10 +167,10 @@ internal fun DriverTripPage(
                                             )
                                         } else Spacer(Modifier.weight(1f))
                                         IconButton(onClick = {
-                                            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("geo:${r.pickupLat},${r.pickupLng}?q=${r.pickupLat},${r.pickupLng}"))) }
+                                            context.showOnMap(r.pickupLat, r.pickupLng)
                                         }) { Icon(Icons.Default.Navigation, contentDescription = t("Навигатор", "Навигатор")) }
                                         if (r.passengerPhone.isNotBlank()) IconButton(onClick = {
-                                            runCatching { context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:${r.passengerPhone}"))) }
+                                            context.dial(r.passengerPhone)
                                         }) { Icon(Icons.Default.Call, contentDescription = t("Позвонить пассажиру", "Жүргүнчүгө чалуу")) }
                                         if (r.status == RideStatus.BOOKED && !started) TextButton(onClick = {
                                             onRelease(r.id)
@@ -203,7 +204,7 @@ internal fun DriverTripPage(
 
                     if (published != null) {
                         Text(t("Свободные места видны пассажирам: ${published.pricePerSeat} сом за место.", "Бош орундар жүргүнчүлөргө көрүнүп турат: орду ${published.pricePerSeat} сом."))
-                    } else if (free > 0 && departure > System.currentTimeMillis()) {
+                    } else if (free > 0 && departure > nowMillis()) {
                         OutlinedButton(
                             onClick = {
                                 priceText = (route?.seatPriceSom ?: (anchor.priceSom / (anchor.seats ?: 1))).toString()

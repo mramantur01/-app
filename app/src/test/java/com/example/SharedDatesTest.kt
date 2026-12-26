@@ -75,7 +75,7 @@ class SharedDatesTest {
     @Test
     fun payoutAddresses() {
         val ok = listOf("https://api.kgtaxi.kg/pay", "HTTPS://bank.kg", "https://bank.kg:8443/x?y=1", " https://bank.kg/a ")
-        val no = listOf("", "https://", "ftp://bank.kg", "bank.kg", "https://user@127.0.0.1/", "https://localhost:80/", "https://[::1]/", "https://10.1.2.3?x", "https://ba nk.kg")
+        val no = listOf("", "https://", "ftp://bank.kg", "bank.kg", "https://user@127.0.0.1/", "https://localhost:80/", "https://[::1]/", "https://10.1.2.3?x", "https://ba nk.kg", "https://bank_1.kg", "https://банк.kg")
         ok.forEach { assertEquals(it, true, OwnerPayoutGatewayClient.isSafePublicHttpsUrl(it)) }
         no.forEach { assertEquals(it, false, OwnerPayoutGatewayClient.isSafePublicHttpsUrl(it)) }
     }

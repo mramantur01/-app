@@ -1,7 +1,7 @@
 package com.example.ui.components
 
-import android.content.Intent
-import android.net.Uri
+import com.example.util.dial
+import com.example.data.db.phoneContext
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -18,7 +18,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -37,7 +36,7 @@ fun DispatcherFleetMapAndSosPanel(
     onSimulateSos: () -> Unit,
     onResolveSos: (String) -> Unit
 ) {
-    val context = LocalContext.current
+    val context = phoneContext()
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         // Live Fleet Radar Map Card
@@ -124,7 +123,7 @@ fun DispatcherFleetMapAndSosPanel(
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Button(
                                 onClick = {
-                                    context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:102")))
+                                    context.dial("102")
                                 },
                                 colors = ButtonDefaults.buttonColors(containerColor = UberRed, contentColor = Color.White),
                                 modifier = Modifier.weight(1f)

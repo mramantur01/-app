@@ -1,7 +1,12 @@
 package com.example.ui.screens
 
-import android.app.DatePickerDialog
-import android.app.TimePickerDialog
+import com.example.util.pickTime
+import com.example.util.pickDate
+import com.example.util.millisOf
+import com.example.util.momentOf
+import com.example.util.formatDate
+import com.example.util.nowMillis
+import com.example.data.db.phoneContext
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -21,15 +26,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.data.firebase.SharedRide
 import com.example.i18n.t
-import java.text.SimpleDateFormat
-import java.util.Calendar
-import java.util.Locale
 
 /** What the passenger wants instead in a waiting pre-order. */
 data class PreorderChange(val priceSom: Int, val departureMillis: Long, val seats: Int?) {
@@ -43,15 +44,15 @@ data class PreorderChange(val priceSom: Int, val departureMillis: Long, val seat
 
 /** A small window: sum, time and (between towns) seats. */
 @Composable
-internal fun PreorderEditDialog(r: SharedRide, onSave: (PreorderChange) -> Unit, onDismiss: () -> Unit) {
-    val context = LocalContext.current
+fun PreorderEditDialog(r: SharedRide, onSave: (PreorderChange) -> Unit, onDismiss: () -> Unit) {
+    val context = phoneContext()
     val intercity = r.serviceType == "INTERCITY"
-    val now = System.currentTimeMillis()
+    val now = nowMillis()
     var price by remember { mutableStateOf(r.priceSom) }
     var seats by remember { mutableStateOf(r.seats) }
     // A time that has passed is replaced by the next full hour, one hour from now.
     var departure by remember {
-        mutableStateOf(r.scheduledAtMillis?.takeIf { it > now } ?: Calendar.getInstance().apply { add(Calendar.HOUR_OF_DAY, 2); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0) }.timeInMillis)
+        mutableStateOf(r.scheduledAtMillis?.takeIf { it > now } ?: momentOf(now + 2 * 60 * 60_000L).run { millisOf(year, month, day, hour) })
     }
     val change = PreorderChange(price, departure, seats)
     val days = if (intercity) 14 else 30
@@ -60,14 +61,8 @@ internal fun PreorderEditDialog(r: SharedRide, onSave: (PreorderChange) -> Unit,
         departure >= now + days * 24L * 60 * 60_000L -> t("Можно не дальше чем на $days дней вперёд", "$days күндөн ары эмес убакытты тандаңыз")
         else -> null
     }
-    fun pickDate() {
-        val c = Calendar.getInstance().apply { timeInMillis = departure }
-        DatePickerDialog(context, { _, y, m, d -> departure = (c.clone() as Calendar).apply { set(y, m, d) }.timeInMillis }, c.get(Calendar.YEAR), c.get(Calendar.MONTH), c.get(Calendar.DAY_OF_MONTH)).show()
-    }
-    fun pickTime() {
-        val c = Calendar.getInstance().apply { timeInMillis = departure }
-        TimePickerDialog(context, { _, h, min -> departure = (c.clone() as Calendar).apply { set(Calendar.HOUR_OF_DAY, h); set(Calendar.MINUTE, min) }.timeInMillis }, c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE), true).show()
-    }
+    fun pickDate() = context.pickDate(departure) { departure = it }
+    fun pickTime() = context.pickTime(departure) { departure = it }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(t("Изменить заказ", "Буйрутманы өзгөртүү")) },
@@ -76,8 +71,8 @@ internal fun PreorderEditDialog(r: SharedRide, onSave: (PreorderChange) -> Unit,
                 Text("${r.city} → ${r.dropoffAddress}", fontWeight = FontWeight.Bold)
                 Counter(t("Сумма, сом", "Сумма, сом"), "$price", "preorder_price", less = { price = maxOf(50, price - 100) }, more = { price = minOf(100000, price + 100) })
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = ::pickDate, modifier = Modifier.weight(1f).testTag("preorder_date")) { Text(SimpleDateFormat("EE, d MMM", com.example.i18n.dateLocale).format(departure)) }
-                    OutlinedButton(onClick = ::pickTime, modifier = Modifier.weight(1f).testTag("preorder_time")) { Text(SimpleDateFormat("HH:mm", Locale.US).format(departure)) }
+                    OutlinedButton(onClick = ::pickDate, modifier = Modifier.weight(1f).testTag("preorder_date")) { Text(formatDate(departure, "EE, d MMM")) }
+                    OutlinedButton(onClick = ::pickTime, modifier = Modifier.weight(1f).testTag("preorder_time")) { Text(formatDate(departure, "HH:mm")) }
                 }
                 if (intercity) Counter(t("Мест", "Орун"), "${seats ?: 1}", "preorder_seats", less = { seats = maxOf(1, (seats ?: 1) - 1) }, more = { seats = minOf(7, (seats ?: 1) + 1) })
                 val note = problem ?: if (change.onlyRaises(r) || change == PreorderChange(r.priceSom, r.scheduledAtMillis ?: 0L, r.seats)) null

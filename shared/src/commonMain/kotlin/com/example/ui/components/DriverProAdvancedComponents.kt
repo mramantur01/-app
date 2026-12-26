@@ -1,7 +1,8 @@
 package com.example.ui.components
 
+import com.example.util.upTimeMillis
+import com.example.data.db.phoneContext
 import com.example.i18n.t
-import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -31,7 +32,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -49,7 +49,7 @@ import kotlin.math.roundToInt
  * single-tap stage changes while driving. Also supports tap-on-pill for accessibility.
  */
 /** Every slide of an order has the same height. */
-internal val OrderSlideHeight = 64.dp
+val OrderSlideHeight = 64.dp
 
 @Composable
 fun SwipeToConfirmSlider(
@@ -84,7 +84,7 @@ fun SwipeToConfirmSlider(
     LaunchedEffect(text, autoSince) {
         val since = autoSince ?: return@LaunchedEffect
         // Starts where the countdown already is (the driver may come back to the app half way).
-        var passed = (android.os.SystemClock.elapsedRealtime() - since).coerceAtLeast(0L)
+        var passed = (upTimeMillis() - since).coerceAtLeast(0L)
         while (auto < 1f) {
             auto = (passed.toFloat() / autoMs).coerceIn(0f, 1f)
             kotlinx.coroutines.delay(50)
@@ -351,7 +351,7 @@ fun DriverHourlyDemandChartCard(
     city: KgCity,
     forecast: List<HourlyDemandPoint>
 ) {
-    val context = LocalContext.current
+    val context = phoneContext()
     val peak = remember(forecast) { forecast.maxByOrNull { it.demandFraction } ?: forecast.first() }
     val peakZone = city.activeSurgeZones.maxByOrNull { it.multiplier }
 
@@ -445,7 +445,7 @@ fun DriverFatigueAndCoffeeBreakCard(
     coffeeBreakActive: Boolean,
     onToggleCoffeeBreak: () -> Unit
 ) {
-    val context = LocalContext.current
+    val context = phoneContext()
     val maxMinutes = 12 * 60
     val progress = (drivingMinutesToday.toFloat() / maxMinutes.toFloat()).coerceIn(0f, 1f)
     val hrs = drivingMinutesToday / 60

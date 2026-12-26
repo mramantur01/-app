@@ -1,7 +1,7 @@
 package com.example.ui.screens
 
+import com.example.ui.components.BackHandler
 import com.example.i18n.t
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*

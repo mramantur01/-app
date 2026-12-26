@@ -29,7 +29,7 @@ kotlin {
       api(libs.compose.ui.mp)
       api(libs.compose.material3.mp)
       api(libs.compose.icons.mp)
-      implementation(libs.compose.resources.mp)
+      api(libs.compose.resources.mp)
       implementation(libs.kotlinx.coroutines.core)
       implementation(libs.kotlinx.serialization.json)
       // The phone's own database and settings; both libraries work on iPhone too.
@@ -39,9 +39,16 @@ kotlin {
     androidMain.dependencies {
       implementation(libs.okhttp)
       implementation(libs.androidx.core.ktx)
+      implementation(libs.androidx.activity.compose)
+      implementation(libs.androidx.lifecycle.runtime.compose)
+      implementation(libs.play.services.location)
+      implementation(libs.kotlinx.coroutines.play.services)
+      // The free street map.
+      implementation(libs.osmdroid)
     }
     iosMain.dependencies {
       implementation(libs.androidx.sqlite.bundled)
+      implementation(libs.compose.backhandler.mp)
     }
   }
 }
@@ -53,5 +60,7 @@ dependencies {
 }
 
 compose.resources {
+  // The app's own screens use the same pictures.
+  publicResClass = true
   packageOfResClass = "com.kgtaxi.shared.res"
 }

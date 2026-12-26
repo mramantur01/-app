@@ -1,5 +1,9 @@
 package com.example.ui.screens
 
+import com.example.util.shareText
+import com.example.util.fixed
+import com.example.util.formatDate
+import com.example.data.db.phoneContext
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -21,13 +25,9 @@ import androidx.compose.ui.unit.dp
 import com.example.data.firebase.RideStatus
 import com.example.data.firebase.SharedRide
 import com.example.i18n.t
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
 /** Every recorded moment of the trip, with date and seconds. */
 fun rideTimes(ride: SharedRide): List<Pair<String, String>> {
-    val format = SimpleDateFormat("dd.MM.yyyy HH:mm:ss", Locale.US)
     val steps = listOf(
         t("Заказ создан", "Буйрутма берилди") to ride.createdAtMillis.takeIf { it > 0 },
         t("На время", "Белгиленген убакыт") to ride.scheduledAtMillis,
@@ -37,7 +37,7 @@ fun rideTimes(ride: SharedRide): List<Pair<String, String>> {
         t("Завершён", "Аяктады") to ride.completedAtMillis,
         t("Отменён", "Жокко чыгарылды") to ride.cancelledAtMillis
     )
-    val lines = steps.mapNotNull { (name, at) -> at?.let { name to format.format(Date(it)) } }
+    val lines = steps.mapNotNull { (name, at) -> at?.let { name to formatDate(it, "dd.MM.yyyy HH:mm:ss") } }
     val from = ride.startedAtMillis
     val to = ride.completedAtMillis
     if (from == null || to == null || to < from) return lines
@@ -48,7 +48,7 @@ fun rideTimes(ride: SharedRide): List<Pair<String, String>> {
 /** One trip as the passenger sees it. [onRepeat] and [onComplain] are null for a sample ride. */
 @Composable
 fun PassengerRideDetails(ride: SharedRide, onRepeat: (() -> Unit)?, onComplain: (() -> Unit)?, marks: (@Composable () -> Unit)? = null, onReverse: (() -> Unit)? = null, onClose: () -> Unit) {
-    val context = androidx.compose.ui.platform.LocalContext.current
+    val context = phoneContext()
     val demo = com.example.data.model.DemoExamples.isDemo(ride.id)
     val times = remember(ride) { rideTimes(ride) }
     val status = when (ride.status) {
@@ -83,7 +83,7 @@ fun PassengerRideDetails(ride: SharedRide, onRepeat: (() -> Unit)?, onComplain: 
                 ride.cancelReason?.takeIf { it.isNotBlank() }?.let { line(t("Причина отмены", "Жокко чыгаруу себеби"), it) }
                 HorizontalDivider()
                 ride.driverName?.takeIf { it.isNotBlank() }?.let { name ->
-                    Text(name + (ride.driverRatingAvg?.let { " · ★ %.1f".format(Locale.US, it) } ?: ""), fontWeight = FontWeight.Bold)
+                    Text(name + (ride.driverRatingAvg?.let { " · ★ " + it.fixed(1) } ?: ""), fontWeight = FontWeight.Bold)
                     val car = listOfNotNull(ride.driverCar, ride.driverPlate).filter { it.isNotBlank() }.joinToString(" · ")
                     if (car.isNotBlank()) Text(car, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
@@ -135,10 +135,7 @@ fun PassengerRideDetails(ride: SharedRide, onRepeat: (() -> Unit)?, onComplain: 
                                         appendLine(t("Итого: ", "Жалпы: ") + ride.priceSom + " " + t("сом", "сом"))
                                         append(t("Заказ № ", "Буйрутма № ") + ride.id.take(8))
                                     }
-                                    runCatching {
-                                        context.startActivity(android.content.Intent.createChooser(
-                                            android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, text), null))
-                                    }
+                                    context.shareText(text)
                                 },
                                 modifier = Modifier.weight(1f).testTag("ride_receipt")
                             ) { Text(t("Чек", "Чек")) }

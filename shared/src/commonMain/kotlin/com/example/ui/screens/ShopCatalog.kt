@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import com.example.util.fixed
+import com.example.util.PhotoDecode
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -10,7 +12,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -18,7 +19,7 @@ import com.example.data.model.Shop
 import com.example.i18n.t
 
 /** The example shown while the owner has added no cafe yet; it cannot be ordered from. */
-internal fun demoShop(city: String) = Shop(
+fun demoShop(city: String) = Shop(
     id = "demo-shop", name = t("Пример: кафе «Ала-Тоо»", "Мисал: «Ала-Тоо» кафеси"), kind = "Из кафе", city = city,
     address = t("ул. Ленина", "Ленин көч."), hours = "09:00–22:00",
     menu = listOf(
@@ -29,12 +30,12 @@ internal fun demoShop(city: String) = Shop(
 )
 
 @Composable
-internal fun ShopRow(shop: Shop, rating: Pair<Double, Int>? = null, onClick: () -> Unit) {
+fun ShopRow(shop: Shop, rating: Pair<Double, Int>? = null, onClick: () -> Unit) {
     OutlinedCard(Modifier.fillMaxWidth().clickable(onClick = onClick).testTag("shop_row")) {
         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(shop.name, fontWeight = FontWeight.Bold)
-                val mark = rating?.let { "★ %.1f (%d)".format(it.first, it.second) }.orEmpty()
+                val mark = rating?.let { "★ ${it.first.fixed(1)} (${it.second})" }.orEmpty()
                 val about = listOf(mark, shop.address, shop.hours).filter { it.isNotBlank() }.joinToString(" · ")
                 if (about.isNotEmpty()) Text(about, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -45,18 +46,18 @@ internal fun ShopRow(shop: Shop, rating: Pair<Double, Int>? = null, onClick: () 
 
 /** The "shop by list" way, for places that are not in the app. */
 @Composable
-internal fun BuyByListRow(onClick: () -> Unit) {
+fun BuyByListRow(onClick: () -> Unit) {
     Surface(onClick = onClick, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline), shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth().testTag("buy_by_list")) {
         Text(t("Нет нужного? Курьер купит по списку", "Керегиңиз жокпу? Курьер тизме боюнча сатып алат"), modifier = Modifier.padding(14.dp), fontWeight = FontWeight.SemiBold)
     }
 }
 
 @Composable
-internal fun MenuRow(name: String, priceSom: Int, left: Int, count: Int, desc: String = "", tags: List<String> = emptyList(), photo: String = "", onCount: (Int) -> Unit) {
+fun MenuRow(name: String, priceSom: Int, left: Int, count: Int, desc: String = "", tags: List<String> = emptyList(), photo: String = "", onCount: (Int) -> Unit) {
     val most = left.coerceAtMost(20)
     val bitmap = remember(photo) {
         if (photo.isBlank()) null
-        else runCatching { android.util.Base64.decode(photo, android.util.Base64.DEFAULT).let { android.graphics.BitmapFactory.decodeByteArray(it, 0, it.size) }?.asImageBitmap() }.getOrNull()
+        else PhotoDecode.sampled(photo)
     }
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         if (bitmap != null) {

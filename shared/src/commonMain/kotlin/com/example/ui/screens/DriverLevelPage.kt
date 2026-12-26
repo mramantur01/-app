@@ -1,5 +1,9 @@
 package com.example.ui.screens
 
+import com.example.util.millisOf
+import com.example.util.momentOf
+import com.example.util.dayMonth
+import com.example.util.nowMillis
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -27,16 +31,12 @@ import com.example.i18n.tripsWordRu
 import com.example.ui.KgTaxiUiState
 import com.example.ui.components.DriverPageTheme
 import com.example.util.DriverLevels
-import java.text.SimpleDateFormat
-import java.util.Calendar
-import java.util.Date
-import java.util.Locale
 
-internal fun driverTrips(state: KgTaxiUiState): List<DriverLevels.Trip> = state.driverHistory
+fun driverTrips(state: KgTaxiUiState): List<DriverLevels.Trip> = state.driverHistory
     .filter { it.status == RideStatus.COMPLETED }
     .map { DriverLevels.Trip(it.completedAtMillis ?: it.createdAtMillis, it.driverRating) }
 
-internal fun levelName(level: Int): String = when (level) {
+fun levelName(level: Int): String = when (level) {
     1 -> t("Мастер", "Уста")
     2 -> t("Профи", "Профи")
     3 -> t("Эксперт", "Эксперт")
@@ -53,10 +53,10 @@ private fun LevelCard(content: @Composable ColumnScope.() -> Unit) {
 }
 
 /** This month's level, the points and what has to be reached. */
-internal class LevelStatus(val level: Int, val points: Int, val goal: Int, val kept: Boolean, val needed: Int)
+class LevelStatus(val level: Int, val points: Int, val goal: Int, val kept: Boolean, val needed: Int)
 
-internal fun levelStatus(state: KgTaxiUiState): LevelStatus {
-    val now = System.currentTimeMillis()
+fun levelStatus(state: KgTaxiUiState): LevelStatus {
+    val now = nowMillis()
     val trips = driverTrips(state)
     val level = DriverLevels.level(trips, now)
     val points = DriverLevels.monthPoints(trips, now)
@@ -69,14 +69,14 @@ internal fun levelStatus(state: KgTaxiUiState): LevelStatus {
 /** How far to the next level, what each level gives, and where the points came from. */
 @Suppress("SuspiciousIndentation")
 @Composable
-internal fun ColumnScope.LevelDetails(state: KgTaxiUiState) {
+fun ColumnScope.LevelDetails(state: KgTaxiUiState) {
     val status = levelStatus(state)
     val level = status.level
     val goal = status.goal
     val kept = status.kept
     val needed = status.needed
     val trips = driverTrips(state)
-    val monthEnd = Calendar.getInstance().apply { set(Calendar.DAY_OF_MONTH, getActualMaximum(Calendar.DAY_OF_MONTH)) }.time
+    val monthEnd = momentOf(nowMillis()).run { millisOf(year, month + 1, 1) - 1 }
         LevelCard {
             Text(
                 if (goal == level && !kept) t("Сохраните уровень «${levelName(goal)}»", "«${levelName(goal)}» деңгээлин сактаңыз")
@@ -84,7 +84,7 @@ internal fun ColumnScope.LevelDetails(state: KgTaxiUiState) {
                 else t("Это самый высокий уровень", "Бул эң жогорку деңгээл"),
                 fontWeight = FontWeight.Bold
             )
-            val until = SimpleDateFormat("dd.MM", Locale.US).format(monthEnd)
+            val until = dayMonth(monthEnd)
             Text(t("Наберите $needed баллов до $until", "$until чейин $needed балл топтоңуз"), style = MaterialTheme.typography.bodySmall)
             Text(
                 t(
@@ -104,8 +104,7 @@ internal fun ColumnScope.LevelDetails(state: KgTaxiUiState) {
                 Text(t("заказ на $seconds с раньше", "буйрутма $seconds с эрте"), textAlign = TextAlign.End, style = MaterialTheme.typography.bodySmall)
             }
         }
-        val day = SimpleDateFormat("dd.MM", Locale.US)
-        val history = trips.sortedByDescending { it.atMillis }.groupBy { day.format(Date(it.atMillis)) }.entries.take(14)
+        val history = trips.sortedByDescending { it.atMillis }.groupBy { dayMonth(it.atMillis) }.entries.take(14)
         LevelCard {
             Text(t("История баллов", "Баллдардын тарыхы"), fontWeight = FontWeight.Bold)
             if (history.isEmpty()) Text(t("Поездок пока нет.", "Азырынча сапар жок."), style = MaterialTheme.typography.bodySmall)

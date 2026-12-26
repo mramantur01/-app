@@ -68,7 +68,7 @@ object OwnerPayoutGatewayClient {
             // Between "https://" and the path: no name before "@", no port, an IPv6 address without its brackets.
             val address = url.drop(8).takeWhile { it != '/' && it != '?' && it != '#' }.substringAfterLast('@')
             val host = (if (address.startsWith("[")) address.drop(1).substringBefore(']') else address.substringBefore(':')).lowercase()
-            if (host.isBlank()) return false
+            if (host.isBlank() || host.any { it !in 'a'..'z' && it !in '0'..'9' && it !in ".-:" }) return false
             if (host == "localhost" || host.endsWith(".local") || host.endsWith(".internal")) return false
             if (host == "127.0.0.1" || host == "::1" || host == "0.0.0.0" || host == "169.254.169.254") return false
             if (host.startsWith("10.") || host.startsWith("192.168.") || host.startsWith("169.254.")) return false

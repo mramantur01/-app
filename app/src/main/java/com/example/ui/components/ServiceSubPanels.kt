@@ -28,10 +28,12 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
+import org.jetbrains.compose.resources.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.example.R
+import com.kgtaxi.shared.res.Res
+import com.kgtaxi.shared.res.img_kg_food_hero_1795421299190
+import com.kgtaxi.shared.res.img_kyrgyzstan_tour_1795421299618
 import com.example.data.model.*
 import com.example.i18n.KgStrings
 import com.example.ui.KgTaxiUiState
@@ -56,7 +58,7 @@ fun HourlyRentalPanel(
                 .clip(RoundedCornerShape(16.dp))
         ) {
             Image(
-                painter = painterResource(id = R.drawable.img_kyrgyzstan_tour_1795421299618),
+                painter = painterResource(Res.drawable.img_kyrgyzstan_tour_1795421299618),
                 contentDescription = "Kyrgyzstan mountain excursions",
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize()
@@ -766,7 +768,7 @@ fun FoodDeliveryPanel(
                 .clip(RoundedCornerShape(16.dp))
         ) {
             Image(
-                painter = painterResource(id = R.drawable.img_kg_food_hero_1795421299190),
+                painter = painterResource(Res.drawable.img_kg_food_hero_1795421299190),
                 contentDescription = "Kyrgyz food delivery",
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize()

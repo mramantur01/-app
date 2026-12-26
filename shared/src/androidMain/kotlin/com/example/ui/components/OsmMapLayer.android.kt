@@ -12,11 +12,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -32,18 +31,8 @@ import org.osmdroid.views.overlay.MapEventsOverlay
 import org.osmdroid.views.overlay.Marker
 import org.osmdroid.views.overlay.Polyline
 
-/** One point drawn on the street map. */
-data class OsmPin(val point: GeoPoint, val label: String, val color: Int, val title: String, val small: Boolean = false, val bubble: String? = null)
-
-/** "My location" by turns: the first tap shows where you are, the next one comes close to the exact spot. */
-fun locateZoom(taps: Int): Double = if (taps > 0 && taps % 2 == 0) 18.5 else 16.0
-
-/**
- * Free real street map (OpenStreetMap) used when there is no Google Maps key.
- * Shows pins, an optional route line and handles taps. Needs internet for tiles.
- */
 @Composable
-fun OsmMapLayer(
+actual fun OsmMapLayer(
     center: GeoPoint,
     centerKey: String,
     pins: List<OsmPin>,
@@ -52,29 +41,19 @@ fun OsmMapLayer(
     darkTheme: Boolean,
     fitTo: List<GeoPoint>,
     onTap: ((GeoPoint) -> Unit)?,
-    modifier: Modifier = Modifier,
-    zoom: Double = 13.5,
-    /** The zoom used by [recenterTick]. */
-    recenterZoom: Double = 16.0,
-    /** Called when the user stops moving the map, with the point in the middle. */
-    onCenterChanged: ((GeoPoint) -> Unit)? = null,
-    /** Demand map: soft orange circles where passengers are waiting. */
-    heat: List<GeoPoint> = emptyList(),
-    /** Navigation: keep the map on this point (the driver) at street zoom. */
-    follow: GeoPoint? = null,
-    /** True when a card covers the lower part of the map, so the route is kept in the upper half. */
-    bottomCovered: Boolean = true,
-    /** Space under the map credit line, so a panel at the bottom does not hide it. */
-    creditBottom: androidx.compose.ui.unit.Dp = 0.dp,
-    /** A circle of this radius that stays in the middle of the screen (0 = none). The map zooms to show it. */
-    centerRingKm: Int = 0,
-    /** Each increase moves the map to [recenterTo] (the "my location" button). */
-    recenterTick: Int = 0,
-    /** The course that points to the top of the screen (null = north is up). */
-    heading: Float? = null,
-    recenterTo: GeoPoint? = null,
-    /** A tap on a pin; without it the pin shows its name. */
-    onPinClick: ((OsmPin) -> Unit)? = null
+    modifier: Modifier,
+    zoom: Double,
+    recenterZoom: Double,
+    onCenterChanged: ((GeoPoint) -> Unit)?,
+    heat: List<GeoPoint>,
+    follow: GeoPoint?,
+    bottomCovered: Boolean,
+    creditBottom: androidx.compose.ui.unit.Dp,
+    centerRingKm: Int,
+    recenterTick: Int,
+    heading: Float?,
+    recenterTo: GeoPoint?,
+    onPinClick: ((OsmPin) -> Unit)?
 ) {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -263,7 +242,7 @@ private val DARK_TILES: android.graphics.ColorFilter by lazy {
 }
 
 private const val USE_MAPBOX_TILES = false
-private val hasMapbox = USE_MAPBOX_TILES && com.example.BuildConfig.MAPBOX_TOKEN.startsWith("pk.")
+private val hasMapbox get() = USE_MAPBOX_TILES && com.example.util.RoadServer.mapboxToken.startsWith("pk.")
 
 /** Mapbox street map (light or dark) when a token is set, otherwise the free OpenStreetMap tiles. */
 private fun mapTiles(dark: Boolean): org.osmdroid.tileprovider.tilesource.ITileSource {
@@ -275,7 +254,7 @@ private fun mapTiles(dark: Boolean): org.osmdroid.tileprovider.tilesource.ITileS
     ) {
         override fun getTileURLString(pMapTileIndex: Long): String =
             baseUrl + org.osmdroid.util.MapTileIndex.getZoom(pMapTileIndex) + "/" + org.osmdroid.util.MapTileIndex.getX(pMapTileIndex) +
-                "/" + org.osmdroid.util.MapTileIndex.getY(pMapTileIndex) + "@2x?access_token=" + com.example.BuildConfig.MAPBOX_TOKEN
+                "/" + org.osmdroid.util.MapTileIndex.getY(pMapTileIndex) + "@2x?access_token=" + com.example.util.RoadServer.mapboxToken
     }
 }
 
@@ -334,9 +313,6 @@ private fun withBubble(context: Context, pin: BitmapDrawable, text: String): Bit
     c.drawBitmap(pin.bitmap, (width - pin.bitmap.width) / 2, height + gap, null)
     return BitmapDrawable(context.resources, bmp)
 }
-
-/** Map zoom at which a circle of this radius fills most of a phone screen. */
-internal fun ringZoom(km: Int): Double = kotlin.math.log2(18_800.0 / km)
 
 private class CenterRing(private val meters: Float) : org.osmdroid.views.overlay.Overlay() {
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x2E2F7A5B }

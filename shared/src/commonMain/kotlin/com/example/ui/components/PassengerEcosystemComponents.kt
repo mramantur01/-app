@@ -1,7 +1,9 @@
 package com.example.ui.components
 
+import com.example.util.ReadAloud
+import com.example.data.db.keyValues
+import com.example.data.db.phoneContext
 import com.example.i18n.t
-import android.speech.tts.TextToSpeech
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
@@ -16,7 +18,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -24,7 +25,6 @@ import com.example.data.local.LocalFamilyMemberEntity
 import com.example.data.model.*
 import com.example.i18n.AppLanguage
 import com.example.ui.theme.*
-import java.util.Locale
 
 /**
  * Live Intercity Scheduled Departures Card (Bishkek-Osh, Cholpon-Ata, Karakol, Talas, Naryn).
@@ -112,26 +112,17 @@ fun AiTourGuideCard(
     isLoading: Boolean,
     onRequestStory: (String) -> Unit
 ) {
-    val context = LocalContext.current
+    val context = phoneContext()
     // Collapsed / expanded is remembered on the phone.
-    val guidePrefs = remember(context) { context.getSharedPreferences("home_ui", android.content.Context.MODE_PRIVATE) }
+    val guidePrefs = remember(context) { context.keyValues("home_ui") }
     var expanded by remember { mutableStateOf(false) }
     var ttsReady by remember { mutableStateOf(false) }
     var isSpeaking by remember { mutableStateOf(false) }
-    val tts = remember(context) {
-        var engine: TextToSpeech? = null
-        engine = TextToSpeech(context) { status ->
-            if (status == TextToSpeech.SUCCESS) {
-                ttsReady = true
-            }
-        }
-        engine
-    }
+    val tts = remember(context) { ReadAloud(context) { ttsReady = true } }
 
     DisposableEffect(tts) {
         onDispose {
-            tts?.stop()
-            tts?.shutdown()
+            tts.close()
         }
     }
 
@@ -180,7 +171,7 @@ fun AiTourGuideCard(
                         onClick = {
                             expanded = !expanded
                             guidePrefs.edit().putBoolean("guide_expanded", expanded).apply()
-                            if (!expanded) { tts?.stop(); isSpeaking = false }
+                            if (!expanded) { tts.stop(); isSpeaking = false }
                         },
                         modifier = Modifier.size(36.dp).testTag("tour_guide_toggle")
                     ) {
@@ -204,7 +195,7 @@ fun AiTourGuideCard(
                     FilterChip(
                         selected = currentTopic == topic,
                         onClick = {
-                            tts?.stop()
+                            tts.stop()
                             isSpeaking = false
                             onRequestStory(topic)
                         },
@@ -229,15 +220,10 @@ fun AiTourGuideCard(
                     FilledTonalButton(
                         onClick = {
                             if (isSpeaking) {
-                                tts?.stop()
+                                tts.stop()
                                 isSpeaking = false
                             } else if (ttsReady) {
-                                val locale = when (language) {
-                                    AppLanguage.EN -> Locale.US
-                                    AppLanguage.RU, AppLanguage.KG -> Locale("ru", "RU")
-                                }
-                                tts?.language = locale
-                                tts?.speak(storyText, TextToSpeech.QUEUE_FLUSH, null, "kg_tour_guide")
+                                tts.read(storyText, language)
                                 isSpeaking = true
                             }
                         },

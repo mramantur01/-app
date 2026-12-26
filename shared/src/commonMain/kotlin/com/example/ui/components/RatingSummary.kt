@@ -1,5 +1,6 @@
 package com.example.ui.components
 
+import com.example.util.fixed
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -19,7 +20,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.i18n.Lang
-import java.util.Locale
 
 private fun tr(ru: String, kg: String, en: String) = if (Lang.kg) kg else if (Lang.en) en else ru
 
@@ -90,7 +90,7 @@ fun RatingBadge(
             if (average == null) {
                 Text(tr("Новый: оценок пока нет", "Жаңы: баалар азырынча жок", "New: no ratings yet"), color = ink, fontWeight = FontWeight.SemiBold)
             } else {
-                Text(String.format(Locale.US, "%.2f", average), color = ink, fontWeight = FontWeight.Black, style = MaterialTheme.typography.titleLarge)
+                Text(average.fixed(2), color = ink, fontWeight = FontWeight.Black, style = MaterialTheme.typography.titleLarge)
                 Spacer(Modifier.width(8.dp))
                 Text("${ratingLevelName(average)} · ${ratingsCount(stars.size)}", color = ink, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
                 Icon(Icons.Default.ChevronRight, contentDescription = tr("Подробнее", "Кененирээк", "Details"), tint = ink)
@@ -99,7 +99,7 @@ fun RatingBadge(
     }
     if (open && average != null) AlertDialog(
         onDismissRequest = { open = false },
-        title = { Text("★ ${String.format(Locale.US, "%.2f", average)} · ${ratingsCount(stars.size)}", fontWeight = FontWeight.Bold) },
+        title = { Text("★ ${average.fixed(2)} · ${ratingsCount(stars.size)}", fontWeight = FontWeight.Bold) },
         text = { RatingBreakdown(stars, praise, notes) },
         confirmButton = { TextButton(onClick = { open = false }) { Text(tr("Закрыть", "Жабуу", "Close")) } }
     )

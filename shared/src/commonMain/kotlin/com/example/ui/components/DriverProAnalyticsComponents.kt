@@ -1,5 +1,6 @@
 package com.example.ui.components
 
+import com.example.util.fixed
 import com.example.i18n.t
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -196,7 +197,7 @@ fun DriverRatingsTipsAndPayoutSection(
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Text(label, style = MaterialTheme.typography.labelSmall)
-                            Text(String.format(java.util.Locale.US, "%.2f", score), fontFamily = JetBrainsMono, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                            Text(score.toDouble().fixed(2), fontFamily = JetBrainsMono, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
                         }
                         LinearProgressIndicator(
                             progress = { (score / 5f).coerceIn(0f, 1f) },

@@ -1,0 +1,253 @@
+@file:OptIn(kotlinx.cinterop.ExperimentalForeignApi::class, kotlinx.cinterop.BetaInteropApi::class)
+
+package com.example.ui.components
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableDoubleStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.UIKitView
+import com.example.data.model.GeoPoint
+import kotlinx.cinterop.CValue
+import kotlinx.cinterop.ObjCAction
+import kotlinx.cinterop.allocArray
+import kotlinx.cinterop.get
+import kotlinx.cinterop.memScoped
+import kotlinx.cinterop.useContents
+import platform.CoreGraphics.CGRectMake
+import platform.CoreLocation.CLLocationCoordinate2D
+import platform.CoreLocation.CLLocationCoordinate2DMake
+import platform.Foundation.NSSelectorFromString
+import platform.MapKit.MKAnnotationProtocol
+import platform.MapKit.MKAnnotationView
+import platform.MapKit.MKCircle
+import platform.MapKit.MKCircleRenderer
+import platform.MapKit.MKCoordinateRegionMake
+import platform.MapKit.MKCoordinateSpanMake
+import platform.MapKit.MKMapView
+import platform.MapKit.MKMapViewDelegateProtocol
+import platform.MapKit.MKMarkerAnnotationView
+import platform.MapKit.MKOverlayProtocol
+import platform.MapKit.MKOverlayRenderer
+import platform.MapKit.MKPointAnnotation
+import platform.MapKit.MKPolyline
+import platform.MapKit.MKPolylineRenderer
+import platform.MapKit.addOverlay
+import platform.MapKit.overlays
+import platform.MapKit.removeOverlays
+import platform.UIKit.NSTextAlignmentCenter
+import platform.UIKit.UIColor
+import platform.UIKit.UIEdgeInsetsMake
+import platform.UIKit.UIFont
+import platform.UIKit.UILabel
+import platform.UIKit.UITapGestureRecognizer
+import platform.UIKit.UIUserInterfaceStyle
+import platform.UIKit.UIView
+import platform.darwin.NSObject
+import kotlin.math.cos
+import kotlin.math.pow
+
+private fun GeoPoint.native(): CValue<CLLocationCoordinate2D> = CLLocationCoordinate2DMake(lat, lng)
+
+/** 0xAARRGGBB, as everywhere in the app. */
+private fun uiColor(argb: Int): UIColor = UIColor.colorWithRed(
+    red = ((argb shr 16) and 0xFF) / 255.0, green = ((argb shr 8) and 0xFF) / 255.0, blue = (argb and 0xFF) / 255.0, alpha = ((argb ushr 24) and 0xFF) / 255.0
+)
+
+private class PinNote(val pin: OsmPin) : MKPointAnnotation()
+
+/** Apple's map and everything it reports back. */
+private class AppleMap : NSObject(), MKMapViewDelegateProtocol {
+    val view = MKMapView()
+    var onTap: ((GeoPoint) -> Unit)? = null
+    var onPin: ((OsmPin) -> Unit)? = null
+    var onCenter: ((GeoPoint) -> Unit)? = null
+    var routeColor = 0
+    /** How many metres one point of the screen covers now: for the ring in the middle. */
+    var metersPerPoint by mutableDoubleStateOf(0.0)
+
+    init {
+        view.delegate = this
+        view.showsCompass = false
+        view.pitchEnabled = false
+        view.addGestureRecognizer(UITapGestureRecognizer(target = this, action = NSSelectorFromString("tapped:")))
+    }
+
+    @ObjCAction
+    fun tapped(finger: UITapGestureRecognizer) {
+        val at = finger.locationInView(view)
+        // A tap on a pin belongs to the pin.
+        var under: UIView? = view.hitTest(at, withEvent = null)
+        while (under != null) { if (under is MKAnnotationView) return; under = under.superview }
+        view.convertPoint(at, toCoordinateFromView = view).useContents { onTap?.invoke(GeoPoint(latitude, longitude)) }
+    }
+
+    /** [zoom] as in the street map tiles: each step is twice as close. */
+    fun show(center: GeoPoint, zoom: Double, animated: Boolean) {
+        val (w, h) = view.bounds.useContents { size.width to size.height }.let { if (it.first < 1.0) 390.0 to 700.0 else it }
+        val lng = 360.0 / 2.0.pow(zoom) * (w / 256.0)
+        val lat = lng * (h / w) * cos(center.lat * kotlin.math.PI / 180)
+        view.setRegion(MKCoordinateRegionMake(center.native(), MKCoordinateSpanMake(lat.coerceAtMost(120.0), lng.coerceAtMost(300.0))), animated)
+    }
+
+    fun fit(points: List<GeoPoint>, bottomCovered: Boolean) {
+        val top = points.maxOf { it.lat }; val bottom = points.minOf { it.lat }
+        val right = points.maxOf { it.lng }; val left = points.minOf { it.lng }
+        val span = (top - bottom).coerceAtLeast(0.005)
+        // The bottom part of the screen is covered by the order card: keep the route in the upper half.
+        val low = bottom - 0.004 - if (bottomCovered) span * 1.1 else 0.0
+        val high = top + 0.004
+        view.setRegion(
+            MKCoordinateRegionMake(
+                CLLocationCoordinate2DMake((high + low) / 2, (left + right) / 2),
+                MKCoordinateSpanMake((high - low) * 1.25, (right - left + 0.008) * 1.35)
+            ), animated = false
+        )
+    }
+
+    fun turn(heading: Float?) {
+        val camera = view.camera.copy() as platform.MapKit.MKMapCamera
+        camera.heading = (heading ?: 0f).toDouble()
+        view.setCamera(camera, animated = true)
+    }
+
+    fun draw(pins: List<OsmPin>, route: List<GeoPoint>, heat: List<GeoPoint>) {
+        view.removeAnnotations(view.annotations)
+        view.removeOverlays(view.overlays)
+        heat.forEach { view.addOverlay(MKCircle.circleWithCenterCoordinate(it.native(), radius = 450.0)) }
+        if (route.size >= 2) memScoped {
+            val points = allocArray<CLLocationCoordinate2D>(route.size)
+            route.forEachIndexed { i, p -> points[i].latitude = p.lat; points[i].longitude = p.lng }
+            view.addOverlay(MKPolyline.polylineWithCoordinates(points, count = route.size.toULong()))
+        }
+        pins.forEach { p -> view.addAnnotation(PinNote(p).apply { setCoordinate(p.point.native()); setTitle(p.title) }) }
+    }
+
+    override fun mapView(mapView: MKMapView, viewForAnnotation: MKAnnotationProtocol): MKAnnotationView? {
+        val pin = (viewForAnnotation as? PinNote)?.pin ?: return null
+        val mark = if (pin.small) MKAnnotationView(viewForAnnotation, reuseIdentifier = null).apply {
+            setFrame(CGRectMake(0.0, 0.0, 22.0, 22.0))
+            backgroundColor = uiColor(pin.color)
+            layer.cornerRadius = 11.0
+            layer.borderWidth = 3.0
+            layer.borderColor = UIColor.whiteColor.CGColor
+        } else MKMarkerAnnotationView(viewForAnnotation, reuseIdentifier = null).apply {
+            markerTintColor = uiColor(pin.color)
+            glyphText = pin.label
+            displayPriority = platform.MapKit.MKFeatureDisplayPriorityRequired
+            titleVisibility = platform.MapKit.MKFeatureVisibility.MKFeatureVisibilityHidden
+        }
+        mark.canShowCallout = onPin == null
+        pin.bubble?.let { mark.addSubview(bubble(it, mark)) }
+        return mark
+    }
+
+    /** A white label ("12 мин") above a pin. */
+    private fun bubble(text: String, over: UIView): UIView {
+        val label = UILabel().apply {
+            this.text = text
+            font = UIFont.boldSystemFontOfSize(14.0)
+            textAlignment = NSTextAlignmentCenter
+            textColor = UIColor.colorWithRed(0.12, 0.18, 0.19, 1.0)
+            backgroundColor = UIColor.whiteColor
+            layer.cornerRadius = 13.0
+            clipsToBounds = true
+        }
+        val width = label.intrinsicContentSize.useContents { width } + 20
+        val middle = over.bounds.useContents { size.width } / 2
+        label.setFrame(CGRectMake(middle - width / 2, -44.0, width, 26.0))
+        return label
+    }
+
+    override fun mapView(mapView: MKMapView, rendererForOverlay: MKOverlayProtocol): MKOverlayRenderer = when (rendererForOverlay) {
+        is MKPolyline -> MKPolylineRenderer(rendererForOverlay).apply {
+            strokeColor = uiColor(routeColor)
+            lineWidth = 5.0
+            lineCap = platform.CoreGraphics.CGLineCap.kCGLineCapRound
+        }
+        is MKCircle -> MKCircleRenderer(rendererForOverlay).apply {
+            fillColor = uiColor(0x40FF6D00)
+            strokeColor = uiColor(0x80FF6D00.toInt())
+            lineWidth = 1.0
+        }
+        else -> MKOverlayRenderer(rendererForOverlay)
+    }
+
+    override fun mapView(mapView: MKMapView, didSelectAnnotationView: MKAnnotationView) {
+        val pin = (didSelectAnnotationView.annotation as? PinNote)?.pin ?: return
+        val tell = onPin ?: return
+        mapView.deselectAnnotation(didSelectAnnotationView.annotation, animated = false)
+        tell(pin)
+    }
+
+    override fun mapView(mapView: MKMapView, regionDidChangeAnimated: Boolean) {
+        val (lat, latSpan) = mapView.region.useContents { center.latitude to span.latitudeDelta }
+        val height = mapView.bounds.useContents { size.height }
+        if (height > 1.0) metersPerPoint = latSpan * 111_320.0 / height
+        onCenter?.invoke(GeoPoint(lat, mapView.region.useContents { center.longitude }))
+    }
+}
+
+@Composable
+actual fun OsmMapLayer(
+    center: GeoPoint,
+    centerKey: String,
+    pins: List<OsmPin>,
+    route: List<GeoPoint>,
+    routeColor: Int,
+    darkTheme: Boolean,
+    fitTo: List<GeoPoint>,
+    onTap: ((GeoPoint) -> Unit)?,
+    modifier: Modifier,
+    zoom: Double,
+    recenterZoom: Double,
+    onCenterChanged: ((GeoPoint) -> Unit)?,
+    heat: List<GeoPoint>,
+    follow: GeoPoint?,
+    bottomCovered: Boolean,
+    creditBottom: Dp,
+    centerRingKm: Int,
+    recenterTick: Int,
+    heading: Float?,
+    recenterTo: GeoPoint?,
+    onPinClick: ((OsmPin) -> Unit)?
+) {
+    val map = remember { AppleMap().apply { show(center, zoom, animated = false) } }
+    map.onTap = onTap
+    map.onPin = onPinClick
+    map.onCenter = onCenterChanged
+    map.routeColor = routeColor
+
+    // With a route to show, the fit below decides the view; do not jump to the city center.
+    LaunchedEffect(centerKey) { if (fitTo.size < 2) map.show(center, zoom, animated = true) }
+    LaunchedEffect(centerRingKm) { if (centerRingKm > 0) map.show(center, ringZoom(centerRingKm), animated = true) }
+    LaunchedEffect(heading) { map.turn(heading) }
+    LaunchedEffect(recenterTick) { if (recenterTick > 0 && recenterTo != null) map.show(recenterTo, recenterZoom, animated = true) }
+    LaunchedEffect(follow) { if (follow != null) map.show(follow, 16.5, animated = true) }
+    LaunchedEffect(fitTo) { if (follow == null && fitTo.size >= 2) map.fit(fitTo, bottomCovered) }
+    LaunchedEffect(pins, route, heat, routeColor) { map.draw(pins, route, heat) }
+
+    Box(modifier.clipToBounds()) {
+        UIKitView(factory = { map.view }, modifier = Modifier.fillMaxSize(), update = { v ->
+            v.overrideUserInterfaceStyle = if (darkTheme) UIUserInterfaceStyle.UIUserInterfaceStyleDark else UIUserInterfaceStyle.UIUserInterfaceStyleLight
+            // Apple's name on the map must stay visible above the panel.
+            v.layoutMargins = UIEdgeInsetsMake(0.0, 8.0, creditBottom.value.toDouble(), 8.0)
+        })
+        if (centerRingKm > 0 && map.metersPerPoint > 0) Canvas(Modifier.fillMaxSize()) {
+            val r = (centerRingKm * 1000 / map.metersPerPoint).dp.toPx()
+            drawCircle(Color(0x2E2F7A5B), r)
+            drawCircle(Color(0xFF2F7A5B), r, style = Stroke(2.dp.toPx()))
+        }
+    }
+}

@@ -1092,7 +1092,7 @@ private fun InfoSection(state: KgTaxiUiState, viewModel: KgTaxiViewModel, onHowT
             Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(t("Версия ${com.example.BuildConfig.VERSION_NAME}", "Версия ${com.example.BuildConfig.VERSION_NAME}"), fontWeight = FontWeight.Medium)
-                    Text(if (state.updateAvailable != null) t("Есть новая версия ${state.updateAvailable.versionName}", "Жаңы версия бар ${state.updateAvailable.versionName}") else t("Проверьте, нет ли обновления", "Жаңыртуу бар-жогун текшериңиз"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(state.updateAvailable?.let { t("Есть новая версия ${it.versionName}", "Жаңы версия бар ${it.versionName}") } ?: t("Проверьте, нет ли обновления", "Жаңыртуу бар-жогун текшериңиз"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 OutlinedButton(onClick = { viewModel.checkForUpdate(manual = true) }, modifier = Modifier.testTag("info_check_update")) { Text(t("Проверить", "Текшерүү")) }
             }

@@ -1,12 +1,8 @@
 package com.example.util
 
 import com.example.i18n.t
-import android.content.Context
-import android.content.Intent
-import android.net.Uri
-import android.util.Log
+import com.example.data.db.PhoneContext
 import com.example.data.model.GeoPoint
-import java.util.Locale
 
 /**
  * Real emergency actions for the SOS button.
@@ -21,10 +17,9 @@ import java.util.Locale
 object EmergencyHelper {
     const val EMERGENCY_NUMBER = "112"
     const val POLICE_NUMBER = "102"
-    private const val TAG = "EmergencyHelper"
 
     fun mapsLink(point: GeoPoint): String =
-        String.format(Locale.US, "https://maps.google.com/?q=%.6f,%.6f", point.lat, point.lng)
+        "https://maps.google.com/?q=${point.lat.fixed(6)},${point.lng.fixed(6)}"
 
     fun buildSosMessage(
         passengerName: String,
@@ -44,35 +39,18 @@ object EmergencyHelper {
     }
 
     /** Opens the dialer with [number] filled in. Returns false if no dialer app exists. */
-    fun openDialer(context: Context, number: String = EMERGENCY_NUMBER): Boolean = try {
-        val intent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:$number"))
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        context.startActivity(intent)
-        true
-    } catch (e: Exception) {
-        Log.w(TAG, "No dialer available", e)
-        false
-    }
+    fun openDialer(context: PhoneContext, number: String = EMERGENCY_NUMBER): Boolean = context.dial(number)
 
     /**
      * Opens the SMS app addressed to [phones] with [message] filled in.
      * Returns false if there is nobody to send to or no SMS app.
      */
-    fun openSmsToContacts(context: Context, phones: List<String>, message: String): Boolean {
+    fun openSmsToContacts(context: PhoneContext, phones: List<String>, message: String): Boolean {
         val cleaned = phones
             .map { it.filter { ch -> ch.isDigit() || ch == '+' } }
             .filter { it.length >= 6 }
             .distinct()
         if (cleaned.isEmpty()) return false
-        return try {
-            val intent = Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:" + cleaned.joinToString(";")))
-                .putExtra("sms_body", message)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            context.startActivity(intent)
-            true
-        } catch (e: Exception) {
-            Log.w(TAG, "No SMS app available", e)
-            false
-        }
+        return context.writeSms(cleaned, message)
     }
 }

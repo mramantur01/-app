@@ -660,14 +660,14 @@ fun DriverLineMapCockpit(
                                 onAcceptChain = { onTakeOrder(onTheWay) },
                                 onDeclineChain = { declinedNext = declinedNext + onTheWay.id }
                             )
-                        } else if (state.driverQueuedNextOrder != null) {
+                        } else state.driverQueuedNextOrder?.let { next ->
                             Surface(
                                 shape = RoundedCornerShape(14.dp),
                                 color = UberGreen,
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Text(
-                                    text = t("Следующий заказ в цепочке: ${state.driverQueuedNextOrder.pickupAddress} (+${state.driverQueuedNextOrder.shownSom} с)", "Чынжырдагы кийинки буйрутма: ${state.driverQueuedNextOrder.pickupAddress} (+${state.driverQueuedNextOrder.shownSom} с)"),
+                                    text = t("Следующий заказ в цепочке: ${next.pickupAddress} (+${next.shownSom} с)", "Чынжырдагы кийинки буйрутма: ${next.pickupAddress} (+${next.shownSom} с)"),
                                     color = Color.White,
                                     style = MaterialTheme.typography.labelMedium,
                                     fontWeight = FontWeight.Bold,
@@ -1823,7 +1823,7 @@ private fun DriverOfflineGo(state: KgTaxiUiState, onGoOnline: () -> Unit) {
         val rest = state.driverRestUntil?.takeIf { it > System.currentTimeMillis() }
         val limit = state.appConfig.debtLimitSom
         val warn = when {
-            state.registration?.type == "driver" && (state.registration.photoCheckAt ?: Long.MAX_VALUE) < System.currentTimeMillis() - com.example.ui.PHOTO_CHECK_DAYS * 24 * 3600_000L ->
+            state.registration?.type == "driver" && (state.registration?.photoCheckAt ?: Long.MAX_VALUE) < System.currentTimeMillis() - com.example.ui.PHOTO_CHECK_DAYS * 24 * 3600_000L ->
                 t("Пройдите фотоконтроль во вкладке «Авто»", "«Унаа» бөлүмүндө фотоконтролдон өтүңүз")
             state.driverDocWarning != null -> state.driverDocWarning
             rest != null -> t("Отдых после 12 часов на линии до ", "Линияда 12 сааттан кийин эс алуу, чейин:") + java.text.SimpleDateFormat("HH:mm", Locale.US).format(java.util.Date(rest))

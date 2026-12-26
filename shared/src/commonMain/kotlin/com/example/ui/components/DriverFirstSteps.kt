@@ -1,6 +1,7 @@
 package com.example.ui.components
 
-import android.content.Context
+import com.example.data.db.keyValues
+import com.example.data.db.PhoneContext
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.rememberScrollState
@@ -18,12 +19,12 @@ import com.example.i18n.t
 private const val PREFS = "kg_driver_guide"
 private const val KEY_SEEN = "seen"
 
-fun driverFirstStepsSeen(context: Context): Boolean =
-    context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_SEEN, false)
+fun driverFirstStepsSeen(context: PhoneContext): Boolean =
+    context.keyValues(PREFS).getBoolean(KEY_SEEN, false)
 
 /** Shown once to a driver: how to go on the line, take orders and pay the commission. */
 @Composable
-fun DriverFirstSteps(context: Context, onDone: () -> Unit) {
+fun DriverFirstSteps(context: PhoneContext, onDone: () -> Unit) {
     val steps = listOf(
         t("1. Выйти на линию", "1. Линияга чыгуу") to
             t("Нажмите большую кнопку GO. Чтобы отдохнуть — «Уйти с линии».", "Чоң GO баскычын басыңыз. Эс алуу үчүн — «Линиядан чыгуу»."),
@@ -35,7 +36,7 @@ fun DriverFirstSteps(context: Context, onDone: () -> Unit) {
             t("Комиссия сервиса видна во вкладке «Деньги». Там же — куда её перевести.", "Кызмат комиссиясы «Акча» бөлүмүндө көрүнөт. Кайда которуу да ошол жерде.")
     )
     fun close() {
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_SEEN, true).apply()
+        context.keyValues(PREFS).edit().putBoolean(KEY_SEEN, true).apply()
         onDone()
     }
     AlertDialog(

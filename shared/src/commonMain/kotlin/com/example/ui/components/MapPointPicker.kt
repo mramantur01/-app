@@ -1,5 +1,8 @@
 package com.example.ui.components
 
+import com.example.util.whereAmI
+import com.example.util.say
+import com.example.data.db.phoneContext
 import com.example.i18n.t
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -21,7 +24,6 @@ import com.example.data.model.GeoPoint
 import com.example.ui.theme.KgInk
 import com.example.ui.theme.KgTurquoise
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.tasks.await
 
 /**
  * Full-screen map with a pin in the middle: move the map under the pin and press "Готово".
@@ -37,7 +39,7 @@ fun MapPointPickerDialog(
 ) {
     var center by remember { mutableStateOf(start) }
     // "My location": the first tap finds the phone and moves there, the second zooms in closer, and so on.
-    val context = androidx.compose.ui.platform.LocalContext.current
+    val context = phoneContext()
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     var gps by remember { mutableStateOf<GeoPoint?>(null) }
     var locateTaps by remember { mutableIntStateOf(0) }
@@ -95,10 +97,10 @@ fun MapPointPickerDialog(
                         if (locating) return@SmallFloatingActionButton
                         locating = true
                         scope.launch {
-                            val found = findPhoneLocation(context)
+                            val found = context.whereAmI()
                             locating = false
                             if (found == null) {
-                                android.widget.Toast.makeText(context, t("Не удалось определить местоположение. Включите GPS и разрешите доступ к геолокации", "Жайгашкан жерди аныктоо мүмкүн болгон жок. GPS күйгүзүп, уруксат бериңиз"), android.widget.Toast.LENGTH_LONG).show()
+                                context.say(t("Не удалось определить местоположение. Включите GPS и разрешите доступ к геолокации", "Жайгашкан жерди аныктоо мүмкүн болгон жок. GPS күйгүзүп, уруксат бериңиз"))
                             } else {
                                 gps = found
                                 locateTaps++
@@ -121,21 +123,5 @@ fun MapPointPickerDialog(
                 ) { Text(com.example.i18n.t("Готово", "Даяр"), fontWeight = FontWeight.Bold) }
             }
         }
-    }
-}
-
-/** Where the phone is now, or null when there is no permission, no GPS or no answer. */
-@android.annotation.SuppressLint("MissingPermission")
-private suspend fun findPhoneLocation(context: android.content.Context): GeoPoint? {
-    val granted = androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.ACCESS_FINE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED ||
-        androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.ACCESS_COARSE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED
-    if (!granted) return null
-    return try {
-        val fused = com.google.android.gms.location.LocationServices.getFusedLocationProviderClient(context)
-        val loc = fused.getCurrentLocation(com.google.android.gms.location.Priority.PRIORITY_HIGH_ACCURACY, com.google.android.gms.tasks.CancellationTokenSource().token).await()
-            ?: fused.lastLocation.await()
-        loc?.let { GeoPoint(it.latitude, it.longitude) }
-    } catch (_: Exception) {
-        null
     }
 }

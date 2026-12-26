@@ -2,7 +2,11 @@ package com.example
 
 import android.app.Application
 import com.example.data.db.AndroidAccounts
+import com.example.data.db.AndroidDb
+import com.example.data.db.AndroidServerCalls
+import com.example.data.db.Cloud
 import com.example.util.AppKind
+import com.example.util.NewsAlerts
 import com.example.util.RegistrationDraft
 import com.example.util.RoadServer
 
@@ -12,5 +16,9 @@ class KgApp : Application() {
         AppKind.isDriver = BuildConfig.DRIVER_APP
         RoadServer.mapboxToken = BuildConfig.MAPBOX_TOKEN
         RegistrationDraft.account = { AndroidAccounts.uid }
+        Cloud.database = { AndroidDb.of(this) }
+        Cloud.accounts = AndroidAccounts
+        Cloud.server = AndroidServerCalls
+        Cloud.onSeatRequest = { tripId -> NewsAlerts.watchRequest(this, tripId) }
     }
 }

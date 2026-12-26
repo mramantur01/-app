@@ -321,7 +321,8 @@ fun DispatcherDashboardScreen(
 
         // Live & Historical Orders Table
         Text("Последние и активные заказы", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-        if (state.activeRide != null && (selectedCityFilter == "Все города" || state.activeRide.city == selectedCityFilter)) {
+        val live = state.activeRide
+        if (live != null && (selectedCityFilter == "Все города" || live.city == selectedCityFilter)) {
             Surface(
                 shape = RoundedCornerShape(14.dp),
                 color = UberBlue.copy(alpha = 0.14f),
@@ -333,10 +334,10 @@ fun DispatcherDashboardScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("LIVE • ${state.activeRide.tariffName} (${state.activeRide.city})", fontWeight = FontWeight.Bold, color = UberBlue)
-                        Text("${state.activeRide.pickupAddress} → ${state.activeRide.dropoffAddress}", style = MaterialTheme.typography.bodySmall, maxLines = 1)
+                        Text("LIVE • ${live.tariffName} (${live.city})", fontWeight = FontWeight.Bold, color = UberBlue)
+                        Text("${live.pickupAddress} → ${live.dropoffAddress}", style = MaterialTheme.typography.bodySmall, maxLines = 1)
                     }
-                    Text("${state.activeRide.totalPriceSom}с", fontFamily = JetBrainsMono, fontWeight = FontWeight.Bold)
+                    Text("${live.totalPriceSom}с", fontFamily = JetBrainsMono, fontWeight = FontWeight.Bold)
                 }
             }
         }

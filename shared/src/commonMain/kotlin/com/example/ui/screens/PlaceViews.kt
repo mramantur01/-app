@@ -17,12 +17,62 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.painterResource
+import org.jetbrains.compose.resources.DrawableResource
+import org.jetbrains.compose.resources.painterResource
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.example.R
+import com.kgtaxi.shared.res.Res
+import com.kgtaxi.shared.res.food_bakery
+import com.kgtaxi.shared.res.food_cafe
+import com.kgtaxi.shared.res.food_cafe01
+import com.kgtaxi.shared.res.food_cafe02
+import com.kgtaxi.shared.res.food_cafe04
+import com.kgtaxi.shared.res.food_cafe06
+import com.kgtaxi.shared.res.food_cafe07
+import com.kgtaxi.shared.res.food_cafe08
+import com.kgtaxi.shared.res.food_cafe09
+import com.kgtaxi.shared.res.food_cafe10
+import com.kgtaxi.shared.res.food_cafe11
+import com.kgtaxi.shared.res.food_cafe12
+import com.kgtaxi.shared.res.food_cafe13
+import com.kgtaxi.shared.res.food_cafe14
+import com.kgtaxi.shared.res.food_cafe15
+import com.kgtaxi.shared.res.food_cafe16
+import com.kgtaxi.shared.res.food_coffee
+import com.kgtaxi.shared.res.food_coffee1
+import com.kgtaxi.shared.res.food_coffee2
+import com.kgtaxi.shared.res.food_grocery
+import com.kgtaxi.shared.res.food_grocery1
+import com.kgtaxi.shared.res.food_grocery2
+import com.kgtaxi.shared.res.food_grocery3
+import com.kgtaxi.shared.res.food_grocery4
+import com.kgtaxi.shared.res.food_grocery5
+import com.kgtaxi.shared.res.food_grocery6
+import com.kgtaxi.shared.res.food_grocery7
+import com.kgtaxi.shared.res.food_grocery8
+import com.kgtaxi.shared.res.food_pharmacy
+import com.kgtaxi.shared.res.food_pharmacy10
+import com.kgtaxi.shared.res.food_pharmacy11
+import com.kgtaxi.shared.res.food_pharmacy12
+import com.kgtaxi.shared.res.food_pharmacy13
+import com.kgtaxi.shared.res.food_pharmacy14
+import com.kgtaxi.shared.res.food_pharmacy15
+import com.kgtaxi.shared.res.food_pharmacy16
+import com.kgtaxi.shared.res.food_pharmacy3
+import com.kgtaxi.shared.res.food_pharmacy4
+import com.kgtaxi.shared.res.food_pharmacy5
+import com.kgtaxi.shared.res.food_pharmacy6
+import com.kgtaxi.shared.res.food_pharmacy7
+import com.kgtaxi.shared.res.food_pharmacy8
+import com.kgtaxi.shared.res.food_pharmacy9
+import com.kgtaxi.shared.res.food_pizza
+import com.kgtaxi.shared.res.food_pizza1
+import com.kgtaxi.shared.res.food_pizza2
+import com.kgtaxi.shared.res.food_sweets
+import com.kgtaxi.shared.res.food_sweets1
+import com.kgtaxi.shared.res.food_sweets2
 import com.example.data.model.Delivery
 import com.example.data.model.GeoPoint
 import com.example.data.model.Places
@@ -32,26 +82,26 @@ import com.example.ui.components.OsmMapLayer
 import com.example.ui.components.OsmPin
 
 /** How the places of the open map are shown. */
-internal enum class PlacesView { LIST, TILES, MAP }
+enum class PlacesView { LIST, TILES, MAP }
 
 private val CAFE = listOf(
-    R.drawable.food_cafe, R.drawable.food_cafe01, R.drawable.food_cafe04, R.drawable.food_cafe07, R.drawable.food_cafe11,
-    R.drawable.food_cafe13, R.drawable.food_cafe08, R.drawable.food_cafe06, R.drawable.food_cafe10, R.drawable.food_cafe15,
-    R.drawable.food_cafe12, R.drawable.food_cafe16, R.drawable.food_cafe14, R.drawable.food_cafe09, R.drawable.food_cafe02
+    Res.drawable.food_cafe, Res.drawable.food_cafe01, Res.drawable.food_cafe04, Res.drawable.food_cafe07, Res.drawable.food_cafe11,
+    Res.drawable.food_cafe13, Res.drawable.food_cafe08, Res.drawable.food_cafe06, Res.drawable.food_cafe10, Res.drawable.food_cafe15,
+    Res.drawable.food_cafe12, Res.drawable.food_cafe16, Res.drawable.food_cafe14, Res.drawable.food_cafe09, Res.drawable.food_cafe02
 )
-private val PIZZA = listOf(R.drawable.food_pizza, R.drawable.food_pizza1, R.drawable.food_pizza2)
-private val COFFEE = listOf(R.drawable.food_coffee, R.drawable.food_coffee1, R.drawable.food_coffee2)
-private val SWEETS = listOf(R.drawable.food_sweets, R.drawable.food_sweets1, R.drawable.food_sweets2)
+private val PIZZA = listOf(Res.drawable.food_pizza, Res.drawable.food_pizza1, Res.drawable.food_pizza2)
+private val COFFEE = listOf(Res.drawable.food_coffee, Res.drawable.food_coffee1, Res.drawable.food_coffee2)
+private val SWEETS = listOf(Res.drawable.food_sweets, Res.drawable.food_sweets1, Res.drawable.food_sweets2)
 private val PHARMACY = listOf(
-    R.drawable.food_pharmacy, R.drawable.food_pharmacy5, R.drawable.food_pharmacy3, R.drawable.food_pharmacy9, R.drawable.food_pharmacy7, R.drawable.food_pharmacy12, R.drawable.food_pharmacy8, R.drawable.food_pharmacy4, R.drawable.food_pharmacy13, R.drawable.food_pharmacy6, R.drawable.food_pharmacy11, R.drawable.food_pharmacy14, R.drawable.food_pharmacy10, R.drawable.food_pharmacy15, R.drawable.food_pharmacy16
+    Res.drawable.food_pharmacy, Res.drawable.food_pharmacy5, Res.drawable.food_pharmacy3, Res.drawable.food_pharmacy9, Res.drawable.food_pharmacy7, Res.drawable.food_pharmacy12, Res.drawable.food_pharmacy8, Res.drawable.food_pharmacy4, Res.drawable.food_pharmacy13, Res.drawable.food_pharmacy6, Res.drawable.food_pharmacy11, Res.drawable.food_pharmacy14, Res.drawable.food_pharmacy10, Res.drawable.food_pharmacy15, Res.drawable.food_pharmacy16
 )
 private val GROCERY = listOf(
-    R.drawable.food_grocery, R.drawable.food_grocery5, R.drawable.food_grocery7, R.drawable.food_grocery2, R.drawable.food_grocery6,
-    R.drawable.food_grocery4, R.drawable.food_grocery1, R.drawable.food_grocery8, R.drawable.food_grocery3
+    Res.drawable.food_grocery, Res.drawable.food_grocery5, Res.drawable.food_grocery7, Res.drawable.food_grocery2, Res.drawable.food_grocery6,
+    Res.drawable.food_grocery4, Res.drawable.food_grocery1, Res.drawable.food_grocery8, Res.drawable.food_grocery3
 )
 
 /** How a place is drawn: its sign, its colour and the illustrations of its kind (not photos of the place itself). */
-private data class Look(val icon: ImageVector, val color: Color, val photos: List<Int>)
+private data class Look(val icon: ImageVector, val color: Color, val photos: List<DrawableResource>)
 
 /** The map has one kind per place; the name tells a bakery or a coffee house apart. */
 private fun look(place: Shop): Look {
@@ -61,15 +111,15 @@ private fun look(place: Shop): Look {
         place.kind == "Аптека" -> Look(Icons.Default.LocalPharmacy, Color(0xFF4A90D9), PHARMACY)
         has("пицц", "pizza") -> Look(Icons.Default.LocalPizza, Color(0xFFE5734B), PIZZA)
         has("кофе", "coffee") -> Look(Icons.Default.LocalCafe, Color(0xFFB07A4F), COFFEE)
-        has("пекар", "булк", "bread", "bakery", "тандыр", "хлеб") -> Look(Icons.Default.BakeryDining, Color(0xFFD99A3D), listOf(R.drawable.food_bakery))
+        has("пекар", "булк", "bread", "bakery", "тандыр", "хлеб") -> Look(Icons.Default.BakeryDining, Color(0xFFD99A3D), listOf(Res.drawable.food_bakery))
         has("конди", "sweet", "торт", "сласт") -> Look(Icons.Default.Cake, Color(0xFFD96A9C), SWEETS)
         place.kind == "Из кафе" -> Look(Icons.Default.Restaurant, Color(0xFF00A3B4), when {
-            has("суши", "sushi", "nori", "ролл", "roll") -> listOf(R.drawable.food_cafe02)
-            has("паст", "pasta", "итал", "ital") -> listOf(R.drawable.food_cafe07, R.drawable.food_cafe08, R.drawable.food_cafe09)
-            has("шашлык", "гриль", "мангал", "grill", "bbq", "кебаб", "kebab") -> listOf(R.drawable.food_cafe01)
-            has("стейк", "steak") -> listOf(R.drawable.food_cafe06, R.drawable.food_cafe16)
-            has("блин", "pancake") -> listOf(R.drawable.food_cafe13, R.drawable.food_cafe14)
-            has("плов", "ашкана", "столов", "чайхан") -> listOf(R.drawable.food_cafe)
+            has("суши", "sushi", "nori", "ролл", "roll") -> listOf(Res.drawable.food_cafe02)
+            has("паст", "pasta", "итал", "ital") -> listOf(Res.drawable.food_cafe07, Res.drawable.food_cafe08, Res.drawable.food_cafe09)
+            has("шашлык", "гриль", "мангал", "grill", "bbq", "кебаб", "kebab") -> listOf(Res.drawable.food_cafe01)
+            has("стейк", "steak") -> listOf(Res.drawable.food_cafe06, Res.drawable.food_cafe16)
+            has("блин", "pancake") -> listOf(Res.drawable.food_cafe13, Res.drawable.food_cafe14)
+            has("плов", "ашкана", "столов", "чайхан") -> listOf(Res.drawable.food_cafe)
             else -> CAFE
         })
         else -> Look(Icons.Default.ShoppingCart, Color(0xFF2FA97C), GROCERY)
@@ -77,8 +127,8 @@ private fun look(place: Shop): Look {
 }
 
 /** A picture for every place of the list: the least used one that fits, so neighbouring tiles differ. */
-internal fun tilePhotos(places: List<Shop>): List<Int> {
-    val used = HashMap<Int, Int>()
+fun tilePhotos(places: List<Shop>): List<DrawableResource> {
+    val used = HashMap<DrawableResource, Int>()
     return places.map { place ->
         val photo = look(place).photos.minBy { used[it] ?: 0 }
         used[photo] = (used[photo] ?: 0) + 1
@@ -126,7 +176,7 @@ private fun PlaceRow(place: Shop, from: GeoPoint, open: Places.Open?, onClick: (
 }
 
 @Composable
-private fun PlaceTile(place: Shop, photo: Int, from: GeoPoint, open: Places.Open?, modifier: Modifier, onClick: () -> Unit) {
+private fun PlaceTile(place: Shop, photo: DrawableResource, from: GeoPoint, open: Places.Open?, modifier: Modifier, onClick: () -> Unit) {
     OutlinedCard(modifier.alpha(if (open?.now == false) 0.55f else 1f).clickable(onClick = onClick).testTag("shop_tile")) {
         Image(painterResource(photo), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxWidth().height(104.dp))
         Column(Modifier.padding(10.dp)) {
@@ -140,7 +190,7 @@ private fun PlaceTile(place: Shop, photo: Int, from: GeoPoint, open: Places.Open
 /** One row of quick filters (all, open now, 24 h), the map switch, and a "Filters" button with the rest. */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-internal fun PlacesBar(view: PlacesView, onView: (PlacesView) -> Unit, openOnly: Boolean, onOpenOnly: () -> Unit, allDay: Boolean, onAllDay: () -> Unit) {
+fun PlacesBar(view: PlacesView, onView: (PlacesView) -> Unit, openOnly: Boolean, onOpenOnly: () -> Unit, allDay: Boolean, onAllDay: () -> Unit) {
     var dialog by remember { mutableStateOf(false) }
     val active = (if (openOnly) 1 else 0) + (if (allDay) 1 else 0) + (if (view == PlacesView.LIST) 1 else 0)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.fillMaxWidth()) {
@@ -187,7 +237,7 @@ internal fun PlacesBar(view: PlacesView, onView: (PlacesView) -> Unit, openOnly:
 }
 
 @Composable
-internal fun PlaceItems(places: List<Shop>, view: PlacesView, from: GeoPoint, minuteOfDay: Int, onClick: (Shop) -> Unit) {
+fun PlaceItems(places: List<Shop>, view: PlacesView, from: GeoPoint, minuteOfDay: Int, onClick: (Shop) -> Unit) {
     if (view == PlacesView.TILES) {
         val photos = remember(places) { tilePhotos(places) }
         places.indices.chunked(2).forEach { pair ->
@@ -201,7 +251,7 @@ internal fun PlaceItems(places: List<Shop>, view: PlacesView, from: GeoPoint, mi
 
 /** The places and the customer on the street map; a tap on a place chooses it. */
 @Composable
-internal fun PlacesMap(places: List<Shop>, from: GeoPoint, onClick: (Shop) -> Unit) {
+fun PlacesMap(places: List<Shop>, from: GeoPoint, onClick: (Shop) -> Unit) {
     val pins = remember(places, from) {
         places.mapNotNull { p -> p.point?.let { OsmPin(it, "", look(p).color.toArgb(), p.name) } } +
             OsmPin(from, t("Я", "Мен"), 0xFF2F6BFF.toInt(), t("Вы здесь", "Сиз бул жерде"))

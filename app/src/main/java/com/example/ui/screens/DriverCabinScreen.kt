@@ -394,8 +394,8 @@ fun DriverCabinScreen(
         )
     }
 
-    if (showDriverQrDialog && state.driverAcceptedOrder != null) {
-        val ord = state.driverAcceptedOrder
+    val ord = state.driverAcceptedOrder
+    if (showDriverQrDialog && ord != null) {
         ElqrPaymentDialog(
             title = t("Приём оплаты ELQR (Водитель)", "ELQR төлөмүн кабыл алуу (Айдоочу)"),
             amountSom = ord.grossFareSom,

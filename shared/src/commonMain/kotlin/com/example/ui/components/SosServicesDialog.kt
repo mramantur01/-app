@@ -1,5 +1,6 @@
 package com.example.ui.components
 
+import com.example.data.db.phoneContext
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -12,7 +13,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.example.i18n.t
@@ -21,7 +21,7 @@ import com.example.util.EmergencyHelper
 /** After SOS: the taxi park and the close ones are told, and the person picks which service to call. */
 @Composable
 fun SosServicesDialog(onDismiss: () -> Unit) {
-    val context = LocalContext.current
+    val context = phoneContext()
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(t("SOS отправлен", "SOS жөнөтүлдү")) },

@@ -1,5 +1,7 @@
 package com.example.ui.components
 
+import com.example.util.nowMillis
+import com.example.data.db.phoneContext
 import com.example.i18n.t
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -9,7 +11,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -24,18 +25,18 @@ private const val BUSY_COLOR = 0xFFE65100.toInt()
 /** Owner / dispatcher: where the cars on the line are right now, by city. */
 @Composable
 fun LiveCarsCard(darkTheme: Boolean, modifier: Modifier = Modifier) {
-    val context = LocalContext.current
+    val context = phoneContext()
     val repo = remember { DriverLocationRepository(context) }
     val all by remember { repo.observeAll() }.collectAsState(initial = emptyList<DriverLocation>())
     // Re-check staleness even when nothing new arrives.
-    var now by remember { mutableStateOf(System.currentTimeMillis()) }
+    var now by remember { mutableStateOf(nowMillis()) }
     LaunchedEffect(Unit) {
         while (true) {
             delay(30_000)
-            now = System.currentTimeMillis()
+            now = nowMillis()
         }
     }
-    val online = all.filter { maxOf(now, System.currentTimeMillis()) - it.updatedAtMillis < DriverLocationRepository.STALE_AFTER_MS }
+    val online = all.filter { maxOf(now, nowMillis()) - it.updatedAtMillis < DriverLocationRepository.STALE_AFTER_MS }
     var city by remember { mutableStateOf("") }
     val byCity = online.groupingBy { it.city }.eachCount().toList().sortedByDescending { it.second }
     val shown = online.filter { city.isBlank() || it.city == city }

@@ -28,12 +28,13 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
+import org.jetbrains.compose.resources.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.FeatureFlags
-import com.example.R
+import com.kgtaxi.shared.res.Res
+import com.kgtaxi.shared.res.img_uber_black_sedan_1795421299011
 import com.example.data.model.*
 import com.example.data.model.OrderOptions
 import com.example.i18n.AppLanguage
@@ -278,10 +279,11 @@ private fun PassengerControlSheet(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         // If an Active Ride is running, show live ActiveTripCard prominently!
-        if (state.activeRide != null) {
+        val activeRide = state.activeRide
+        if (activeRide != null) {
             ActiveTripCard(
                 strings = strings,
-                ride = state.activeRide,
+                ride = activeRide,
                 displayCurrency = state.displayCurrency,
                 unreadMessages = state.driverChatMessages.drop(state.passengerChatSeen).count { !it.fromPassenger },
                 onOpenDriverChat = onOpenDriverChat,
@@ -732,7 +734,7 @@ private fun PassengerControlSheet(
                         .clip(RoundedCornerShape(16.dp))
                 ) {
                     Image(
-                        painter = painterResource(id = R.drawable.img_uber_black_sedan_1795421299011),
+                        painter = painterResource(Res.drawable.img_uber_black_sedan_1795421299011),
                         contentDescription = "KG Taxi fleet",
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize()
