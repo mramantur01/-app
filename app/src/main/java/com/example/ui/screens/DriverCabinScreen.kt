@@ -954,7 +954,7 @@ private fun DriverVehicleAndDocsTabContent(
                 Text(t("Пока не пройдёте, выйти на линию нельзя. Это займёт 2 минуты.", "Өтмөйүнчө линияга чыгууга болбойт. 2 мүнөт гана кетет."), style = MaterialTheme.typography.bodySmall, color = Color(0xFF791F1F))
                 Button(
                     onClick = { photoCheckOpen = true },
-                    colors = ButtonDefaults.buttonColors(containerColor = UberRed),
+                    colors = ButtonDefaults.buttonColors(containerColor = UberRed, contentColor = Color.White),
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.fillMaxWidth().testTag("driver_photo_check_open")
                 ) { Text(t("Пройти фотоконтроль", "Фотоконтролдон өтүү"), fontWeight = FontWeight.Bold) }
