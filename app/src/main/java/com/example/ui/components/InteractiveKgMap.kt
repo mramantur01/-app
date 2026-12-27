@@ -106,7 +106,7 @@ fun InteractiveKgMap(
             // The street the car is on now, and its road to the passenger; refreshed when the car has moved ~100 m.
             val carKey = carNow?.let { "${(it.lat * 1000).toInt()},${(it.lng * 1000).toInt()}" }
             val carStreet by produceState<String?>(null, carKey) {
-                value = carNow?.let { runCatching { com.example.util.LocationAndVoiceHelper.reverseGeocode(ctx, city, it).substringBefore(",").trim() }.getOrNull() }
+                value = carNow?.let { runCatching { com.example.util.LocationAndVoiceHelper.streetOnly(ctx, it) }.getOrNull() }
                     ?.takeIf { it.isNotBlank() }
             }
             val carRoad by produceState<List<GeoPoint>>(emptyList(), carKey, beforePickup) {

@@ -220,7 +220,7 @@ fun PassengerHomeMenu(
                 tag = "home_quick_home",
                 modifier = Modifier.weight(1f)
             ) {
-                if (state.profile.homeAddress.isBlank()) fillHome = true else viewModel.goToSavedAddress(t("Дом", "Үй"), state.profile.homeAddress)
+                if (state.profile.homeAddress.isBlank()) fillHome = true else viewModel.goToSavedAddress(t("Дом", "Үй"), state.profile.homeAddress, home = true)
             }
             QuickPlaceChip(
                 icon = Icons.Default.Work,
@@ -229,7 +229,7 @@ fun PassengerHomeMenu(
                 tag = "home_quick_work",
                 modifier = Modifier.weight(1f)
             ) {
-                if (state.profile.workAddress.isBlank()) fillHome = false else viewModel.goToSavedAddress(t("Работа", "Жумуш"), state.profile.workAddress)
+                if (state.profile.workAddress.isBlank()) fillHome = false else viewModel.goToSavedAddress(t("Работа", "Жумуш"), state.profile.workAddress, home = false)
             }
         }
 
@@ -520,13 +520,13 @@ private fun MyRidesSheet(
                 icon = Icons.Default.Home,
                 title = com.example.i18n.t("Дом", "Үй"),
                 subtitle = state.profile.homeAddress.ifBlank { t("Укажите адрес в профиле", "Даректи профилден көрсөтүңүз") },
-                onClick = { onDismiss(); viewModel.goToSavedAddress(t("Дом", "Үй"), state.profile.homeAddress) }
+                onClick = { onDismiss(); viewModel.goToSavedAddress(t("Дом", "Үй"), state.profile.homeAddress, home = true) }
             )
             RecentRow(
                 icon = Icons.Default.Work,
                 title = com.example.i18n.t("Работа", "Жумуш"),
                 subtitle = state.profile.workAddress.ifBlank { t("Укажите адрес в профиле", "Даректи профилден көрсөтүңүз") },
-                onClick = { onDismiss(); viewModel.goToSavedAddress(t("Работа", "Жумуш"), state.profile.workAddress) }
+                onClick = { onDismiss(); viewModel.goToSavedAddress(t("Работа", "Жумуш"), state.profile.workAddress, home = false) }
             )
             recent.forEach { r ->
                 RecentRow(

@@ -2,6 +2,7 @@ package com.example.util
 
 import android.content.Context
 import android.net.Uri
+import com.example.data.model.GeoPoint
 import com.example.data.model.RidePreferences
 import java.io.File
 
@@ -11,6 +12,19 @@ object MyData {
 
     fun text(c: Context, key: String): String = p(c).getString(key, "").orEmpty()
     fun setText(c: Context, key: String, value: String) = p(c).edit().putString(key, value.trim().take(60)).apply()
+
+    /** Where "Home" or "Work" is on the map; it holds only for this very [address]. */
+    fun placeOf(c: Context, home: Boolean, address: String): GeoPoint? =
+        readPlace(p(c).getString(if (home) "place_home" else "place_work", "").orEmpty(), address)
+    fun keepPlace(c: Context, home: Boolean, address: String, point: GeoPoint) =
+        p(c).edit().putString(if (home) "place_home" else "place_work", placeLine(address, point)).apply()
+
+    fun placeLine(address: String, point: GeoPoint): String = "${point.lat};${point.lng};$address"
+    fun readPlace(line: String, address: String): GeoPoint? {
+        val parts = line.split(";", limit = 3)
+        if (parts.size < 3 || address.isBlank() || parts[2] != address) return null
+        return GeoPoint(parts[0].toDoubleOrNull() ?: return null, parts[1].toDoubleOrNull() ?: return null)
+    }
 
     fun payByCard(c: Context): Boolean = p(c).getBoolean("pay_card", false)
     fun setPayByCard(c: Context, on: Boolean) = p(c).edit().putBoolean("pay_card", on).apply()

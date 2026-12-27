@@ -407,11 +407,12 @@ object KgGeoCatalog {
             ?: KgSettlements.byName(name)?.let { KgSettlements.cityFor(it) }
             ?: cities.first()
 
-    /** The road estimate between two points, never under 0.8 km (the shortest ride). */
+    /** For prices only: the road estimate between two points, never under 0.8 km (the shortest ride). How far something is: [straightKm]. */
     fun haversineKm(a: GeoPoint, b: GeoPoint): Double =
         // Apply realistic urban/mountain road winding factor (1.28x)
         max(0.8, (straightKm(a, b) * 1.28 * 10.0).roundToInt() / 10.0)
 
+    /** How far apart two points really are, in a straight line. */
     fun straightKm(a: GeoPoint, b: GeoPoint): Double {
         val r = 6371.0
         val dLat = Math.toRadians(b.lat - a.lat)
@@ -427,14 +428,14 @@ object KgGeoCatalog {
         return max(4, ((distanceKm / avgSpeedKmh) * 60.0).roundToInt() + 2)
     }
 
-    fun reverseGeocodeFallback(city: KgCity, point: GeoPoint): String {
-        val nearestLandmark = city.landmarks.minByOrNull { haversineKm(it.point, point) }
-        if (nearestLandmark != null && haversineKm(nearestLandmark.point, point) < 0.7) {
-            return "${nearestLandmark.name} (${nearestLandmark.address})"
-        }
-        val idx = (abs(((point.lat * 10000).toInt() + (point.lng * 10000).toInt())) % city.streets.size)
-        val house = (abs((point.lat * 100000).toInt()) % 180) + 1
-        return "${city.streets[idx]}, $house, ${city.name}"
+    /**
+     * What to call a place whose street nobody knows: a well-known place right there, otherwise honestly a point on the map.
+     * A street must never be guessed: the driver would go to a wrong one.
+     */
+    fun placeWithoutStreet(city: KgCity, point: GeoPoint): String {
+        val landmark = city.landmarks.minByOrNull { straightKm(it.point, point) }
+        if (landmark != null && straightKm(landmark.point, point) < 0.15) return "${landmark.name} (${landmark.address})"
+        return "Точка на карте, ${KgSettlements.nearest(point)?.name ?: city.name}"
     }
 
     fun hourlyDemandForecast(city: KgCity): List<HourlyDemandPoint> {

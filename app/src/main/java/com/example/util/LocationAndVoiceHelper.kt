@@ -15,9 +15,12 @@ import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
 import com.google.android.gms.tasks.CancellationTokenSource
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.asExecutor
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
 import java.util.Locale
+import kotlin.coroutines.resume
 
 data class GpsLookupResult(
     val point: GeoPoint,
@@ -47,10 +50,22 @@ object LocationAndVoiceHelper {
         return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
     }
 
+    /** Where the phone last was in the past ten minutes, at once and without a new search. */
+    @SuppressLint("MissingPermission")
+    fun lastKnownPlace(context: Context): GeoPoint? = runCatching {
+        val manager = context.getSystemService(Context.LOCATION_SERVICE) as android.location.LocationManager
+        manager.getProviders(true).mapNotNull { runCatching { manager.getLastKnownLocation(it) }.getOrNull() }
+            .filter { android.os.SystemClock.elapsedRealtimeNanos() - it.elapsedRealtimeNanos < 600_000_000_000L }
+            .maxByOrNull { it.elapsedRealtimeNanos }
+            ?.let { GeoPoint(it.latitude, it.longitude) }
+    }.getOrNull()
+
+    /** [withAddress] = false: only the point, without waiting for the name of the street. */
     @SuppressLint("MissingPermission")
     suspend fun fetchCurrentLocation(
         context: Context,
-        activeCity: KgCity
+        activeCity: KgCity,
+        withAddress: Boolean = true
     ): GpsLookupResult = withContext(Dispatchers.IO) {
         val fused = LocationServices.getFusedLocationProviderClient(context)
         val loc = try {
@@ -72,7 +87,7 @@ object LocationAndVoiceHelper {
                 activeCity
             }
             val effectivePoint = if (insideKg) rawPoint else activeCity.center
-            val address = reverseGeocode(context, targetCity, effectivePoint)
+            val address = if (withAddress) reverseGeocode(context, targetCity, effectivePoint) else ""
             GpsLookupResult(
                 point = effectivePoint,
                 address = address,
@@ -83,40 +98,45 @@ object LocationAndVoiceHelper {
             val fallbackPoint = activeCity.center
             GpsLookupResult(
                 point = fallbackPoint,
-                address = KgGeoCatalog.reverseGeocodeFallback(activeCity, fallbackPoint),
+                address = KgGeoCatalog.placeWithoutStreet(activeCity, fallbackPoint),
                 matchedCityName = activeCity.name,
                 fromRealGps = false
             )
         }
     }
 
+    /** What the phone's own maps say about [point]. */
     @Suppress("DEPRECATION")
-    suspend fun reverseGeocode(context: Context, city: KgCity, point: GeoPoint): String =
-        withContext(Dispatchers.IO) {
-            try {
-                if (Geocoder.isPresent()) {
-                    val geocoder = Geocoder(context, Locale("ru", "KG"))
-                    val results = geocoder.getFromLocation(point.lat, point.lng, 1)
-                    val first = results?.firstOrNull()
-                    val thoroughfare = first?.thoroughfare?.takeIf { !plusCode.containsMatchIn(it) }
-                    val feature = (first?.subThoroughfare ?: first?.featureName)?.takeIf { !plusCode.containsMatchIn(it) }
-                    // The settlement of THIS point, not the passenger's city (a Bishkek address must not say "Кант").
-                    val place = first?.locality?.takeIf { it.isNotBlank() }
-                        ?: com.example.data.model.KgSettlements.nearest(point)?.name
-                        ?: city.name
-                    if (!thoroughfare.isNullOrBlank()) {
-                        return@withContext if (!feature.isNullOrBlank() && feature != thoroughfare) {
-                            "$thoroughfare, $feature, $place"
-                        } else {
-                            "$thoroughfare, $place"
-                        }
-                    }
-                }
+    private suspend fun phoneMaps(context: Context, point: GeoPoint): android.location.Address? = suspendCancellableCoroutine { wait ->
+        // The answer can hang on bad internet and cannot be stopped: whoever asked may leave without it.
+        Dispatchers.IO.asExecutor().execute {
+            val found = try {
+                if (Geocoder.isPresent()) Geocoder(context, Locale("ru", "KG")).getFromLocation(point.lat, point.lng, 1)?.firstOrNull() else null
             } catch (_: Exception) {
-                // Fallback to curated Kyrgyzstan street model below
+                null
             }
-            KgGeoCatalog.reverseGeocodeFallback(city, point)
+            if (wait.isActive) wait.resume(found)
         }
+    }
+
+    /** Only the street, by the phone's own maps; null when they do not know it. For things that move and ask often. */
+    suspend fun streetOnly(context: Context, point: GeoPoint): String? =
+        phoneMaps(context, point)?.thoroughfare?.takeIf { it.isNotBlank() && !plusCode.containsMatchIn(it) }
+
+    suspend fun reverseGeocode(context: Context, city: KgCity, point: GeoPoint): String {
+        val first = phoneMaps(context, point)
+        val street = first?.thoroughfare?.takeIf { !plusCode.containsMatchIn(it) }
+        val house = (first?.subThoroughfare ?: first?.featureName)?.takeIf { !plusCode.containsMatchIn(it) }
+        // The settlement of THIS point, not the passenger's city (a Bishkek address must not say "Кант").
+        val place = first?.locality?.takeIf { it.isNotBlank() } ?: KgSettlements.nearest(point)?.name ?: city.name
+        return when {
+            // The phone does not know (no Google on it, a new street): ask the open map.
+            street.isNullOrBlank() -> withContext(Dispatchers.IO) { KyrgyzstanRoutingClient.streetNear(point) }?.let { "$it, $place" }
+                ?: KgGeoCatalog.placeWithoutStreet(city, point)
+            !house.isNullOrBlank() && house != street -> "$street, $house, $place"
+            else -> "$street, $place"
+        }
+    }
 
     fun buildVoiceRecognizerIntent(langCode: String, prompt: String): Intent {
         val locale = when (langCode.uppercase()) {

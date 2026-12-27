@@ -155,6 +155,24 @@ object KyrgyzstanRoutingClient {
         return typed.all { t -> found.any { it.startsWith(t.take(6)) } }
     }
 
+    /**
+     * The place that is exactly this [address]: its street and, when it has one, its house, near the town it names.
+     * Null rather than something similar: a driver goes there.
+     */
+    fun exactPlace(address: String, found: List<KgPlace>): KgPlace? {
+        val parts = address.split(",").map { it.trim() }.filter { it.isNotEmpty() }
+        val town = parts.drop(1).firstNotNullOfOrNull { p -> com.example.data.model.KgSettlements.all.firstOrNull { it.name.equals(p, ignoreCase = true) } }
+        // The map writes the town in its own way ("Bishkek"), and a flat has no place of its own.
+        val query = parts.filterNot { it.equals(town?.name, ignoreCase = true) }.joinToString(", ").replace(flat, "")
+        if (words(query).none { it.length >= 3 && !it.first().isDigit() && it !in streetWords }) return null
+        val house = houseNumber(query)
+        return found.firstOrNull {
+            (town == null || KgGeoCatalog.straightKm(town.point, it.point) < 30.0) && matchesStreet(query, it) && (house == null || hasHouse(it, house))
+        }
+    }
+
+    private val flat = Regex("[, ]+(кв|квартира|подъезд|этаж|офис|каб)\\.? *\\d+", RegexOption.IGNORE_CASE)
+
     private fun hasHouse(place: KgPlace, house: String) = house in words(place.name + " " + place.address)
 
     /** The typed street first, with the typed house before the rest; other streets only when nothing fits. */
@@ -164,6 +182,36 @@ object KyrgyzstanRoutingClient {
         return (if (house == null) street else street.sortedByDescending { hasHouse(it, house) })
             .distinctBy { "%.4f,%.4f".format(java.util.Locale.US, it.point.lat, it.point.lng) }
             .take(8)
+    }
+
+    /** The street and the house at [point] by the open map ("улица Токтогула, 259"), or null when it knows none right there. */
+    fun streetNear(point: GeoPoint): String? = try {
+        val req = Request.Builder()
+            .url("https://photon.komoot.io/reverse?lat=${point.lat}&lon=${point.lng}&limit=4")
+            .header("User-Agent", "KGTaxiAndroid/1.0")
+            .build()
+        val call = client.newCall(req)
+        call.timeout().timeout(4, java.util.concurrent.TimeUnit.SECONDS)
+        call.execute().use { resp -> if (resp.isSuccessful) resp.body?.string()?.let { parseStreet(it, point) } else null }
+    } catch (_: Exception) {
+        null
+    }
+
+    fun parseStreet(body: String, point: GeoPoint): String? {
+        val features = runCatching { org.json.JSONObject(body).optJSONArray("features") }.getOrNull() ?: return null
+        for (i in 0 until features.length()) {
+            val f = features.optJSONObject(i) ?: continue
+            val props = f.optJSONObject("properties") ?: continue
+            if (props.optString("countrycode").uppercase() != "KG") continue
+            val at = f.optJSONObject("geometry")?.optJSONArray("coordinates") ?: continue
+            val away = KgGeoCatalog.straightKm(GeoPoint(at.optDouble(1, Double.NaN), at.optDouble(0, Double.NaN)), point)
+            if (away.isNaN() || away > 0.15) continue
+            val street = props.optString("street").ifBlank { if (props.optString("osm_key") == "highway") props.optString("name") else "" }.ifBlank { continue }
+            // The number only of the house the point is at, not of a neighbour's.
+            val house = props.optString("housenumber").takeIf { it.isNotBlank() && away < 0.05 }
+            return listOfNotNull(street, house).joinToString(", ")
+        }
+        return null
     }
 
     private fun searchPhoton(query: String, cityName: String, center: GeoPoint?): List<KgPlace> = try {
