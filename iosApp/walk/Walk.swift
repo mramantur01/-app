@@ -108,8 +108,12 @@ final class Walk: XCTestCase {
     /// An address the map does not know leads nowhere, and the app says so.
     func test9UnknownWork() {
         tap("home_quick_work"); tap("address_edit_field", pause: 2); app.typeText("Выдуманная 777")
-        tap("Сохранить", pause: 5); shot("work_unknown")
-        tap("home_quick_work", pause: 5); shot("work_nowhere"); words("work_nowhere")
+        tap("Сохранить", pause: 1)
+        XCTAssertTrue(find("на карте его не нашли").waitForExistence(timeout: 15), "the app did not say that the saved address is unknown")
+        shot("work_unknown")
+        tap("home_quick_work", pause: 1)
+        XCTAssertTrue(find("Не нашли на карте: Выдуманная 777").waitForExistence(timeout: 15), "the app did not say that the address was not found")
+        shot("work_nowhere"); words("work_nowhere"); Thread.sleep(forTimeInterval: 3)
         XCTAssertFalse(find("Точка А: где вас забрать?").exists, "a made-up address became a destination")
         XCTAssertFalse(find("Работа: Выдуманная").exists, "a made-up address became a destination")
         XCTAssertTrue(find("home_quick_work").exists || find("destination_search_input").exists, "the app is not on a page it should be on")
