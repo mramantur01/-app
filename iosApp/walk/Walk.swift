@@ -77,10 +77,17 @@ final class Walk: XCTestCase {
         Thread.sleep(forTimeInterval: 7); shot("search_later")
     }
 
-    /// The map with a pin in the middle: it must open where the passenger is.
+    /// The map with a pin in the middle: it must open where the passenger is. Then the app asks where to pick up.
     func test8Pin() {
         tap("home_search"); tap("pick_dropoff_on_map", pause: 6); shot("pin")
-        tap("map_point_done", pause: 8); shot("prices"); words("prices")
+        tap("map_point_done", pause: 8); pickedUpHere(); shot("prices"); words("prices")
+        XCTAssertTrue(find("сом").exists, "no price on the order page")
+    }
+
+    /// With a destination chosen, the app opens the map for the pickup place: agree with the pin.
+    private func pickedUpHere() {
+        XCTAssertTrue(find("Точка А: где вас забрать?").waitForExistence(timeout: 8), "the app did not ask where to pick up")
+        tap("map_point_done", pause: 6)
     }
 
     func test6Trips() { tap("Мои поездки"); shot("trips") }
@@ -90,16 +97,21 @@ final class Walk: XCTestCase {
         tap("Войти"); shot("sign_in"); words("sign_in")
     }
 
-    /// "Home" typed by hand leads to its real place; an address the map does not know leads nowhere, and the app says so.
-    func test9SavedPlaces() {
+    /// "Home" typed by hand leads to its real place.
+    func test9SavedHome() {
         tap("home_quick_home"); tap("address_edit_field", pause: 2); app.typeText("Манаса 40")
-        shot("home_typed"); tap("Сохранить", pause: 6); shot("home_saved")
-        tap("home_quick_home", pause: 7); shot("home_route"); words("home_route")
+        Thread.sleep(forTimeInterval: 1); shot("home_typed"); tap("Сохранить", pause: 6); shot("home_saved")
+        tap("home_quick_home", pause: 7); pickedUpHere(); shot("home_route"); words("home_route")
         XCTAssertTrue(find("Дом: Манаса 40").exists, "home did not become the destination")
-        back()
+    }
+
+    /// An address the map does not know leads nowhere, and the app says so.
+    func test9UnknownWork() {
         tap("home_quick_work"); tap("address_edit_field", pause: 2); app.typeText("Выдуманная 777")
-        tap("Сохранить", pause: 9); shot("work_unknown")
-        tap("home_quick_work", pause: 9); shot("work_nowhere"); words("work_nowhere")
+        tap("Сохранить", pause: 5); shot("work_unknown")
+        tap("home_quick_work", pause: 5); shot("work_nowhere"); words("work_nowhere")
+        XCTAssertFalse(find("Точка А: где вас забрать?").exists, "a made-up address became a destination")
         XCTAssertFalse(find("Работа: Выдуманная").exists, "a made-up address became a destination")
+        XCTAssertTrue(find("home_quick_work").exists || find("destination_search_input").exists, "the app is not on a page it should be on")
     }
 }
