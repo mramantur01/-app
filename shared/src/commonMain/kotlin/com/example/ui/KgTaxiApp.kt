@@ -294,7 +294,7 @@ fun KgTaxiApp(state: KgTaxiUiState, authUser: SignedInUser?, viewModel: KgTaxiVi
             val bannerText = state.statusBanner
             if (!bannerText.isNullOrBlank()) {
                 LaunchedEffect(bannerText) {
-                    kotlinx.coroutines.delay(3000)
+                    kotlinx.coroutines.delay(com.example.util.bannerMillis(bannerText))
                     viewModel.clearBanner()
                 }
                 Surface(
