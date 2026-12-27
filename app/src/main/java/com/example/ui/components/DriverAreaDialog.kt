@@ -10,7 +10,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -34,8 +33,8 @@ fun DriverAreaDialog(
     val start = remember { area?.center ?: me }
     var center by remember { mutableStateOf(start) }
     var km by remember { mutableStateOf(area?.km ?: 3) }
-    // The dialog window starts under the status bar and runs past the screen by as much: keep the buttons above that.
-    val hidden = with(LocalDensity.current) { (WindowInsets.statusBars.getTop(this) + WindowInsets.navigationBars.getBottom(this)).toDp() }
+    // Keep the buttons above the hidden bottom of the window.
+    val hidden = dialogHiddenBottom()
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         DriverPageTheme {
             Surface(color = MaterialTheme.colorScheme.surface, contentColor = MaterialTheme.colorScheme.onSurface, modifier = Modifier.fillMaxSize().testTag("driver_area_dialog")) {

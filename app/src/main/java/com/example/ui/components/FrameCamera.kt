@@ -131,6 +131,7 @@ private fun FrameCameraDialog(kind: RegPhoto, onClose: () -> Unit, onShot: (Uri)
     }
     LaunchedEffect(flash) { controller.imageCaptureFlashMode = if (flash) ImageCapture.FLASH_MODE_ON else ImageCapture.FLASH_MODE_OFF }
 
+    val hidden = dialogHiddenBottom()
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Box(Modifier.fillMaxSize().background(Color.Black).testTag("frame_camera")) {
             AndroidView(
@@ -158,7 +159,7 @@ private fun FrameCameraDialog(kind: RegPhoto, onClose: () -> Unit, onShot: (Uri)
                 Text(frameHint(kind), color = Color.White, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 24.dp))
             }
             Row(
-                Modifier.align(Alignment.BottomCenter).navigationBarsPadding().fillMaxWidth().padding(24.dp),
+                Modifier.align(Alignment.BottomCenter).padding(bottom = hidden).fillMaxWidth().padding(24.dp),
                 horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically
             ) {
                 RoundButton(onClick = { flash = !flash }) {

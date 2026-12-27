@@ -111,7 +111,7 @@ internal fun DriverTripPage(
 
     run {
         Surface(Modifier.fillMaxSize().testTag("driver_trip_screen"), color = MaterialTheme.colorScheme.background) {
-            Column(Modifier.fillMaxSize()) {
+            Column(Modifier.fillMaxSize().padding(bottom = com.example.ui.components.dialogHiddenBottom())) {
                 Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                     IconButton(onClick = onDismiss) { Icon(Icons.Default.ArrowBack, contentDescription = t("Назад", "Артка")) }
                     Text(t("Мой рейс", "Менин рейсим"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
@@ -221,7 +221,7 @@ internal fun DriverTripPage(
                     },
                     enabled = members.isNotEmpty(),
                     shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp).height(52.dp).testTag("trip_start")
+                    modifier = Modifier.fillMaxWidth().padding(16.dp).height(52.dp).testTag("trip_start")
                 ) { Text(t("Начать рейс", "Рейсти баштоо"), fontWeight = FontWeight.Bold) }
             }
         }
