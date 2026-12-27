@@ -2419,13 +2419,13 @@ class KgTaxiViewModel(
         locateMyGps(confirm = true)
     }
 
-    fun goToSavedAddress(label: String, address: String) {
+    fun goToSavedAddress(label: String, address: String, home: Boolean) {
         if (address.isBlank()) {
             _uiState.update { it.copy(statusBanner = t("Укажите адрес «$label» в профиле", "Профилде «$label» дарегин көрсөтүңүз")) }
             return
         }
         if (_uiState.value.serviceType != ServiceType.TAXI) setServiceType(ServiceType.TAXI)
-        selectSavedAddressQuick(label, address)
+        selectSavedAddressQuick(label, address, home)
         _uiState.update { it.copy(passengerHome = false) }
     }
 
@@ -3019,7 +3019,54 @@ class KgTaxiViewModel(
     fun saveAddressFromMap(home: Boolean, point: GeoPoint) {
         viewModelScope.launch {
             val address = LocationAndVoiceHelper.reverseGeocode(appContext, _uiState.value.selectedCity, point)
+            com.example.util.MyData.keepPlace(appContext, home, address, point)
             updateProfile { if (home) it.copy(homeAddress = address) else it.copy(workAddress = address) }
+        }
+    }
+
+    /** Home or work typed by hand: the words are saved at once, their place on the map is looked up. */
+    fun saveTypedAddress(home: Boolean, address: String) {
+        updateProfile { if (home) it.copy(homeAddress = address) else it.copy(workAddress = address) }
+        if (address.isBlank() || com.example.util.MyData.placeOf(appContext, home, address) != null) return
+        viewModelScope.launch {
+            val point = findAddress(address)
+            if (point != null) com.example.util.MyData.keepPlace(appContext, home, address, point)
+            else _uiState.update { it.copy(statusBanner = t("Адрес сохранён, но на карте его не нашли. Лучше укажите это место на карте.", "Дарек сакталды, бирок картадан табылган жок. Бул жерди картадан көрсөткөнүңүз жакшы.")) }
+        }
+    }
+
+    /** Where this address is; null when the map does not know exactly it. A place is never guessed: the driver goes there. */
+    private suspend fun findAddress(address: String): GeoPoint? {
+        // "Дом: улица Токтогула, 259" and "Избранное • улица…" from earlier orders.
+        val text = address.substringAfter(" • ").replace(Regex("^[^:,]{1,20}: "), "").trim()
+        val s = _uiState.value
+        s.selectedCity.landmarks.firstOrNull { text.startsWith(it.name, ignoreCase = true) }?.let { return it.point }
+        val found = KyrgyzstanRoutingClient.searchKyrgyzstanAddresses(text, s.selectedCity.name, s.offlineMode, s.selectedCity.center)
+        return KyrgyzstanRoutingClient.exactPlace(text, found)?.point
+    }
+
+    private var goToJob: kotlinx.coroutines.Job? = null
+
+    /** Makes [address] the destination, shown as [shown]; while its place is unknown there is no destination. [home]: it is "Home" (true) or "Work" (false). */
+    private fun goToAddress(address: String, shown: String, home: Boolean? = null) {
+        goToJob?.cancel()
+        home?.let { com.example.util.MyData.placeOf(appContext, it, address) }?.let { point ->
+            _uiState.update { it.copy(dropoffAddress = shown, dropoffPoint = point) }
+            refreshLiveRoadRoute()
+            return
+        }
+        _uiState.update { it.copy(dropoffAddress = "", statusBanner = t("Ищем адрес…", "Дарек изделүүдө…")) }
+        goToJob = viewModelScope.launch {
+            val point = findAddress(address)
+            // Another destination was chosen meanwhile.
+            if (_uiState.value.dropoffAddress.isNotBlank()) return@launch
+            if (point == null) {
+                _uiState.update { it.copy(statusBanner = t("Не нашли на карте: $address. Выберите это место через поиск или на карте.", "Картадан табылган жок: $address. Бул жерди издөөдөн же картадан тандаңыз.")) }
+                return@launch
+            }
+            if (home != null) com.example.util.MyData.keepPlace(appContext, home, address, point)
+            _uiState.update { it.copy(dropoffAddress = shown, dropoffPoint = point, statusBanner = null) }
+            refreshLiveRoadRoute()
         }
     }
 
@@ -3042,14 +3089,7 @@ class KgTaxiViewModel(
         refreshLiveRoadRoute()
     }
 
-    fun selectSavedAddressQuick(label: String, address: String, point: GeoPoint? = null) {
-        val city = _uiState.value.selectedCity
-        val p = point ?: GeoPoint(city.center.lat + 0.012, city.center.lng - 0.011)
-        _uiState.update {
-            it.copy(dropoffAddress = "$label: $address", dropoffPoint = p)
-        }
-        refreshLiveRoadRoute()
-    }
+    fun selectSavedAddressQuick(label: String, address: String, home: Boolean) = goToAddress(address, "$label: $address", home)
 
     fun saveCurrentRouteOffline() {
         val s = _uiState.value
@@ -3532,10 +3572,17 @@ class KgTaxiViewModel(
         }
     }
 
-    fun editDestinationInTrip(newAddress: String, newPoint: GeoPoint? = null) {
+    fun editDestinationInTrip(newAddress: String) {
+        viewModelScope.launch {
+            val point = findAddress(newAddress)
+            if (point != null) editDestinationInTrip(newAddress, point)
+            else _uiState.update { it.copy(statusBanner = t("Не нашли на карте: $newAddress. Выберите это место через поиск или на карте.", "Картадан табылган жок: $newAddress. Бул жерди издөөдөн же картадан тандаңыз.")) }
+        }
+    }
+
+    fun editDestinationInTrip(newAddress: String, pt: GeoPoint) {
         _uiState.update { state ->
             val r = state.activeRide ?: return@update state
-            val pt = newPoint ?: GeoPoint(r.dropoffPoint.lat + 0.008, r.dropoffPoint.lng + 0.006)
             val newDist = KgGeoCatalog.haversineKm(r.pickupPoint, pt)
             val newDur = KgGeoCatalog.estimateDurationMin(newDist)
             val updatedPrice = max(r.totalPriceSom, (newDist * 26 + 110).roundToInt())
@@ -4326,6 +4373,10 @@ class KgTaxiViewModel(
     }
 
     fun addSavedPlace(label: String, address: String, category: String = "FAVORITE") {
+        if (address.isBlank() && _uiState.value.dropoffAddress.isBlank()) {
+            _uiState.update { it.copy(statusBanner = t("Сначала выберите, куда ехать.", "Адегенде кайда барарыңызды тандаңыз.")) }
+            return
+        }
         val city = _uiState.value.selectedCity
         val entity = LocalSavedPlaceEntity(
             id = "place_${nowMillis()}",
@@ -4648,7 +4699,7 @@ class KgTaxiViewModel(
         val dropoff = GeoPoint(dropoffLat, dropoffLng)
         // Straight-line distance times a typical road factor; the accepted order is then measured on the real road.
         val tripKm = KgGeoCatalog.haversineKm(pickup, dropoff)
-        val toPickupKm = (KgGeoCatalog.straightKm(driverPoint, pickup) * 1.28 * 10).roundToInt() / 10.0
+        val toPickupKm = max(0.1, (KgGeoCatalog.straightKm(driverPoint, pickup) * 1.28 * 10).roundToInt() / 10.0)
         val split = OwnerPayoutGatewayClient.calculateOrderSplit(
             grossSom = priceSom,
             commissionPercent = _uiState.value.ownerBankConfig.commissionPercent
@@ -5995,21 +6046,18 @@ class KgTaxiViewModel(
         val matchedTariff = KgGeoCatalog.taxiTariffs.firstOrNull {
             it.nameRu.equals(trip.tariffName, ignoreCase = true) || it.nameEn.equals(trip.tariffName, ignoreCase = true)
         }?.id ?: _uiState.value.selectedTariffId
-        val targetLandmark = city.landmarks.firstOrNull { trip.dropoffAddress.contains(it.name, ignoreCase = true) }
         _uiState.update {
             it.copy(
                 role = AppRole.PASSENGER,
+                passengerHome = false,
                 selectedCity = city,
                 serviceType = matchedService,
-                selectedTariffId = matchedTariff,
-                pickupAddress = trip.pickupAddress,
-                dropoffAddress = trip.dropoffAddress,
-                dropoffPoint = targetLandmark?.point ?: GeoPoint(city.center.lat + 0.011, city.center.lng - 0.009),
-                statusBanner = t("Повтор маршрута: ${trip.pickupAddress} → ${trip.dropoffAddress}", "Маршрутту кайталоо: ${trip.pickupAddress} → ${trip.dropoffAddress}")
+                selectedTariffId = matchedTariff
             )
         }
         generateNearbyDrivers(city)
-        refreshLiveRoadRoute()
+        // The history keeps only the words of the address: where it is, the map tells.
+        goToAddress(trip.dropoffAddress, trip.dropoffAddress)
     }
 
     // --- WEATHER, CURRENCY, MEET & GREET, COURIER PHOTO, LOST & FOUND, FAVORITES, DRIVER PRO ---

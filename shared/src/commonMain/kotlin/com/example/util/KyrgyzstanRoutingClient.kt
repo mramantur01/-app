@@ -167,6 +167,24 @@ object KyrgyzstanRoutingClient {
         return typed.all { t -> found.any { it.startsWith(t.take(6)) } }
     }
 
+    /**
+     * The place that is exactly this [address]: its street and, when it has one, its house, near the town it names.
+     * Null rather than something similar: a driver goes there.
+     */
+    fun exactPlace(address: String, found: List<KgPlace>): KgPlace? {
+        val parts = address.split(",").map { it.trim() }.filter { it.isNotEmpty() }
+        val town = parts.drop(1).firstNotNullOfOrNull { p -> com.example.data.model.KgSettlements.all.firstOrNull { it.name.equals(p, ignoreCase = true) } }
+        // The map writes the town in its own way ("Bishkek"), and a flat has no place of its own.
+        val query = parts.filterNot { it.equals(town?.name, ignoreCase = true) }.joinToString(", ").replace(flat, "")
+        if (words(query).none { it.length >= 3 && !it.first().isDigit() && it !in streetWords }) return null
+        val house = houseNumber(query)
+        return found.firstOrNull {
+            (town == null || KgGeoCatalog.straightKm(town.point, it.point) < 30.0) && matchesStreet(query, it) && (house == null || hasHouse(it, house))
+        }
+    }
+
+    private val flat = Regex("[, ]+(кв|квартира|подъезд|этаж|офис|каб)\\.? *\\d+", RegexOption.IGNORE_CASE)
+
     private fun hasHouse(place: KgPlace, house: String) = house in words(place.name + " " + place.address)
 
     /** The typed street first, with the typed house before the rest; other streets only when nothing fits. */

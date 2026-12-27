@@ -44,8 +44,7 @@ fun SavedAddressDialog(home: Boolean, state: KgTaxiUiState, viewModel: KgTaxiVie
         },
         confirmButton = {
             Button(onClick = {
-                val v = text.trim()
-                viewModel.updateProfile { if (home) it.copy(homeAddress = v) else it.copy(workAddress = v) }
+                viewModel.saveTypedAddress(home, text.trim())
                 onDismiss()
             }) { Text(t("Сохранить", "Сактоо")) }
         },

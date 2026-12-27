@@ -89,4 +89,17 @@ final class Walk: XCTestCase {
         tap("header_profile_button"); shot("account"); words("account")
         tap("Войти"); shot("sign_in"); words("sign_in")
     }
+
+    /// "Home" typed by hand leads to its real place; an address the map does not know leads nowhere, and the app says so.
+    func test9SavedPlaces() {
+        tap("home_quick_home"); tap("address_edit_field", pause: 2); app.typeText("Манаса 40")
+        shot("home_typed"); tap("Сохранить", pause: 6); shot("home_saved")
+        tap("home_quick_home", pause: 7); shot("home_route"); words("home_route")
+        XCTAssertTrue(find("Дом: Манаса 40").exists, "home did not become the destination")
+        back()
+        tap("home_quick_work"); tap("address_edit_field", pause: 2); app.typeText("Выдуманная 777")
+        tap("Сохранить", pause: 9); shot("work_unknown")
+        tap("home_quick_work", pause: 9); shot("work_nowhere"); words("work_nowhere")
+        XCTAssertFalse(find("Работа: Выдуманная").exists, "a made-up address became a destination")
+    }
 }

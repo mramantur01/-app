@@ -476,7 +476,7 @@ private fun PassengerControlSheet(
                     if (saved.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         saved.forEach { (label, address, icon) ->
                             AssistChip(
-                                onClick = { viewModel.selectSavedAddressQuick(label, address) },
+                                onClick = { viewModel.selectSavedAddressQuick(label, address, home = label == strings.home) },
                                 label = { Text(label) },
                                 leadingIcon = { Icon(icon, contentDescription = null, modifier = Modifier.size(16.dp)) }
                             )
@@ -833,13 +833,13 @@ private fun PassengerControlSheet(
             verticalAlignment = Alignment.CenterVertically
         ) {
             AssistChip(
-                onClick = { viewModel.selectSavedAddressQuick(strings.home, state.profile.homeAddress) },
+                onClick = { viewModel.selectSavedAddressQuick(strings.home, state.profile.homeAddress, home = true) },
                 label = { Text(strings.home) },
                 leadingIcon = { Icon(Icons.Default.Home, contentDescription = null, modifier = Modifier.size(16.dp)) },
                 modifier = Modifier.testTag("quick_home_chip")
             )
             AssistChip(
-                onClick = { viewModel.selectSavedAddressQuick(strings.work, state.profile.workAddress) },
+                onClick = { viewModel.selectSavedAddressQuick(strings.work, state.profile.workAddress, home = false) },
                 label = { Text(strings.work) },
                 leadingIcon = { Icon(Icons.Default.Work, contentDescription = null, modifier = Modifier.size(16.dp)) },
                 modifier = Modifier.testTag("quick_work_chip")
