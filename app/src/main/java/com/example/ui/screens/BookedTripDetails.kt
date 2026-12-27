@@ -94,9 +94,8 @@ internal fun MyOrderPage(
 ) {
     androidx.compose.ui.window.Dialog(
         onDismissRequest = onDismiss,
-        properties = com.example.ui.components.wholeScreenDialog()
+        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
     ) {
-        com.example.ui.components.WholeScreenBars(dark = com.example.ui.theme.isAppDark())
         Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize().testTag("my_order_page")) {
             Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {

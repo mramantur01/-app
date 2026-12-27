@@ -35,6 +35,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.example.data.firebase.IntercityRepository
 import com.example.data.firebase.IntercityTrip
 import com.example.data.firebase.canStart
@@ -99,7 +100,7 @@ private fun FullPage(title: String, tag: String, onDismiss: () -> Unit, backArro
     val page: @Composable () -> Unit = {
         val tabs = remember { com.example.ui.components.SwipeTabs() }
         Surface(modifier = Modifier.fillMaxSize().testTag(tag).swipeSideways(onRight = if (asTab) null else onDismiss), color = MaterialTheme.colorScheme.background) {
-            Column(Modifier.fillMaxSize().then(if (asTab) Modifier else Modifier.imePadding())) {
+            Column(Modifier.fillMaxSize()) {
                 Row(Modifier.fillMaxWidth().then(if (asTab) Modifier else Modifier.statusBarsPadding()).padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (asTab && !backArrow) Spacer(Modifier.width(8.dp))
                     else IconButton(onClick = onDismiss) { Icon(Icons.Default.ArrowBack, contentDescription = t("Назад", "Артка")) }
@@ -109,16 +110,13 @@ private fun FullPage(title: String, tag: String, onDismiss: () -> Unit, backArro
                     Column(Modifier.weight(1f).fillMaxWidth().swipeSideways(tabs.right, tabs.left), content = content)
                 }
                 if (bottom != null) Surface(shadowElevation = 8.dp) {
-                    Column(Modifier.fillMaxWidth().then(if (asTab) Modifier else Modifier.navigationBarsPadding()).padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 12.dp), content = bottom)
+                    Column(Modifier.fillMaxWidth().then(if (asTab) Modifier else Modifier.navigationBarsPadding()).padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = if (asTab) 12.dp else 80.dp), content = bottom)
                 }
             }
         }
     }
     if (asTab) page()
-    else Dialog(onDismissRequest = onDismiss, properties = com.example.ui.components.wholeScreenDialog()) {
-        com.example.ui.components.WholeScreenBars(dark = com.example.ui.theme.isAppDark())
-        page()
-    }
+    else Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) { page() }
 }
 
 /**
