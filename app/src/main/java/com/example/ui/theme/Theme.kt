@@ -119,6 +119,14 @@ fun KgTaxiTheme(
     )
 }
 
+/** For panels that stay white in the dark theme too: their buttons and input fields keep dark, readable text. */
+@Composable
+fun WhitePanelTheme(content: @Composable () -> Unit) {
+    MaterialTheme(colorScheme = LightColors, typography = MaterialTheme.typography, shapes = MaterialTheme.shapes) {
+        CompositionLocalProvider(LocalContentColor provides LightColors.onBackground, content = content)
+    }
+}
+
 /** True while the app shows its dark theme (maps follow it instead of a fixed day style). */
 @androidx.compose.runtime.Composable
 fun isAppDark(): Boolean = androidx.compose.material3.MaterialTheme.colorScheme.background.let {

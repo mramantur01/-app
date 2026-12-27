@@ -9,6 +9,7 @@ import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 
 private const val AI_TAG = "KgAiRouteAssistant"
 
@@ -84,7 +85,7 @@ class AiRouteAssistant {
         val langName = when (target) { "KG" -> "Кыргызча (Kyrgyz)"; "EN" -> "English"; else -> "Русский (Russian)" }
         try {
             val prompt = "Переведи это короткое сообщение из чата такси на язык $langName. Верни ТОЛЬКО перевод без кавычек и пояснений:\n$text"
-            val out = withTimeout(12_000L) { model.generateContent(prompt) }.text?.trim()
+            val out = withTimeoutOrNull(12_000L) { model.generateContent(prompt) }?.text?.trim()
             if (!out.isNullOrBlank()) return out
         } catch (e: CancellationException) {
             throw e
@@ -125,8 +126,7 @@ class AiRouteAssistant {
             try {
                 val prompt = "Переведи это короткое сообщение из чата такси на язык $langName. " +
                     "Верни ТОЛЬКО перевод без кавычек и пояснений:\n$text"
-                val resp = withTimeout(15_000L) { model.generateContent(prompt) }
-                val out = resp.text?.trim()
+                val out = withTimeoutOrNull(15_000L) { model.generateContent(prompt) }?.text?.trim()
                 if (!out.isNullOrBlank()) return out
             } catch (e: CancellationException) {
                 throw e
@@ -161,7 +161,7 @@ class AiRouteAssistant {
                 LUGGAGE=<true|false>
                 Команда пользователя: "$transcript"
             """.trimIndent()
-            val resp = withTimeout(12_000L) { model.generateContent(prompt) }
+            val resp = withTimeoutOrNull(12_000L) { model.generateContent(prompt) } ?: return localParsed
             val text = resp.text.orEmpty()
             fun field(key: String): String? = Regex("""(?m)^$key\s*=\s*(.+)$""")
                 .find(text)?.groupValues?.getOrNull(1)?.trim()?.takeIf { it.isNotBlank() && !it.equals("none", true) && !it.equals("null", true) }
@@ -328,8 +328,7 @@ class AiRouteAssistant {
                     Расскажи 3 коротких, ярких и достоверных факта о месте «$topic» на языке $langLabel.
                     Формат: 4-5 предложений без markdown-звёздочек, удобно для прослушивания в дороге.
                 """.trimIndent()
-                val resp = withTimeout(18_000L) { model.generateContent(prompt) }
-                val text = resp.text?.trim()
+                val text = withTimeoutOrNull(18_000L) { model.generateContent(prompt) }?.text?.trim()
                 if (!text.isNullOrBlank()) return text
             } catch (e: CancellationException) {
                 throw e

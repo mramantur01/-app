@@ -72,20 +72,22 @@ fun DispatcherDashboardScreen(
     ) {
         phoneOrders?.let { PhoneOrderPanel(state, it) }
         if (state.isAdmin) {
-            OwnerPanel(
-                state = state,
-                onOpenPhotos = onOpenApplicationPhotos,
-                onClosePhotos = onCloseApplicationPhotos,
-                onApprove = onApproveApplication,
-                onReject = onRejectApplication,
-                onSetBlocked = onSetDriverBlocked,
-                onSaveConfig = onSaveAppConfig,
-                onResolveTicket = onResolveTicket,
-                onSetStatsDays = onSetStatsDays,
-                onExportCsv = onExportCsv,
-                onLoadBalances = onLoadBalances,
-                onAddPayment = onAddPayment
-            )
+            com.example.ui.theme.WhitePanelTheme {
+                OwnerPanel(
+                    state = state,
+                    onOpenPhotos = onOpenApplicationPhotos,
+                    onClosePhotos = onCloseApplicationPhotos,
+                    onApprove = onApproveApplication,
+                    onReject = onRejectApplication,
+                    onSetBlocked = onSetDriverBlocked,
+                    onSaveConfig = onSaveAppConfig,
+                    onResolveTicket = onResolveTicket,
+                    onSetStatsDays = onSetStatsDays,
+                    onExportCsv = onExportCsv,
+                    onLoadBalances = onLoadBalances,
+                    onAddPayment = onAddPayment
+                )
+            }
         }
         // Header Actions
         Row(

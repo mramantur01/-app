@@ -6,6 +6,7 @@ import com.example.util.KyrgyzstanRoutingClient
 import com.example.util.MyData
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** "Home", "Work" and a repeated trip: the driver goes to the real place, or the passenger is asked, nothing is made up. */
@@ -33,5 +34,11 @@ class SavedPlaceTest {
         assertNull("the same street in another town", KyrgyzstanRoutingClient.exactPlace("улица Токтогула, 259, Ош", listOf(toktogul)))
         assertNull(KyrgyzstanRoutingClient.exactPlace("Точка на карте, Бишкек", listOf(toktogul)))
         assertNull(KyrgyzstanRoutingClient.exactPlace("дом 5", listOf(toktogul)))
+    }
+
+    @Test fun aLongMessageStaysLongEnoughToBeRead() {
+        assertEquals(3_000L, com.example.util.bannerMillis("Адрес сохранён"))
+        assertTrue(com.example.util.bannerMillis("Не нашли на карте: Выдуманная 777. Выберите это место через поиск или на карте.") > 5_000L)
+        assertEquals(9_000L, com.example.util.bannerMillis("а".repeat(500)))
     }
 }
