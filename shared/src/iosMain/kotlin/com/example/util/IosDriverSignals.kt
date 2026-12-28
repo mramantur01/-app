@@ -75,6 +75,8 @@ internal object IosDriverSignals {
     /** Heard with the silent switch on too. */
     fun startSiren() {
         stopSiren()
+        // A phone without free space has no sound file, and a player without a file closes the app.
+        if (!NSFileManager.defaultManager.fileExistsAtPath(soundFile(SIREN))) return
         val sound = AVAudioSession.sharedInstance()
         sound.setCategory(AVAudioSessionCategoryPlayback, error = null)
         sound.setActive(true, error = null)
