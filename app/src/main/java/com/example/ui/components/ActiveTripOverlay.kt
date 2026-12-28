@@ -71,6 +71,9 @@ fun ActiveTripCard(
     var open by remember { mutableStateOf(true) }
     // The card stays open all the time; a tap on the header folds it, another tap opens it again.
     LaunchedEffect(ride.status) { open = true }
+    // The arrival time goes on while the car stands in traffic.
+    var clockTick by remember { mutableStateOf(0) }
+    LaunchedEffect(ride.status) { while (ride.status == TripStatus.ASSIGNED) { kotlinx.coroutines.delay(20_000); clockTick++ } }
     var sosServices by remember { mutableStateOf(false) }
     val triggerSos = { onTriggerSos(); sosServices = true }
     if (sosServices) SosServicesDialog(onDismiss = { sosServices = false })
@@ -94,7 +97,7 @@ fun ActiveTripCard(
         when (ride.status) {
             TripStatus.SEARCHING -> t("Ищем ближайшего водителя...", "Эң жакын айдоочуну издеп жатабыз...")
             TripStatus.ASSIGNED -> if (ride.driverEtaMin > 0) {
-                val at = java.text.SimpleDateFormat("HH:mm", java.util.Locale.US).format(java.util.Date(System.currentTimeMillis() + ride.driverEtaMin * 60_000L))
+                val at = remember(ride.driverEtaMin, clockTick) { java.text.SimpleDateFormat("HH:mm", java.util.Locale.US).format(java.util.Date(System.currentTimeMillis() + ride.driverEtaMin * 60_000L)) }
                 t("Водитель будет через ${ride.driverEtaMin} ${strings.minUnit} (в $at)", "Айдоочу ${ride.driverEtaMin} ${strings.minUnit} кийин келет ($at)")
             } else t("Водитель в пути • уточняем время", "Айдоочу жолдо • убактысын тактап жатабыз")
             TripStatus.ARRIVED -> t("Водитель прибыл на точку подачи!", "Айдоочу отургузуу жерине келди!")

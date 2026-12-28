@@ -162,6 +162,17 @@ class FirestoreSyncRepository(
         )
     }
 
+    /** The profile kept in the database, null inside when there is none yet; a failure when it cannot be read now. */
+    suspend fun loadProfile(account: String): Result<UserProfileDto?> = try {
+        check(auth.currentUser?.uid == account) { "Another account is signed in." }
+        val snap = db.collection("users").document(account).get().await()
+        Result.success(if (snap.exists()) snap.toObject(UserProfileDto::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE) else null)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Result.failure(e)
+    }
+
     suspend fun syncProfile(profile: LocalProfileEntity): Result<Unit> {
         val uid = auth.currentUser?.uid ?: return Result.success(Unit)
         val path = "users/$uid"

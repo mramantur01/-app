@@ -173,6 +173,7 @@ fun KgTaxiAppRoot() {
     var pendingPdfSingleTrip by remember { mutableStateOf<LocalTripEntity?>(null) }
 
     val signOut = {
+        showProfile = false
         signOutGoogle(
             credentialManager = credentialManager,
             scope = scope,

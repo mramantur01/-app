@@ -26,6 +26,19 @@ interface KgTaxiDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertTrips(trips: List<LocalTripEntity>)
 
+    // Another person signed in on this phone: their own rows come from the database.
+    @Query("DELETE FROM local_trips")
+    suspend fun forgetTrips()
+
+    @Query("DELETE FROM local_saved_places")
+    suspend fun forgetSavedPlaces()
+
+    @Query("DELETE FROM local_family_members")
+    suspend fun forgetFamily()
+
+    @Query("DELETE FROM local_maintenance")
+    suspend fun forgetMaintenance()
+
     @Query("DELETE FROM local_trips WHERE id = :id")
     suspend fun deleteTrip(id: String)
 
