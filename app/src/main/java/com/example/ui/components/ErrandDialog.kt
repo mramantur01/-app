@@ -35,6 +35,7 @@ fun ErrandDialog(
     if (map) {
         MapPointPickerDialog(
             title = t("Куда вы едете?", "Кайда баратасыз?"),
+            note = t("Едем сюда", "Ушул жерге барабыз"),
             start = start,
             pinColor = DriverGreen,
             onPicked = onPick,

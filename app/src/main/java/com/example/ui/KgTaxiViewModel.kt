@@ -580,6 +580,8 @@ class KgTaxiViewModel(
     private val prefsStore: AppPreferencesStore,
     private val rides: RideRepository
 ) : ViewModel() {
+    // Before init: it is needed there at once.
+    private val savedProfile = SavedProfile(dao::getProfileOnce, dao::upsertProfile)
 
     private val _uiState = MutableStateFlow(KgTaxiUiState())
     val uiState: StateFlow<KgTaxiUiState> = _uiState.asStateFlow()
@@ -701,8 +703,6 @@ class KgTaxiViewModel(
             }
         }
     }
-
-    private val savedProfile by lazy { SavedProfile(dao::getProfileOnce, dao::upsertProfile) }
 
     private fun seedAndObserveLocalDatabase() {
         viewModelScope.launch {

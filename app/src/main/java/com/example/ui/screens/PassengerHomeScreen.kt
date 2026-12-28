@@ -190,10 +190,8 @@ private fun PassengerControlSheet(
         if (needsPin) pinPickupOnMap = true
     }
     if (pinPickupOnMap) {
-        com.example.ui.components.MapPointPickerDialog(
-            title = t("Точка А: где вас забрать? Подвиньте карту к точному месту", "А чекити: сизди кайдан алабыз? Картаны так жерге жылдырыңыз"),
+        com.example.ui.components.PickupPointDialog(
             start = state.pickupPoint,
-            pinColor = Color(0xFFC62828),
             onPicked = { p ->
                 pinPickupOnMap = false
                 pickupPinned = true
@@ -205,6 +203,7 @@ private fun PassengerControlSheet(
     if (pickStopOnMapForDest) {
         com.example.ui.components.MapPointPickerDialog(
             title = t("Куда едем?", "Кайда барабыз?"),
+            note = t("Едем сюда", "Ушул жерге барабыз"),
             // No destination yet: open the map where the passenger is, not at an old default point.
             start = tappedForDest ?: if (state.dropoffAddress.isBlank()) state.pickupPoint else state.dropoffPoint,
             pinColor = UberRed,
@@ -215,6 +214,7 @@ private fun PassengerControlSheet(
     if (pickStopOnMap) {
         com.example.ui.components.MapPointPickerDialog(
             title = t("Где остановиться по пути?", "Жолдо кайда токтойбуз?"),
+            note = t("Остановимся здесь", "Ушул жерде токтойбуз"),
             start = state.dropoffPoint,
             pinColor = UberAmber,
             onPicked = { p -> pickStopOnMap = false; viewModel.addWaypointPoint(p) },
@@ -585,11 +585,16 @@ private fun PassengerControlSheet(
             )
         }
         pickOnMap?.let { isDropoff ->
-            com.example.ui.components.MapPointPickerDialog(
-                title = if (isDropoff) t("Куда поедем?", "Кайда барабыз?") else t("Откуда вас забрать?", "Сизди кайдан алып кетели?"),
-                start = if (isDropoff) state.dropoffPoint else state.pickupPoint,
-                pinColor = if (isDropoff) Color(0xFF1F2D30) else MaterialTheme.colorScheme.primary,
-                onPicked = { p -> viewModel.onMapTapPickPoint(p, isDropoff); pickOnMap = null },
+            if (isDropoff) com.example.ui.components.MapPointPickerDialog(
+                title = t("Куда поедем?", "Кайда барабыз?"),
+                note = t("Едем сюда", "Ушул жерге барабыз"),
+                start = state.dropoffPoint,
+                pinColor = UberRed,
+                onPicked = { p -> viewModel.onMapTapPickPoint(p, true); pickOnMap = null },
+                onDismiss = { pickOnMap = null }
+            ) else com.example.ui.components.PickupPointDialog(
+                start = state.pickupPoint,
+                onPicked = { p -> viewModel.onMapTapPickPoint(p, false); pickOnMap = null },
                 onDismiss = { pickOnMap = null }
             )
         }

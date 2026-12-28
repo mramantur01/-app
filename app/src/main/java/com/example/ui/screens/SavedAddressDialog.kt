@@ -20,6 +20,7 @@ fun SavedAddressDialog(home: Boolean, state: KgTaxiUiState, viewModel: KgTaxiVie
     if (map) {
         MapPointPickerDialog(
             title = title,
+            note = t("Сохраним это место", "Ушул жерди сактайбыз"),
             start = state.pickupPoint,
             pinColor = com.example.ui.theme.KgTurquoise,
             onPicked = { p -> viewModel.saveAddressFromMap(home, p); onDismiss() },

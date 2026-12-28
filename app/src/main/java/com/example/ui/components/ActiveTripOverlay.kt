@@ -1152,6 +1152,7 @@ private fun RouteChangeDialog(
     when (picking) {
         "drop" -> MapPointPickerDialog(
             title = t("Куда теперь едем?", "Эми кайда барабыз?"),
+            note = t("Едем сюда", "Ушул жерге барабыз"),
             start = drop ?: ride.dropoffPoint,
             pinColor = UberRed,
             onPicked = { drop = it; picking = null },
@@ -1159,6 +1160,7 @@ private fun RouteChangeDialog(
         )
         "stop" -> MapPointPickerDialog(
             title = t("Где остановиться по пути?", "Жолдо кайда токтойбуз?"),
+            note = t("Остановимся здесь", "Ушул жерде токтойбуз"),
             start = stop ?: ride.pickupPoint,
             pinColor = UberAmber,
             onPicked = { stop = it; picking = null },

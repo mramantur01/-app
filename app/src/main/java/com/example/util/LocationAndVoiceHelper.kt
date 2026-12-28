@@ -123,7 +123,11 @@ object LocationAndVoiceHelper {
     suspend fun streetOnly(context: Context, point: GeoPoint): String? =
         phoneMaps(context, point)?.thoroughfare?.takeIf { it.isNotBlank() && !plusCode.containsMatchIn(it) }
 
+    /** The last place asked about: the map with the pin finds its address, and the order asks for the same place again. */
+    @Volatile private var lastFound: Pair<GeoPoint, String>? = null
+
     suspend fun reverseGeocode(context: Context, city: KgCity, point: GeoPoint): String {
+        lastFound?.takeIf { it.first == point }?.let { return it.second }
         val first = phoneMaps(context, point)
         val street = first?.thoroughfare?.takeIf { !plusCode.containsMatchIn(it) }
         val house = (first?.subThoroughfare ?: first?.featureName)?.takeIf { !plusCode.containsMatchIn(it) }
@@ -132,11 +136,16 @@ object LocationAndVoiceHelper {
         return when {
             // The phone does not know (no Google on it, a new street): ask the open map.
             street.isNullOrBlank() -> withContext(Dispatchers.IO) { KyrgyzstanRoutingClient.streetNear(point) }?.let { "$it, $place" }
-                ?: KgGeoCatalog.placeWithoutStreet(city, point)
+                // A street nobody knows is not kept: the next try may find it.
+                ?: return KgGeoCatalog.placeWithoutStreet(city, point)
             !house.isNullOrBlank() && house != street -> "$street, $house, $place"
             else -> "$street, $place"
-        }
+        }.also { lastFound = point to it }
     }
+
+    /** The address of a point anywhere in the country, whatever city is chosen. */
+    suspend fun addressOf(context: Context, point: GeoPoint): String =
+        reverseGeocode(context, KgSettlements.nearest(point)?.let { KgSettlements.cityFor(it) } ?: KgGeoCatalog.cities.first(), point)
 
     fun buildVoiceRecognizerIntent(langCode: String, prompt: String): Intent {
         val locale = when (langCode.uppercase()) {

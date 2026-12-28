@@ -74,7 +74,9 @@ fun OsmMapLayer(
     heading: Float? = null,
     recenterTo: GeoPoint? = null,
     /** A tap on a pin; without it the pin shows its name. */
-    onPinClick: ((OsmPin) -> Unit)? = null
+    onPinClick: ((OsmPin) -> Unit)? = null,
+    /** Called while the map moves; [onCenterChanged] follows when it stops. */
+    onMoving: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -107,17 +109,21 @@ fun OsmMapLayer(
     }
 
     val centerHandler by rememberUpdatedState(onCenterChanged)
+    val movingHandler by rememberUpdatedState(onMoving)
     DisposableEffect(mapView) {
-        val listener = org.osmdroid.events.DelayedMapListener(object : org.osmdroid.events.MapListener {
-            override fun onScroll(event: org.osmdroid.events.ScrollEvent?): Boolean {
-                val c = mapView.mapCenter
-                centerHandler?.invoke(GeoPoint(c.latitude, c.longitude))
-                return false
-            }
-            override fun onZoom(event: org.osmdroid.events.ZoomEvent?): Boolean = false
+        // Two fingers move the middle of the map as well: a zoom counts like a move.
+        fun listener(tell: () -> Unit) = object : org.osmdroid.events.MapListener {
+            override fun onScroll(event: org.osmdroid.events.ScrollEvent?): Boolean { tell(); return false }
+            override fun onZoom(event: org.osmdroid.events.ZoomEvent?): Boolean { tell(); return false }
+        }
+        val moves = listener { movingHandler?.invoke() }
+        val stops = org.osmdroid.events.DelayedMapListener(listener {
+            val c = mapView.mapCenter
+            centerHandler?.invoke(GeoPoint(c.latitude, c.longitude))
         }, 250)
-        mapView.addMapListener(listener)
-        onDispose { mapView.removeMapListener(listener) }
+        mapView.addMapListener(moves)
+        mapView.addMapListener(stops)
+        onDispose { mapView.removeMapListener(moves); mapView.removeMapListener(stops) }
     }
 
     DisposableEffect(lifecycle) {

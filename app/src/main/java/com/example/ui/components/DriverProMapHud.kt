@@ -361,6 +361,7 @@ fun DriverLineMapCockpit(
                 val noUses = t("Сегодня уже включали 2 раза. Попробуйте завтра.", "Бүгүн 2 жолу күйгүздүңүз. Эртең аракет кылыңыз.")
                 if (pickHome) MapPointPickerDialog(
                     title = t("Где ваш дом?", "Үйүңүз кайда?"),
+                    note = t("Ваш дом здесь", "Үйүңүз ушул жерде"),
                     start = state.driverHomePoint ?: state.selectedCity.center,
                     pinColor = DriverGreen,
                     onPicked = { p -> pickHome = false; onSetHome(p) },
@@ -598,6 +599,7 @@ fun DriverLineMapCockpit(
             if (pickHomeOnMap) {
                 MapPointPickerDialog(
                     title = t("Где ваш дом?", "Үйүңүз кайда?"),
+                    note = t("Ваш дом здесь", "Үйүңүз ушул жерде"),
                     start = state.driverHomePoint ?: state.selectedCity.center,
                     pinColor = DriverGreen,
                     onPicked = { p -> pickHomeOnMap = false; onSetHome(p) },
@@ -2258,6 +2260,7 @@ internal fun DriverLineSettingsSheet(
     if (pickHome) {
         MapPointPickerDialog(
             title = t("Где ваш дом?", "Үйүңүз кайда?"),
+            note = t("Ваш дом здесь", "Үйүңүз ушул жерде"),
             start = state.driverHomePoint ?: state.selectedCity.center,
             pinColor = DriverGreen,
             // Close the settings, so the route home is seen at once.

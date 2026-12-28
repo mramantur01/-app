@@ -128,6 +128,7 @@ fun PassengerHomeMenu(
         mapStart?.let { start ->
             com.example.ui.components.MapPointPickerDialog(
                 title = t("Куда едем?", "Кайда барабыз?"),
+                note = t("Едем сюда", "Ушул жерге барабыз"),
                 start = start,
                 pinColor = com.example.ui.theme.UberRed,
                 onPicked = { p -> mapStart = null; viewModel.openPassengerOrder(ServiceType.TAXI); viewModel.setDestinationFromMap(p) },
