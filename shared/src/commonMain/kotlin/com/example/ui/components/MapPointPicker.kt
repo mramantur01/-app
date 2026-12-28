@@ -93,6 +93,8 @@ fun MapPointPickerDialog(
             var page by remember { mutableIntStateOf(0) }
             var panel by remember { mutableIntStateOf(0) }
             var lessonHeight by remember { mutableIntStateOf(0) }
+            val lessonGap = with(LocalDensity.current) { 24.dp.roundToPx() }
+            val pinTop = with(LocalDensity.current) { 88.dp.roundToPx() }
             Box(modifier = Modifier.fillMaxSize().onSizeChanged { page = it.height }) {
                 OsmMapLayer(
                     center = start,
@@ -161,13 +163,15 @@ fun MapPointPickerDialog(
                 StandingPin(pinColor, moving = moving && !learning)
                 if (learning) {
                     PinRing()
+                    // Under the pin, or over it (without the arrows) on a small phone, where the panel leaves no room there.
+                    var under by remember { mutableStateOf(true) }
+                    LaunchedEffect(page, panel, lessonHeight) {
+                        if (page > 0 && panel > 0 && page / 2 - panel < lessonHeight + lessonGap) under = false
+                    }
                     PinLesson(
+                        arrows = under,
                         onUnderstood = { learning = false; MyData.setKnowsPin(context) },
-                        modifier = Modifier.align(Alignment.Center).onSizeChanged { lessonHeight = it.height }.offset {
-                            // Under the pin, or over it on a small phone where the panel leaves no room there.
-                            val under = page / 2 - panel >= lessonHeight + 28.dp.roundToPx()
-                            IntOffset(0, if (under) lessonHeight / 2 + 24.dp.roundToPx() else -lessonHeight / 2 - 92.dp.roundToPx())
-                        }
+                        modifier = Modifier.align(Alignment.Center).onSizeChanged { lessonHeight = it.height }.offset { IntOffset(0, if (under) lessonHeight / 2 + lessonGap else -lessonHeight / 2 - pinTop) }
                     )
                 } else if (!moving) PinNote(note)
             }
