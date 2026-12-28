@@ -1,6 +1,8 @@
 #!/bin/bash
-# look.sh <KGTaxi.app> <folder>: opens the app on a virtual iPhone that speaks Russian and stands in Bishkek; saves pictures.
-APP="$1"; OUT="$2"; ID=com.kgtaxi.app
+# look.sh <folder of the built app> <KGTaxi|KGDriver> <folder for pictures>: opens the app on a virtual iPhone that speaks
+# Russian and stands in Bishkek; saves pictures.
+NAME="$2"; APP="$1/$NAME.app"; OUT="$3"
+ID=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$APP/Info.plist")
 PHONE=$(xcrun simctl list devices available | grep -E "^ +iPhone 17 \(" | tail -1 | grep -oE "[0-9A-F-]{36}")
 [ -n "$PHONE" ] || PHONE=$(xcrun simctl list devices available | grep -E "^ +iPhone" | tail -1 | grep -oE "[0-9A-F-]{36}")
 echo "phone $PHONE"; echo "$PHONE" > "$OUT/phone.txt"; [ -d "$APP" ] || { echo "no app at $APP"; exit 1; }
@@ -13,5 +15,5 @@ xcrun simctl privacy "$PHONE" grant location "$ID"; xcrun simctl location "$PHON
 xcrun simctl launch --console-pty "$PHONE" "$ID" > "$OUT/app.log" 2>&1 &
 for s in 6 14 30; do sleep $((s - ${last:-0})); last=$s; xcrun simctl io "$PHONE" screenshot "$OUT/screen_$s.png"; done
 if xcrun simctl spawn "$PHONE" launchctl list | grep -q "$ID"; then echo "the app is still open after 30 seconds"; code=0; else echo "THE APP CLOSED BY ITSELF"; code=1; fi | tee "$OUT/result.txt"
-xcrun simctl spawn "$PHONE" log show --last 2m --style compact --predicate 'process == "KGTaxi"' 2>/dev/null | tail -c 200000 > "$OUT/system.log"
+xcrun simctl spawn "$PHONE" log show --last 2m --style compact --predicate "process == \"$NAME\"" 2>/dev/null | tail -c 200000 > "$OUT/system.log"
 grep -q "still open" "$OUT/result.txt"

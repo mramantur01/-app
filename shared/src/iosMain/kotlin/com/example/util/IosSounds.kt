@@ -25,6 +25,7 @@ import platform.darwin.DISPATCH_TIME_NOW
 import platform.darwin.dispatch_after
 import platform.darwin.dispatch_get_main_queue
 import platform.darwin.dispatch_time
+import platform.posix.memcpy
 
 /** Short signals inside the open app. The phone's silent switch mutes them, music goes on. */
 internal object IosSounds {
@@ -57,3 +58,6 @@ internal object IosSounds {
 }
 
 internal fun ByteArray.toData(): NSData = if (isEmpty()) NSData() else usePinned { NSData.create(bytes = it.addressOf(0), length = size.toULong()) }
+
+internal fun NSData.toBytes(): ByteArray =
+    ByteArray(length.toInt()).also { all -> if (all.isNotEmpty()) all.usePinned { memcpy(it.addressOf(0), bytes, length) } }

@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>ru</string>
+	<key>CFBundleDisplayName</key>
+	<string>KG Driver</string>
+	<key>CFBundleExecutable</key>
+	<string>$(EXECUTABLE_NAME)</string>
+	<key>CFBundleIdentifier</key>
+	<string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
+	<key>CFBundleInfoDictionaryVersion</key>
+	<string>6.0</string>
+	<key>CFBundleName</key>
+	<string>$(PRODUCT_NAME)</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>$(MARKETING_VERSION)</string>
+	<key>CFBundleVersion</key>
+	<string>$(CURRENT_PROJECT_VERSION)</string>
+	<key>LSRequiresIPhoneOS</key>
+	<true/>
+	<key>UILaunchScreen</key>
+	<dict/>
+	<key>UISupportedInterfaceOrientations</key>
+	<array>
+		<string>UIInterfaceOrientationPortrait</string>
+	</array>
+	<!-- Compose does not start without it. -->
+	<key>CADisableMinimumFrameDurationOnPhone</key>
+	<true/>
+	<!-- Only the usual https encryption: no papers for Apple. -->
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
+	<!-- The way back from the browser after the sign-in. Without it the app closes at "Войти через Google". -->
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeRole</key>
+			<string>Editor</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>$(FIREBASE_URL_SCHEME)</string>
+			</array>
+		</dict>
+		<!-- KG Taxi opens this app by it. -->
+		<dict>
+			<key>CFBundleTypeRole</key>
+			<string>Viewer</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>kgdriver</string>
+			</array>
+		</dict>
+	</array>
+	<!-- Other apps we open: phone, SMS, navigators. -->
+	<key>LSApplicationQueriesSchemes</key>
+	<array>
+		<string>tel</string>
+		<string>sms</string>
+		<string>dgis</string>
+		<string>yandexnavi</string>
+		<string>comgooglemaps</string>
+	</array>
+	<key>MapboxToken</key>
+	<string>$(MAPBOX_TOKEN)</string>
+	<!-- Work with the screen off: orders on the line (IosLine.kt), pushes and a look at the trips (IosBackground.kt). -->
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>location</string>
+		<string>fetch</string>
+		<string>remote-notification</string>
+	</array>
+	<key>BGTaskSchedulerPermittedIdentifiers</key>
+	<array>
+		<string>com.kgtaxi.driver.news</string>
+	</array>
+	<!-- What the iPhone says when it asks the person. -->
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Чтобы присылать заказы рядом с вами и показывать пассажиру, где машина.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Чтобы сфотографировать ваше лицо, документы и машину для проверки.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Чтобы выбрать фото из галереи.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Чтобы сохранить QR-код для оплаты в галерею.</string>
+</dict>
+</plist>

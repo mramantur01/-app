@@ -2,6 +2,23 @@
 
 package com.example.ui.screens
 
+import com.example.util.fixed
+import com.example.util.dial
+import com.example.util.formatDate
+import com.example.util.pad2
+import com.example.util.openLink
+import com.example.util.shareText
+import com.example.util.photoAt
+import com.example.util.urlEncode
+import com.example.util.hourOfDay
+import com.example.util.localDay
+import com.example.util.momentOf
+import com.example.util.daysInMonth
+import com.example.util.dayStart
+import com.example.ui.components.BackHandler
+import com.example.util.say
+import com.example.util.nowMillis
+import com.example.data.db.phoneContext
 import com.example.data.firebase.save
 import com.example.ui.components.inkGreen
 import kotlinx.coroutines.launch
@@ -40,7 +57,6 @@ import com.example.data.model.KgGeoCatalog
 import com.example.i18n.KgStrings
 import com.example.ui.KgTaxiUiState
 import com.example.ui.commissionAt
-import androidx.compose.ui.graphics.asImageBitmap
 import com.example.ui.KgTaxiViewModel
 import com.example.ui.components.DriverDestinationFilterCard
 import com.example.ui.components.DriverFatigueAndCoffeeBreakCard
@@ -61,7 +77,6 @@ import com.example.ui.components.DriverMenuRow
 import com.example.ui.components.DriverPageTitle
 import com.example.ui.theme.*
 import androidx.compose.ui.text.style.TextOverflow
-import java.util.Locale
 
 private enum class DriverCabinTab(private val ru: String, private val kg: String) {
     LINE("Заказы", "Буйрутма"),
@@ -86,7 +101,7 @@ fun DriverCabinScreen(
 ) {
     var activeTab by remember { mutableStateOf(DriverCabinTab.LINE) }
     // The phone's Back button returns to the orders map instead of closing the app.
-    androidx.activity.compose.BackHandler(enabled = activeTab != DriverCabinTab.LINE) { activeTab = DriverCabinTab.LINE }
+    BackHandler(enabled = activeTab != DriverCabinTab.LINE) { activeTab = DriverCabinTab.LINE }
     // A tapped pre-order opens on the «Межгород» tab.
     androidx.compose.runtime.LaunchedEffect(com.example.util.DriverNav.intercityOrderId, com.example.util.DriverNav.myTrips) {
         if (com.example.util.DriverNav.intercityOrderId != null || com.example.util.DriverNav.myTrips) activeTab = DriverCabinTab.INTERCITY
@@ -109,7 +124,7 @@ fun DriverCabinScreen(
 
     Column(modifier = modifier.fillMaxSize()) {
         // Main Tab Content Area
-        val cabinContext = androidx.compose.ui.platform.LocalContext.current
+        val cabinContext = phoneContext()
         // A courier has no car: no "Межгород" and no "Авто".
         val courierOnly = com.example.util.CourierMode.isCourierOnly(
             state.driverAllowedTariffs,
@@ -515,14 +530,6 @@ private fun DriverEarningsTabContent(
     }
 }
 
-private fun startOfDay(millis: Long, field: Int? = null): Long = java.util.Calendar.getInstance().apply {
-    timeInMillis = millis
-    if (field == java.util.Calendar.WEEK_OF_YEAR) { firstDayOfWeek = java.util.Calendar.MONDAY; set(java.util.Calendar.DAY_OF_WEEK, java.util.Calendar.MONDAY) }
-    if (field == java.util.Calendar.MONTH) set(java.util.Calendar.DAY_OF_MONTH, 1)
-    set(java.util.Calendar.HOUR_OF_DAY, 0); set(java.util.Calendar.MINUTE, 0)
-    set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0)
-}.timeInMillis
-
 /** Turquoise card on top: net income (after commission) for the chosen period, with a 7-day chart. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -531,12 +538,12 @@ private fun DriverEarningsHero(state: KgTaxiUiState) {
     var pickedDay by remember { mutableStateOf<Long?>(null) }
     var showPicker by remember { mutableStateOf(false) }
     val commission = state.ownerBankConfig.commissionPercent
-    val now = System.currentTimeMillis()
+    val now = nowMillis()
     val (from, to) = when (period) {
-        EarningsPeriod.DAY -> startOfDay(now) to Long.MAX_VALUE
-        EarningsPeriod.WEEK -> startOfDay(now, java.util.Calendar.WEEK_OF_YEAR) to Long.MAX_VALUE
-        EarningsPeriod.MONTH -> startOfDay(now, java.util.Calendar.MONTH) to Long.MAX_VALUE
-        EarningsPeriod.DATE -> (pickedDay ?: startOfDay(now)).let { it to it + 24 * 60 * 60 * 1000L }
+        EarningsPeriod.DAY -> dayStart(now) to Long.MAX_VALUE
+        EarningsPeriod.WEEK -> dayStart(now, week = true) to Long.MAX_VALUE
+        EarningsPeriod.MONTH -> dayStart(now, month = true) to Long.MAX_VALUE
+        EarningsPeriod.DATE -> (pickedDay ?: dayStart(now)).let { it to it + 24 * 60 * 60 * 1000L }
     }
     val trips = com.example.data.model.DemoExamples.rides(state.driverHistory).filter {
         it.status == com.example.data.firebase.RideStatus.COMPLETED && it.createdAtMillis >= from && it.createdAtMillis < to
@@ -547,7 +554,7 @@ private fun DriverEarningsHero(state: KgTaxiUiState) {
         EarningsPeriod.DAY -> t("Сегодня, чистыми", "Бүгүн, таза")
         EarningsPeriod.WEEK -> t("С понедельника, чистыми", "Дүйшөмбүдөн бери, таза")
         EarningsPeriod.MONTH -> t("С 1-го числа, чистыми", "1-числодон бери, таза")
-        EarningsPeriod.DATE -> java.text.SimpleDateFormat("d MMMM yyyy", Locale("ru")).format(java.util.Date(from))
+        EarningsPeriod.DATE -> formatDate(from, "d MMMM yyyy", english = false)
     }
     val onHero = Color.White
     Surface(shape = RoundedCornerShape(22.dp), color = DriverGreenDark, modifier = Modifier.fillMaxWidth().testTag("driver_earnings_periods")) {
@@ -588,11 +595,10 @@ private fun DriverEarningsHero(state: KgTaxiUiState) {
                 )
             }
             // Bars for the chosen period: hours of a day, days of the week, days of the month.
-            val cal = java.util.Calendar.getInstance()
             fun netOf(r: com.example.data.firebase.SharedRide) =
                 com.example.util.OwnerPayoutGatewayClient.calculateOrderSplit(r.priceSom, state.commissionAt(r.createdAtMillis)).driverNetSom
             val weekNames = listOf("Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс")
-            val weekFrom = startOfDay(now, java.util.Calendar.WEEK_OF_YEAR)
+            val weekFrom = dayStart(now, week = true)
             val weekTrips = com.example.data.model.DemoExamples.rides(state.driverHistory).filter {
                 it.status == com.example.data.firebase.RideStatus.COMPLETED && it.createdAtMillis >= weekFrom
             }
@@ -602,20 +608,20 @@ private fun DriverEarningsHero(state: KgTaxiUiState) {
             when {
                 byDays -> {
                     buckets = weekNames.mapIndexed { i, d ->
-                        d to weekTrips.filter { cal.timeInMillis = it.createdAtMillis; (cal.get(java.util.Calendar.DAY_OF_WEEK) + 5) % 7 == i }.sumOf { netOf(it) }
+                        d to weekTrips.filter { (momentOf(it.createdAtMillis).weekDay + 5) % 7 == i }.sumOf { netOf(it) }
                     }
-                    nowIdx = (java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_WEEK) + 5) % 7
+                    nowIdx = (momentOf(now).weekDay + 5) % 7
                 }
                 period == EarningsPeriod.MONTH -> {
                     // Five bars: days 1–7, 8–14, 15–21, 22–28, 29 to the end of the month.
-                    val days = java.util.Calendar.getInstance().getActualMaximum(java.util.Calendar.DAY_OF_MONTH)
+                    val days = daysInMonth(now)
                     val ranges = listOf(1..7, 8..14, 15..21, 22..28, 29..days).filter { !it.isEmpty() }
-                    buckets = ranges.map { r -> (if (r.first == r.last) "${r.first}" else "${r.first}–${r.last}") to trips.filter { cal.timeInMillis = it.createdAtMillis; cal.get(java.util.Calendar.DAY_OF_MONTH) in r }.sumOf { netOf(it) } }
-                    val today = java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_MONTH)
+                    buckets = ranges.map { r -> (if (r.first == r.last) "${r.first}" else "${r.first}–${r.last}") to trips.filter { momentOf(it.createdAtMillis).day in r }.sumOf { netOf(it) } }
+                    val today = momentOf(now).day
                     nowIdx = ranges.indexOfFirst { today in it }
                 }
                 else -> {
-                    buckets = (0..23).map { h -> String.format(Locale.US, "%02d", h) to trips.filter { cal.timeInMillis = it.createdAtMillis; cal.get(java.util.Calendar.HOUR_OF_DAY) == h }.sumOf { netOf(it) } }
+                    buckets = (0..23).map { h -> h.pad2() to trips.filter { hourOfDay(it.createdAtMillis) == h }.sumOf { netOf(it) } }
                     nowIdx = -1
                 }
             }
@@ -685,13 +691,7 @@ private fun DriverEarningsHero(state: KgTaxiUiState) {
             onDismissRequest = { showPicker = false },
             confirmButton = {
                 TextButton(onClick = {
-                    // The picker gives UTC midnight; turn it into the local start of that day.
-                    pickerState.selectedDateMillis?.let { utc ->
-                        val u = java.util.Calendar.getInstance(java.util.TimeZone.getTimeZone("UTC")).apply { timeInMillis = utc }
-                        pickedDay = java.util.Calendar.getInstance().apply {
-                            clear(); set(u.get(java.util.Calendar.YEAR), u.get(java.util.Calendar.MONTH), u.get(java.util.Calendar.DAY_OF_MONTH))
-                        }.timeInMillis
-                    }
+                    pickerState.selectedDateMillis?.let { pickedDay = localDay(it) }
                     showPicker = false
                 }) { Text(t("Готово", "Даяр")) }
             },
@@ -705,7 +705,7 @@ private enum class HistoryFilter { ALL, DONE, CANCELLED }
 /** Trip history: filter, grouped by day, 20 at a time. */
 @Composable
 private fun RideDetailsDialog(ride: com.example.data.firebase.SharedRide, commission: Int, onReport: (text: String, rideId: String, topic: String) -> Unit, onRate: (String, Int) -> Unit, onClose: () -> Unit) {
-    val context = androidx.compose.ui.platform.LocalContext.current
+    val context = phoneContext()
     var reportKind by remember { mutableStateOf<String?>(null) }
     val split = com.example.util.OwnerPayoutGatewayClient.calculateOrderSplit(ride.priceSom, commission)
     val done = ride.status == com.example.data.firebase.RideStatus.COMPLETED
@@ -769,10 +769,10 @@ private fun RideDetailsDialog(ride: com.example.data.firebase.SharedRide, commis
                         }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                        val recent = System.currentTimeMillis() - ride.createdAtMillis < 24 * 3600_000L
+                        val recent = nowMillis() - ride.createdAtMillis < 24 * 3600_000L
                         if (ride.passengerPhone.isNotBlank() && recent) {
                             OutlinedButton(
-                                onClick = { runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_DIAL, android.net.Uri.parse("tel:" + ride.passengerPhone))) } },
+                                onClick = { context.dial(ride.passengerPhone) },
                                 modifier = Modifier.weight(1f).testTag("driver_ride_call")
                             ) { Text(t("Позвонить", "Чалуу")) }
                         }
@@ -787,10 +787,7 @@ private fun RideDetailsDialog(ride: com.example.data.firebase.SharedRide, commis
                                         appendLine(t("Вам: ", "Сизге: ") + split.driverNetSom + " " + t("сом", "сом"))
                                         append(t("Заказ № ", "Буйрутма № ") + ride.id.take(8))
                                     }
-                                    runCatching {
-                                        context.startActivity(android.content.Intent.createChooser(
-                                            android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, text), null))
-                                    }
+                                    context.shareText(text)
                                 },
                                 modifier = Modifier.weight(1f).testTag("driver_ride_receipt")
                             ) { Text(t("Квитанция", "Квитанция")) }
@@ -853,12 +850,10 @@ private fun DriverHistorySection(state: KgTaxiUiState, onReport: (String, String
         )
         return
     }
-    val today = startOfDay(System.currentTimeMillis())
-    val dayFmt = remember { java.text.SimpleDateFormat("d MMMM", Locale("ru")) }
-    val timeFmt = remember { java.text.SimpleDateFormat("HH:mm", Locale.US) }
+    val today = dayStart(nowMillis())
     // Days are folded by default; tap a day to see its trips.
     var openDays by remember { mutableStateOf(setOf<Long>()) }
-    list.take(limit).groupBy { if (it.createdAtMillis > 0) startOfDay(it.createdAtMillis) else 0L }.forEach { (day, rides) ->
+    list.take(limit).groupBy { if (it.createdAtMillis > 0) dayStart(it.createdAtMillis) else 0L }.forEach { (day, rides) ->
         val dayNet = rides.filter { it.status == com.example.data.firebase.RideStatus.COMPLETED }
             .sumOf { com.example.util.OwnerPayoutGatewayClient.calculateOrderSplit(it.priceSom, commission).driverNetSom }
         val dayOpen = day in openDays
@@ -871,7 +866,7 @@ private fun DriverHistorySection(state: KgTaxiUiState, onReport: (String, String
                     day == 0L -> "—"
                     day == today -> t("Сегодня", "Бүгүн")
                     day == today - 24 * 3600_000L -> t("Вчера", "Кечээ")
-                    else -> dayFmt.format(java.util.Date(day))
+                    else -> formatDate(day, "d MMMM", english = false)
                 },
                 Modifier.weight(1f)
             )
@@ -900,7 +895,7 @@ private fun DriverHistorySection(state: KgTaxiUiState, onReport: (String, String
                         )
                         Text(
                             listOfNotNull(
-                                if (ride.createdAtMillis > 0) timeFmt.format(java.util.Date(ride.createdAtMillis)) else null,
+                                if (ride.createdAtMillis > 0) formatDate(ride.createdAtMillis, "HH:mm") else null,
                                 when {
                                     cancelled -> t("отменён", "жокко чыкты")
                                     done -> t("${ride.priceSom} сом, комиссия ${ride.priceSom - netSom}", "${ride.priceSom} сом, комиссия ${ride.priceSom - netSom}")
@@ -979,9 +974,7 @@ private fun DriverVehicleAndDocsTabContent(
 @Composable
 private fun DriverCarCard(state: KgTaxiUiState, viewModel: KgTaxiViewModel) {
     val camera = com.example.ui.components.rememberFrameCamera { viewModel.uploadDriverDocPhoto(com.example.data.firebase.RegPhoto.CAR_FRONT, it) }
-    val gallery = androidx.activity.compose.rememberLauncherForActivityResult(
-        androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia()
-    ) { uri -> if (uri != null) viewModel.uploadDriverDocPhoto(com.example.data.firebase.RegPhoto.CAR_FRONT, uri) }
+    val gallery = com.example.util.rememberPhotoTaker("gallery") { uri -> viewModel.uploadDriverDocPhoto(com.example.data.firebase.RegPhoto.CAR_FRONT, uri) }
     var choosing by remember { mutableStateOf(false) }
     val busy = state.driverDocSending == com.example.data.firebase.RegPhoto.CAR_FRONT.id
     // Read again after a new photo is sent.
@@ -992,12 +985,12 @@ private fun DriverCarCard(state: KgTaxiUiState, viewModel: KgTaxiViewModel) {
     if (choosing) com.example.ui.components.PhotoActionsDialog(
         title = t("Фото машины", "Унаанын сүрөтү"),
         onCamera = { camera(com.example.data.firebase.RegPhoto.CAR_FRONT) },
-        onGallery = { gallery.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+        onGallery = { gallery.gallery() },
         onDelete = if (photo != null) ({ viewModel.deleteDriverPhoto(com.example.data.firebase.RegPhoto.CAR_FRONT) }) else null,
         onDismiss = { choosing = false }
     )
     val daysLeft = state.registration?.takeIf { it.type == "driver" }?.photoCheckAt?.let {
-        Math.floorDiv(it + com.example.ui.PHOTO_CHECK_DAYS * 24 * 3600_000L - System.currentTimeMillis(), 24 * 3600_000L).toInt()
+        (it + com.example.ui.PHOTO_CHECK_DAYS * 24 * 3600_000L - nowMillis()).floorDiv(24 * 3600_000L).toInt()
     }
     Surface(shape = RoundedCornerShape(20.dp), color = DriverGreenDark, modifier = Modifier.fillMaxWidth().testTag("driver_car_card")) {
         Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -1084,32 +1077,28 @@ private fun DriverDocsCard(state: KgTaxiUiState, viewModel: KgTaxiViewModel) {
 /** The driver's own bank QR (a screenshot from the bank app): passengers scan it to pay by transfer. */
 @Composable
 private fun DriverPayQrRow() {
-    val context = androidx.compose.ui.platform.LocalContext.current
+    val context = phoneContext()
     val repo = remember { com.example.data.firebase.PayQrRepository(context) }
-    val uid = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid
+    val uid = com.example.data.db.Cloud.accounts.uid
     var have by remember { mutableStateOf<Boolean?>(null) }
     var busy by remember { mutableStateOf(false) }
     var choosing by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     LaunchedEffect(uid) { have = uid?.let { repo.fetch(it) != null } ?: false }
-    val gallery = androidx.activity.compose.rememberLauncherForActivityResult(
-        androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia()
-    ) { uri ->
-        if (uri != null) {
-            busy = true
-            scope.launch {
-                val ok = repo.save(context, uri)
-                if (ok) have = true
-                busy = false
-                android.widget.Toast.makeText(context, if (ok) t("QR сохранён", "QR сакталды") else t("Не удалось сохранить QR. Проверьте интернет.", "QR сакталган жок. Интернетти текшериңиз."), android.widget.Toast.LENGTH_LONG).show()
-            }
+    val gallery = com.example.util.rememberPhotoTaker("pay_qr") { uri ->
+        busy = true
+        scope.launch {
+            val ok = repo.save(context, uri)
+            if (ok) have = true
+            busy = false
+            context.say(if (ok) t("QR сохранён", "QR сакталды") else t("Не удалось сохранить QR. Проверьте интернет.", "QR сакталган жок. Интернетти текшериңиз."))
         }
     }
     if (choosing) AlertDialog(
         onDismissRequest = { choosing = false },
         title = { Text(t("QR для оплаты", "Төлөм үчүн QR")) },
         text = { Text(t("Загрузите скриншот QR из вашего банковского приложения (MBank, O!Деньги и др.). Пассажир отсканирует его, чтобы заплатить вам. Это не QR лицевого счёта.", "Банк тиркемеңиздеги QR скриншотун жүктөңүз (MBank, O!Деньги ж.б.). Жүргүнчү сизге төлөө үчүн аны сканерлейт. Бул жеке эсептин QR эмес.")) },
-        confirmButton = { TextButton(onClick = { choosing = false; gallery.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly)) }) { Text(if (have == true) t("Заменить", "Алмаштыруу") else t("Выбрать из галереи", "Галереядан тандоо")) } },
+        confirmButton = { TextButton(onClick = { choosing = false; gallery.gallery() }) { Text(if (have == true) t("Заменить", "Алмаштыруу") else t("Выбрать из галереи", "Галереядан тандоо")) } },
         dismissButton = {
             Row {
                 if (have == true) TextButton(onClick = { choosing = false; scope.launch { if (repo.delete()) have = false } }) { Text(t("Удалить", "Өчүрүү")) }
@@ -1132,14 +1121,12 @@ private fun DriverDocPhotoRow(kind: com.example.data.firebase.RegPhoto, title: S
     val camera = com.example.ui.components.rememberFrameCamera { viewModel.uploadDriverDocPhoto(kind, it) }
     val sent = kind.id in state.driverDocPhotos
     val busy = state.driverDocSending == kind.id
-    val gallery = androidx.activity.compose.rememberLauncherForActivityResult(
-        androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia()
-    ) { uri -> if (uri != null) viewModel.uploadDriverDocPhoto(kind, uri) }
+    val gallery = com.example.util.rememberPhotoTaker("gallery") { uri -> viewModel.uploadDriverDocPhoto(kind, uri) }
     var choosing by remember { mutableStateOf(false) }
     if (choosing) com.example.ui.components.PhotoActionsDialog(
         title = title,
         onCamera = { camera(kind) },
-        onGallery = { gallery.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+        onGallery = { gallery.gallery() },
         onDelete = if (sent) ({ viewModel.deleteDriverPhoto(kind) }) else null,
         onDismiss = { choosing = false }
     )
@@ -1185,7 +1172,7 @@ private fun DriverFuelCalculatorCard(strings: KgStrings, state: KgTaxiUiState, v
                 OutlinedTextField(state.fuelConsumptionPer100, { viewModel.updateFuelInputs(state.fuelDistanceKm, it, state.fuelPriceSom) }, label = { Text(t("Л/100км", "Л/100км")) }, singleLine = true, modifier = Modifier.weight(1f))
                 OutlinedTextField(state.fuelPriceSom, { viewModel.updateFuelInputs(state.fuelDistanceKm, state.fuelConsumptionPer100, it) }, label = { Text(t("Сом/л", "Сом/л")) }, singleLine = true, modifier = Modifier.weight(1f))
             }
-            BalanceLine(t("Бензин", "Бензин"), t("${String.format(Locale.US, "%.1f", litersNeeded)} л · $totalFuelSom сом", "${String.format(Locale.US, "%.1f", litersNeeded)} л · $totalFuelSom сом"))
+            BalanceLine(t("Бензин", "Бензин"), t("${litersNeeded.fixed(1)} л · $totalFuelSom сом", "${litersNeeded.fixed(1)} л · $totalFuelSom сом"))
             BalanceLine(t("Выручка за смену", "Нөөмөттүн түшүмү"), "$grossShift сом")
             BalanceLine(t("Комиссия", "Комиссия"), "−$commissionSom сом")
             HorizontalDivider()
@@ -1227,12 +1214,12 @@ private fun DriverProStatusTabContent(
     var diagnosticsOpen by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     // Which tab of "Уровень и приоритет" is open, or null.
     var rankTab by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
-    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val ctx = phoneContext()
     // Not fully registered yet (not approved): the profile shows only the phone number.
     if (com.example.data.model.AppRole.DRIVER !in state.allowedRoles) {
         val phoneShown = state.profile.phone.ifBlank {
             com.example.util.RegistrationDraft.load(ctx)["phone"].orEmpty()
-        }.ifBlank { com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.phoneNumber.orEmpty() }
+        }.ifBlank { com.example.data.db.Cloud.accounts.phone.orEmpty() }
         Column(
             modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -1362,11 +1349,7 @@ private fun DriverProStatusTabContent(
                 modifier = Modifier.testTag("driver_open_vip_placard_button"), onClick = onOpenMeetGreetPlacard)
             HorizontalDivider()
             DriverMenuRow(Icons.Default.PersonAdd, t("Пригласить друга", "Досту чакыруу"), onClick = {
-                val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
-                    type = "text/plain"
-                    putExtra(android.content.Intent.EXTRA_TEXT, t("KG Taxi: заказывай такси или работай водителем — регистрация прямо в приложении. Скачать: https://mramantur-site.vercel.app/", "KG Taxi: такси чакыр же айдоочу бол — каттоо түз эле тиркемеде. Жүктөө: https://mramantur-site.vercel.app/"))
-                }
-                ctx.startActivity(android.content.Intent.createChooser(send, t("Пригласить друга", "Досту чакыруу")))
+                ctx.shareText(t("KG Taxi: заказывай такси или работай водителем — регистрация прямо в приложении. Скачать: https://mramantur-site.vercel.app/", "KG Taxi: такси чакыр же айдоочу бол — каттоо түз эле тиркемеде. Жүктөө: https://mramantur-site.vercel.app/"), title = t("Пригласить друга", "Досту чакыруу"))
             })
             HorizontalDivider()
             DriverMenuRow(Icons.Default.HelpOutline, t("Помощь и поддержка", "Жардам жана колдоо"),
@@ -1405,13 +1388,13 @@ private fun DriverProStatusTabContent(
         )
     }
     if (helpOpen) {
-        val hidden = com.example.ui.components.dialogHiddenBottom()
         androidx.compose.ui.window.Dialog(
             onDismissRequest = { helpOpen = false },
-            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
+            properties = com.example.ui.components.wholeScreenDialog()
         ) {
+            com.example.ui.components.WholeScreenBars(dark = com.example.ui.theme.isAppDark())
             Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {
-                Column(Modifier.fillMaxSize().padding(bottom = hidden).verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     DriverPageTitle(t("Помощь", "Жардам")) {
                         IconButton(onClick = { helpOpen = false }) { Icon(Icons.Default.Close, contentDescription = t("Закрыть", "Жабуу")) }
                     }
@@ -1575,7 +1558,7 @@ private fun DriverAccountCard(
     ) {
         val doneTrips = state.driverHistory.count { it.status == com.example.data.firebase.RideStatus.COMPLETED }
         val avgCommission = if (doneTrips >= 3 && b.commissionSom > 0) b.commissionSom / doneTrips else 0
-        val context = androidx.compose.ui.platform.LocalContext.current
+        val context = phoneContext()
         val number = state.driverAccountNo
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Column(Modifier.weight(1f)) {
@@ -1605,13 +1588,13 @@ private fun DriverAccountCard(
                 val link = state.qrTopupLink
                 Box(
                     Modifier.size(132.dp).clip(RoundedCornerShape(10.dp)).background(Color.White)
-                        .clickable(enabled = link != null) { runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(link))) } }
+                        .clickable(enabled = link != null) { link?.let { context.openLink(it) } }
                         .testTag("account_qr_box"),
                     contentAlignment = Alignment.Center
                 ) {
                     when {
                         state.qrTopupBusy -> CircularProgressIndicator(modifier = Modifier.size(28.dp), color = Color(0xFF2E9E8F))
-                        link != null -> androidx.compose.foundation.Image(remember(link) { topupQrBitmap(link) }, contentDescription = "QR", modifier = Modifier.fillMaxSize().padding(4.dp))
+                        link != null -> androidx.compose.foundation.Image(remember(link) { com.example.util.qrPicture(link) }, contentDescription = "QR", modifier = Modifier.fillMaxSize().padding(4.dp))
                         else -> Text(if (state.qrTopupOn) t("QR пока недоступен", "QR азырынча жеткиликсиз") else t("QR появится после подключения оплаты", "QR төлөм кошулгандан кийин чыгат"), color = Color(0xFF444444), fontSize = 11.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.padding(6.dp))
                     }
                 }
@@ -1631,9 +1614,9 @@ private fun DriverAccountCard(
             Button(
                 onClick = {
                     val link = state.qrTopupLink
-                    if (link != null) runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(link))) }
+                    if (link != null) context.openLink(link)
                     else if (state.qrTopupOn) onTopupQr(0)
-                    else android.widget.Toast.makeText(context, t("QR пока не подключён. Переведите на номер счёта ${state.driverAccountNo} и напишите его в комментарии.", "QR азырынча кошула элек. Эсеп номерине которуп, комментарийге жазыңыз."), android.widget.Toast.LENGTH_LONG).show()
+                    else context.say(t("QR пока не подключён. Переведите на номер счёта ${state.driverAccountNo} и напишите его в комментарии.", "QR азырынча кошула элек. Эсеп номерине которуп, комментарийге жазыңыз."))
                 },
                 enabled = !state.qrTopupBusy,
                 shape = RoundedCornerShape(14.dp),
@@ -1685,26 +1668,14 @@ private fun DriverAccountCard(
     }
 }
 
-private fun topupQrBitmap(link: String): androidx.compose.ui.graphics.ImageBitmap {
-    val size = 600
-    val dots = com.google.zxing.qrcode.QRCodeWriter().encode(link, com.google.zxing.BarcodeFormat.QR_CODE, size, size)
-    val pixels = IntArray(size * size) { if (dots[it % size, it / size]) android.graphics.Color.BLACK else android.graphics.Color.WHITE }
-    return android.graphics.Bitmap.createBitmap(pixels, size, size, android.graphics.Bitmap.Config.ARGB_8888).asImageBitmap()
-}
-
 /**
  * The bank's QR for this account. The driver's own phone cannot scan its own screen,
  * so the main button opens the same payment in the bank app.
  */
 @Composable
 private fun TopupQrDialog(link: String, accountNo: String, onClose: () -> Unit) {
-    val context = androidx.compose.ui.platform.LocalContext.current
-    val picture = remember(link) {
-        val size = 600
-        val dots = com.google.zxing.qrcode.QRCodeWriter().encode(link, com.google.zxing.BarcodeFormat.QR_CODE, size, size)
-        val pixels = IntArray(size * size) { if (dots[it % size, it / size]) android.graphics.Color.BLACK else android.graphics.Color.WHITE }
-        android.graphics.Bitmap.createBitmap(pixels, size, size, android.graphics.Bitmap.Config.ARGB_8888).asImageBitmap()
-    }
+    val context = phoneContext()
+    val picture = remember(link) { com.example.util.qrPicture(link) }
     androidx.compose.material3.AlertDialog(
         onDismissRequest = onClose,
         title = { Text(t("Лицевой счёт $accountNo", "Жеке эсеп $accountNo")) },
@@ -1716,7 +1687,7 @@ private fun TopupQrDialog(link: String, accountNo: String, onClose: () -> Unit) 
         },
         confirmButton = {
             Button(
-                onClick = { runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(link))) } },
+                onClick = { context.openLink(link) },
                 modifier = Modifier.testTag("topup_open_bank")
             ) { Text(t("Открыть в банке", "Банкта ачуу")) }
         },
@@ -1764,7 +1735,7 @@ private fun PayoutDialog(maxSom: Int, onClose: () -> Unit, onSend: (Int, String)
 /** The owner's number to send money to, and a ready message for the receipt. */
 @Composable
 private fun PayCommission(phone: String, name: String, driverName: String, message: String) {
-    val context = androidx.compose.ui.platform.LocalContext.current
+    val context = phoneContext()
     val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
     var copied by remember { mutableStateOf(false) }
     BalanceLine(t("Куда перевести (MBank)", "Кайда которуу (MBank)"), phone)
@@ -1776,8 +1747,8 @@ private fun PayCommission(phone: String, name: String, driverName: String, messa
         ) { Text(if (copied) t("Скопировано", "Көчүрүлдү") else t("Скопировать номер", "Номерди көчүрүү")) }
         Button(
             onClick = {
-                val link = "https://wa.me/" + phone.filter { it.isDigit() } + "?text=" + android.net.Uri.encode(message)
-                runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(link))) }
+                val link = "https://wa.me/" + phone.filter { it.isDigit() } + "?text=" + urlEncode(message).replace("+", "%20")
+                context.openLink(link)
             },
             colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary),
             modifier = Modifier.weight(1f).testTag("send_pay_receipt")
@@ -1856,18 +1827,18 @@ internal fun DriverPhotoCheckDialog(
     onClose: () -> Unit,
     steps: List<com.example.data.firebase.RegPhoto> = com.example.data.firebase.RegPhoto.PHOTO_CHECK
 ) {
-    val context = androidx.compose.ui.platform.LocalContext.current
+    val context = phoneContext()
     // Saved, so that steps already taken survive if the phone restarts the screen for the camera.
     val photos = androidx.compose.runtime.saveable.rememberSaveable(
-        saver = androidx.compose.runtime.saveable.listSaver<androidx.compose.runtime.snapshots.SnapshotStateMap<com.example.data.firebase.RegPhoto, android.net.Uri>, String>(
+        saver = androidx.compose.runtime.saveable.listSaver<androidx.compose.runtime.snapshots.SnapshotStateMap<com.example.data.firebase.RegPhoto, com.example.data.firebase.PhotoRef>, String>(
             save = { map -> map.map { "${it.key.name}|${it.value}" } },
             restore = { list ->
-                mutableStateMapOf<com.example.data.firebase.RegPhoto, android.net.Uri>().apply {
-                    list.forEach { put(com.example.data.firebase.RegPhoto.valueOf(it.substringBefore('|')), android.net.Uri.parse(it.substringAfter('|'))) }
+                mutableStateMapOf<com.example.data.firebase.RegPhoto, com.example.data.firebase.PhotoRef>().apply {
+                    list.forEach { saved -> context.photoAt(saved.substringAfter('|'))?.let { put(com.example.data.firebase.RegPhoto.valueOf(saved.substringBefore('|')), it) } }
                 }
             }
         )
-    ) { mutableStateMapOf<com.example.data.firebase.RegPhoto, android.net.Uri>() }
+    ) { mutableStateMapOf<com.example.data.firebase.RegPhoto, com.example.data.firebase.PhotoRef>() }
     var step by androidx.compose.runtime.saveable.rememberSaveable { mutableIntStateOf(0) }
     var faceData by remember { mutableStateOf<String?>(null) }
     var faceProblem by remember { mutableStateOf<String?>(null) }
@@ -1878,31 +1849,31 @@ internal fun DriverPhotoCheckDialog(
     val optional = kind in com.example.data.firebase.RegPhoto.PHOTO_CHECK_OPTIONAL
     val done = if (kind == face) faceData != null else kind in photos
     val complete = (face !in steps || faceData != null) && steps.all { it in photos || it in com.example.data.firebase.RegPhoto.PHOTO_CHECK_OPTIONAL }
-    fun checkFace(uri: android.net.Uri) {
+    fun checkFace(uri: com.example.data.firebase.PhotoRef) {
         faceData = null
         faceProblem = null
         checking = true
         scope.launch {
-            when (val result = com.example.util.checkFacePhoto(context.applicationContext, uri)) {
+            when (val result = com.example.util.checkFacePhoto(context, uri)) {
                 is com.example.util.FaceResult.Ok -> faceData = result.data
                 is com.example.util.FaceResult.Bad -> faceProblem = result.reason
             }
             checking = false
         }
     }
-    fun taken(k: com.example.data.firebase.RegPhoto, uri: android.net.Uri) {
+    fun taken(k: com.example.data.firebase.RegPhoto, uri: com.example.data.firebase.PhotoRef) {
         photos[k] = uri
         if (k == face) checkFace(uri) else if (step < steps.lastIndex) step++
     }
     // After a restart the face photo is still there, but its check has to be run again.
     LaunchedEffect(Unit) { photos[face]?.let { if (faceData == null && !checking) checkFace(it) } }
-    val hidden = com.example.ui.components.dialogHiddenBottom()
     androidx.compose.ui.window.Dialog(
         onDismissRequest = { if (!state.driverPhotoCheckSending) onClose() },
-        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
+        properties = com.example.ui.components.wholeScreenDialog()
     ) {
+        com.example.ui.components.WholeScreenBars(dark = com.example.ui.theme.isAppDark())
         Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {
-            Column(Modifier.fillMaxSize().padding(bottom = hidden)) {
+            Column(Modifier.fillMaxSize().safeDrawingPadding()) {
                 Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     IconButton(onClick = onClose, enabled = !state.driverPhotoCheckSending) { Icon(Icons.Default.Close, contentDescription = t("Закрыть", "Жабуу")) }
                     Text(t("Фотоконтроль", "Фотоконтроль"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))

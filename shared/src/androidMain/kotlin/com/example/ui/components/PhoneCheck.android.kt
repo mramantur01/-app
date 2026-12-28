@@ -11,15 +11,12 @@ import android.net.Uri
 import android.provider.Settings
 import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import com.example.i18n.t
-
-/** One thing the phone must allow so that orders reach the driver. */
-internal class PhoneCheck(val title: String, val problem: String, val ok: Boolean, val fix: Intent)
 
 private fun phoneChecks(context: Context): List<PhoneCheck> {
     val app = Uri.parse("package:${context.packageName}")
@@ -29,33 +26,34 @@ private fun phoneChecks(context: Context): List<PhoneCheck> {
     val connectivity = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
     val online = connectivity?.activeNetwork?.let { connectivity.getNetworkCapabilities(it) }
         ?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
+    fun check(title: String, problem: String, ok: Boolean, fix: Intent) = PhoneCheck(title, problem, ok) { runCatching { context.startActivity(fix) } }
     return listOf(
-        PhoneCheck(
+        check(
             t("Уведомления", "Билдирмелер"),
             t("Выключены: вы не услышите новый заказ.", "Өчүк: жаңы буйрутманы укпай каласыз."),
             NotificationManagerCompat.from(context).areNotificationsEnabled(),
             if (android.os.Build.VERSION.SDK_INT >= 26) Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
             else appSettings
         ),
-        PhoneCheck(
+        check(
             t("Доступ к местоположению", "Жайгашкан жерге уруксат"),
             t("Нет точного доступа: заказы рядом не найдутся.", "Так уруксат жок: жакынкы буйрутмалар табылбайт."),
             ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED,
             appSettings
         ),
-        PhoneCheck(
+        check(
             "GPS",
             t("Выключен на телефоне.", "Телефондо өчүк."),
             gpsOn,
             Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)
         ),
-        PhoneCheck(
+        check(
             t("Работа без ограничений батареи", "Батареянын чектөөсүз иштөө"),
             t("Телефон может закрыть приложение, пока вы ждёте заказ.", "Буйрутма күтүп жатканда телефон колдонмону жаап салышы мүмкүн."),
             isUnrestricted(context),
             Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
         ),
-        PhoneCheck(
+        check(
             t("Интернет", "Интернет"),
             t("Нет связи: включите мобильные данные или Wi-Fi.", "Байланыш жок: мобилдик интернетти же Wi-Fi күйгүзүңүз."),
             online,
@@ -64,9 +62,8 @@ private fun phoneChecks(context: Context): List<PhoneCheck> {
     )
 }
 
-/** The phone checks, run again every time the driver comes back from the phone settings. */
 @Composable
-internal fun rememberPhoneChecks(): List<PhoneCheck> {
+internal actual fun rememberPhoneChecks(): List<PhoneCheck> {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     var checks by remember { mutableStateOf(phoneChecks(context)) }

@@ -24,12 +24,16 @@ import com.example.data.local.LocalTripEntity
 import com.example.data.local.iosDatabase
 import com.example.data.local.iosPreferences
 import com.example.i18n.KgStrings
+import com.example.ui.screens.DriverCabinScreen
+import com.example.util.AppKind
 import com.example.util.IosBackground
+import com.example.util.IosDriverSignals
 import com.example.util.IosNotices
 import com.example.util.IosPhoneJobs
 import com.example.util.IosPush
 import com.example.util.NewsAlerts
 import com.example.util.RoadServer
+import com.example.util.ThisPhone
 import com.example.util.TripsReport
 import com.example.util.askForPlace
 import com.example.util.savePdf
@@ -58,6 +62,8 @@ object IosApp {
         IosCloud.start(version = setting("CFBundleShortVersionString"))
         RoadServer.mapboxToken = setting("MapboxToken")
         Cloud.onSeatRequest = { tripId -> NewsAlerts.watchRequest(IosPhone, tripId) }
+        ThisPhone.jobs = IosPhoneJobs
+        if (AppKind.isDriver) IosDriverSignals.prepare()
         IosNotices.start()
         IosBackground.register()
         IosPush.start()
@@ -112,9 +118,14 @@ private class IosFrame(private val viewModel: KgTaxiViewModel) : PhoneFrame {
         savePdf(fileName, TripsReport.page(state.profile, state.trips, trip))
     }
 
-    // KG Driver is not on iPhone yet.
     @Composable
-    override fun DriverCabin(strings: KgStrings, state: KgTaxiUiState, onVoice: () -> Unit, openProfile: Boolean, onProfileOpened: () -> Unit) = Unit
+    override fun DriverCabin(strings: KgStrings, state: KgTaxiUiState, onVoice: () -> Unit, openProfile: Boolean, onProfileOpened: () -> Unit) =
+        DriverCabinScreen(
+            strings = strings, state = state, viewModel = viewModel, onRequestVoiceCommand = onVoice,
+            openProfile = openProfile, onProfileOpened = onProfileOpened, onSignOut = ::signOut
+        )
+
+    /** An iPhone has no such limit to ask about. */
     @Composable
     override fun BatteryPrompt() = Unit
 }

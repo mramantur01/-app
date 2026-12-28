@@ -1,5 +1,5 @@
-# Builds KG Taxi for iPhone on GitHub's Mac and opens it on a virtual iPhone.
-# Pictures and logs go to the branch "ios-results" (it always holds only the last run).
+# Builds KG Taxi and KG Driver for iPhone, each on its own Mac of GitHub, and opens them on a virtual iPhone.
+# Pictures and logs go to the branches "ios-results" and "ios-results-driver" (they always hold only the last run).
 name: iPhone build
 
 on:
@@ -18,7 +18,14 @@ jobs:
   iphone:
     runs-on: macos-26
     timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { app: KGTaxi, results: ios-results, walk: Walk, practice: PracticeOrder, other: driver }
+          - { app: KGDriver, results: ios-results-driver, walk: DriverWalk, practice: PracticeDriver, other: passenger }
     env:
+      APP: ${{ matrix.app }}
       DEVELOPER_DIR: /Applications/Xcode_26.4.1.app/Contents/Developer
       OUT: ${{ github.workspace }}/ios-out
     steps:
@@ -55,27 +62,32 @@ jobs:
       # App Store build has a key of its own and is kept outside git.
       - name: Firebase settings
         run: |
-          P=iosApp/iosApp/GoogleService-Info.plist
-          python3 - "$P" <<'PY'
-          import json, plistlib, sys
+          python3 - <<'PY'
+          import json, plistlib
           known = json.load(open("app/google-services.json"))
-          client = "97349031867-rn7ps5e9qkrnu4tde5edujb4c2ec0jad"
-          plistlib.dump({
-              "API_KEY": known["client"][0]["api_key"][0]["current_key"], "GCM_SENDER_ID": known["project_info"]["project_number"],
-              "PROJECT_ID": known["project_info"]["project_id"], "STORAGE_BUCKET": known["project_info"]["storage_bucket"],
-              "GOOGLE_APP_ID": "1:97349031867:ios:3b2566c564e3b16757969e", "BUNDLE_ID": "com.kgtaxi.app", "PLIST_VERSION": "1",
-              "CLIENT_ID": client + ".apps.googleusercontent.com", "REVERSED_CLIENT_ID": "com.googleusercontent.apps." + client,
-              "IS_GCM_ENABLED": True, "IS_SIGNIN_ENABLED": True}, open(sys.argv[1], "wb"))
+          for folder, bundle, app, client in [
+              ("iosApp/iosApp", "com.kgtaxi.app", "3b2566c564e3b16757969e", "97349031867-rn7ps5e9qkrnu4tde5edujb4c2ec0jad"),
+              ("iosApp/driver", "com.kgtaxi.driver", "5354c1537cca6d1557969e", "97349031867-divhhp9cd7bu4gp1oh9s62jrfi8oj15u"),
+          ]:
+              plistlib.dump({
+                  "API_KEY": known["client"][0]["api_key"][0]["current_key"], "GCM_SENDER_ID": known["project_info"]["project_number"],
+                  "PROJECT_ID": known["project_info"]["project_id"], "STORAGE_BUCKET": known["project_info"]["storage_bucket"],
+                  "GOOGLE_APP_ID": "1:97349031867:ios:" + app, "BUNDLE_ID": bundle, "PLIST_VERSION": "1",
+                  "CLIENT_ID": client + ".apps.googleusercontent.com", "REVERSED_CLIENT_ID": "com.googleusercontent.apps." + client,
+                  "IS_GCM_ENABLED": True, "IS_SIGNIN_ENABLED": True}, open(folder + "/GoogleService-Info.plist", "wb"))
           PY
           # Only for the practice server on this Mac (http without encryption).
-          /usr/libexec/PlistBuddy -c "Add :NSAppTransportSecurity dict" -c "Add :NSAppTransportSecurity:NSAllowsLocalNetworking bool true" iosApp/iosApp/Info.plist
+          for P in iosApp/iosApp/Info.plist iosApp/driver/Info.plist; do
+            /usr/libexec/PlistBuddy -c "Add :NSAppTransportSecurity dict" -c "Add :NSAppTransportSecurity:NSAllowsLocalNetworking bool true" "$P"
+          done
 
       - name: Xcode project
         run: |
           set -o pipefail
           cd iosApp && xcodegen generate && cd ..
           XCODEPROJ_PATH="$PWD/iosApp/KGTaxi.xcodeproj" ./gradlew :shared:integrateLinkagePackage --console=plain --stacktrace 2>&1 | tee "$OUT/project.log"
-          linked() { grep -q "KotlinMultiplatformLinkedPackage in Frameworks" iosApp/KGTaxi.xcodeproj/project.pbxproj; }
+          # Both apps have to have it.
+          linked() { [ "$(grep -c "KotlinMultiplatformLinkedPackage in Frameworks \*/ = {isa" iosApp/KGTaxi.xcodeproj/project.pbxproj)" -ge 2 ]; }
           linked || { echo "Firebase was not added, writing it in" | tee -a "$OUT/project.log"; (cd iosApp && xcodegen generate -s project-linked.yml); }
           cp iosApp/KGTaxi.xcodeproj/project.pbxproj "$OUT/project.pbxproj.txt"
           linked || { echo "Firebase is not in the Xcode project" | tee -a "$OUT/project.log"; exit 1; }
@@ -83,18 +95,18 @@ jobs:
       - name: Build
         run: |
           set -o pipefail
-          xcodebuild -project iosApp/KGTaxi.xcodeproj -scheme KGTaxi -configuration Debug -sdk iphonesimulator \
+          xcodebuild -project iosApp/KGTaxi.xcodeproj -scheme "$APP" -configuration Debug -sdk iphonesimulator \
             -destination 'generic/platform=iOS Simulator' -derivedDataPath build/ios CODE_SIGN_IDENTITY=- build 2>&1 \
             | tee build-full.log | grep -vE "^\s*(cd|export|/Applications|builtin-|clang|swiftc) " | grep -E "error|warning: |e: |w: |BUILD|Task .*(FAILED|link|embed)|What went wrong|^\*|Undefined|ld:|symbol" | cut -c1-400 | tee "$OUT/build.log"
 
       - name: Virtual iPhone
-        run: bash iosApp/look.sh build/ios/Build/Products/Debug-iphonesimulator/KGTaxi.app "$OUT"
+        run: bash iosApp/look.sh build/ios/Build/Products/Debug-iphonesimulator "$APP" "$OUT"
 
       - name: Walk through the pages
         run: |
           set -o pipefail
-          TEST_RUNNER_OUT="$OUT" xcodebuild test -project iosApp/KGTaxi.xcodeproj -scheme KGTaxi -configuration Debug \
-            -destination "id=$(cat "$OUT/phone.txt")" -derivedDataPath build/ios CODE_SIGN_IDENTITY=- -only-testing:KGTaxiWalk/Walk 2>&1 \
+          TEST_RUNNER_OUT="$OUT" xcodebuild test -project iosApp/KGTaxi.xcodeproj -scheme "$APP" -configuration Debug \
+            -destination "id=$(cat "$OUT/phone.txt")" -derivedDataPath build/ios CODE_SIGN_IDENTITY=- -only-testing:"${APP}Walk/${{ matrix.walk }}" 2>&1 \
             | tee -a build-full.log | grep -E "error:|^Test Case|Executed|^BUILD|^\*\*|What went wrong" | cut -c1-300 | tee "$OUT/walk.log"
 
       # A whole ride against a practice server on this Mac: never against the real database.
@@ -102,22 +114,23 @@ jobs:
         if: ${{ !cancelled() && hashFiles('ios-out/phone.txt') != '' }}
         run: |
           set -o pipefail
-          bash iosApp/practice/start.sh "$OUT"
-          TEST_RUNNER_OUT="$OUT" xcodebuild test-without-building -project iosApp/KGTaxi.xcodeproj -scheme KGTaxi -configuration Debug \
-            -destination "id=$(cat "$OUT/phone.txt")" -derivedDataPath build/ios -only-testing:KGTaxiWalk/PracticeOrder 2>&1 \
+          bash iosApp/practice/start.sh "$OUT" ${{ matrix.other }}
+          ACCOUNT="${TMPDIR:-/tmp}/kgtaxi-practice/account.txt"; touch "$ACCOUNT"
+          TEST_RUNNER_DRIVER_MAIL="$(sed -n 1p "$ACCOUNT")" TEST_RUNNER_DRIVER_WORD="$(sed -n 2p "$ACCOUNT")" TEST_RUNNER_OUT="$OUT" xcodebuild test-without-building -project iosApp/KGTaxi.xcodeproj -scheme "$APP" -configuration Debug \
+            -destination "id=$(cat "$OUT/phone.txt")" -derivedDataPath build/ios -only-testing:"${APP}Walk/${{ matrix.practice }}" 2>&1 \
             | tee -a build-full.log | grep -E "error:|^Test Case|Executed|^\*\*" | cut -c1-300 | tee "$OUT/practice.log"
 
       # What the app asked on the internet during the walk, and how the same address search answers this Mac.
       - name: Internet during the walk
         if: always()
         run: |
-          xcrun simctl spawn booted log show --last 25m --style compact --predicate 'process == "KGTaxi" AND (eventMessage CONTAINS "url: https" OR eventMessage CONTAINS "summary for task")' | cut -c1-420 | grep -v crashlytics | tail -150 > "$OUT/net.log" || true
+          xcrun simctl spawn booted log show --last 25m --style compact --predicate 'process BEGINSWITH "KG" AND (eventMessage CONTAINS "url: https" OR eventMessage CONTAINS "summary for task")' | cut -c1-420 | grep -v crashlytics | tail -150 > "$OUT/net.log" || true
           for u in "api/?q=%D0%9C%D0%B0%D0%BD%D0%B0%D1%81%D0%B0%2040&limit=3" "reverse?lat=42.8746&lon=74.5698&limit=2"; do
             curl -s -m 20 -w '\n%{http_code} %{time_total}s\n' "https://photon.komoot.io/$u" | cut -c1-300 >> "$OUT/net.log" || true
           done
 
       - uses: actions/cache/save@v4
-        if: always()
+        if: ${{ always() && matrix.app == 'KGTaxi' }}
         with:
           path: *kept
           key: konan-${{ hashFiles('gradle/libs.versions.toml') }}-${{ github.run_id }}
@@ -126,8 +139,8 @@ jobs:
         if: always()
         run: |
           [ -f build-full.log ] && tail -c 300000 build-full.log > "$OUT/build-end.log"
-          cp ~/Library/Logs/DiagnosticReports/KGTaxi*.ips "$OUT/" 2>/dev/null || true
+          cp ~/Library/Logs/DiagnosticReports/KG*.ips "$OUT/" 2>/dev/null || true
           cd "$OUT" && echo "${{ github.sha }} ${{ job.status }}" > commit.txt && ls -la
-          git init -q -b ios-results && git add -A
+          git init -q -b ${{ matrix.results }} && git add -A
           git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -q -m "iPhone build of ${{ github.sha }}"
-          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" ios-results
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" ${{ matrix.results }}

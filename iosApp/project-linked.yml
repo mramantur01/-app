@@ -7,3 +7,6 @@ targets:
   KGTaxi:
     dependencies:
       - package: KotlinMultiplatformLinkedPackage
+  KGDriver:
+    dependencies:
+      - package: KotlinMultiplatformLinkedPackage

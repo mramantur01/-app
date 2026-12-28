@@ -1,0 +1,85 @@
+import XCTest
+import CoreLocation
+
+/// The driver's day on the practice server (iosApp/practice): sign-in, every page, the line, an order with a chat to its end.
+/// Nothing here reaches the real database or a real passenger.
+final class PracticeDriver: Pages {
+    private let asked = ProcessInfo.processInfo.environment
+
+    override func setUp() {
+        app.launchEnvironment["PRACTICE_SERVER"] = "127.0.0.1"
+        open()
+    }
+
+    private func see(_ text: String, within seconds: TimeInterval, _ problem: String) {
+        XCTAssertTrue(find(text).waitForExistence(timeout: seconds), problem)
+    }
+
+    private func write(_ text: String, into field: String) {
+        tap(field, pause: 1); app.typeText(text); Thread.sleep(forTimeInterval: 1)
+    }
+
+    private func stand(_ lat: Double, _ lng: Double) {
+        XCUIDevice.shared.location = XCUILocation(location: CLLocation(latitude: lat, longitude: lng))
+    }
+
+    func test1SignIn() {
+        tap("driver_gate_button"); tap("sign_in_email", pause: 1)
+        write(asked["DRIVER_MAIL"] ?? "", into: "email_input"); write(asked["DRIVER_WORD"] ?? "", into: "password_input")
+        shot("driver_mail")
+        tap("email_sign_in", pause: 6)
+        see("driver_tab_line", within: 20, "the driver's pages did not open"); shot("driver_line"); words("driver_line")
+    }
+
+    /// Every page of the driver, with nothing pressed on them.
+    func test2Pages() {
+        for page in ["intercity", "earnings", "vehicle", "pro"] {
+            tap("driver_tab_\(page)", pause: 4); shot("driver_\(page)"); words("driver_\(page)")
+            app.swipeUp(); Thread.sleep(forTimeInterval: 1); shot("driver_\(page)_below")
+            app.swipeUp(); Thread.sleep(forTimeInterval: 1); shot("driver_\(page)_end")
+        }
+    }
+
+    func test3Settings() {
+        tap("driver_tab_line"); tap("driver_line_settings_button"); shot("driver_line_settings"); words("driver_line_settings")
+        back(); shot("driver_line_again")
+        tap("driver_tab_pro"); tap("driver_diagnostics"); shot("driver_phone_check"); words("driver_phone_check")
+        see("Уведомления", within: 5, "no list of what the phone needs")
+    }
+
+    /// The photo check: the page opens, and without a camera the app does not close.
+    func test4PhotoCheck() {
+        tap("driver_tab_vehicle"); tap("driver_photo_check_open"); shot("driver_photo_check"); words("driver_photo_check")
+    }
+
+    func test5Ride() {
+        stand(42.8746, 74.5698)
+        tap("driver_tab_line"); tap("driver_online_toggle_button", pause: 4); shot("driver_online"); words("driver_online")
+        see("driver_live_offer_card", within: 90, "the order did not come"); shot("driver_offer"); words("driver_offer")
+        tap("driver_accept_practice-ride", pause: 4); shot("driver_taken"); words("driver_taken")
+        see("driver_active_execution_card", within: 15, "the order was not taken")
+
+        tap("driver_order_handle", pause: 2); shot("driver_order_open"); words("driver_order_open")
+        tap("driver_open_chat_chip"); see("Я у входа в парк", within: 15, "the passenger's message did not come")
+        shot("driver_chat"); words("driver_chat")
+        write("Подъезжаю", into: "driver_chat_input"); tap("driver_chat_send_button", pause: 1)
+        see("Хорошо, спасибо", within: 20, "the passenger's answer did not come")
+        tap("close_driver_chat_button")
+
+        stand(42.8752, 74.5706)
+        // Next to the passenger the slide goes over by itself.
+        if !find("Поехали").waitForExistence(timeout: 40) { tap("driver_complete_order_button") }
+        see("Поехали", within: 20, "the arrival was not taken"); shot("driver_arrived"); words("driver_arrived")
+        tap("driver_complete_order_button", pause: 5); see("Завершить", within: 20, "the ride did not start"); shot("driver_going")
+        stand(42.8655, 74.5868); Thread.sleep(forTimeInterval: 8); shot("driver_near_end")
+        tap("driver_complete_order_button", pause: 4); see("Поездка завершена!", within: 25, "the ride did not end"); shot("driver_rate"); words("driver_rate")
+        tap("driver_rate_passenger_submit", pause: 4); shot("driver_after")
+    }
+
+    /// The money of that ride, and leaving the line. The person stays signed in after the app was closed between the tests.
+    func test6Money() {
+        XCTAssertFalse(find("driver_gate_button").exists, "the app forgot who is signed in")
+        tap("driver_tab_earnings", pause: 4); shot("driver_money"); words("driver_money")
+        tap("driver_tab_line"); shot("driver_line_after"); words("driver_line_after")
+    }
+}

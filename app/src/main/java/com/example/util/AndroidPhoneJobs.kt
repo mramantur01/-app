@@ -20,6 +20,8 @@ class AndroidPhoneJobs(private val app: Context) : PhoneJobs {
     override fun stopOrderVibration() = SoundAndNotificationManager.stopOrderVibration(app)
     override fun postNewOrder(title: String, body: String) = SoundAndNotificationManager.postNewOrder(app, title, body)
     override fun clearNewOrder() = SoundAndNotificationManager.clearNewOrder(app)
+    override fun startHelpAlarm() = SoundAndNotificationManager.startHelpAlarm(app)
+    override fun clearHelpAlert() = SoundAndNotificationManager.clearHelpAlert(app)
     override fun postNotification(
         title: String, body: String, isHighPriority: Boolean, notificationId: Int?,
         intercityOrderId: String?, myTrips: Boolean, message: Boolean
@@ -30,19 +32,25 @@ class AndroidPhoneJobs(private val app: Context) : PhoneJobs {
     override fun tellRideNews(ride: SharedRide) = NewsAlerts.publish(app, this, NewsAlerts.passengerRides(listOf(ride), emptyMap(), emptySet()))
     override fun rideIsMine(rideId: String) = NewsAlerts.mine(app, this, rideId)
 
-    override fun scheduleBookings() = BookingAlerts.schedule(app)
-    override fun checkBookings(trips: List<IntercityTrip>) = BookingAlerts.check(app, trips)
-    override fun stopBookings() = BookingAlerts.stop(app)
+    override fun scheduleBookings() = DriverAlertWork.scheduleBookings(app)
+    override fun checkBookings(trips: List<IntercityTrip>) = BookingAlerts.check(app, this, trips)
+    override fun stopBookings() = DriverAlertWork.stopBookings(app)
 
-    override fun schedulePreorders() = PreorderAlerts.schedule(app)
-    override fun checkPreorders(preorders: List<SharedRide>) = PreorderAlerts.check(app, preorders)
+    override fun schedulePreorders() = DriverAlertWork.schedulePreorders(app)
+    override fun checkPreorders(preorders: List<SharedRide>) = PreorderAlerts.check(app, this, preorders)
     override fun preorderDays(): Set<Int> = PreorderAlerts.days(app)
-    override fun setPreorderDays(days: Set<Int>) = PreorderAlerts.setDays(app, days)
+    override fun setPreorderDays(days: Set<Int>) {
+        PreorderAlerts.setDays(app, days)
+        schedulePreorders()
+    }
     override fun setPreorderCity(city: String) = PreorderAlerts.setCity(app, city)
     override fun setPreordersPaused(paused: Boolean) = PreorderAlerts.setPaused(app, paused)
 
     override fun remindOf(booked: List<BookedTrip>, passenger: Boolean) = PreorderReminder.sync(app, booked, passenger)
     override fun remindOfLate(waiting: List<BookedTrip>) = PreorderReminder.syncLate(app, waiting)
+
+    override fun remindToGoOut(hour: Int) = DriverReminderWork.remindToGoOut(app, hour)
+    override fun watchCarDates() = DriverReminderWork.watchCarDates(app)
 
     override fun keepWaiting(on: Boolean) = if (on) RideWaitService.start(app) else RideWaitService.stop(app)
     override fun keepOnLine(on: Boolean) = if (on) DriverOnlineService.start(app) else DriverOnlineService.stop(app)

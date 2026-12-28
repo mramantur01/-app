@@ -20,6 +20,9 @@ expect fun PhoneContext.copyText(text: String)
 /** The phone's own page with the notifications of this app. */
 expect fun PhoneContext.openNotificationSettings()
 
+/** The phone's own page about this app: what it may use. */
+expect fun PhoneContext.openAppSettings()
+
 /** Opens a web page or another app's link. */
 expect fun PhoneContext.openLink(url: String): Boolean
 

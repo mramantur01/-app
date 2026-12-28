@@ -8,8 +8,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import com.example.data.db.PhoneContext
 import com.example.data.firebase.PhotoFile
 import com.example.data.firebase.PhotoRef
-import kotlinx.cinterop.addressOf
-import kotlinx.cinterop.usePinned
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import platform.Foundation.NSData
@@ -28,7 +26,6 @@ import platform.UIKit.UIImagePickerControllerSourceType
 import platform.UIKit.UIImageWriteToSavedPhotosAlbum
 import platform.UIKit.UINavigationControllerDelegateProtocol
 import platform.darwin.NSObject
-import platform.posix.memcpy
 
 /** Gets the photo from the phone's camera or gallery window and keeps it as a file. */
 private class OnePhoto(private val name: String, private val onTaken: (PhotoRef) -> Unit) :
@@ -76,7 +73,7 @@ actual suspend fun PhoneContext.readPhoto(address: String): ByteArray? = withCon
 /** The whole file, or null when there is none. */
 internal fun fileBytes(path: String): ByteArray? {
     val data = NSData.dataWithContentsOfFile(path) ?: return null
-    return ByteArray(data.length.toInt()).also { all -> if (all.isNotEmpty()) all.usePinned { memcpy(it.addressOf(0), data.bytes, data.length) } }
+    return data.toBytes()
 }
 
 actual fun PhoneContext.saveToGallery(picture: String, name: String): Boolean {

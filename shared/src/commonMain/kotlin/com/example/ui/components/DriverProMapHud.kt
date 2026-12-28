@@ -1,16 +1,21 @@
 package com.example.ui.components
 
+import com.example.util.fixed
+import com.example.util.ThisPhone
+import com.example.util.formatDate
+import com.example.util.pad2
+import com.example.util.say
+import com.example.util.dial
+import com.example.util.nowMillis
+import com.example.data.db.phoneContext
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.runtime.saveable.rememberSaveable
 import com.example.i18n.t
-import android.content.Intent
-import android.net.Uri
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.*
@@ -40,24 +45,18 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.BuildConfig
 import com.example.data.model.*
 import com.example.i18n.KgStrings
 import com.example.ui.KgTaxiUiState
 import com.example.ui.accountNeedFor
 import com.example.ui.theme.*
 import com.example.util.ExternalMapNavigator
-import com.google.android.gms.maps.model.CameraPosition
-import com.google.android.gms.maps.model.LatLng
-import com.google.maps.android.compose.*
 import kotlinx.coroutines.delay
-import java.util.Locale
 
 @Composable
 fun DriverLineMapCockpit(
@@ -67,7 +66,7 @@ fun DriverLineMapCockpit(
     onAcceptOrder: (DriverIncomingOrder) -> Unit,
     onSkipOrder: (DriverIncomingOrder) -> Unit,
     onAdvanceStage: () -> Unit,
-    onDeliveryPhoto: (android.net.Uri, () -> Unit) -> Unit = { _, done -> done() },
+    onDeliveryPhoto: (com.example.data.firebase.PhotoRef, () -> Unit) -> Unit = { _, done -> done() },
     onCancelAcceptedOrder: () -> Unit,
     onToggleSurgeMap: () -> Unit,
     onToggleAutoAccept: () -> Unit,
@@ -115,7 +114,7 @@ fun DriverLineMapCockpit(
     onQuickMessage: (String) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
-    val context = LocalContext.current
+    val context = phoneContext()
     // Find the car once when the screen opens, so the dot is there even before GO.
     LaunchedEffect(Unit) { onLocateMe(false) }
     // Taps on "my location": the automatic search when the screen opens does not count.
@@ -147,7 +146,7 @@ fun DriverLineMapCockpit(
     }?.let { active -> nextOrdersNear(state, active).firstOrNull { it.id !in declinedNext } }
     LaunchedEffect(onTheWay?.id) {
         if (onTheWay != null) {
-            com.example.util.SoundAndNotificationManager.playCue(com.example.util.SoundCue.DRIVER_ASSIGNED, state.soundEnabled)
+            ThisPhone.jobs.playCue(com.example.util.SoundCue.DRIVER_ASSIGNED, state.soundEnabled)
             delay(7_000)
             if ("accept" !in com.example.util.Busy) declinedNext = declinedNext + onTheWay.id
         }
@@ -170,7 +169,7 @@ fun DriverLineMapCockpit(
     // Live 10-second offer countdown timer (paused during Coffee Break)
     var offerSecondsLeft by remember(currentOffer?.id, state.driverOnline, state.driverCoffeeBreakActive) { mutableIntStateOf(OFFER_SECONDS) }
     val offerLifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
-    val offerContext = androidx.compose.ui.platform.LocalContext.current
+    val offerContext = phoneContext()
     LaunchedEffect(currentOffer?.id, state.driverOnline, state.driverAcceptedOrder?.id, state.driverAutoAccept, state.driverCoffeeBreakActive) {
         // The countdown runs only while the driver can see the offer: with the screen off it must not skip it.
         offerLifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
@@ -182,7 +181,7 @@ fun DriverLineMapCockpit(
             }
             offerSecondsLeft = OFFER_SECONDS
             // The next order after a skipped one starts shaking with its own countdown.
-            if (com.example.util.DriverWorkPrefs.orderVibration(offerContext) || !state.soundEnabled) com.example.util.SoundAndNotificationManager.startOrderVibration(offerContext, currentOffer.id)
+            if (com.example.util.DriverWorkPrefs.orderVibration(offerContext) || !state.soundEnabled) ThisPhone.jobs.startOrderVibration(currentOffer.id)
             while (offerSecondsLeft > 0) {
                 delay(1000)
                 if ("accept" !in com.example.util.Busy) offerSecondsLeft -= 1
@@ -308,7 +307,7 @@ fun DriverLineMapCockpit(
                     if (showEarnings) {
                         Surface(shape = RoundedCornerShape(16.dp), color = Color.White, shadowElevation = 4.dp) {
                             Text(
-                                if (com.example.util.DriverWorkPrefs.hideIncome(androidx.compose.ui.platform.LocalContext.current)) "••• сом"
+                                if (com.example.util.DriverWorkPrefs.hideIncome(phoneContext())) "••• сом"
                                 else com.example.i18n.t("${state.driverTodayEarningsSom} сом", "${state.driverTodayEarningsSom} сом"),
                                 color = com.example.ui.theme.KgTurquoiseDark,
                                 fontSize = 17.sp,
@@ -357,7 +356,7 @@ fun DriverLineMapCockpit(
                 val last = state.driverLastOrder
                 // "Going home" under the flag: the same switch as on the waiting map.
                 var pickHome by remember { mutableStateOf(false) }
-                val homeContext = LocalContext.current
+                val homeContext = phoneContext()
                 val noUses = t("Сегодня уже включали 2 раза. Попробуйте завтра.", "Бүгүн 2 жолу күйгүздүңүз. Эртең аракет кылыңыз.")
                 if (pickHome) MapPointPickerDialog(
                     title = t("Где ваш дом?", "Үйүңүз кайда?"),
@@ -387,7 +386,7 @@ fun DriverLineMapCockpit(
                         onClick = {
                             when {
                                 state.driverHomePoint == null -> pickHome = true
-                                !state.driverHomeModeOn && state.driverHomeUsesLeft <= 0 -> android.widget.Toast.makeText(homeContext, noUses, android.widget.Toast.LENGTH_LONG).show()
+                                !state.driverHomeModeOn && state.driverHomeUsesLeft <= 0 -> homeContext.say(noUses)
                                 else -> onToggleHomeMode()
                             }
                         },
@@ -413,7 +412,7 @@ fun DriverLineMapCockpit(
                     }
                 }
                 // A tall order panel leaves no room for a column: then the buttons stand in one row, on the left.
-                val tight = LocalConfiguration.current.screenHeightDp.dp - orderCardHeight < 520.dp
+                val tight = windowHeight() - orderCardHeight < 520.dp
                 if (tight) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) { buttons() }
                 else buttons()
             }
@@ -564,7 +563,7 @@ fun DriverLineMapCockpit(
         if (com.example.FeatureFlags.REAL_RIDES && state.driverAcceptedOrder == null && !(state.driverOnline && currentOffer != null)) {
             var pickHomeOnMap by remember { mutableStateOf(false) }
             var pickAreaOnMap by remember { mutableStateOf(false) }
-            val hudContext = LocalContext.current
+            val hudContext = phoneContext()
             val noHomeUses = t("Сегодня уже включали 2 раза. Попробуйте завтра.", "Бүгүн 2 жолу күйгүздүңүз. Эртең аракет кылыңыз.")
             Column(
                 // A little above the middle, so the buttons clear the GO button and are easy to reach.
@@ -585,7 +584,7 @@ fun DriverLineMapCockpit(
                 DriverShortcutButton(Icons.Default.Home, t("Еду домой", "Үйгө баратам"), on = state.driverHomeModeOn, tag = "hud_go_home") {
                     when {
                         state.driverHomePoint == null -> pickHomeOnMap = true
-                        !state.driverHomeModeOn && state.driverHomeUsesLeft <= 0 -> android.widget.Toast.makeText(hudContext, noHomeUses, android.widget.Toast.LENGTH_LONG).show()
+                        !state.driverHomeModeOn && state.driverHomeUsesLeft <= 0 -> hudContext.say(noHomeUses)
                         else -> onToggleHomeMode()
                     }
                 }
@@ -1136,7 +1135,7 @@ internal fun DriverIncomingOfferSheet(
 /** The card of the accepted order: pull the handle down to see more of the map. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun DriverActiveOrderExecutionSheet(
+fun DriverActiveOrderExecutionSheet(
     order: DriverIncomingOrder,
     stage: DriverOrderStage,
     waitingSeconds: Int,
@@ -1151,26 +1150,16 @@ internal fun DriverActiveOrderExecutionSheet(
     onHeight: (androidx.compose.ui.unit.Dp) -> Unit,
     mapTouches: Int = 0,
     onHeightPx: (Int) -> Unit = {},
-    onDeliveryPhoto: (android.net.Uri, () -> Unit) -> Unit = { _, done -> done() }
+    onDeliveryPhoto: (com.example.data.firebase.PhotoRef, () -> Unit) -> Unit = { _, done -> done() }
 ) {
-    val context = LocalContext.current
+    val context = phoneContext()
     val density = androidx.compose.ui.platform.LocalDensity.current
     // A delivery is handed over with a photo: the camera opens before the order can be finished.
     val advanceNow by androidx.compose.runtime.rememberUpdatedState(onAdvanceStage)
     val photoNow by androidx.compose.runtime.rememberUpdatedState(onDeliveryPhoto)
-    val photoFile = remember { java.io.File(java.io.File(context.cacheDir, "delivery").apply { mkdirs() }, "delivery.jpg") }
-    val photoUri = remember { runCatching { androidx.core.content.FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", photoFile) }.getOrDefault(android.net.Uri.EMPTY) }
-    val takePhoto = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.TakePicture()) { taken ->
-        if (taken) photoNow(photoUri) { advanceNow() }
-    }
-    val askCamera = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) takePhoto.launch(photoUri)
-    }
+    val camera = com.example.util.rememberPhotoTaker("delivery") { photo -> photoNow(photo) { advanceNow() } }
     val needsPhoto = order.serviceType == com.example.data.model.ServiceType.FOOD && stage == DriverOrderStage.IN_TRIP
-    val handOver = {
-        if (androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.CAMERA) == android.content.pm.PackageManager.PERMISSION_GRANTED) takePhoto.launch(photoUri)
-        else askCamera.launch(android.Manifest.permission.CAMERA)
-    }
+    val handOver = { camera.camera() }
     // Into the customer's hands only: the customer says the code from their screen, then the photo.
     var askCode by remember(order.id) { mutableStateOf(false) }
     if (askCode) DeliveryCodeDialog(order.passengerPin, onDismiss = { askCode = false }) { askCode = false; handOver() }
@@ -1188,7 +1177,7 @@ internal fun DriverActiveOrderExecutionSheet(
     val freeLimit = if (!order.meetAndGreetSign.isNullOrBlank()) 45 * 60 else FREE_WAIT_SECONDS
     val pickupNote = when (stage) {
         DriverOrderStage.EN_ROUTE_TO_PICKUP -> t("${order.pickupEtaMin} мин · ${order.pickupDistanceKm} км • к ${clockIn(order.pickupEtaMin)}", "${order.pickupEtaMin} мүн · ${order.pickupDistanceKm} км • саат ${clockIn(order.pickupEtaMin)}")
-        DriverOrderStage.WAITING_AT_PICKUP -> String.format(Locale.US, "%02d:%02d", waitingSeconds / 60, waitingSeconds % 60)
+        DriverOrderStage.WAITING_AT_PICKUP -> "${(waitingSeconds / 60).pad2()}:${(waitingSeconds % 60).pad2()}"
         DriverOrderStage.IN_TRIP -> ""
     }
     // The arrival time is fixed when the trip starts, not moved with every redraw.
@@ -1231,7 +1220,7 @@ internal fun DriverActiveOrderExecutionSheet(
             if (open) Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(max = (LocalConfiguration.current.screenHeightDp * 0.46f).dp)
+                    .heightIn(max = windowHeight() * 0.46f)
                     .nestedScroll(rememberPullPanel { open = it })
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = 16.dp),
@@ -1326,7 +1315,7 @@ internal fun DriverActiveOrderExecutionSheet(
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
-                                text = if (paidMin > 0) com.example.i18n.t("+${paidMin * 8} сом", "+${paidMin * 8} сом") else String.format(Locale.US, "%02d:%02d", left / 60, left % 60),
+                                text = if (paidMin > 0) com.example.i18n.t("+${paidMin * 8} сом", "+${paidMin * 8} сом") else "${(left / 60).pad2()}:${(left % 60).pad2()}",
                                 fontFamily = JetBrainsMono,
                                 fontSize = 18.sp,
                                 fontWeight = FontWeight.Black,
@@ -1379,10 +1368,7 @@ internal fun DriverActiveOrderExecutionSheet(
                             if (order.passengerPhone.isNotBlank()) {
                                 DriverActionRow(Icons.Default.Call, t("Звонок", "Чалуу"), tag = "driver_call_passenger_button") {
                                     runCatching {
-                                        context.startActivity(
-                                            android.content.Intent(android.content.Intent.ACTION_DIAL, android.net.Uri.parse("tel:${order.passengerPhone}"))
-                                                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
-                                        )
+                                        context.dial(order.passengerPhone)
                                     }
                                 }
                             }
@@ -1533,101 +1519,16 @@ private fun DriverNavigationMapSurface(
     headingFollow: GeoPoint? = null,
     modifier: Modifier = Modifier
 ) {
-    val hasValidMapsKey = remember {
-        BuildConfig.MAPS_API_KEY.isNotBlank() &&
-            !BuildConfig.MAPS_API_KEY.contains("YOUR_GOOGLE_MAPS_API_KEY")
-    }
-    if (hasValidMapsKey && !offlineMode) {
-        val camState = rememberCameraPositionState {
-            position = CameraPosition.fromLatLngZoom(LatLng(city.center.lat, city.center.lng), 13.5f)
-        }
-        LaunchedEffect(city.name) {
-            camState.position = CameraPosition.fromLatLngZoom(LatLng(city.center.lat, city.center.lng), 13.5f)
-        }
-        val gTarget = activeOrder ?: currentOffer
-        var gLoaded by remember { mutableStateOf(false) }
-        // The whole order (A and B) in view when it appears.
-        LaunchedEffect(gTarget?.id, gLoaded) {
-            val o = gTarget ?: return@LaunchedEffect
-            if (!gLoaded) return@LaunchedEffect
-            val box = com.google.android.gms.maps.model.LatLngBounds.builder()
-                .include(LatLng(o.pickupPoint.lat, o.pickupPoint.lng))
-                .include(LatLng(o.dropoffPoint.lat, o.dropoffPoint.lng)).build()
-            try { camState.animate(com.google.android.gms.maps.CameraUpdateFactory.newLatLngBounds(box, 160)) } catch (_: Exception) { }
-        }
-        // The "my location" button: first tap finds the phone, the second zooms in.
-        LaunchedEffect(locateTick) {
-            val p = me
-            if (locateTick > 0 && p != null) {
-                camState.animate(com.google.android.gms.maps.CameraUpdateFactory.newLatLngZoom(LatLng(p.lat, p.lng), locateZoom.toFloat()), 700)
-            }
-        }
-        // Navigation: the map stays on the driver.
-        val gFollow = driverPos ?: headingFollow
-        LaunchedEffect(gFollow) {
-            val p = gFollow ?: return@LaunchedEffect
-            camState.animate(com.google.android.gms.maps.CameraUpdateFactory.newLatLngZoom(LatLng(p.lat, p.lng), 17f), 600)
-        }
-        GoogleMap(
-            modifier = modifier,
-            cameraPositionState = camState,
-            properties = MapProperties(isTrafficEnabled = true, mapStyleOptions = googleMapStyle(darkTheme)),
-            uiSettings = MapUiSettings(zoomControlsEnabled = false, compassEnabled = false, mapToolbarEnabled = false),
-            onMapLoaded = { gLoaded = true }
-        ) {
-            if (showSurgeHeatmap) {
-                city.activeSurgeZones.forEach { z ->
-                    Circle(
-                        center = LatLng(z.center.lat, z.center.lng),
-                        radius = z.radiusKm * 750.0,
-                        fillColor = UberPurple.copy(alpha = 0.24f),
-                        strokeColor = UberPurple,
-                        strokeWidth = 2f
-                    )
-                }
-            }
-            heat.forEach { h ->
-                Circle(
-                    center = LatLng(h.lat, h.lng),
-                    radius = 350.0,
-                    fillColor = Color(0xFFFF9800).copy(alpha = 0.22f),
-                    strokeColor = Color.Transparent,
-                    strokeWidth = 0f
-                )
-            }
-            val showHomeG = gTarget == null && homeLine.size >= 2
-            val line = if (navLine.size >= 2) navLine
-                else if (gTarget != null) listOf(gTarget.pickupPoint, gTarget.dropoffPoint)
-                else homeLine
-            if (line.size >= 2) {
-                Polyline(
-                    points = line.map { LatLng(it.lat, it.lng) },
-                    color = if (orderStage == DriverOrderStage.IN_TRIP) UberGreen else if (showHomeG) Color(0xFF2F7A5B) else Color(0xFF0097A7),
-                    width = 14f
-                )
-            }
-            if (gTarget != null) {
-                Marker(
-                    state = markerAt(gTarget.pickupPoint.lat, gTarget.pickupPoint.lng),
-                    title = t("Подача: ${gTarget.pickupAddress}", "Отургузуу: ${gTarget.pickupAddress}"),
-                    icon = com.google.android.gms.maps.model.BitmapDescriptorFactory.defaultMarker(com.google.android.gms.maps.model.BitmapDescriptorFactory.HUE_CYAN)
-                )
-                Marker(
-                    state = markerAt(gTarget.dropoffPoint.lat, gTarget.dropoffPoint.lng),
-                    title = t("Куда: ${gTarget.dropoffAddress}", "Кайда: ${gTarget.dropoffAddress}")
-                )
-            } else if (home != null) {
-                Marker(
-                    state = markerAt(home.lat, home.lng),
-                    title = t("Дом", "Үй"),
-                    icon = com.google.android.gms.maps.model.BitmapDescriptorFactory.defaultMarker(com.google.android.gms.maps.model.BitmapDescriptorFactory.HUE_GREEN)
-                )
-            }
-            // The driver's own dot.
-            (driverPos ?: me)?.let { d ->
-                Circle(center = LatLng(d.lat, d.lng), radius = 14.0, fillColor = Color(0xFF2962FF), strokeColor = Color.White, strokeWidth = 4f, zIndex = 2f)
-            }
-        }
+    val google = DriverMap.google
+    if (google != null && !offlineMode) {
+        google(
+            DriverMapView(
+                city = city, target = activeOrder ?: currentOffer, inTrip = orderStage == DriverOrderStage.IN_TRIP,
+                showSurgeHeatmap = showSurgeHeatmap, darkTheme = darkTheme, heat = heat, navLine = navLine, homeLine = homeLine,
+                home = home, driverPos = driverPos, me = me, follow = driverPos ?: headingFollow,
+                locateTick = locateTick, locateZoom = locateZoom, modifier = modifier
+            )
+        )
     } else if (!offlineMode) {
         // Free real street map (OpenStreetMap) when there is no Google Maps key.
         val targetOrder = activeOrder ?: currentOffer
@@ -1820,13 +1721,13 @@ private fun DriverOfflineGo(state: KgTaxiUiState, onGoOnline: () -> Unit) {
                 )
             }
         }
-        val rest = state.driverRestUntil?.takeIf { it > System.currentTimeMillis() }
+        val rest = state.driverRestUntil?.takeIf { it > nowMillis() }
         val limit = state.appConfig.debtLimitSom
         val warn = when {
-            state.registration?.type == "driver" && (state.registration?.photoCheckAt ?: Long.MAX_VALUE) < System.currentTimeMillis() - com.example.ui.PHOTO_CHECK_DAYS * 24 * 3600_000L ->
+            state.registration?.type == "driver" && (state.registration?.photoCheckAt ?: Long.MAX_VALUE) < nowMillis() - com.example.ui.PHOTO_CHECK_DAYS * 24 * 3600_000L ->
                 t("Пройдите фотоконтроль во вкладке «Авто»", "«Унаа» бөлүмүндө фотоконтролдон өтүңүз")
             state.driverDocWarning != null -> state.driverDocWarning
-            rest != null -> t("Отдых после 12 часов на линии до ", "Линияда 12 сааттан кийин эс алуу, чейин:") + java.text.SimpleDateFormat("HH:mm", Locale.US).format(java.util.Date(rest))
+            rest != null -> t("Отдых после 12 часов на линии до ", "Линияда 12 сааттан кийин эс алуу, чейин:") + formatDate(rest, "HH:mm")
             state.appConfig.prepaid && state.driverBalance.accountSom <= 0 -> t("На счету ${state.driverBalance.accountSom} сом — пополните, чтобы нажать GO", "Эсепте ${state.driverBalance.accountSom} сом — GO басуу үчүн толуктаңыз")
             !state.appConfig.prepaid && limit > 0 && state.driverBalance.debtSom > limit -> t("Долг сервису ${state.driverBalance.debtSom} сом — оплатите, чтобы выйти на линию", "Кызматка карыз ${state.driverBalance.debtSom} сом — линияга чыгуу үчүн төлөңүз")
             else -> null
@@ -1843,7 +1744,7 @@ private fun DriverOfflineGo(state: KgTaxiUiState, onGoOnline: () -> Unit) {
 /** Round calendar button on the right of the map with the number of free pre-orders. */
 @Composable
 private fun DriverPreordersFab(state: KgTaxiUiState, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val context = LocalContext.current
+    val context = phoneContext()
     val intercity by remember { com.example.data.firebase.RideRepository(context).observeOpenIntercityOrders() }.collectAsState(initial = emptyList<com.example.data.firebase.SharedRide>())
     val free = state.driverOpenPreorders.size + intercity.size
     val mine = state.driverBookedPreorders.size
@@ -1874,10 +1775,11 @@ private fun DriverPreordersFab(state: KgTaxiUiState, onClick: () -> Unit, modifi
     }
 }
 
+/** 1 = Sunday … 7 = Saturday. */
 private val weekDays get() = listOf(
-    java.util.Calendar.MONDAY to t("Пн", "Дш"), java.util.Calendar.TUESDAY to t("Вт", "Шш"), java.util.Calendar.WEDNESDAY to t("Ср", "Шр"),
-    java.util.Calendar.THURSDAY to t("Чт", "Бш"), java.util.Calendar.FRIDAY to t("Пт", "Жм"), java.util.Calendar.SATURDAY to t("Сб", "Иш"),
-    java.util.Calendar.SUNDAY to t("Вс", "Жк")
+    2 to t("Пн", "Дш"), 3 to t("Вт", "Шш"), 4 to t("Ср", "Шр"),
+    5 to t("Чт", "Бш"), 6 to t("Пт", "Жм"), 7 to t("Сб", "Иш"),
+    1 to t("Вс", "Жк")
 )
 
 /** Pre-orders slide in from the right: alert days, my pre-orders and free ones. */
@@ -1893,7 +1795,7 @@ private fun DriverPreordersSidePanel(
     onDismiss: () -> Unit
 ) {
     com.example.ui.components.DriverPageTheme {
-    val context = LocalContext.current
+    val context = phoneContext()
     // 0 = city, 1 = intercity. Both show the free orders and mine, one under the other.
     var tab by remember { mutableIntStateOf(0) }
     val booked = state.driverBookedPreorders.filter { it.serviceType != "INTERCITY" }
@@ -1902,7 +1804,7 @@ private fun DriverPreordersSidePanel(
     val interOpen by remember { com.example.data.firebase.RideRepository(context).observeOpenIntercityOrders() }.collectAsState(initial = emptyList<com.example.data.firebase.SharedRide>())
     val myOffers = com.example.ui.screens.rememberMyOffers(interOpen, state.signedInUid, repo)
     var unfolded by remember { mutableStateOf<String?>(null) }
-    if (visible) androidx.activity.compose.BackHandler(onBack = onDismiss)
+    if (visible) BackHandler(onBack = onDismiss)
     Box(modifier = Modifier.fillMaxSize()) {
         androidx.compose.animation.AnimatedVisibility(
             visible = visible,
@@ -1981,7 +1883,7 @@ private fun DriverPreordersSidePanel(
                                 ) { Text(t("Открыть рейс", "Рейсти ачуу"), fontWeight = FontWeight.Bold) }
                                 if (r.passengerPhone.isNotBlank()) {
                                     OutlinedIconButton(onClick = {
-                                        runCatching { context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:${r.passengerPhone}"))) }
+                                        context.dial(r.passengerPhone)
                                     }) { Icon(Icons.Default.Call, contentDescription = t("Позвонить пассажиру", "Жүргүнчүгө чалуу")) }
                                 }
                                 TextButton(enabled = "preorder:${r.id}" !in com.example.util.Busy, onClick = { onRelease(r.id) }) { Text(t("Отказаться", "Баш тартуу"), color = UberRed) }
@@ -2133,7 +2035,7 @@ private fun DriverFilterPanel(
     var open by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(mapTouches) { open = false }
     var dragged by remember { mutableStateOf(0f) }
-    androidx.activity.compose.BackHandler(enabled = open) { open = false }
+    BackHandler(enabled = open) { open = false }
     DriverPageTheme {
         Surface(
             shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
@@ -2160,7 +2062,7 @@ private fun DriverFilterPanel(
                 }
                 if (open) Column(
                     Modifier
-                        .heightIn(max = (LocalConfiguration.current.screenHeightDp * 0.55f).dp)
+                        .heightIn(max = windowHeight() * 0.55f)
                         .nestedScroll(rememberPullPanel { open = it })
                         .verticalScroll(rememberScrollState())
                         .padding(horizontal = 16.dp)
@@ -2372,12 +2274,12 @@ internal fun DriverLineSettingsSheet(
             }
 
             DriverCard(title = t("Звук и экран", "Үн жана экран")) {
-                val soundContext = LocalContext.current
+                val soundContext = phoneContext()
                 var orderVibration by remember { mutableStateOf(com.example.util.DriverWorkPrefs.orderVibration(soundContext)) }
-                DriverMenuRow(
+                if (ThisPhone.jobs.canChooseMelody) DriverMenuRow(
                     Icons.Default.MusicNote, t("Мелодия нового заказа", "Жаңы буйрутманын обону"),
                     note = t("Выбрать мелодию и громкость в настройках телефона", "Обон жана үндү телефондун жөндөөлөрүнөн тандаңыз"),
-                    onClick = { com.example.util.SoundAndNotificationManager.openNewOrderSoundSettings(soundContext) }
+                    onClick = { ThisPhone.jobs.chooseMelody(com.example.util.SoundKind.NEW_ORDER) }
                 )
                 DriverMenuRow(
                     Icons.Default.Vibration, t("Вибрация нового заказа", "Жаңы буйрутмада дирилдөө"),
@@ -2657,7 +2559,7 @@ private fun DriverOfferFlash(key: String) {
 
 /** The "you have arrived" banner goes away by itself after 2 seconds; manoeuvre banners stay. */
 @Composable
-internal fun DriverNavBannerAuto(nav: com.example.util.NavGuidance, stage: DriverOrderStage) {
+fun DriverNavBannerAuto(nav: com.example.util.NavGuidance, stage: DriverOrderStage) {
     var show by remember(nav.arrived, stage) { mutableStateOf(true) }
     LaunchedEffect(nav.arrived, stage) {
         if (nav.arrived) { kotlinx.coroutines.delay(2000); show = false }
@@ -2697,7 +2599,7 @@ private fun DriverNavBanner(nav: com.example.util.NavGuidance, stage: DriverOrde
             }
             Text(
                 (if (stage == DriverOrderStage.IN_TRIP) t("До точки Б: ", "Б чекитине чейин:") else t("До пассажира: ", "Жүргүнчүгө чейин:")) +
-                    String.format(java.util.Locale("ru"), "%.1f км", nav.remainingKm) + t(" • ${nav.remainingMin} мин", " • ${nav.remainingMin} мүн"),
+                    nav.remainingKm.fixed(1).replace('.', ',') + " км" + t(" • ${nav.remainingMin} мин", " • ${nav.remainingMin} мүн"),
                 color = Color.White.copy(alpha = 0.9f), fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp)
             )
         }
@@ -2730,4 +2632,4 @@ private fun DeliveryCodeDialog(code: String, onDismiss: () -> Unit, onRight: () 
 
 /** The clock time that many minutes from now. */
 private fun clockIn(minutes: Int): String =
-    java.text.SimpleDateFormat("HH:mm", Locale.US).format(java.util.Date(System.currentTimeMillis() + minutes * 60_000L))
+    formatDate(nowMillis() + minutes * 60_000L, "HH:mm")

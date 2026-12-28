@@ -30,6 +30,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.tasks.await
+import platform.Foundation.NSBundle
 import platform.Foundation.NSProcessInfo
 import swiftPMImport.dev.gitlive.firebase.app.FIRApp
 import swiftPMImport.dev.gitlive.firebase.auth.FIRAuth
@@ -53,7 +54,7 @@ object IosCloud {
     fun start(version: String) {
         if (FIRApp.defaultApp() == null) FIRApp.configure()
         practice?.let { FIRAuth.auth().useEmulatorWithHost(it, 9099) }
-        AppKind.isDriver = false
+        AppKind.isDriver = NSBundle.mainBundle.bundleIdentifier == "com.kgtaxi.driver"
         AppKind.version = version
         RegistrationDraft.account = { IosAccounts.uid }
         Cloud.database = { database }
@@ -70,6 +71,7 @@ object IosAccounts : Accounts {
     override val uid: String? get() = auth.currentUser?.uid
     override val isAnonymous: Boolean get() = auth.currentUser?.isAnonymous == true
     override val email: String? get() = auth.currentUser?.email
+    override val phone: String? get() = auth.currentUser?.phoneNumber
 
     val now: SignedInUser? get() = auth.currentUser?.let(::IosPerson)
 

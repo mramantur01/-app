@@ -181,6 +181,7 @@ internal suspend fun askForPlace() = withContext(Dispatchers.Main) {
 }
 
 actual suspend fun PhoneContext.whereAmI(): GeoPoint? = withContext(Dispatchers.Main) {
+    IosLine.place()?.let { return@withContext it }
     val manager = CLLocationManager()
     val allowed = manager.authorizationStatus.let { it == kCLAuthorizationStatusAuthorizedWhenInUse || it == kCLAuthorizationStatusAuthorizedAlways }
     if (!allowed) return@withContext null
@@ -207,3 +208,5 @@ actual fun upTimeMillis(): Long = (NSProcessInfo.processInfo.systemUptime * 1000
 actual fun PhoneContext.copyText(text: String) { UIPasteboard.generalPasteboard.string = text }
 
 actual fun PhoneContext.openNotificationSettings() { openLink(UIApplicationOpenSettingsURLString) }
+
+actual fun PhoneContext.openAppSettings() { openLink(UIApplicationOpenSettingsURLString) }

@@ -3,12 +3,17 @@ package com.example.util
 import com.example.data.db.IosPhone
 import com.example.data.db.keyValues
 import kotlinx.coroutines.suspendCancellableCoroutine
+import platform.Foundation.NSDateComponents
 import platform.Foundation.NSUUID
 import platform.UserNotifications.UNAuthorizationOptionAlert
 import platform.UserNotifications.UNAuthorizationOptionBadge
 import platform.UserNotifications.UNAuthorizationOptionSound
+import platform.UserNotifications.UNAuthorizationStatusDenied
+import platform.UserNotifications.UNAuthorizationStatusNotDetermined
+import platform.UserNotifications.UNCalendarNotificationTrigger
 import platform.UserNotifications.UNMutableNotificationContent
 import platform.UserNotifications.UNNotification
+import platform.UserNotifications.UNNotificationInterruptionLevel
 import platform.UserNotifications.UNNotificationPresentationOptionBanner
 import platform.UserNotifications.UNNotificationPresentationOptionList
 import platform.UserNotifications.UNNotificationPresentationOptionNone
@@ -26,6 +31,7 @@ import kotlin.coroutines.resume
 
 /** The iPhone's notifications: shown now or at a set time (then also with the app closed). */
 internal object IosNotices {
+    const val NEW_ORDER = "new_order"
     private const val MY_TRIPS = "my_trips"
     private const val INTERCITY_ORDER = "intercity_order"
 
@@ -44,27 +50,48 @@ internal object IosNotices {
         }
     }
 
-    /** A new one with the same [id] replaces the old one. [at]: when to show it, null = now. */
+    /** False when the person switched the notifications of this app off. */
+    suspend fun allowed(): Boolean = suspendCancellableCoroutine { wait ->
+        center.getNotificationSettingsWithCompletionHandler { now ->
+            if (wait.isActive) wait.resume(now?.authorizationStatus != UNAuthorizationStatusDenied && now?.authorizationStatus != UNAuthorizationStatusNotDetermined)
+        }
+    }
+
+    /**
+     * A new one with the same [id] replaces the old one. [at]: when to show it, null = now. [everyDay]: at this
+     * hour and minute each day. [sound]: a file of [IosDriverSignals]. [urgent]: also when the iPhone is told to be quiet.
+     */
     fun post(
         title: String, body: String, id: String? = null, at: Long? = null,
-        important: Boolean = true, myTrips: Boolean = false, intercityOrderId: String? = null
+        important: Boolean = true, myTrips: Boolean = false, intercityOrderId: String? = null,
+        everyDay: Pair<Int, Int>? = null, sound: String? = null, urgent: Boolean = false
     ) {
         // The passenger can turn off trip notifications in the settings.
         if (important && !settings.getBoolean("trip_notifications", true)) return
         val what = UNMutableNotificationContent()
         what.setTitle(title)
         what.setBody(body)
-        if (settings.getBoolean("sound_on", true)) what.setSound(UNNotificationSound.defaultSound)
+        if (settings.getBoolean("sound_on", true)) what.setSound(if (sound != null) UNNotificationSound.soundNamed(sound) else UNNotificationSound.defaultSound)
+        if (urgent) what.setInterruptionLevel(UNNotificationInterruptionLevel.UNNotificationInterruptionLevelTimeSensitive)
         what.setUserInfo(buildMap<Any?, Any?> {
             if (myTrips) put(MY_TRIPS, "1")
             if (intercityOrderId != null) put(INTERCITY_ORDER, intercityOrderId)
         })
-        val moment = at?.let { UNTimeIntervalNotificationTrigger.triggerWithTimeInterval(maxOf(1.0, (it - nowMillis()) / 1000.0), repeats = false) }
+        val moment = when {
+            everyDay != null -> UNCalendarNotificationTrigger.triggerWithDateMatchingComponents(
+                NSDateComponents().apply { hour = everyDay.first.toLong(); minute = everyDay.second.toLong() }, repeats = true
+            )
+            at != null -> UNTimeIntervalNotificationTrigger.triggerWithTimeInterval(maxOf(1.0, (at - nowMillis()) / 1000.0), repeats = false)
+            else -> null
+        }
         center.addNotificationRequest(UNNotificationRequest.requestWithIdentifier(id ?: NSUUID().UUIDString, what, moment), withCompletionHandler = null)
     }
 
     /** Takes back notifications that wait for their time. */
     fun cancel(ids: List<String>) { if (ids.isNotEmpty()) center.removePendingNotificationRequestsWithIdentifiers(ids) }
+
+    /** Takes a notification off the screen. */
+    fun remove(id: String) = center.removeDeliveredNotificationsWithIdentifiers(listOf(id))
 
     private class Listener : NSObject(), UNUserNotificationCenterDelegateProtocol {
         /** The app is open. It watches its orders itself, so the server's push about the same thing stays silent. */
@@ -73,6 +100,8 @@ internal object IosNotices {
             withCompletionHandler: (UNNotificationPresentationOptions) -> Unit
         ) = withCompletionHandler(
             if (willPresentNotification.request.trigger is UNPushNotificationTrigger) UNNotificationPresentationOptionNone
+            // The order itself is already on the screen.
+            else if (willPresentNotification.request.identifier == NEW_ORDER) UNNotificationPresentationOptionSound
             else UNNotificationPresentationOptionBanner or UNNotificationPresentationOptionList or UNNotificationPresentationOptionSound
         )
 

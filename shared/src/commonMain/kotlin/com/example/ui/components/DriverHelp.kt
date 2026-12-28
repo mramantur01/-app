@@ -1,7 +1,10 @@
 package com.example.ui.components
 
-import android.content.Intent
-import android.net.Uri
+import com.example.util.showOnMap
+import com.example.util.fixed
+import com.example.util.ThisPhone
+import com.example.util.nowMillis
+import com.example.data.db.phoneContext
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -25,7 +28,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.example.data.firebase.HelpAnswer
@@ -38,18 +40,19 @@ import com.example.i18n.Lang
 import com.example.i18n.t
 import com.example.ui.theme.UberRed
 import com.example.util.EmergencyHelper
-import com.example.util.SoundAndNotificationManager
 import kotlinx.coroutines.launch
 
 private const val HELP_RADIUS_KM = 3.0
 private const val HELP_FRESH_MS = 30 * 60 * 1000L
+
+private fun kmText(km: Double) = km.fixed(1).replace('.', ',')
 
 private fun HelpReason.label() = if (Lang.kg) kg else ru
 
 /** SOS of a driver: the services, then a call for the drivers near by with a reason, then who is coming. */
 @Composable
 fun DriverSosDialog(me: GeoPoint?, name: String, car: String, plate: String, city: String, onDismiss: () -> Unit) {
-    val context = LocalContext.current
+    val context = phoneContext()
     val repo = remember { HelpCallRepository(context) }
     val scope = rememberCoroutineScope()
     var step by remember { mutableStateOf("main") }
@@ -87,10 +90,10 @@ fun DriverSosDialog(me: GeoPoint?, name: String, car: String, plate: String, cit
                     "sent" -> {
                         Text(
                             if (coming.isEmpty()) t("Вызов отправлен водителям рядом. Ждём ответов.", "Чакырык жакын айдоочуларга жөнөтүлдү. Жооп күтөбүз.")
-                            else t("Едут на помощь: ${coming.size}. Ближайший ${"%.1f".format(coming.minOf { it.km })} км.", "Жардамга баратат: ${coming.size}. Эң жакыны ${"%.1f".format(coming.minOf { it.km })} км."),
+                            else t("Едут на помощь: ${coming.size}. Ближайший ${kmText(coming.minOf { it.km })} км.", "Жардамга баратат: ${coming.size}. Эң жакыны ${kmText(coming.minOf { it.km })} км."),
                             style = MaterialTheme.typography.bodyLarge, color = if (coming.isEmpty()) MaterialTheme.colorScheme.onSurface else com.example.ui.theme.UberGreen
                         )
-                        coming.sortedBy { it.km }.forEach { a -> Text("• ${a.name}, ${a.car} — ${"%.1f".format(a.km)} ${t("км", "км")}") }
+                        coming.sortedBy { it.km }.forEach { a -> Text("• ${a.name}, ${a.car} — ${kmText(a.km)} ${t("км", "км")}") }
                         ServiceButtons()
                         OutlinedButton(
                             onClick = { callId?.let { id -> scope.launch { repo.finish(id) } }; onDismiss() },
@@ -116,7 +119,7 @@ fun DriverSosDialog(me: GeoPoint?, name: String, car: String, plate: String, cit
 
 @Composable
 private fun ServiceButtons() {
-    val context = LocalContext.current
+    val context = phoneContext()
     Button(
         onClick = { EmergencyHelper.openDialer(context, "112") },
         colors = ButtonDefaults.buttonColors(containerColor = UberRed, contentColor = Color.White),
@@ -131,13 +134,13 @@ private fun ServiceButtons() {
 @Composable
 fun DriverHelpWatcher(online: Boolean, me: GeoPoint?, name: String, car: String) {
     if (!online) return
-    val context = LocalContext.current
+    val context = phoneContext()
     val repo = remember { HelpCallRepository(context) }
     val scope = rememberCoroutineScope()
     var calls by remember { mutableStateOf<List<HelpCall>>(emptyList()) }
     var seen by remember { mutableStateOf(setOf<String>()) }
     LaunchedEffect(Unit) { repo.openCalls().collect { calls = it } }
-    val now = System.currentTimeMillis()
+    val now = nowMillis()
     val mine = repo.uid
     val call = calls.firstOrNull { c ->
         c.driverId != mine && c.id !in seen && now - c.createdAtMillis <= HELP_FRESH_MS && me != null &&
@@ -146,26 +149,24 @@ fun DriverHelpWatcher(online: Boolean, me: GeoPoint?, name: String, car: String)
     val km = me?.let { KgGeoCatalog.straightKm(it, GeoPoint(call.lat, call.lng)) } ?: 0.0
     // The siren and the long buzz while the card is on the screen.
     LaunchedEffect(call.id) {
-        SoundAndNotificationManager.startOrderVibration(context, "help_${call.id}")
-        SoundAndNotificationManager.startHelpAlarm(context)
+        ThisPhone.jobs.startOrderVibration("help_${call.id}")
+        ThisPhone.jobs.startHelpAlarm()
     }
     fun close(coming: Boolean) {
-        SoundAndNotificationManager.clearHelpAlert(context)
+        ThisPhone.jobs.clearHelpAlert()
         seen = seen + call.id
         scope.launch { repo.answer(call.id, coming, name, car, km) }
-        if (coming) runCatching {
-            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("geo:${call.lat},${call.lng}?q=${call.lat},${call.lng}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        }
+        if (coming) context.showOnMap(call.lat, call.lng)
     }
     AlertDialog(
-        onDismissRequest = { SoundAndNotificationManager.clearHelpAlert(context); seen = seen + call.id },
+        onDismissRequest = { ThisPhone.jobs.clearHelpAlert(); seen = seen + call.id },
         title = { Text(t("Водителю нужна помощь", "Айдоочуга жардам керек"), color = if (call.reason.urgent) UberRed else MaterialTheme.colorScheme.onSurface) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("${call.name}, ${call.car} ${call.plate}".trim(), style = MaterialTheme.typography.titleMedium)
                 Text(call.reason.label(), color = if (call.reason.urgent) UberRed else MaterialTheme.colorScheme.onSurface)
                 if (call.note.isNotBlank()) Text(call.note)
-                Text(t("${"%.1f".format(km)} км от вас", "${"%.1f".format(km)} км сизден"), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(t("${kmText(km)} км от вас", "${kmText(km)} км сизден"), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (call.address.isNotBlank()) Text(call.address, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         },

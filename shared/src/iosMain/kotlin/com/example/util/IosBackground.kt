@@ -3,6 +3,7 @@
 package com.example.util
 
 import com.example.data.db.IosPhone
+import com.example.data.db.keyValues
 import com.example.data.firebase.savePushAddress
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.MainScope
@@ -14,6 +15,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import platform.BackgroundTasks.BGAppRefreshTaskRequest
 import platform.BackgroundTasks.BGTask
 import platform.BackgroundTasks.BGTaskScheduler
+import platform.Foundation.NSBundle
 import platform.Foundation.NSData
 import platform.UIKit.UIApplication
 import platform.UIKit.registerForRemoteNotifications
@@ -23,8 +25,9 @@ import swiftPMImport.dev.gitlive.firebase.messaging.FIRMessagingDelegateProtocol
 
 /** A look at the orders while the app is closed. The iPhone itself decides when, not more often than every 15 minutes. */
 internal object IosBackground {
-    /** The same name stands in Info.plist (BGTaskSchedulerPermittedIdentifiers). */
-    private const val NEWS = "com.kgtaxi.app.news"
+    /** The same name stands in Info.plist (BGTaskSchedulerPermittedIdentifiers): "com.kgtaxi.app.news". */
+    private val NEWS get() = "${NSBundle.mainBundle.bundleIdentifier}.news"
+    private val settings get() = IosPhone.keyValues("background")
     private val scope = MainScope()
 
     /** Only while the app is starting: later the iPhone refuses. */
@@ -43,10 +46,20 @@ internal object IosBackground {
         schedule()
         val job = scope.launch {
             // Also when the time is up: the iPhone must be told in any case.
-            task.setTaskCompletedWithSuccess(runCatching { NewsAlerts.check(IosPhone, IosPhoneJobs) }.isSuccess)
+            task.setTaskCompletedWithSuccess(runCatching { ask() }.isSuccess)
         }
         task.expirationHandler = { job.cancel() }
     }
+
+    private suspend fun ask() {
+        NewsAlerts.check(IosPhone, IosPhoneJobs)
+        if (!AppKind.isDriver) return
+        if (settings.getBoolean("bookings", false)) BookingAlerts.look(IosPhone, IosPhoneJobs)
+        PreorderAlerts.look(IosPhone, IosPhoneJobs)
+    }
+
+    /** Seats taken in the driver's own trips. */
+    fun watchBookings(on: Boolean) = settings.edit().putBoolean("bookings", on).apply()
 }
 
 /** The iPhone's address for the server's pushes. */

@@ -47,6 +47,10 @@ actual fun PhoneContext.shareText(text: String, title: String?, subject: String?
     open(Intent.createChooser(send, title))
 }
 
+actual fun PhoneContext.openAppSettings() {
+    open(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
+}
+
 actual fun PhoneContext.openLink(url: String): Boolean = open(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
 
 actual fun PhoneContext.showOnMap(lat: Double, lng: Double): Boolean = openLink("geo:$lat,$lng?q=$lat,$lng")

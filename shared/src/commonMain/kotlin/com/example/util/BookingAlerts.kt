@@ -1,18 +1,11 @@
 package com.example.util
 
-import android.content.Context
-import androidx.work.Constraints
-import androidx.work.CoroutineWorker
-import androidx.work.ExistingPeriodicWorkPolicy
-import androidx.work.NetworkType
-import androidx.work.PeriodicWorkRequestBuilder
-import androidx.work.WorkManager
-import androidx.work.WorkerParameters
+import com.example.data.db.PhoneContext
+import com.example.data.db.keyValues
 import com.example.data.firebase.IntercityRepository
 import com.example.data.firebase.IntercityTrip
 import com.example.data.firebase.isLate
 import com.example.i18n.t
-import java.util.concurrent.TimeUnit
 
 /**
  * Tells the driver that somebody booked a seat on their trip: at once while the app is open,
@@ -20,20 +13,18 @@ import java.util.concurrent.TimeUnit
  */
 object BookingAlerts {
     private const val PREFS = "booking_alerts"
-    private const val WORK_NAME = "booking_check"
+    private val lock = OneAtATime()
 
     /** Seats taken since the last notification; 0 when nothing new. */
     fun newSeats(taken: Int, told: Int): Int = maxOf(0, taken - told)
 
-    @Synchronized
-    fun check(context: Context, trips: List<IntercityTrip>) {
-        val p = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    fun check(context: PhoneContext, phone: PhoneJobs, trips: List<IntercityTrip>) = lock.alone {
+        val p = context.keyValues(PREFS)
         val edit = p.edit()
         trips.filter { it.status == IntercityTrip.OPEN }.forEach { trip ->
             val taken = trip.seatsTotal - trip.seatsLeft
             val fresh = newSeats(taken, p.getInt(trip.id, 0))
-            if (fresh > 0) SoundAndNotificationManager.postNotification(
-                context,
+            if (fresh > 0) phone.postNotification(
                 t("Новая бронь: ${trip.fromCity} → ${trip.toCity}", "Жаңы брондоо: ${trip.fromCity} → ${trip.toCity}"),
                 t("Заняли мест: $fresh. Нажмите, чтобы посмотреть.", "Ээленген орун: $fresh. Көрүү үчүн басыңыз."),
                 notificationId = trip.id.hashCode(),
@@ -43,8 +34,7 @@ object BookingAlerts {
             edit.putInt(trip.id, taken)
             // The time has passed with seats free: ask once per departure time to move it.
             if (trip.isLate() && p.getLong("late_${trip.id}", 0L) != trip.departureMillis) {
-                SoundAndNotificationManager.postNotification(
-                    context,
+                phone.postNotification(
                     t("Время выезда вышло: ${trip.fromCity} → ${trip.toCity}", "Жолго чыгуу убактысы өттү: ${trip.fromCity} → ${trip.toCity}"),
                     t("Ещё ищете пассажиров? Свободно мест: ${trip.seatsLeft}. Поменяйте время.", "Дагы жүргүнчү издеп жатасызбы? Бош орун: ${trip.seatsLeft}. Убакытты өзгөртүңүз."),
                     // Its own id: it must not replace the "new booking" notice.
@@ -57,23 +47,6 @@ object BookingAlerts {
         edit.apply()
     }
 
-    fun schedule(context: Context) {
-        val request = PeriodicWorkRequestBuilder<BookingCheckWorker>(15, TimeUnit.MINUTES)
-            .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
-            .build()
-        WorkManager.getInstance(context).enqueueUniquePeriodicWork(WORK_NAME, ExistingPeriodicWorkPolicy.KEEP, request)
-    }
-
-    fun stop(context: Context) {
-        WorkManager.getInstance(context).cancelUniqueWork(WORK_NAME)
-    }
-}
-
-/** Background look at the driver's own trips. */
-class BookingCheckWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
-    override suspend fun doWork(): Result {
-        val trips = runCatching { IntercityRepository(applicationContext).fetchMyDriverTrips() }.getOrNull() ?: return Result.retry()
-        BookingAlerts.check(applicationContext, trips)
-        return Result.success()
-    }
+    /** One look while the app is closed. Throws when the trips cannot be read. */
+    suspend fun look(context: PhoneContext, phone: PhoneJobs) = check(context, phone, IntercityRepository(context).fetchMyDriverTrips())
 }

@@ -1,8 +1,9 @@
 #!/bin/bash
-# start.sh <folder>: a practice server on this computer with the project's own database rules, and a practice driver.
+# start.sh <folder> <driver|passenger>: a practice server on this computer with the project's own database rules, and the
+# other person of the ride: a practice driver for KG Taxi, a practice passenger for KG Driver.
 # The app talks to it only when it is started with PRACTICE_SERVER (debug builds): nothing reaches the real database.
 cd "$(dirname "$0")" || exit 1
-OUT="${1:-.}"; WORK="${TMPDIR:-/tmp}/kgtaxi-practice"; PROJECT=gen-lang-client-0409944414
+OUT="${1:-.}"; WHO="${2:-driver}"; WORK="${TMPDIR:-/tmp}/kgtaxi-practice"; PROJECT=gen-lang-client-0409944414
 DB=ai-studio-android-kgtaxi-68b2dabe-46af-41b4-a972-626508d00f13
 mkdir -p "$WORK"; cp ../../firestore.rules "$WORK/"
 cat > "$WORK/firebase.json" <<J
@@ -18,5 +19,9 @@ for i in $(seq 1 90); do
 done
 tail -5 "$WORK/server.log"
 curl -s -m 3 -o /dev/null http://127.0.0.1:8085/ || { cp "$WORK/server.log" "$OUT/practice-server.log"; echo "the practice server did not start"; exit 1; }
-nohup python3 driver.py "$PROJECT" "$DB" "$OUT/practice.json" > "$OUT/practice-driver.log" 2>&1 &
+PYTHON=$(command -v python3 || command -v python); export PYTHONIOENCODING=utf-8
+rm -f "$WORK/account.txt"
+nohup "$PYTHON" "$WHO.py" "$PROJECT" "$DB" "$OUT/practice.json" "$WORK/account.txt" > "$OUT/practice-$WHO.log" 2>&1 &
+# The account of the practice driver: the test reads it from here, it is not kept with the results.
+[ "$WHO" = driver ] || for i in $(seq 1 20); do [ -s "$WORK/account.txt" ] && break; sleep 1; done
 echo "the practice server is ready"

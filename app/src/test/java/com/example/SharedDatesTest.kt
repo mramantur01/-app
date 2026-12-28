@@ -3,6 +3,9 @@ package com.example
 import com.example.i18n.dateLocale
 import com.example.ui.screens.ageFromRuDate
 import com.example.ui.screens.parseRuDate
+import com.example.util.dayStart
+import com.example.util.daysInMonth
+import com.example.util.localDay
 import com.example.util.OwnerPayoutGatewayClient
 import com.example.util.dayMonth
 import com.example.util.departureMillis
@@ -51,6 +54,23 @@ class SharedDatesTest {
             c.add(Calendar.MONTH, 1)
             assertEquals(c.timeInMillis, millisOf(m.year, m.month - back + 1, 1))
         }
+    }
+
+    /** The driver's day, week and month start where the calendar says; years with the old midnight clock change aside. */
+    @Test
+    fun startsMatchTheCalendar() = moments.filter { it > 1_151_700_000_000L }.take(1000).forEach { at ->
+        fun start(change: Calendar.() -> Unit) = Calendar.getInstance().apply {
+            timeInMillis = at
+            set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+            change()
+        }.timeInMillis
+        assertEquals(start {}, dayStart(at))
+        assertEquals(start { add(Calendar.DAY_OF_MONTH, -((get(Calendar.DAY_OF_WEEK) + 5) % 7)) }, dayStart(at, week = true))
+        assertEquals(start { set(Calendar.DAY_OF_MONTH, 1) }, dayStart(at, month = true))
+        assertEquals(Calendar.getInstance().apply { timeInMillis = at }.getActualMaximum(Calendar.DAY_OF_MONTH), daysInMonth(at))
+        val london = Calendar.getInstance(java.util.TimeZone.getTimeZone("UTC")).apply { timeInMillis = at / 86_400_000L * 86_400_000L }
+        val here = Calendar.getInstance().apply { clear(); set(london.get(Calendar.YEAR), london.get(Calendar.MONTH), london.get(Calendar.DAY_OF_MONTH)) }
+        assertEquals(here.timeInMillis, localDay(london.timeInMillis))
     }
 
     @Test

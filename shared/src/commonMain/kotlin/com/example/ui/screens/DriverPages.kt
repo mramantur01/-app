@@ -1,5 +1,11 @@
 package com.example.ui.screens
 
+import com.example.util.openAppSettings
+import com.example.util.openLink
+import com.example.util.fixed
+import com.example.util.AppKind
+import com.example.util.nowMillis
+import com.example.data.db.phoneContext
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
@@ -23,15 +29,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
-import com.example.BuildConfig
 import com.example.data.firebase.RegPhoto
 import com.example.data.model.AppThemeMode
 import com.example.i18n.AppLanguage
@@ -44,7 +47,6 @@ import com.example.ui.components.DriverMenuRow
 import com.example.ui.components.DriverPageTheme
 import com.example.util.DriverPriority
 import com.example.util.DriverWorkPrefs
-import java.util.Locale
 
 private val OkGreen = Color(0xFF2E9E5B)
 private val TodoOrange = Color(0xFFE8703A)
@@ -53,11 +55,11 @@ private val StarYellow = Color(0xFFF5A623)
 /** A full screen with a back arrow, used by the driver's own pages. */
 @Composable
 internal fun DriverFullPage(title: String, onClose: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
-    val hidden = com.example.ui.components.dialogHiddenBottom()
-    Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    Dialog(onDismissRequest = onClose, properties = com.example.ui.components.wholeScreenDialog()) {
+        com.example.ui.components.WholeScreenBars(dark = com.example.ui.theme.isAppDark())
         DriverPageTheme(darkCards = true) {
             Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize().swipeSideways(onRight = onClose)) {
-                Column(Modifier.fillMaxSize().padding(bottom = hidden)) {
+                Column(Modifier.fillMaxSize().safeDrawingPadding()) {
                     Row(Modifier.padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
                         IconButton(onClick = onClose, modifier = Modifier.testTag("driver_page_back")) {
                             Icon(Icons.Default.ArrowBack, contentDescription = t("Назад", "Артка"))
@@ -111,7 +113,7 @@ internal fun PhotoControlTiles(state: KgTaxiUiState, viewModel: KgTaxiViewModel)
     LaunchedEffect(Unit) { viewModel.loadDriverDocPhotos() }
     val overdue = state.registration?.type == "driver" && viewModel.photoCheckOverdue()
     val daysLeft = state.registration?.photoCheckAt?.let {
-        Math.floorDiv(it + com.example.ui.PHOTO_CHECK_DAYS * 24 * 3600_000L - System.currentTimeMillis(), 24 * 3600_000L).toInt()
+        (it + com.example.ui.PHOTO_CHECK_DAYS * 24 * 3600_000L - nowMillis()).floorDiv(24 * 3600_000L).toInt()
     }
     fun sent(g: PhotoGroup) = g.kinds.filterNot { it in RegPhoto.PHOTO_CHECK_OPTIONAL }.all { it.id in state.driverDocPhotos }
     val groups = photoGroups()
@@ -192,11 +194,11 @@ private fun ProblemCard(tag: String, title: String, text: String?, color: Color,
 /** One list of everything that keeps the driver off the line or away from orders. */
 @Composable
 internal fun DriverDiagnosticsPage(state: KgTaxiUiState, viewModel: KgTaxiViewModel, onClose: () -> Unit) {
-    val context = LocalContext.current
+    val context = phoneContext()
     var photo by rememberSaveable { mutableStateOf(false) }
     val blocks = viewModel.driverLineBlocks()
     val phone = com.example.ui.components.rememberPhoneChecks()
-    val now = System.currentTimeMillis()
+    val now = nowMillis()
     val expired = listOfNotNull(
         state.osagoUntilMillis?.takeIf { it < now }?.let { t("ОСАГО", "ОСАГО") },
         state.inspectionUntilMillis?.takeIf { it < now }?.let { t("Техосмотр", "Техкароо") }
@@ -218,7 +220,7 @@ internal fun DriverDiagnosticsPage(state: KgTaxiUiState, viewModel: KgTaxiViewMo
         }
         phone.filterNot { it.ok }.forEach { check ->
             ProblemCard("diag_phone", check.title, check.problem, TodoOrange,
-                action = t("Исправить", "Оңдоо"), onAction = { runCatching { context.startActivity(check.fix) } })
+                action = t("Исправить", "Оңдоо"), onAction = check.fix)
         }
         if (phone.any { it.ok }) SectionTitle(t("В порядке", "Жайында"))
         phone.filter { it.ok }.forEach { ProblemCard("diag_ok", it.title, null, OkGreen) }
@@ -239,7 +241,7 @@ internal fun DriverRatingPage(marks: List<Pair<Int, List<String>>>, onClose: () 
             Text(t("Оценок пока нет. Они появятся после первых поездок.", "Баалар азырынча жок. Алар алгачкы сапарлардан кийин пайда болот."))
         } else {
             val average = marks.map { it.first }.average()
-            Text(String.format(Locale.US, "%.2f", average), fontSize = 52.sp, fontWeight = FontWeight.Black, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+            Text(average.toDouble().fixed(2), fontSize = 52.sp, fontWeight = FontWeight.Black, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
             Text(
                 com.example.ui.components.ratingLevelName(average) + " · " + t("всего оценок: ${marks.size}", "бардык баалар: ${marks.size}"),
                 color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth()
@@ -427,15 +429,14 @@ private fun SwitchLine(title: String, note: String, checked: Boolean, tag: Strin
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun DriverSettingsPage(state: KgTaxiUiState, viewModel: KgTaxiViewModel, onClose: () -> Unit) {
-    val context = LocalContext.current
+    val context = phoneContext()
     var choosing by rememberSaveable { mutableStateOf("") }
     var versions by rememberSaveable { mutableStateOf(false) }
     var vibration by remember { mutableStateOf(DriverWorkPrefs.orderVibration(context)) }
     var autoArrive by remember { mutableStateOf(DriverWorkPrefs.autoArrive(context)) }
     var autoStart by remember { mutableStateOf(DriverWorkPrefs.autoStart(context)) }
     var navigator by remember { mutableStateOf(DriverWorkPrefs.navigator(context)) }
-    fun open(intent: android.content.Intent) { runCatching { context.startActivity(intent) } }
-    fun page(url: String) = open(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url)))
+    fun page(url: String) { context.openLink(url) }
     val hidden = DriverWorkPrefs.hideIncome(context)
     DriverFullPage(t("Настройки", "Жөндөөлөр"), onClose) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -490,12 +491,12 @@ internal fun DriverSettingsPage(state: KgTaxiUiState, viewModel: KgTaxiViewModel
             }
         }
         SectionTitle(t("О приложении", "Тиркеме жөнүндө"))
-        DriverMenuRow(Icons.Default.Info, t("Версии приложения", "Тиркеменин версиялары"), note = BuildConfig.VERSION_NAME,
+        DriverMenuRow(Icons.Default.Info, t("Версии приложения", "Тиркеменин версиялары"), note = AppKind.version,
             modifier = Modifier.testTag("setting_versions"), onClick = { versions = true })
         DriverMenuRow(Icons.Default.Policy, t("Политика конфиденциальности", "Купуялык саясаты"), onClick = { page("https://mramantur-site.vercel.app/privacy.html") })
         DriverMenuRow(Icons.Default.Description, t("Публичная оферта", "Ачык оферта"), onClick = { page("https://mramantur-site.vercel.app/offer.html") })
         DriverMenuRow(Icons.Default.Security, t("Доступы для приложения", "Тиркеменин уруксаттары"), modifier = Modifier.testTag("setting_permissions"), onClick = {
-            open(android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:${context.packageName}")))
+            context.openAppSettings()
         })
     }
     if (versions) DriverVersionsPage(onClose = { versions = false })
@@ -551,7 +552,7 @@ private fun versionHistory() = listOf(
 @Composable
 private fun DriverVersionsPage(onClose: () -> Unit) {
     DriverFullPage(t("Версии приложения", "Тиркеменин версиялары"), onClose) {
-        Text(t("У вас версия ${BuildConfig.VERSION_NAME}", "Сизде ${BuildConfig.VERSION_NAME} версиясы"), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(t("У вас версия ${AppKind.version}", "Сизде ${AppKind.version} версиясы"), color = MaterialTheme.colorScheme.onSurfaceVariant)
         versionHistory().forEach { (number, text) ->
             LineCard {
                 Column {

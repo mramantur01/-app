@@ -8,7 +8,7 @@ import com.example.data.firebase.IntercityTrip
 import com.example.data.firebase.SharedRide
 import swiftPMImport.dev.gitlive.firebase.crashlytics.FIRCrashlytics
 
-/** [PhoneJobs] on iPhone, for the passenger app. What only KG Driver asks for does nothing until that app comes to iPhone. */
+/** [PhoneJobs] on iPhone. */
 internal object IosPhoneJobs : PhoneJobs {
     // An iPhone has one sound for all notifications of an app.
     override val canChooseMelody = false
@@ -44,20 +44,49 @@ internal object IosPhoneJobs : PhoneJobs {
     override fun installUpdate() = Unit
 
     // Only for drivers.
-    override fun vibrateNewOrder() = Unit
-    override fun startOrderVibration(id: String) = Unit
-    override fun stopOrderVibration() = Unit
-    override fun postNewOrder(title: String, body: String) = Unit
-    override fun clearNewOrder() = Unit
-    override fun rideIsMine(rideId: String) = Unit
-    override fun scheduleBookings() = Unit
-    override fun checkBookings(trips: List<IntercityTrip>) = Unit
-    override fun stopBookings() = Unit
+    override fun vibrateNewOrder() { if (!IosDriverSignals.shaking) buzz() }
+    override fun startOrderVibration(id: String) = IosDriverSignals.shake(id)
+    override fun stopOrderVibration() = IosDriverSignals.stopShaking()
+    override fun postNewOrder(title: String, body: String) =
+        IosNotices.post(title, body, id = IosNotices.NEW_ORDER, important = false, sound = IosDriverSignals.NEW_ORDER_SOUND, urgent = true)
+    override fun clearNewOrder() {
+        stopOrderVibration()
+        IosNotices.remove(IosNotices.NEW_ORDER)
+    }
+    override fun startHelpAlarm() = IosDriverSignals.startSiren()
+    override fun clearHelpAlert() {
+        stopOrderVibration()
+        IosDriverSignals.stopSiren()
+    }
+    override fun rideIsMine(rideId: String) = NewsAlerts.mine(IosPhone, this, rideId)
+
+    // The look while the app is closed (IosBackground) asks about these too.
+    override fun scheduleBookings() = IosBackground.watchBookings(true)
+    override fun checkBookings(trips: List<IntercityTrip>) = BookingAlerts.check(IosPhone, this, trips)
+    override fun stopBookings() = IosBackground.watchBookings(false)
     override fun schedulePreorders() = Unit
-    override fun checkPreorders(preorders: List<SharedRide>) = Unit
-    override fun preorderDays(): Set<Int> = emptySet()
-    override fun setPreorderDays(days: Set<Int>) = Unit
-    override fun setPreorderCity(city: String) = Unit
-    override fun setPreordersPaused(paused: Boolean) = Unit
-    override fun keepOnLine(on: Boolean) = Unit
+    override fun checkPreorders(preorders: List<SharedRide>) = PreorderAlerts.check(IosPhone, this, preorders)
+    override fun preorderDays(): Set<Int> = PreorderAlerts.days(IosPhone)
+    override fun setPreorderDays(days: Set<Int>) = PreorderAlerts.setDays(IosPhone, days)
+    override fun setPreorderCity(city: String) = PreorderAlerts.setCity(IosPhone, city)
+    override fun setPreordersPaused(paused: Boolean) = PreorderAlerts.setPaused(IosPhone, paused)
+
+    override fun remindToGoOut(hour: Int) {
+        if (hour < 0) return IosNotices.cancel(listOf(GO_OUT))
+        IosNotices.post(
+            DriverReminders.goTitle(), DriverReminders.goBody(hour), id = GO_OUT,
+            everyDay = (hour + 23) % 24 to 60 - DriverReminders.LEAD_MIN
+        )
+    }
+    override fun watchCarDates() {
+        val kept = IosPhone.keyValues("driver_reminders")
+        IosNotices.cancel(kept.getStringSet(CAR_ALARMS, emptySet()).orEmpty().toList())
+        val ahead = DriverReminders.carAlarms(IosPhone)
+        ahead.forEach { IosNotices.post(it.title, it.body, id = it.id, at = it.at) }
+        kept.edit().putStringSet(CAR_ALARMS, ahead.map { it.id }.toSet()).apply()
+    }
+    override fun keepOnLine(on: Boolean) = IosLine.keep(on)
+
+    private const val GO_OUT = "go_out"
+    private const val CAR_ALARMS = "car_alarms"
 }

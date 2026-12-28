@@ -54,6 +54,7 @@
 		<string>dgis</string>
 		<string>yandexnavi</string>
 		<string>comgooglemaps</string>
+		<string>kgdriver</string>
 	</array>
 	<key>MapboxToken</key>
 	<string>$(MAPBOX_TOKEN)</string>

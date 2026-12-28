@@ -37,6 +37,9 @@ interface PhoneJobs {
     fun stopOrderVibration()
     fun postNewOrder(title: String, body: String)
     fun clearNewOrder()
+    /** The siren of another driver's call for help, heard with the sound switched off too. */
+    fun startHelpAlarm()
+    fun clearHelpAlert()
     fun postNotification(
         title: String,
         body: String,
@@ -74,6 +77,11 @@ interface PhoneJobs {
     /** Tells the passenger once, at the departure time, that no driver was found. */
     fun remindOfLate(waiting: List<BookedTrip>)
 
+    /** Every day a quarter of an hour before this [hour]; -1 = no more. */
+    fun remindToGoOut(hour: Int)
+    /** Reminds of the car's dates while the app is closed too. */
+    fun watchCarDates()
+
     /** Keeps the app awake while the passenger waits for the car. */
     fun keepWaiting(on: Boolean)
     /** Keeps the app awake while the driver is on the line. */
@@ -96,4 +104,9 @@ interface PhoneJobs {
     suspend fun updatePushToken(city: String, driverOnline: Boolean)
     /** Whose crash reports these are. */
     fun crashReportsFor(uid: String)
+}
+
+/** The same [PhoneJobs] for screens that have no view model at hand. Set by the app before any screen. */
+object ThisPhone {
+    lateinit var jobs: PhoneJobs
 }

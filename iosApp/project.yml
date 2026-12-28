@@ -1,4 +1,4 @@
-# The Xcode project of KG Taxi for iPhone. It is made from this file on a Mac: `xcodegen generate` in this folder,
+# The Xcode project of KG Taxi and KG Driver for iPhone. It is made from this file on a Mac: `xcodegen generate` in this folder,
 # then `XCODEPROJ_PATH=$PWD/KGTaxi.xcodeproj ../gradlew -p .. :shared:integrateLinkagePackage` (Firebase).
 name: KGTaxi
 options:
@@ -10,25 +10,17 @@ settings:
     MARKETING_VERSION: "3.77"
     CURRENT_PROJECT_VERSION: "98"
     SWIFT_VERSION: "5.0"
-    # The way back from Google's sign-in page: REVERSED_CLIENT_ID of GoogleService-Info.plist.
-    FIREBASE_URL_SCHEME: com.googleusercontent.apps.97349031867-rn7ps5e9qkrnu4tde5edujb4c2ec0jad
     # Set from outside: -xcconfig, or on the command line.
     MAPBOX_TOKEN: ""
-targets:
-  KGTaxi:
+targetTemplates:
+  App:
     type: application
     platform: iOS
-    sources:
-      - path: iosApp
-        excludes: ["Info.plist", "*.entitlements"]
-    # Without at least one framework Xcode has no list where the task below could add Firebase.
+    # Without at least one framework Xcode has no list where the task above could add Firebase.
     dependencies:
       - sdk: UserNotifications.framework
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.kgtaxi.app
-        INFOPLIST_FILE: iosApp/Info.plist
-        CODE_SIGN_ENTITLEMENTS: iosApp/KGTaxi.entitlements
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         TARGETED_DEVICE_FAMILY: "1"
         # The Kotlin part is built for Apple processors only, the simulator's included.
@@ -44,17 +36,56 @@ targets:
           cd "$SRCROOT/.."
           ./gradlew :shared:embedAndSignAppleFrameworkForXcode --no-configuration-cache --console=plain
   # Opens the pages one by one and takes their pictures (GitHub's Mac runs it).
-  KGTaxiWalk:
+  Walk:
     type: bundle.ui-testing
     platform: iOS
-    sources: [walk]
+    # The tests move the virtual iPhone from place to place: newer than iOS 16.
+    deploymentTarget: "17.0"
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        ARCHS: arm64
+targets:
+  KGTaxi:
+    templates: [App]
+    sources:
+      - path: iosApp
+        excludes: ["Info.plist", "*.entitlements"]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.kgtaxi.app
+        INFOPLIST_FILE: iosApp/Info.plist
+        CODE_SIGN_ENTITLEMENTS: iosApp/KGTaxi.entitlements
+        # The way back from Google's sign-in page: REVERSED_CLIENT_ID of GoogleService-Info.plist.
+        FIREBASE_URL_SCHEME: com.googleusercontent.apps.97349031867-rn7ps5e9qkrnu4tde5edujb4c2ec0jad
+  KGDriver:
+    templates: [App]
+    sources:
+      - path: driver
+        excludes: ["Info.plist", "*.entitlements"]
+      - path: iosApp/KGTaxiApp.swift
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.kgtaxi.driver
+        INFOPLIST_FILE: driver/Info.plist
+        CODE_SIGN_ENTITLEMENTS: driver/KGDriver.entitlements
+        FIREBASE_URL_SCHEME: com.googleusercontent.apps.97349031867-divhhp9cd7bu4gp1oh9s62jrfi8oj15u
+  KGTaxiWalk:
+    templates: [Walk]
+    sources: [walk/Pages.swift, walk/Walk.swift, walk/PracticeOrder.swift]
     dependencies:
       - target: KGTaxi
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.kgtaxi.app.walk
-        GENERATE_INFOPLIST_FILE: YES
-        ARCHS: arm64
+  KGDriverWalk:
+    templates: [Walk]
+    sources: [walk/Pages.swift, walk/DriverWalk.swift, walk/PracticeDriver.swift]
+    dependencies:
+      - target: KGDriver
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.kgtaxi.driver.walk
 schemes:
   KGTaxi:
     build:
@@ -63,3 +94,10 @@ schemes:
         KGTaxiWalk: [test]
     test:
       targets: [KGTaxiWalk]
+  KGDriver:
+    build:
+      targets:
+        KGDriver: all
+        KGDriverWalk: [test]
+    test:
+      targets: [KGDriverWalk]

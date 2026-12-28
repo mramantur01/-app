@@ -1,7 +1,8 @@
 import Shared
 import SwiftUI
 
-/// The iPhone's own part of KG Taxi: it only starts the shared Kotlin code and passes system events to it.
+/// The iPhone's own part of KG Taxi and KG Driver: it only starts the shared Kotlin code and passes system events to it.
+/// Which app it is, the shared code sees by the bundle id.
 @main
 struct KGTaxiApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var delegate

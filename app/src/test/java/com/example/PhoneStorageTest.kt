@@ -60,4 +60,19 @@ class PhoneStorageTest {
         assertEquals(true, trip.businessTrip)
         assertEquals(1_766_700_000_123L, trip.createdAtMillis)
     }
+
+    /** iPhone: a notice a week and a day before each date of the car, once; the look on opening the page keeps quiet then. */
+    @Test
+    fun carDatesHaveTheirAlarms() {
+        val c = ApplicationProvider.getApplicationContext<Context>()
+        val now = com.example.util.millisOf(2026, 12, 1, 12)
+        val due = com.example.util.millisOf(2026, 12, 5)
+        com.example.ui.components.DriverNotes.setReminder(c, "oil", due)
+        val alarms = com.example.util.DriverReminders.carAlarms(c, now)
+        // A week before has already passed: only the day before is left.
+        assertEquals(listOf(com.example.util.millisOf(2026, 12, 4, 10)), alarms.map { it.at })
+        assertEquals(alarms, com.example.util.DriverReminders.carAlarms(c, now))
+        com.example.ui.components.DriverNotes.setReminder(c, "oil", 0L)
+        assertEquals(emptyList<Any>(), com.example.util.DriverReminders.carAlarms(c, now))
+    }
 }

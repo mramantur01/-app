@@ -1,10 +1,9 @@
 package com.example.ui.components
 
-import android.content.Context
-import android.hardware.Sensor
-import android.hardware.SensorEvent
-import android.hardware.SensorEventListener
-import android.hardware.SensorManager
+import kotlin.math.PI
+import com.example.util.nowMillis
+import com.example.data.db.PhoneContext
+import com.example.data.db.phoneContext
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -12,7 +11,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.platform.LocalContext
 import com.example.data.model.GeoPoint
 import com.example.data.model.KgGeoCatalog
 import kotlin.math.abs
@@ -20,14 +18,17 @@ import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.sin
 
+/** The phone's compass: tells the course in degrees from north. Returns what stops it. */
+internal expect fun PhoneContext.watchCompass(onCourse: (Float) -> Unit): () -> Unit
+
 /** Compass course from one point to another, in degrees from north. */
 fun courseBetween(from: GeoPoint, to: GeoPoint): Float {
-    val lat1 = Math.toRadians(from.lat)
-    val lat2 = Math.toRadians(to.lat)
-    val dLng = Math.toRadians(to.lng - from.lng)
+    val lat1 = from.lat * PI / 180
+    val lat2 = to.lat * PI / 180
+    val dLng = (to.lng - from.lng) * PI / 180
     val y = sin(dLng) * cos(lat2)
     val x = cos(lat1) * sin(lat2) - sin(lat1) * cos(lat2) * cos(dLng)
-    return ((Math.toDegrees(atan2(y, x)) + 360.0) % 360.0).toFloat()
+    return ((atan2(y, x) * 180 / PI + 360.0) % 360.0).toFloat()
 }
 
 /** True when two courses differ enough to be worth turning the map (small shakes are ignored). */
@@ -39,7 +40,7 @@ fun turnedEnough(old: Float, new: Float): Boolean = abs(((new - old + 540f) % 36
  */
 @Composable
 fun rememberHeading(on: Boolean, position: GeoPoint?): Float? {
-    val context = LocalContext.current
+    val context = phoneContext()
     var heading by remember { mutableStateOf<Float?>(null) }
     var last by remember { mutableStateOf<GeoPoint?>(null) }
     var movedAt by remember { mutableStateOf(0L) }
@@ -52,30 +53,18 @@ fun rememberHeading(on: Boolean, position: GeoPoint?): Float? {
         // Less than 15 m is GPS noise, not movement.
         if (KgGeoCatalog.straightKm(from, p) >= 0.015) {
             heading = courseBetween(from, p)
-            movedAt = System.currentTimeMillis()
+            movedAt = nowMillis()
             last = p
         }
     }
 
     DisposableEffect(on) {
-        val manager = context.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
-        val sensor = manager?.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)
-        val listener = object : SensorEventListener {
-            private val matrix = FloatArray(9)
-            private val angles = FloatArray(3)
-            override fun onSensorChanged(event: SensorEvent) {
-                // The GPS course wins for a while after the car has moved.
-                if (System.currentTimeMillis() - movedAt < 12_000) return
-                SensorManager.getRotationMatrixFromVector(matrix, event.values)
-                SensorManager.getOrientation(matrix, angles)
-                val course = ((Math.toDegrees(angles[0].toDouble()) + 360.0) % 360.0).toFloat()
-                val old = heading
-                if (old == null || turnedEnough(old, course)) heading = course
-            }
-            override fun onAccuracyChanged(s: Sensor?, accuracy: Int) = Unit
-        }
-        if (on && sensor != null) manager.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_UI)
-        onDispose { manager?.unregisterListener(listener) }
+        val stop = if (on) context.watchCompass { course ->
+            // The GPS course wins for a while after the car has moved.
+            val old = heading
+            if (nowMillis() - movedAt >= 12_000 && (old == null || turnedEnough(old, course))) heading = course
+        } else null
+        onDispose { stop?.invoke() }
     }
     return if (on) heading else null
 }

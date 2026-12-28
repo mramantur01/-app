@@ -1,7 +1,6 @@
 package com.example.ui.components
 
-import android.graphics.BitmapFactory
-import android.util.Base64
+import com.example.data.db.phoneContext
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -17,9 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -39,9 +36,9 @@ private suspend fun decodeFace(data: String): ImageBitmap? = com.example.util.Ph
  */
 @Composable
 fun DriverFaceAvatar(initial: String) {
-    val context = LocalContext.current
+    val context = phoneContext()
     val preview = androidx.compose.ui.platform.LocalInspectionMode.current
-    val repo = remember { if (preview) null else runCatching { RegistrationRepository(context.applicationContext) }.getOrNull() }
+    val repo = remember { if (preview) null else runCatching { RegistrationRepository(context) }.getOrNull() }
     val scope = rememberCoroutineScope()
     var face by remember { mutableStateOf<ImageBitmap?>(null) }
     var open by rememberSaveable { mutableStateOf(false) }
@@ -55,7 +52,7 @@ fun DriverFaceAvatar(initial: String) {
         checking = true
         message = null
         scope.launch {
-            message = when (val result = checkFacePhoto(context.applicationContext, uri)) {
+            message = when (val result = checkFacePhoto(context, uri)) {
                 is FaceResult.Bad -> result.reason
                 is FaceResult.Ok -> {
                     if (repo.saveDocPhoto(RegPhoto.DRIVER_FACE, result.data).isFailure) {

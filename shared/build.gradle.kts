@@ -55,6 +55,9 @@ kotlin {
       implementation(libs.androidx.camera.view)
       // The free street map.
       implementation(libs.osmdroid)
+      // QR codes, and the check of a face photo on the phone itself.
+      implementation(libs.zxing.core)
+      implementation(libs.mlkit.face.detection)
     }
     iosMain.dependencies {
       implementation(libs.androidx.sqlite.bundled)

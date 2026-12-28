@@ -1,5 +1,15 @@
 package com.example.ui.components
 
+import kotlin.math.roundToInt
+import com.example.util.shareText
+import com.example.util.localDay
+import com.example.util.formatDate
+import com.example.util.hourOfDay
+import com.example.util.dayStart
+import com.example.data.db.keyValues
+import com.example.util.nowMillis
+import com.example.data.db.PhoneContext
+import com.example.data.db.phoneContext
 import androidx.compose.material.icons.filled.NotificationsNone
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -13,8 +23,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.sp
 import com.example.i18n.tripsWordRu
-import android.content.Context
-import android.content.Intent
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -23,7 +31,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -33,47 +40,38 @@ import com.example.data.firebase.SharedRide
 import com.example.i18n.t
 import com.example.ui.KgTaxiUiState
 import com.example.ui.commissionAt
-import java.util.Calendar
-import java.util.Locale
 
 /** Money and car helpers for the driver: day/week summary, best hours, expenses, car reminders. All kept on the phone. */
 object DriverNotes {
-    private fun p(c: Context) = c.applicationContext.getSharedPreferences("driver_notes", Context.MODE_PRIVATE)
+    private fun p(c: PhoneContext) = c.keyValues("driver_notes")
 
     /** Expenses are stored as lines "millis|category|amount". */
-    fun expenses(c: Context): List<Triple<Long, String, Int>> =
+    fun expenses(c: PhoneContext): List<Triple<Long, String, Int>> =
         p(c).getString("expenses", "").orEmpty().split("\n").mapNotNull {
             val a = it.split("|")
             if (a.size == 3) Triple(a[0].toLongOrNull() ?: return@mapNotNull null, a[1], a[2].toIntOrNull() ?: return@mapNotNull null) else null
         }
 
-    fun addExpense(c: Context, category: String, amount: Int) {
-        val line = "${System.currentTimeMillis()}|${category.replace("|", " ").replace("\n", " ")}|$amount"
+    fun addExpense(c: PhoneContext, category: String, amount: Int) {
+        val line = "${nowMillis()}|${category.replace("|", " ").replace("\n", " ")}|$amount"
         val old = p(c).getString("expenses", "").orEmpty()
         p(c).edit().putString("expenses", if (old.isBlank()) line else "$old\n$line").apply()
     }
 
-    fun removeExpense(c: Context, millis: Long) {
+    fun removeExpense(c: PhoneContext, millis: Long) {
         val keep = expenses(c).filter { it.first != millis }.joinToString("\n") { "${it.first}|${it.second}|${it.third}" }
         p(c).edit().putString("expenses", keep).apply()
     }
 
     /** The car's fuel use (litres per 100 km) and the price of a litre, for the automatic petrol sum. */
-    fun fuelUse(c: Context): Float = p(c).getFloat("fuel_use", 8.5f)
-    fun fuelPrice(c: Context): Int = p(c).getInt("fuel_price", 75)
-    fun setFuel(c: Context, use: Float, price: Int) = p(c).edit().putFloat("fuel_use", use).putInt("fuel_price", price).apply()
+    fun fuelUse(c: PhoneContext): Float = p(c).getFloat("fuel_use", 8.5f)
+    fun fuelPrice(c: PhoneContext): Int = p(c).getInt("fuel_price", 75)
+    fun setFuel(c: PhoneContext, use: Float, price: Int) = p(c).edit().putFloat("fuel_use", use).putInt("fuel_price", price).apply()
 
     /** Car reminder dates (millis of the due day), 0 = not set. */
-    fun reminder(c: Context, key: String): Long = p(c).getLong("rem_$key", 0L)
-    fun setReminder(c: Context, key: String, millis: Long) = p(c).edit().putLong("rem_$key", millis).apply()
+    fun reminder(c: PhoneContext, key: String): Long = p(c).getLong("rem_$key", 0L)
+    fun setReminder(c: PhoneContext, key: String, millis: Long) = p(c).edit().putLong("rem_$key", millis).apply()
 }
-
-private fun dayStart(millis: Long, weekStart: Boolean = false, monthStart: Boolean = false): Long = Calendar.getInstance().apply {
-    timeInMillis = millis
-    if (weekStart) { firstDayOfWeek = Calendar.MONDAY; set(Calendar.DAY_OF_WEEK, Calendar.MONDAY) }
-    if (monthStart) set(Calendar.DAY_OF_MONTH, 1)
-    set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
-}.timeInMillis
 
 private fun netOf(state: KgTaxiUiState, r: SharedRide): Int =
     com.example.util.OwnerPayoutGatewayClient.calculateOrderSplit(r.priceSom, state.commissionAt(r.createdAtMillis)).driverNetSom
@@ -84,10 +82,10 @@ private fun doneTrips(state: KgTaxiUiState): List<SharedRide> =
 /** Summary of today or this week with a button to share it as a message. */
 @Composable
 fun DriverSummaryCard(state: KgTaxiUiState) {
-    val context = LocalContext.current
+    val context = phoneContext()
     var period by remember { mutableStateOf(0) } // 0 day, 1 week, 2 month
-    val now = System.currentTimeMillis()
-    val from = when (period) { 1 -> dayStart(now, weekStart = true); 2 -> dayStart(now, monthStart = true); else -> dayStart(now) }
+    val now = nowMillis()
+    val from = when (period) { 1 -> dayStart(now, week = true); 2 -> dayStart(now, month = true); else -> dayStart(now) }
     val trips = doneTrips(state).filter { it.createdAtMillis >= from }
     val gross = trips.sumOf { it.priceSom }
     val net = trips.sumOf { netOf(state, it) }
@@ -113,9 +111,7 @@ fun DriverSummaryCard(state: KgTaxiUiState) {
                 onClick = {
                     val text = "KG Taxi • $title\n" +
                         t("Поездок: ${trips.size}\nВсего: $gross сом\nКомиссия: ${gross - net} сом\nНа руки: $net сом", "Сапар: ${trips.size}\nЖалпы: $gross сом\nКомиссия: ${gross - net} сом\nКолго: $net сом")
-                    runCatching {
-                        context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), null))
-                    }
+                    context.shareText(text)
                 },
                 modifier = Modifier.fillMaxWidth().testTag("driver_summary_share")
             ) { Text(t("Поделиться итогами", "Жыйынтыкты бөлүшүү")) }
@@ -127,7 +123,7 @@ fun DriverSummaryCard(state: KgTaxiUiState) {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun DriverBestTimesCard(state: KgTaxiUiState) {
-    val since = System.currentTimeMillis() - 60L * 24 * 3600_000
+    val since = nowMillis() - 60L * 24 * 3600_000
     val trips = doneTrips(state).filter { it.createdAtMillis >= since }
     DriverCard(modifier = Modifier.testTag("driver_best_card")) {
         Text(t("Где и когда выгоднее", "Кайда жана качан пайдалуураак"), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
@@ -138,7 +134,7 @@ fun DriverBestTimesCard(state: KgTaxiUiState) {
             )
             return@DriverCard
         }
-        val byHour = trips.groupBy { Calendar.getInstance().apply { timeInMillis = it.createdAtMillis }.get(Calendar.HOUR_OF_DAY) }
+        val byHour = trips.groupBy { hourOfDay(it.createdAtMillis) }
             .mapValues { (_, v) -> v.sumOf { netOf(state, it) } }
             .entries.sortedByDescending { it.value }.take(3)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -147,7 +143,7 @@ fun DriverBestTimesCard(state: KgTaxiUiState) {
                 InsightMark(t("${h}–${(h + 1) % 24} ч", "саат ${h}–${(h + 1) % 24}"), best = i == 0)
             }
         }
-        val context = LocalContext.current
+        val context = phoneContext()
         var goHour by remember { mutableStateOf(com.example.util.DriverReminders.goHour(context)) }
         val best = byHour.firstOrNull()?.key
         if (best != null) OutlinedButton(
@@ -184,8 +180,8 @@ private fun InsightMark(text: String, best: Boolean = false) {
 }
 
 /** By how many percent [now] differs from [before]; null when there is nothing to compare with. */
-internal fun monthChangePercent(now: Int, before: Int): Int? =
-    if (before <= 0) null else Math.round((now - before) * 100.0 / before).toInt()
+fun monthChangePercent(now: Int, before: Int): Int? =
+    if (before <= 0) null else ((now - before) * 100.0 / before).roundToInt()
 
 /** Kilometres of the trips: the straight line from pickup to drop-off, plus the turns of the streets. */
 internal fun drivenKm(trips: List<SharedRide>): Double = trips.sumOf { r ->
@@ -195,16 +191,16 @@ internal fun drivenKm(trips: List<SharedRide>): Double = trips.sumOf { r ->
     ) * 1.3
 }
 
-internal fun fuelSom(km: Double, litresPer100: Float, pricePerLitre: Int): Int =
-    Math.round(km * litresPer100 / 100.0 * pricePerLitre).toInt()
+fun fuelSom(km: Double, litresPer100: Float, pricePerLitre: Int): Int =
+    (km * litresPer100 / 100.0 * pricePerLitre).roundToInt()
 
 /** The month's money by itself: income after commission, petrol by the trips, and what the driver adds. */
 @Composable
 fun DriverExpensesCard(state: KgTaxiUiState) {
-    val context = LocalContext.current
+    val context = phoneContext()
     var list by remember { mutableStateOf(DriverNotes.expenses(context)) }
     var adding by remember { mutableStateOf(false) }
-    val monthFrom = dayStart(System.currentTimeMillis(), monthStart = true)
+    val monthFrom = dayStart(nowMillis(), month = true)
     val monthExp = list.filter { it.first >= monthFrom }
     val monthTrips = doneTrips(state).filter { it.createdAtMillis >= monthFrom }
     val net = monthTrips.sumOf { netOf(state, it) }
@@ -216,7 +212,6 @@ fun DriverExpensesCard(state: KgTaxiUiState) {
     val petrolWritten = monthExp.any { it.second == t("Бензин", "Бензин") }
     val autoFuel = if (petrolWritten) 0 else fuelSom(km, use, price)
     val spent = monthExp.sumOf { it.third } + autoFuel
-    val dayFmt = remember { java.text.SimpleDateFormat("d MMM", Locale("ru")) }
     DriverCard(modifier = Modifier.testTag("driver_expenses_card")) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(t("Чистыми за месяц", "Айда таза киреше"), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
@@ -228,9 +223,9 @@ fun DriverExpensesCard(state: KgTaxiUiState) {
             modifier = Modifier.testTag("driver_month_net")
         )
         val before = doneTrips(state).let { all ->
-            val start = Calendar.getInstance().apply { timeInMillis = monthFrom; add(Calendar.MONTH, -1) }.timeInMillis
+            val start = dayStart(monthFrom - 1, month = true)
             // The same number of days of last month, so the middle of a month is compared fairly.
-            val end = minOf(monthFrom, start + (System.currentTimeMillis() - monthFrom))
+            val end = minOf(monthFrom, start + (nowMillis() - monthFrom))
             all.filter { it.createdAtMillis >= start && it.createdAtMillis < end }.sumOf { netOf(state, it) }
         }
         monthChangePercent(net, before)?.let { pc ->
@@ -246,7 +241,7 @@ fun DriverExpensesCard(state: KgTaxiUiState) {
             Text(
                 buildString {
                     append("$net")
-                    if (!petrolWritten) append(t(" − бензин $autoFuel (${Math.round(km)} км)", " − бензин $autoFuel (${Math.round(km)} км)"))
+                    if (!petrolWritten) append(t(" − бензин $autoFuel (${km.roundToInt()} км)", " − бензин $autoFuel (${km.roundToInt()} км)"))
                     if (written > 0) append(t(" − расходы $written", " − чыгым $written"))
                 },
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f)
@@ -257,7 +252,7 @@ fun DriverExpensesCard(state: KgTaxiUiState) {
         }
         monthExp.sortedByDescending { it.first }.take(5).forEach { (ms, cat, sum) ->
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(dayFmt.format(java.util.Date(ms)) + " • $cat", modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                Text(formatDate(ms, "d MMM", english = false) + " • $cat", modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
                 Text("$sum " + t("сом", "сом"), style = MaterialTheme.typography.bodyMedium)
                 TextButton(onClick = { DriverNotes.removeExpense(context, ms); list = DriverNotes.expenses(context) }) { Text("✕") }
             }
@@ -334,19 +329,18 @@ fun DriverExpensesCard(state: KgTaxiUiState) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DriverCarRemindersCard() {
-    val context = LocalContext.current
+    val context = phoneContext()
     val items = listOf("oil" to t("Замена масла", "Май алмаштыруу"), "inspection" to t("Техосмотр", "Техкөрсөтүү"), "insurance" to t("Страховка", "Камсыздандыруу"))
     var tick by remember { mutableIntStateOf(0) }
     LaunchedEffect(tick) {
-        com.example.util.DriverReminders.watchCarDates(context)
+        com.example.util.ThisPhone.jobs.watchCarDates()
         com.example.util.DriverReminders.checkCarDates(context)
     }
     var editing by remember { mutableStateOf<String?>(null) }
-    val shortFmt = remember { java.text.SimpleDateFormat("d.MM.yy", Locale("ru")) }
     Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).testTag("driver_car_reminders"), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         items.forEach { (key, label) ->
             val due = remember(tick) { DriverNotes.reminder(context, key) }
-            val days = if (due == 0L) null else ((due - System.currentTimeMillis()) / 86_400_000L).toInt()
+            val days = if (due == 0L) null else ((due - nowMillis()) / 86_400_000L).toInt()
             val urgent = days != null && days <= 14
             Surface(
                 onClick = { editing = key },
@@ -366,7 +360,7 @@ fun DriverCarRemindersCard() {
                             days == null -> t("указать", "көрсөтүү")
                             days < 0 -> t("просрочено ${-days} дн.", "${-days} күн кечикти")
                             days <= 14 -> t("через $days дн.", "$days күндөн кийин")
-                            else -> shortFmt.format(java.util.Date(due))
+                            else -> formatDate(due, "d.MM.yy")
                         },
                         style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center,
                         color = if (urgent) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
@@ -376,15 +370,13 @@ fun DriverCarRemindersCard() {
         }
     }
     editing?.let { key ->
-        val pickerState = rememberDatePickerState(initialSelectedDateMillis = System.currentTimeMillis())
+        val pickerState = rememberDatePickerState(initialSelectedDateMillis = nowMillis())
         DatePickerDialog(
             onDismissRequest = { editing = null },
             confirmButton = {
                 TextButton(onClick = {
-                    pickerState.selectedDateMillis?.let { utc ->
-                        val u = Calendar.getInstance(java.util.TimeZone.getTimeZone("UTC")).apply { timeInMillis = utc }
-                        val local = Calendar.getInstance().apply { clear(); set(u.get(Calendar.YEAR), u.get(Calendar.MONTH), u.get(Calendar.DAY_OF_MONTH)) }.timeInMillis
-                        DriverNotes.setReminder(context, key, local)
+                    pickerState.selectedDateMillis?.let {
+                        DriverNotes.setReminder(context, key, localDay(it))
                         tick++
                     }
                     editing = null
