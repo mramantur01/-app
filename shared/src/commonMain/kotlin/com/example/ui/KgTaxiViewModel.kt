@@ -292,6 +292,14 @@ class KgTaxiViewModel(
         stopCloudObservers()
         runCatching { phoneJobs.crashReportsFor(uid) }
 
+        // Signed out and in again with another account: maybe another person, so nothing of the one before goes to it.
+        val before = themePrefs().getString("profile_owner", null)
+        val another = _uiState.value.signedInUid == null && before != null && before != uid
+        themePrefs().edit().putString("profile_owner", uid).apply()
+        val ready = viewModelScope.launch {
+            savedProfile.signedIn(uid, another)
+            if (another) { dao.forgetTrips(); dao.forgetSavedPlaces(); dao.forgetFamily(); dao.forgetMaintenance() }
+        }
         _uiState.update {
             // Straight from one account to another: somebody here by phone number only opened a Google or an e-mail they had before.
             val moved = !AppKind.isDriver && it.signedInUid != null && it.signedInUid != uid
@@ -316,6 +324,7 @@ class KgTaxiViewModel(
         viewModelScope.launch {
             // From the saved profile: the screen state may still be the empty default at startup,
             // and writing it back would wipe the phone and saved addresses.
+            ready.join()
             savedProfile.change { current ->
                 val keepName = current.displayName.takeIf(::isOwnName)
                 current.copy(
@@ -324,11 +333,12 @@ class KgTaxiViewModel(
                     phone = phoneNumber?.takeIf { it.isNotBlank() } ?: current.phone
                 )
             }
-            savedProfile.send { firestoreSync.syncProfile(it) }
+            sendProfile()
         }
 
         // Attach scoped Firestore realtime snapshot listeners with two-tier CancellationException unwrapping
         cloudObserverJobs += viewModelScope.launch {
+            ready.join()
             firestoreSync.observeProfile(uid)
                 .catch { error ->
                     val fsErr = databaseError(error)
@@ -336,33 +346,14 @@ class KgTaxiViewModel(
                 }
                 .collect { remote ->
                     if (remote != null) {
-                        // From the database: the screen state may still hold the defaults right after a start.
-                        savedProfile.change { local ->
-                            local.copy(
-                                displayName = remote.displayName.takeIf(::isOwnName) ?: local.displayName,
-                                phone = remote.phone.ifBlank { local.phone },
-                                email = remote.email.ifBlank { local.email },
-                                homeAddress = remote.homeAddress.ifBlank { local.homeAddress },
-                                workAddress = remote.workAddress.ifBlank { local.workAddress },
-                                paymentMethod = remote.paymentMethod,
-                                kgOneActive = remote.kgOneActive,
-                                businessProfileActive = remote.businessProfileActive,
-                                companyName = remote.companyName,
-                                companyEmail = remote.companyEmail,
-                                bonusPoints = remote.bonusPoints.toInt(),
-                                preferredCity = remote.preferredCity,
-                                // Language, theme and sound stay as chosen in this app: the passenger and driver
-                                // apps share one cloud profile and would overwrite each other.
-                                language = local.language,
-                                darkTheme = local.darkTheme,
-                                soundEnabled = local.soundEnabled
-                            )
-                        }
+                        // Changed here while the database could not be asked: send it now.
+                        if (savedProfile.fromDatabase(uid, remote)) sendProfile()
                     }
                 }
         }
 
         cloudObserverJobs += viewModelScope.launch {
+            ready.join()
             firestoreSync.observeTrips(uid)
                 .catch { error ->
                     val fsErr = databaseError(error)
@@ -401,6 +392,7 @@ class KgTaxiViewModel(
         }
 
         cloudObserverJobs += viewModelScope.launch {
+            ready.join()
             firestoreSync.observeSavedPlaces(uid)
                 .catch { error ->
                     val fsErr = databaseError(error)
@@ -418,6 +410,7 @@ class KgTaxiViewModel(
         }
 
         cloudObserverJobs += viewModelScope.launch {
+            ready.join()
             firestoreSync.observeFamilyMembers(uid)
                 .catch { error ->
                     val fsErr = databaseError(error)
@@ -435,6 +428,7 @@ class KgTaxiViewModel(
         }
 
         cloudObserverJobs += viewModelScope.launch {
+            ready.join()
             firestoreSync.observeMaintenanceLogs(uid)
                 .catch { error ->
                     val fsErr = databaseError(error)
@@ -461,7 +455,14 @@ class KgTaxiViewModel(
         cloudObserverJobs.clear()
     }
 
+    /** On a new phone what the database keeps comes first, see [SavedProfile]. */
+    private suspend fun sendProfile() {
+        val uid = _uiState.value.signedInUid ?: return
+        savedProfile.send(uid, { firestoreSync.loadProfile(uid) }) { firestoreSync.syncProfile(it) }
+    }
+
     fun onUserSignedOut() {
+        viewModelScope.launch { savedProfile.signedOut() }
         // Signing out ends the shift: otherwise "Вы на линии" would stay with no orders behind it.
         if (_uiState.value.driverOnline) toggleDriverOnline()
         stopOwnerFeeds()
@@ -2001,19 +2002,24 @@ class KgTaxiViewModel(
             val byPhone = _uiState.value.signedInUid.let { it != null && it == themePrefs().getString("by_phone_uid", null) }
             // A driver let in without this form is not asked "Кто вы?": wait a moment for the role.
             if (AppKind.isDriver && info.type == null) kotlinx.coroutines.withTimeoutOrNull(5_000) { while (!rolesLoaded) delay(100) }
+            // In KG Taxi somebody whose name and number are known is not asked either: on a new phone both come from the database.
+            val known = !AppKind.isDriver && info.type == null && _uiState.value.signedInUid?.let { uid ->
+                kotlinx.coroutines.withTimeoutOrNull(5_000) { while (!savedProfile.isJoined(uid)) delay(100) }
+                dao.getProfileOnce()?.let { isOwnName(it.displayName) && com.example.ui.components.normalizeKgPhone(it.phone) != null }
+            } == true
             // Restore the phone from registration if the local profile lost it.
             if (info.phone.isNotBlank()) {
                 val saved = dao.getProfileOnce()
                 if (saved != null && saved.phone.isBlank()) {
                     savedProfile.change { it.copy(phone = it.phone.ifBlank { info.phone }) }
-                    savedProfile.send { firestoreSync.syncProfile(it) }
+                    sendProfile()
                 }
             }
             _uiState.update {
                 it.copy(
                     registration = info,
                     // First sign-in: ask who the user is.
-                    registrationOpen = it.registrationOpen || (info.type == null && !byPhone && !(AppKind.isDriver && (AppRole.DRIVER in it.allowedRoles || com.example.util.RegistrationDraft.load(appContext)["phoneDone"] == "true"))),
+                    registrationOpen = it.registrationOpen || (info.type == null && !byPhone && !known && !(AppKind.isDriver && (AppRole.DRIVER in it.allowedRoles || com.example.util.RegistrationDraft.load(appContext)["phoneDone"] == "true"))),
                     driverApplicationStatus = info.driverStatus ?: it.driverApplicationStatus
                 )
             }
@@ -4335,7 +4341,7 @@ class KgTaxiViewModel(
             savedProfile.change { it.copy(bonusPoints = it.bonusPoints + bonusGain) }
             if (_uiState.value.isSignedIn) {
                 firestoreSync.syncTripCreate(entity)
-                savedProfile.send { firestoreSync.syncProfile(it) }
+                sendProfile()
             }
         }
         recordOwnerCommissionSplit(
@@ -4404,7 +4410,7 @@ class KgTaxiViewModel(
         viewModelScope.launch {
             savedProfile.change(transform)
             if (_uiState.value.isSignedIn) {
-                savedProfile.send { firestoreSync.syncProfile(it) }
+                sendProfile()
             }
         }
     }

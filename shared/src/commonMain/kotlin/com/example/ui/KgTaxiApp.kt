@@ -102,7 +102,7 @@ fun KgTaxiApp(state: KgTaxiUiState, authUser: SignedInUser?, viewModel: KgTaxiVi
     var isSigningIn by remember { mutableStateOf(false) }
     var authError by remember { mutableStateOf<String?>(null) }
 
-    val signOut: () -> Unit = { phone.signOut() }
+    val signOut: () -> Unit = { showProfile = false; phone.signOut() }
 
     // Bind / unbind Firestore cloud sync cleanly to FirebaseAuth state
     LaunchedEffect(authUser?.uid) {
