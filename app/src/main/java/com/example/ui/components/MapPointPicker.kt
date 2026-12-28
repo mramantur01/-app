@@ -86,11 +86,15 @@ fun MapPointPickerDialog(
         focus.clearFocus(force = true)
         keyboard?.hide()
     }
+    // The window starts under the clock but is as tall as the whole screen: its lower end is hidden by that much and by the phone's buttons.
+    val hidden = WindowInsets.systemBars.asPaddingValues().let { it.calculateTopPadding() + it.calculateBottomPadding() }
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxSize().testTag("map_point_picker")) {
             var page by remember { mutableIntStateOf(0) }
             var panel by remember { mutableIntStateOf(0) }
             var lessonHeight by remember { mutableIntStateOf(0) }
+            val lessonGap = with(LocalDensity.current) { 24.dp.roundToPx() }
+            val pinTop = with(LocalDensity.current) { 88.dp.roundToPx() }
             Box(modifier = Modifier.fillMaxSize().onSizeChanged { page = it.height }) {
                 OsmMapLayer(
                     center = start,
@@ -148,6 +152,7 @@ fun MapPointPickerDialog(
                         color = pinColor,
                         ready = !moving && (address != null || waitedEnough),
                         onChoose = { onPicked(center) },
+                        hidden = hidden,
                         modifier = Modifier.onSizeChanged { panel = it.height }
                     )
                 }
@@ -159,13 +164,15 @@ fun MapPointPickerDialog(
                 StandingPin(pinColor, moving = moving && !learning)
                 if (learning) {
                     PinRing()
+                    // Under the pin, or over it (without the arrows) on a small phone, where the panel leaves no room there.
+                    var under by remember { mutableStateOf(true) }
+                    LaunchedEffect(page, panel, lessonHeight) {
+                        if (page > 0 && panel > 0 && page / 2 - panel < lessonHeight + lessonGap) under = false
+                    }
                     PinLesson(
+                        arrows = under,
                         onUnderstood = { learning = false; MyData.setKnowsPin(context) },
-                        modifier = Modifier.align(Alignment.Center).onSizeChanged { lessonHeight = it.height }.offset {
-                            // Under the pin, or over it on a small phone where the panel leaves no room there.
-                            val under = page / 2 - panel >= lessonHeight + 28.dp.roundToPx()
-                            IntOffset(0, if (under) lessonHeight / 2 + 24.dp.roundToPx() else -lessonHeight / 2 - 92.dp.roundToPx())
-                        }
+                        modifier = Modifier.align(Alignment.Center).onSizeChanged { lessonHeight = it.height }.offset { IntOffset(0, if (under) lessonHeight / 2 + lessonGap else -lessonHeight / 2 - pinTop) }
                     )
                 } else if (!moving) PinNote(note)
             }
@@ -175,14 +182,14 @@ fun MapPointPickerDialog(
 
 /** The address of the place under the pin and the button that takes it. */
 @Composable
-private fun PlacePanel(title: String, address: String?, color: Color, ready: Boolean, onChoose: () -> Unit, modifier: Modifier) {
+private fun PlacePanel(title: String, address: String?, color: Color, ready: Boolean, onChoose: () -> Unit, hidden: androidx.compose.ui.unit.Dp, modifier: Modifier) {
     Surface(
         shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
         color = MaterialTheme.colorScheme.surface,
         shadowElevation = 12.dp,
         modifier = modifier.fillMaxWidth()
     ) {
-        Column(Modifier.navigationBarsPadding().padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 72.dp)) {
+        Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 16.dp + hidden)) {
             Box(Modifier.align(Alignment.CenterHorizontally).size(36.dp, 4.dp).background(MaterialTheme.colorScheme.outlineVariant, CircleShape))
             Spacer(Modifier.height(12.dp))
             Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)) {

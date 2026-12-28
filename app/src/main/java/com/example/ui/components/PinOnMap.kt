@@ -76,9 +76,9 @@ internal fun BoxScope.PinNote(text: String) {
 
 /** The very first order: the map moves, the pin does not. It is laid over the darkened page, around the pin. */
 @Composable
-internal fun PinLesson(onUnderstood: () -> Unit, modifier: Modifier = Modifier) {
+internal fun PinLesson(arrows: Boolean, onUnderstood: () -> Unit, modifier: Modifier = Modifier) {
     Column(modifier.padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Canvas(Modifier.size(132.dp, 24.dp)) {
+        if (arrows) Canvas(Modifier.padding(bottom = 12.dp).size(132.dp, 24.dp)) {
             val middle = size.height / 2
             val tip = 9.dp.toPx()
             drawLine(Color.White, Offset(tip, middle), Offset(size.width - tip, middle), 2.dp.toPx())
@@ -87,7 +87,6 @@ internal fun PinLesson(onUnderstood: () -> Unit, modifier: Modifier = Modifier) 
             )
             drawCircle(HintYellow, 11.dp.toPx(), Offset(size.width / 2, middle))
         }
-        Spacer(Modifier.height(12.dp))
         Text(
             t("Двигайте карту и поставьте метку туда, где сядете в машину", "Картаны жылдырып, белгини машинага отура турган жериңизге коюңуз"),
             color = Color.White, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center,
