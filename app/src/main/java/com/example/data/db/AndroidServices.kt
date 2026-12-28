@@ -30,7 +30,9 @@ object AndroidAccounts : Accounts {
     override suspend fun signInWithToken(token: String) { Firebase.auth.signInWithCustomToken(token).await() }
     override suspend fun signInAnonymously() { Firebase.auth.signInAnonymously().await() }
     override suspend fun createWithEmail(mail: String, password: String) {
-        val res = Firebase.auth.createUserWithEmailAndPassword(mail, password).await()
+        val guest = Firebase.auth.currentUser?.takeIf { it.isAnonymous }
+        val res = (guest?.linkWithCredential(EmailAuthProvider.getCredential(mail, password))
+            ?: Firebase.auth.createUserWithEmailAndPassword(mail, password)).await()
         runCatching { res.user?.sendEmailVerification()?.await() }
     }
     override suspend fun signInWithEmail(mail: String, password: String) { Firebase.auth.signInWithEmailAndPassword(mail, password).await() }

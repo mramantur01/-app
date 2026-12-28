@@ -1,5 +1,7 @@
 package com.example.data.db
 
+import com.example.i18n.t
+
 /** Who is signed in. Signing in with Google or Apple stays in each app's own screens; the rest is shared. */
 interface Accounts {
     /** The signed-in user's id, or null. */
@@ -10,7 +12,10 @@ interface Accounts {
     /** Signs in with a token our server gave (the phone code sign-in). */
     suspend fun signInWithToken(token: String)
     suspend fun signInAnonymously()
-    /** New account with an e-mail; a letter to confirm the address goes there. */
+    /**
+     * New account with an e-mail; a letter to confirm the address goes there. Somebody here by phone number only keeps
+     * the same account and gets the e-mail added to it, so the trips stay.
+     */
     suspend fun createWithEmail(mail: String, password: String)
     suspend fun signInWithEmail(mail: String, password: String)
     /** Lets the signed-in user sign in by this e-mail too. */
@@ -39,5 +44,11 @@ interface Accounts {
     /** True when deleting was refused only because the user signed in too long ago. */
     fun needsFreshSignIn(e: Throwable): Boolean
 }
+
+/**
+ * The Google, Apple or e-mail belongs to another account. Thrown to somebody who is here by phone number only while their
+ * ride is running: opening the other account would take the ride off the screen.
+ */
+class OtherAccount : Exception(t("Это уже другой аккаунт KG Taxi. Закончите поездку, потом войдите в него.", "Бул KG Taxi'деги башка аккаунт. Сапарды бүтүрүп, анан кириңиз."))
 
 enum class SignInProblem { WEAK_PASSWORD, MAIL_TAKEN, NO_USER, WRONG_DATA, TOO_MANY, SMS_OFF }

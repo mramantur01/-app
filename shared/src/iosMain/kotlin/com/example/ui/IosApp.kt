@@ -92,8 +92,8 @@ object IosApp {
 private class IosFrame(private val viewModel: KgTaxiViewModel) : PhoneFrame {
     private val scope = MainScope()
 
-    override fun signIn(onEnd: (problem: String?) -> Unit) { scope.launch { onEnd(IosSignIn.google()) } }
-    override val signInWithApple = { onEnd: (problem: String?) -> Unit -> scope.launch { onEnd(IosSignIn.apple()) }; Unit }
+    override fun signIn(stay: Boolean, onEnd: (problem: String?) -> Unit) { scope.launch { onEnd(IosSignIn.google(stay)) } }
+    override val signInWithApple = { stay: Boolean, onEnd: (problem: String?) -> Unit -> scope.launch { onEnd(IosSignIn.apple(stay)) }; Unit }
 
     override fun signOut() {
         viewModel.stopCloudObservers()

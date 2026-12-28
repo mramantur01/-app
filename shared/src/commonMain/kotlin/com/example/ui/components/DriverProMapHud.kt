@@ -1052,7 +1052,9 @@ internal fun DriverIncomingOfferSheet(
                         }
                     }
                     Text(
-                        text = t("Чистыми • Тариф ${order.grossFareSom} с • ${order.passengerName} ${com.example.data.model.ratingLabel(order.passengerRating, order.passengerTrips)}", "Таза • Тариф ${order.grossFareSom} с • ${order.passengerName} ${com.example.data.model.ratingLabel(order.passengerRating, order.passengerTrips)}"),
+                        // Cash: the big sum is what the passenger hands over, the commission is taken from the driver's account.
+                        text = if (order.shownSom > order.upfrontNetEarningsSom) t("Вам после комиссии ${order.upfrontNetEarningsSom} с • ${order.passengerName} ${com.example.data.model.ratingLabel(order.passengerRating, order.passengerTrips)}", "Комиссиядан кийин сизге ${order.upfrontNetEarningsSom} с • ${order.passengerName} ${com.example.data.model.ratingLabel(order.passengerRating, order.passengerTrips)}")
+                        else t("Чистыми • Тариф ${order.grossFareSom} с • ${order.passengerName} ${com.example.data.model.ratingLabel(order.passengerRating, order.passengerTrips)}", "Таза • Тариф ${order.grossFareSom} с • ${order.passengerName} ${com.example.data.model.ratingLabel(order.passengerRating, order.passengerTrips)}"),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

@@ -87,7 +87,9 @@ object IosAccounts : Accounts {
     override suspend fun signInWithToken(token: String) { auth.signInWithCustomToken(token).await() }
     override suspend fun signInAnonymously() { auth.signInAnonymously().await() }
     override suspend fun createWithEmail(mail: String, password: String) {
-        val res = auth.createUserWithEmailAndPassword(mail, password).await()
+        val guest = auth.currentUser?.takeIf { it.isAnonymous }
+        val res = (guest?.linkWithCredential(EmailAuthProvider.getCredential(mail, password))
+            ?: auth.createUserWithEmailAndPassword(mail, password)).await()
         runCatching { res.user?.sendEmailVerification()?.await() }
     }
     override suspend fun signInWithEmail(mail: String, password: String) { auth.signInWithEmailAndPassword(mail, password).await() }

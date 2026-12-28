@@ -2,7 +2,6 @@ package com.example.ui.components
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -187,12 +186,9 @@ fun TopHeaderBar(
                         onClick = onOpenProfile,
                         shape = CircleShape,
                         color = if (initial.isNotEmpty()) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
+                        border = if (initial.isNotEmpty()) null else BorderStroke(1.5.dp, if (isSignedIn) UberGreen else MaterialTheme.colorScheme.outline),
                         modifier = Modifier
                             .size(38.dp)
-                            .then(
-                                if (initial.isNotEmpty()) Modifier
-                                else Modifier.border(1.5.dp, if (isSignedIn) UberGreen else MaterialTheme.colorScheme.outline, CircleShape)
-                            )
                             .testTag("header_profile_button")
                     ) {
                         Box(contentAlignment = Alignment.Center) {

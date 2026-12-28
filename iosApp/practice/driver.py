@@ -6,6 +6,18 @@ from base import everything, follow, now, report, say, write
 DRIVER = "practice-driver"
 
 served, since, answered = None, time.time(), False
+began = {}  # when each state of the ride came
+
+
+def where(ride):
+    """The car comes from 500 m away in 20 seconds and drives to the destination in 25."""
+    a = (ride["pickupLat"], ride["pickupLng"])
+    b = (ride["dropoffLat"], ride["dropoffLng"])
+    if ride["status"] == "ASSIGNED": a, b = (a[0] + 0.0045, a[1]), a
+    share = min((time.time() - began.setdefault(ride["status"], time.time())) / (20 if ride["status"] == "ASSIGNED" else 25), 1)
+    return dict(driverLat=a[0] + (b[0] - a[0]) * share, driverLng=a[1] + (b[1] - a[1]) * share)
+
+
 while True:
     try:
         rides = everything("/rides")
@@ -33,6 +45,8 @@ while True:
         if step:
             write(f"/rides/{served}", updatedAt=now(), **step); since = time.time()
             if step["status"] == "ASSIGNED": say(served, "Здравствуйте, еду к вам", DRIVER, "driver")
+        elif mine and mine["status"] in ("ASSIGNED", "IN_PROGRESS") and int(time.time()) % 4 == 0:
+            write(f"/rides/{served}", **where(mine))
         report(rides=rides, chat=chat, people=everything("/users"))
     except Exception as problem:
         print(now().strftime("%H:%M:%S"), type(problem).__name__, problem, flush=True)

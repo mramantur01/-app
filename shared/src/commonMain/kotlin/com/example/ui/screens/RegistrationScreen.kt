@@ -117,7 +117,7 @@ fun RegistrationScreen(
     }
 
     // Shared form state (kept across steps).
-    var fullName by rememberSaveable { mutableStateOf(draft["fullName"] ?: defaultName.takeIf { it != "Пассажир" && it != "Гость" }.orEmpty()) }
+    var fullName by rememberSaveable { mutableStateOf(draft["fullName"] ?: defaultName.takeIf { com.example.data.local.isOwnName(it) }.orEmpty()) }
     var phone by rememberSaveable { mutableStateOf(draft["phone"] ?: defaultPhone) }
     var email by rememberSaveable { mutableStateOf(draft["email"] ?: com.example.data.db.Cloud.accounts.email.orEmpty()) }
     val emailOk = looksLikeEmail(email.trim())

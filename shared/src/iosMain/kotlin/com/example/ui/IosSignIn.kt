@@ -2,6 +2,7 @@
 
 package com.example.ui
 
+import com.example.data.db.OtherAccount
 import com.example.i18n.t
 import com.example.util.appWindow
 import com.example.util.logProblem
@@ -32,8 +33,11 @@ import platform.Foundation.create
 import platform.darwin.NSObject
 import swiftPMImport.dev.gitlive.firebase.auth.FIRAuth
 import swiftPMImport.dev.gitlive.firebase.auth.FIRAuthCredential
+import swiftPMImport.dev.gitlive.firebase.auth.FIRAuthErrorCodeCredentialAlreadyInUse
+import swiftPMImport.dev.gitlive.firebase.auth.FIRAuthErrorCodeEmailAlreadyInUse
 import swiftPMImport.dev.gitlive.firebase.auth.FIRAuthErrorCodeWebContextCancelled
 import swiftPMImport.dev.gitlive.firebase.auth.FIRAuthErrorDomain
+import swiftPMImport.dev.gitlive.firebase.auth.FIRAuthErrorUserInfoUpdatedCredentialKey
 import swiftPMImport.dev.gitlive.firebase.auth.FIROAuthProvider
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
@@ -43,7 +47,7 @@ internal object IosSignIn {
     private class Refused(val error: NSError) : Exception(error.localizedDescription)
 
     /** Null when it went well or the person closed the window, otherwise the text of the problem. */
-    suspend fun google(): String? = problemOf {
+    suspend fun google(stay: Boolean): String? = problemOf {
         val provider = FIROAuthProvider.providerWithProviderID("google.com", auth = FIRAuth.auth())
         provider.customParameters = mapOf<Any?, Any?>("prompt" to "select_account")
         // The provider forgets its own window unless somebody holds it.
@@ -52,12 +56,12 @@ internal object IosSignIn {
             provider.getCredentialWithUIDelegate(null) { credential, error ->
                 if (credential != null) wait.resume(credential) else wait.resumeWithException(refused(error))
             }
-        })
+        }, stay)
     }
 
     /** The same for Apple. The name and the e-mail come only on the very first sign-in. */
-    suspend fun apple(): String? = problemOf {
-        enter(askApple(listOf(ASAuthorizationScopeFullName, ASAuthorizationScopeEmail)).credential)
+    suspend fun apple(stay: Boolean): String? = problemOf {
+        enter(askApple(listOf(ASAuthorizationScopeFullName, ASAuthorizationScopeEmail)).credential, stay)
     }
 
     /** How the signed-in person answered Apple's window for the second time. */
@@ -116,7 +120,29 @@ internal object IosSignIn {
     /** Held while a sign-in window is open. */
     private var open: Any? = null
 
-    private suspend fun enter(credential: FIRAuthCredential) = suspendCancellableCoroutine { wait ->
+    /**
+     * Signs in. Somebody here by phone number only keeps the same account and gets this Google or Apple added to it, so
+     * the trips stay. One that already has an account of its own opens that one, but not while a ride is running ([stay]).
+     */
+    private suspend fun enter(credential: FIRAuthCredential, stay: Boolean) {
+        val guest = FIRAuth.auth().currentUser()?.takeIf { it.isAnonymous() } ?: return open(credential)
+        try {
+            suspendCancellableCoroutine { wait ->
+                guest.linkWithCredential(credential) { result, error ->
+                    if (error == null && result != null) wait.resume(Unit) else wait.resumeWithException(refused(error))
+                }
+            }
+        } catch (e: Refused) {
+            val taken = e.error.domain == FIRAuthErrorDomain &&
+                (e.error.code == FIRAuthErrorCodeCredentialAlreadyInUse || e.error.code == FIRAuthErrorCodeEmailAlreadyInUse)
+            if (!taken) throw e
+            if (stay) throw OtherAccount()
+            // The answer of the window works only once: Firebase gives a new one together with the refusal.
+            open(e.error.userInfo[FIRAuthErrorUserInfoUpdatedCredentialKey] as? FIRAuthCredential ?: credential)
+        }
+    }
+
+    private suspend fun open(credential: FIRAuthCredential) = suspendCancellableCoroutine { wait ->
         FIRAuth.auth().signInWithCredential(credential) { result, error ->
             if (result != null) wait.resume(Unit) else wait.resumeWithException(refused(error))
         }
@@ -129,6 +155,8 @@ internal object IosSignIn {
         null
     } catch (e: CancellationException) {
         throw e
+    } catch (e: OtherAccount) {
+        e.message
     } catch (e: Refused) {
         if (closedByPerson(e.error)) null else say(e, "${e.error.domain} ${e.error.code}")
     } catch (e: Exception) {

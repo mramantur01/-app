@@ -82,7 +82,7 @@ class DriverOnlineService : Service() {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
                 nm.createNotificationChannel(
-                    NotificationChannel(CHANNEL_ID, t("KG Taxi — Водитель на линии", "KG Taxi — Айдоочу линияда"), NotificationManager.IMPORTANCE_LOW).apply {
+                    NotificationChannel(CHANNEL_ID, t("KG Driver — Водитель на линии", "KG Driver — Айдоочу линияда"), NotificationManager.IMPORTANCE_LOW).apply {
                         description = t("Показывается, пока вы на линии и получаете заказы", "Линияда болуп, буйрутма алып жатканда көрсөтүлөт")
                     }
                 )
@@ -95,7 +95,7 @@ class DriverOnlineService : Service() {
             return NotificationCompat.Builder(context, CHANNEL_ID)
                 .setSmallIcon(R.mipmap.ic_launcher)
                 .setContentTitle(t("Вы на линии", "Сиз линиядасыз"))
-                .setContentText(t("KG Taxi принимает заказы. Чтобы закончить — «Уйти с линии».", "KG Taxi буйрутмаларды кабыл алууда. Бүтүрүү үчүн — «Линиядан чыгуу»."))
+                .setContentText(t("KG Driver принимает заказы. Чтобы закончить — «Уйти с линии».", "KG Driver буйрутмаларды кабыл алууда. Бүтүрүү үчүн — «Линиядан чыгуу»."))
                 .setOngoing(true)
                 .setContentIntent(open)
                 .setCategory(NotificationCompat.CATEGORY_SERVICE)

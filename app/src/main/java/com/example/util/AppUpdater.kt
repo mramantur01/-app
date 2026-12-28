@@ -120,7 +120,7 @@ class UpdateCheckWorker(context: Context, params: WorkerParameters) : CoroutineW
         if (prefs.getInt("notified", 0) == info.versionCode) return Result.success()
         SoundAndNotificationManager.postNotification(
             applicationContext,
-            t("Новая версия KG Taxi ${info.versionName}", "KG Taxi жаңы версиясы ${info.versionName}"),
+            t("Новая версия ${AppKind.title} ${info.versionName}", "${AppKind.title} жаңы версиясы ${info.versionName}"),
             t("Откройте приложение и нажмите «Обновить». ${info.notes}", "Тиркемени ачып, «Жаңыртуу» басыңыз. ${info.notes}").trim(),
             isHighPriority = false
         )

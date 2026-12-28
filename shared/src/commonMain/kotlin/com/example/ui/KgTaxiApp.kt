@@ -42,10 +42,13 @@ interface SignedInUser {
 
 /** What the frame of the app asks of the phone. */
 interface PhoneFrame {
-    /** Opens the phone's own sign-in window. [onEnd] gets the text of the problem; null when it went well or the person changed their mind. */
-    fun signIn(onEnd: (problem: String?) -> Unit)
+    /**
+     * Opens the phone's own sign-in window. [onEnd] gets the text of the problem; null when it went well or the person changed their mind.
+     * [stay]: a ride is running, so somebody here by phone number only is not moved to another account.
+     */
+    fun signIn(stay: Boolean, onEnd: (problem: String?) -> Unit)
     /** The same with an Apple account; null where the phone has none (Android). */
-    val signInWithApple: ((onEnd: (problem: String?) -> Unit) -> Unit)? get() = null
+    val signInWithApple: ((stay: Boolean, onEnd: (problem: String?) -> Unit) -> Unit)? get() = null
     fun signOut()
     /** Asks to use the place and to show notifications, then finds the person on the map. */
     fun askPlace()
@@ -83,9 +86,9 @@ fun KgTaxiApp(state: KgTaxiUiState, authUser: SignedInUser?, viewModel: KgTaxiVi
         }
     }
     // After a guest's first finished trip: offer to create an account (once).
-    androidx.compose.runtime.LaunchedEffect(state.passengerRides, authUser?.isAnonymous) {
+    androidx.compose.runtime.LaunchedEffect(state.passengerRides, authUser?.isAnonymous, state.postTripReceipt == null) {
         val prefs = context.keyValues("app_settings")
-        if (authUser?.isAnonymous == true && !prefs.getBoolean("guest_offer_shown", false) &&
+        if (authUser?.isAnonymous == true && state.postTripReceipt == null && !prefs.getBoolean("guest_offer_shown", false) &&
             state.passengerRides.any { it.status == com.example.data.firebase.RideStatus.COMPLETED }) {
             prefs.edit().putBoolean("guest_offer_shown", true).apply()
             showGuestOffer = true
@@ -111,10 +114,16 @@ fun KgTaxiApp(state: KgTaxiUiState, authUser: SignedInUser?, viewModel: KgTaxiVi
         }
     }
 
-    fun signInBy(window: (onEnd: (problem: String?) -> Unit) -> Unit) {
+    // Here by phone number only: Google, Apple or an e-mail is added to the same account.
+    val byPhone = !com.example.util.AppKind.isDriver && authUser?.isAnonymous == true && com.example.ui.components.normalizeKgPhone(state.profile.phone) != null
+    var askSignOut by remember { mutableStateOf(false) }
+
+    fun signInBy(window: (stay: Boolean, onEnd: (problem: String?) -> Unit) -> Unit) {
         isSigningIn = true
         authError = null
-        window { problem ->
+        val guest = com.example.data.db.Cloud.accounts.run { uid.takeIf { isAnonymous } }
+        window(state.activeRide != null) { problem ->
+            viewModel.afterSignIn(guest)
             isSigningIn = false
             // The profile keeps the text; anywhere else the person would see nothing at all.
             if (problem != null) { authError = problem; viewModel.say(problem) }
@@ -327,7 +336,7 @@ fun KgTaxiApp(state: KgTaxiUiState, authUser: SignedInUser?, viewModel: KgTaxiVi
                     viewModel = viewModel,
                     onSignInWithGoogle = { signInStartMode = "choice"; showSignInDialog = true },
                     onRegister = { signInStartMode = "email"; showSignInDialog = true },
-                    onSignOut = signOut,
+                    onSignOut = { if (byPhone) askSignOut = true else signOut() },
                     onExportAllPdf = {
                         phone.savePdf("KG_Taxi_Trips_Report.pdf", null)
                     },
@@ -401,7 +410,7 @@ fun KgTaxiApp(state: KgTaxiUiState, authUser: SignedInUser?, viewModel: KgTaxiVi
                 AlertDialog(
                     onDismissRequest = { showGuestOffer = false },
                     title = { Text(t("Спасибо за поездку!", "Сапар үчүн рахмат!")) },
-                    text = { Text(t("Создайте аккаунт, чтобы сохранить поездки, чек и бонусы.", "Сапарларды, чекти жана бонустарды сактоо үчүн аккаунт түзүңүз.")) },
+                    text = { Text(t("Добавьте Google или почту: поездки и чеки останутся с вами, даже если смените телефон.", "Google же почта кошуңуз: телефонду алмаштырсаңыз да, сапарлар жана чектер сизде калат.")) },
                     confirmButton = {
                         androidx.compose.foundation.layout.Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Button(
@@ -409,7 +418,7 @@ fun KgTaxiApp(state: KgTaxiUiState, authUser: SignedInUser?, viewModel: KgTaxiVi
                                 shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
                                 colors = ButtonDefaults.buttonColors(containerColor = androidx.compose.ui.graphics.Color(0xFF1B1B1B), contentColor = androidx.compose.ui.graphics.Color.White),
                                 modifier = Modifier.fillMaxWidth().height(50.dp).testTag("guest_offer_account")
-                            ) { Text(t("Создать аккаунт", "Аккаунт түзүү")) }
+                            ) { Text(t("Добавить Google или почту", "Google же почта кошуу")) }
                             OutlinedButton(
                                 onClick = { showGuestOffer = false; showProfile = true },
                                 shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
@@ -421,13 +430,33 @@ fun KgTaxiApp(state: KgTaxiUiState, authUser: SignedInUser?, viewModel: KgTaxiVi
                 )
             }
 
+            if (askSignOut) {
+                AlertDialog(
+                    onDismissRequest = { askSignOut = false },
+                    title = { Text(t("Выйти из аккаунта?", "Аккаунттан чыгасызбы?")) },
+                    text = { Text(t("Вы вошли только по номеру. После выхода поездки и чеки не вернуть.", "Сиз номер менен гана киргенсиз. Чыксаңыз, сапарлар жана чектер кайтпайт.")) },
+                    confirmButton = {
+                        Button(onClick = { askSignOut = false; signInStartMode = "choice"; showSignInDialog = true }, modifier = Modifier.testTag("sign_out_add_account")) {
+                            Text(t("Добавить Google или почту", "Google же почта кошуу"))
+                        }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { askSignOut = false; signOut() }, modifier = Modifier.testTag("sign_out_anyway")) { Text(t("Всё равно выйти", "Баары бир чыгуу")) }
+                    }
+                )
+            }
+
             if (showSignInDialog) {
                 SignInDialog(
+                    byPhone = byPhone,
+                    rideRunning = state.activeRide != null,
+                    onSignedIn = viewModel::afterSignIn,
+                    onNotice = viewModel::say,
                     startMode = signInStartMode,
                     onSignInWithGoogle = { signInBy(phone::signIn) },
                     onSignInWithApple = phone.signInWithApple?.let { window -> { signInBy(window) } },
                     onGuest = { phone -> viewModel.updateProfile { it.copy(phone = phone) } },
-                    onRegister = { phone, name, mail -> viewModel.updateProfile { it.copy(phone = phone, displayName = name, email = mail.ifBlank { it.email }) } },
+                    onRegister = { phone, name, mail -> viewModel.updateProfile { it.copy(phone = phone, displayName = name, email = mail.ifBlank { it.email }) }; viewModel.sendWaitingOrder() },
                     orderWaiting = viewModel.hasPendingRide(),
                     onDismiss = { showSignInDialog = false; if (com.example.data.db.Cloud.accounts.uid == null) viewModel.cancelPendingRide() }
                 )

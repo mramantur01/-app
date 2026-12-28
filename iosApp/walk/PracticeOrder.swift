@@ -42,6 +42,9 @@ final class PracticeOrder: Pages {
         Thread.sleep(forTimeInterval: 32); shot("order_going"); words("order_going")
         see("Готово", within: 60, "no receipt at the end of the ride"); shot("order_receipt"); words("order_receipt")
         tap("Готово"); shot("order_after")
+        // The offer to add Google or an e-mail comes only when the receipt is closed.
+        XCTAssertTrue(find("guest_offer_account").waitForExistence(timeout: 8), "no offer to keep the trips after the first ride")
+        tap("Не сейчас")
     }
 
     /// The person stays signed in after the app is closed, sees the ride among the trips and cancels a new order.

@@ -33,6 +33,17 @@ class RealDistanceTest {
         KgSettlements.all.forEach { assertEquals(0.0, KgGeoCatalog.straightKm(KgSettlements.nearest(it.point)!!.point, it.point), 0.001) }
     }
 
+    /** The ride used to show 60% all the way. */
+    @Test fun theShareOfTheWayIsWhereTheCarIs() {
+        val end = metresNorth(4000)
+        fun share(car: GeoPoint?) = KgGeoCatalog.shareOfWay(car, pickup, end)
+        assertEquals(0f, share(null), 0f)
+        assertEquals(0f, share(pickup), 0.01f)
+        assertEquals(0.25f, share(metresNorth(1000)), 0.01f)
+        assertEquals(0.99f, share(end), 0f)
+        assertEquals(0f, KgGeoCatalog.shareOfWay(pickup, pickup, pickup), 0f)
+    }
+
     @Test fun thePriceKeepsItsShortestRide() {
         assertEquals(0.8, KgGeoCatalog.haversineKm(metresNorth(50), pickup), 0.0)
         assertTrue(KgGeoCatalog.straightKm(metresNorth(50), pickup) < 0.06)

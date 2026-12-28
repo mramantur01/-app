@@ -25,6 +25,7 @@ import com.example.data.local.LocalProfileEntity
 import com.example.data.local.LocalSavedPlaceEntity
 import com.example.data.local.LocalTripEntity
 import com.example.data.local.SavedProfile
+import com.example.data.local.isOwnName
 import com.example.data.local.withoutMadeUpValues
 import com.example.data.model.*
 import com.example.i18n.AppLanguage
@@ -247,24 +248,8 @@ class KgTaxiViewModel(
 
     // --- GOOGLE AUTH & REALTIME FIRESTORE SYNC ---
 
-    fun onUserSignedIn(uid: String, displayName: String?, email: String?, phoneNumber: String? = null) {
-        if (_uiState.value.signedInUid == uid && cloudObserverJobs.isNotEmpty()) return
-        stopCloudObservers()
-        runCatching { phoneJobs.crashReportsFor(uid) }
-
-        _uiState.update {
-            it.copy(isSignedIn = true, signedInUid = uid, statusBanner = t("Вы вошли в аккаунт", "Аккаунтка кирдиңиз"))
-        }
-        refreshAllowedRoles()
-        syncPushToken()
-        if (!AppKind.isDriver) {
-            startPassengerPreorders()
-            watchNearbyCars(_uiState.value.selectedCity.name)
-        }
-        refreshRegistration()
-        startAppConfig()
-        watchDriverApplication()
-        viewModelScope.launch { referralRepo.ensureMyCode() }
+    /** Sends the order or the food basket that waited for the account. */
+    fun sendWaitingOrder() {
         pendingFood?.let { food ->
             pendingFood = null
             viewModelScope.launch {
@@ -280,19 +265,66 @@ class KgTaxiViewModel(
                 requestRealRide(price)
             }
         }
+    }
+
+    /**
+     * A sign-in window closed. [guest]: the account by phone number only that was here before it, null if there was none.
+     * When Google, Apple or an e-mail was added to it, the account is the same: nothing is loaded again, so what a new
+     * sign-in would do is done here.
+     */
+    fun afterSignIn(guest: String?) {
+        val accounts = com.example.data.db.Cloud.accounts
+        if (guest == null || accounts.uid != guest || accounts.isAnonymous) return
+        // They have told their name and number already: "Кто вы?" is not opened at every start.
+        themePrefs().edit().putString("by_phone_uid", guest).apply()
+        _uiState.update {
+            it.copy(
+                registrationOpen = it.registrationOpen && com.example.ui.components.normalizeKgPhone(it.profile.phone) == null,
+                statusBanner = t("Готово. Поездки и чеки теперь не потеряются.", "Даяр. Сапарлар жана чектер эми жоголбойт.")
+            )
+        }
+        accounts.email?.takeIf { it.isNotBlank() }?.let { mail -> updateProfile { it.copy(email = mail) } }
+        sendWaitingOrder()
+    }
+
+    fun onUserSignedIn(uid: String, displayName: String?, email: String?, phoneNumber: String? = null) {
+        if (_uiState.value.signedInUid == uid && cloudObserverJobs.isNotEmpty()) return
+        stopCloudObservers()
+        runCatching { phoneJobs.crashReportsFor(uid) }
+
+        _uiState.update {
+            // Straight from one account to another: somebody here by phone number only opened a Google or an e-mail they had before.
+            val moved = !AppKind.isDriver && it.signedInUid != null && it.signedInUid != uid
+            it.copy(
+                isSignedIn = true, signedInUid = uid,
+                statusBanner = if (moved) t("Открыт ваш прежний аккаунт. Поездки, сделанные только по номеру, в нём не видны.", "Мурунку аккаунтуңуз ачылды. Номер менен гана жасалган сапарлар анда көрүнбөйт.")
+                else t("Вы вошли в аккаунт", "Аккаунтка кирдиңиз")
+            )
+        }
+        refreshAllowedRoles()
+        syncPushToken()
+        if (!AppKind.isDriver) {
+            startPassengerPreorders()
+            watchNearbyCars(_uiState.value.selectedCity.name)
+        }
+        refreshRegistration()
+        startAppConfig()
+        watchDriverApplication()
+        viewModelScope.launch { referralRepo.ensureMyCode() }
+        sendWaitingOrder()
 
         viewModelScope.launch {
             // From the saved profile: the screen state may still be the empty default at startup,
             // and writing it back would wipe the phone and saved addresses.
-            val updated = savedProfile.change { current ->
-                val keepName = current.displayName.takeIf { it.isNotBlank() && it != "Пассажир" && it != "Гость" }
+            savedProfile.change { current ->
+                val keepName = current.displayName.takeIf(::isOwnName)
                 current.copy(
                     displayName = keepName ?: displayName?.takeIf { it.isNotBlank() } ?: current.displayName,
                     email = email ?: current.email,
                     phone = phoneNumber?.takeIf { it.isNotBlank() } ?: current.phone
                 )
             }
-            firestoreSync.syncProfile(updated)
+            savedProfile.send { firestoreSync.syncProfile(it) }
         }
 
         // Attach scoped Firestore realtime snapshot listeners with two-tier CancellationException unwrapping
@@ -307,7 +339,7 @@ class KgTaxiViewModel(
                         // From the database: the screen state may still hold the defaults right after a start.
                         savedProfile.change { local ->
                             local.copy(
-                                displayName = remote.displayName.ifBlank { local.displayName },
+                                displayName = remote.displayName.takeIf(::isOwnName) ?: local.displayName,
                                 phone = remote.phone.ifBlank { local.phone },
                                 email = remote.email.ifBlank { local.email },
                                 homeAddress = remote.homeAddress.ifBlank { local.homeAddress },
@@ -1964,18 +1996,20 @@ class KgTaxiViewModel(
         if (!_uiState.value.isSignedIn) return
         viewModelScope.launch {
             val info = registrationRepo.fetch()
+            val byPhone = _uiState.value.signedInUid.let { it != null && it == themePrefs().getString("by_phone_uid", null) }
             // Restore the phone from registration if the local profile lost it.
             if (info.phone.isNotBlank()) {
                 val saved = dao.getProfileOnce()
                 if (saved != null && saved.phone.isBlank()) {
-                    firestoreSync.syncProfile(savedProfile.change { it.copy(phone = it.phone.ifBlank { info.phone }) })
+                    savedProfile.change { it.copy(phone = it.phone.ifBlank { info.phone }) }
+                    savedProfile.send { firestoreSync.syncProfile(it) }
                 }
             }
             _uiState.update {
                 it.copy(
                     registration = info,
                     // First sign-in: ask who the user is.
-                    registrationOpen = it.registrationOpen || (info.type == null && !(AppKind.isDriver && com.example.util.RegistrationDraft.load(appContext)["phoneDone"] == "true")),
+                    registrationOpen = it.registrationOpen || (info.type == null && !byPhone && !(AppKind.isDriver && com.example.util.RegistrationDraft.load(appContext)["phoneDone"] == "true")),
                     driverApplicationStatus = info.driverStatus ?: it.driverApplicationStatus
                 )
             }
@@ -2620,7 +2654,7 @@ class KgTaxiViewModel(
     fun startUpdate() {
         val info = _uiState.value.updateAvailable ?: return
         if (!phoneJobs.canInstallUpdate()) {
-            _uiState.update { it.copy(updateError = t("Разрешите KG Taxi устанавливать обновления: включите переключатель и вернитесь назад.", "KG Taxi'ге жаңыртууларды орнотууга уруксат бериңиз: которгучту күйгүзүп, артка кайтыңыз.")) }
+            _uiState.update { it.copy(updateError = t("Разрешите ${AppKind.title} устанавливать обновления: включите переключатель и вернитесь назад.", "${AppKind.title} тиркемесине жаңыртууларды орнотууга уруксат бериңиз: которгучту күйгүзүп, артка кайтыңыз.")) }
             phoneJobs.askToInstallUpdates()
             return
         }
@@ -4128,7 +4162,10 @@ class KgTaxiViewModel(
         val progress = when (status) {
             TripStatus.ASSIGNED -> 0.12f
             TripStatus.ARRIVED -> 0.25f
-            TripStatus.IN_PROGRESS -> 0.6f
+            TripStatus.IN_PROGRESS -> KgGeoCatalog.shareOfWay(
+                if (shared.driverLat != null && shared.driverLng != null) GeoPoint(shared.driverLat, shared.driverLng) else null,
+                GeoPoint(shared.pickupLat, shared.pickupLng), GeoPoint(shared.dropoffLat, shared.dropoffLng)
+            )
             TripStatus.COMPLETED -> 1f
             else -> 0f
         }
@@ -4291,10 +4328,10 @@ class KgTaxiViewModel(
             // Award 10% cashback with KG Plus (KG One) or 5% standard
             val rate = if ((FeatureFlags.WALLET && _uiState.value.profile.kgOneActive)) 0.10 else 0.05
             val bonusGain = max(10, (r.totalPriceSom * rate).roundToInt())
-            val nextProfile = savedProfile.change { it.copy(bonusPoints = it.bonusPoints + bonusGain) }
+            savedProfile.change { it.copy(bonusPoints = it.bonusPoints + bonusGain) }
             if (_uiState.value.isSignedIn) {
                 firestoreSync.syncTripCreate(entity)
-                firestoreSync.syncProfile(nextProfile)
+                savedProfile.send { firestoreSync.syncProfile(it) }
             }
         }
         recordOwnerCommissionSplit(
@@ -4361,9 +4398,9 @@ class KgTaxiViewModel(
             )
         }
         viewModelScope.launch {
-            val saved = savedProfile.change(transform)
+            savedProfile.change(transform)
             if (_uiState.value.isSignedIn) {
-                firestoreSync.syncProfile(saved)
+                savedProfile.send { firestoreSync.syncProfile(it) }
             }
         }
     }

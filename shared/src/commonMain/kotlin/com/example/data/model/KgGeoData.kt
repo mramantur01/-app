@@ -412,6 +412,13 @@ object KgGeoCatalog {
         // Apply realistic urban/mountain road winding factor (1.28x)
         max(0.8, (straightKm(a, b) * 1.28 * 10.0).roundToInt() / 10.0)
 
+    /** How much of the way is behind, 0..1, by where the car really is; 0 when that is not known. */
+    fun shareOfWay(car: GeoPoint?, from: GeoPoint, to: GeoPoint): Float {
+        val whole = straightKm(from, to)
+        if (car == null || whole < 0.05) return 0f
+        return (1 - straightKm(car, to) / whole).toFloat().coerceIn(0f, 0.99f)
+    }
+
     /** How far apart two points really are, in a straight line. */
     fun straightKm(a: GeoPoint, b: GeoPoint): Double {
         val r = 6371.0

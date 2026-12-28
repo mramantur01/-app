@@ -182,9 +182,10 @@ fun KgTaxiAppRoot() {
     }
 
     val phone = object : PhoneFrame {
-        override fun signIn(onEnd: (problem: String?) -> Unit) = onGoogleSignInClicked(
+        override fun signIn(stay: Boolean, onEnd: (problem: String?) -> Unit) = onGoogleSignInClicked(
             context = context,
             credentialManager = credentialManager,
+            stay = stay,
             onAuthSuccess = { onEnd(null) },
             onAuthError = onEnd,
             scope = scope,

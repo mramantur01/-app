@@ -54,7 +54,7 @@ fun PassengerHomeMenu(
 ) {
     // Ask for the location once when the home opens (silent if already allowed).
     androidx.compose.runtime.LaunchedEffect(Unit) { onRequestGps() }
-    val firstName = state.profile.displayName.substringBefore(' ').takeIf { it.isNotBlank() && it != "Пассажир" && it != "Гость" }
+    val firstName = state.profile.displayName.takeIf { com.example.data.local.isOwnName(it) }?.substringBefore(' ')
     val hour = remember { hourOfDay(nowMillis()) }
     val greeting = when (hour) {
         in 5..11 -> com.example.i18n.t("Доброе утро", "Кутман таң")
