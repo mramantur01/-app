@@ -61,8 +61,11 @@ class Pages: XCTestCase {
     }
 
     /// With a destination chosen, the app opens the map for the pickup place: agree with the pin.
+    /// The very first time it explains what to do with the pin.
     func pickedUpHere() {
-        XCTAssertTrue(find("Точка А: где вас забрать?").waitForExistence(timeout: 8), "the app did not ask where to pick up")
+        if find("pin_lesson_ok").waitForExistence(timeout: 6) { shot("pin_lesson"); tap("pin_lesson_ok") }
+        XCTAssertTrue(find("Заберём вас отсюда").waitForExistence(timeout: 8), "the app did not ask where to pick up")
+        shot("pin_pickup")
         tap("map_point_done", pause: 6)
     }
 }

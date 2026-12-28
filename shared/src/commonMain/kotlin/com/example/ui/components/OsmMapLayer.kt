@@ -47,7 +47,9 @@ expect fun OsmMapLayer(
     heading: Float? = null,
     recenterTo: GeoPoint? = null,
     /** A tap on a pin; without it the pin shows its name. */
-    onPinClick: ((OsmPin) -> Unit)? = null
+    onPinClick: ((OsmPin) -> Unit)? = null,
+    /** Called while the map moves; [onCenterChanged] follows when it stops. */
+    onMoving: (() -> Unit)? = null
 )
 
 /** Map zoom at which a circle of this radius fills most of a phone screen. */

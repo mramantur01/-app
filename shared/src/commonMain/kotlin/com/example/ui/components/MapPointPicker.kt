@@ -1,59 +1,99 @@
 package com.example.ui.components
 
-import com.example.util.whereAmI
-import com.example.util.say
-import com.example.data.db.phoneContext
-import com.example.i18n.t
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.MyLocation
-import androidx.compose.material.icons.filled.Place
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import com.example.data.db.phoneContext
 import com.example.data.model.GeoPoint
+import com.example.i18n.t
 import com.example.ui.theme.KgInk
 import com.example.ui.theme.KgTurquoise
+import com.example.util.LocationAndVoiceHelper
+import com.example.util.MyData
+import com.example.util.say
+import com.example.util.whereAmI
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
+/** Where the car comes. The first order explains once what to do with the pin. */
+@Composable
+fun PickupPointDialog(start: GeoPoint, onPicked: (GeoPoint) -> Unit, onDismiss: () -> Unit) = MapPointPickerDialog(
+    title = t("Откуда", "Кайдан"),
+    note = t("Заберём вас отсюда", "Сизди ушул жерден алып кетебиз"),
+    start = start,
+    pinColor = KgTurquoise,
+    onPicked = onPicked,
+    onDismiss = onDismiss,
+    lesson = true
+)
+
 /**
- * Full-screen map with a pin in the middle: move the map under the pin and press "Готово".
- * Used for "Откуда" and "Куда" now that the order screen has no map.
+ * Full-screen map with a pin in the middle: the map moves under the pin.
+ * While it moves the pin is up and nothing can be chosen; when it stops, the address of the place is below.
  */
 @Composable
 fun MapPointPickerDialog(
     title: String,
+    /** What happens at this place, over the pin. */
+    note: String,
     start: GeoPoint,
     pinColor: Color,
     onPicked: (GeoPoint) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    lesson: Boolean = false
 ) {
     var center by remember { mutableStateOf(start) }
+    var moving by remember { mutableStateOf(false) }
     // "My location": the first tap finds the phone and moves there, the second zooms in closer, and so on.
     val context = phoneContext()
-    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val scope = rememberCoroutineScope()
     var gps by remember { mutableStateOf<GeoPoint?>(null) }
     var locateTaps by remember { mutableIntStateOf(0) }
     var locating by remember { mutableStateOf(false) }
+    var learning by remember { mutableStateOf(lesson && !MyData.knowsPin(context)) }
+    var address by remember { mutableStateOf<String?>(null) }
+    // On bad internet the address may never come: the place can be chosen without it.
+    var waitedEnough by remember { mutableStateOf(false) }
+    LaunchedEffect(center, moving) {
+        address = null
+        waitedEnough = false
+        if (moving) return@LaunchedEffect
+        launch { delay(3_000); waitedEnough = true }
+        address = LocationAndVoiceHelper.addressOf(context, center)
+    }
     // The map covers the screen: the keyboard of the field behind it must not stay on top of it.
     val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
     val focus = androidx.compose.ui.platform.LocalFocusManager.current
-    androidx.compose.runtime.LaunchedEffect(Unit) {
+    LaunchedEffect(Unit) {
         focus.clearFocus(force = true)
         keyboard?.hide()
     }
     Dialog(onDismissRequest = onDismiss, properties = wholeScreenDialog()) {
         WholeScreenBars(dark = com.example.ui.theme.isAppDark())
-        Surface(color = Color.White, modifier = Modifier.fillMaxSize().testTag("map_point_picker")) {
-            Box(modifier = Modifier.fillMaxSize()) {
+        Surface(color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxSize().testTag("map_point_picker")) {
+            var page by remember { mutableIntStateOf(0) }
+            var panel by remember { mutableIntStateOf(0) }
+            var lessonHeight by remember { mutableIntStateOf(0) }
+            Box(modifier = Modifier.fillMaxSize().onSizeChanged { page = it.height }) {
                 OsmMapLayer(
                     center = start,
                     centerKey = "picker",
@@ -67,61 +107,116 @@ fun MapPointPickerDialog(
                     recenterTick = locateTaps,
                     recenterZoom = locateZoom(locateTaps),
                     recenterTo = gps,
-                    onCenterChanged = { center = it },
+                    onCenterChanged = { center = it; moving = false },
+                    onMoving = { moving = true },
+                    creditBottom = with(LocalDensity.current) { panel.toDp() },
                     modifier = Modifier.fillMaxSize()
                 )
-                // Fixed pin in the middle of the screen (its tip points at the center).
-                Icon(
-                    Icons.Default.Place,
-                    contentDescription = null,
-                    tint = pinColor,
-                    modifier = Modifier.align(Alignment.Center).size(52.dp).offset(y = (-26).dp)
+                SmallFloatingActionButton(
+                    onClick = onDismiss,
+                    containerColor = Color.White,
+                    contentColor = KgInk,
+                    shape = CircleShape,
+                    modifier = Modifier.align(Alignment.TopStart).statusBarsPadding().padding(12.dp).testTag("map_picker_back")
+                ) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = t("Назад", "Артка")) }
+                Column(Modifier.align(Alignment.BottomCenter)) {
+                    SmallFloatingActionButton(
+                        onClick = {
+                            if (gps != null) { locateTaps++; return@SmallFloatingActionButton }
+                            if (locating) return@SmallFloatingActionButton
+                            locating = true
+                            scope.launch {
+                                val found = context.whereAmI()
+                                locating = false
+                                if (found == null) {
+                                    context.say(t("Не удалось определить местоположение. Включите GPS и разрешите доступ к геолокации", "Жайгашкан жерди аныктоо мүмкүн болгон жок. GPS күйгүзүп, уруксат бериңиз"))
+                                } else {
+                                    gps = found
+                                    locateTaps++
+                                }
+                            }
+                        },
+                        containerColor = Color.White,
+                        contentColor = KgTurquoise,
+                        shape = CircleShape,
+                        modifier = Modifier.align(Alignment.End).padding(end = 16.dp, bottom = 12.dp).testTag("map_picker_locate")
+                    ) {
+                        if (locating) CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp, color = KgTurquoise)
+                        else Icon(Icons.Default.MyLocation, contentDescription = t("Моё местоположение", "Менин жайгашкан жерим"))
+                    }
+                    PlacePanel(
+                        title = title,
+                        address = address.takeUnless { moving },
+                        color = pinColor,
+                        ready = !moving && (address != null || waitedEnough),
+                        onChoose = { onPicked(center) },
+                        modifier = Modifier.onSizeChanged { panel = it.height }
+                    )
+                }
+                if (learning) Box(
+                    // The map under the lesson does not move.
+                    Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.66f))
+                        .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { }
                 )
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = Color(0xFFC62828),
-                    shadowElevation = 6.dp,
-                    modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(12.dp).fillMaxWidth()
-                ) {
-                    Row(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(title, fontWeight = FontWeight.Bold, color = Color.White)
-                            Text(t("Двигайте карту, чтобы булавка стояла на нужном месте", "Төөнөгүч керектүү жерде турушу үчүн картаны жылдырыңыз"), style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.9f))
+                StandingPin(pinColor, moving = moving && !learning)
+                if (learning) {
+                    PinRing()
+                    PinLesson(
+                        onUnderstood = { learning = false; MyData.setKnowsPin(context) },
+                        modifier = Modifier.align(Alignment.Center).onSizeChanged { lessonHeight = it.height }.offset {
+                            // Under the pin, or over it on a small phone where the panel leaves no room there.
+                            val under = page / 2 - panel >= lessonHeight + 28.dp.roundToPx()
+                            IntOffset(0, if (under) lessonHeight / 2 + 24.dp.roundToPx() else -lessonHeight / 2 - 92.dp.roundToPx())
                         }
-                        IconButton(onClick = onDismiss) { Icon(Icons.Default.Close, contentDescription = t("Закрыть", "Жабуу"), tint = Color.White) }
+                    )
+                } else if (!moving) PinNote(note)
+            }
+        }
+    }
+}
+
+/** The address of the place under the pin and the button that takes it. */
+@Composable
+private fun PlacePanel(title: String, address: String?, color: Color, ready: Boolean, onChoose: () -> Unit, modifier: Modifier) {
+    Surface(
+        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+        color = MaterialTheme.colorScheme.surface,
+        shadowElevation = 12.dp,
+        modifier = modifier.fillMaxWidth()
+    ) {
+        Column(Modifier.navigationBarsPadding().padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 16.dp)) {
+            Box(Modifier.align(Alignment.CenterHorizontally).size(36.dp, 4.dp).background(MaterialTheme.colorScheme.outlineVariant, CircleShape))
+            Spacer(Modifier.height(12.dp))
+            Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(14.dp).background(color, CircleShape), contentAlignment = Alignment.Center) {
+                        Box(Modifier.size(5.dp).background(Color.White, CircleShape))
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Column {
+                        Text(title, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(
+                            address ?: t("Определяем адрес…", "Дарек аныкталууда…"),
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = if (address == null) 0.5f else 1f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.testTag("map_point_address")
+                        )
                     }
                 }
-                SmallFloatingActionButton(
-                    onClick = {
-                        if (gps != null) { locateTaps++; return@SmallFloatingActionButton }
-                        if (locating) return@SmallFloatingActionButton
-                        locating = true
-                        scope.launch {
-                            val found = context.whereAmI()
-                            locating = false
-                            if (found == null) {
-                                context.say(t("Не удалось определить местоположение. Включите GPS и разрешите доступ к геолокации", "Жайгашкан жерди аныктоо мүмкүн болгон жок. GPS күйгүзүп, уруксат бериңиз"))
-                            } else {
-                                gps = found
-                                locateTaps++
-                            }
-                        }
-                    },
-                    containerColor = Color.White,
-                    contentColor = KgTurquoise,
-                    shape = androidx.compose.foundation.shape.CircleShape,
-                    modifier = Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(end = 16.dp, bottom = 88.dp).testTag("map_picker_locate")
-                ) {
-                    if (locating) CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp, color = KgTurquoise)
-                    else Icon(Icons.Default.MyLocation, contentDescription = t("Моё местоположение", "Менин жайгашкан жерим"))
-                }
-                Button(
-                    onClick = { onPicked(center) },
-                    colors = ButtonDefaults.buttonColors(containerColor = KgTurquoise, contentColor = Color.White),
-                    shape = RoundedCornerShape(16.dp),
-                    modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(start = 16.dp, end = 16.dp, bottom = 16.dp).fillMaxWidth().height(56.dp).testTag("map_point_done")
-                ) { Text(com.example.i18n.t("Готово", "Даяр"), fontWeight = FontWeight.Bold) }
             }
+            Spacer(Modifier.height(12.dp))
+            Button(
+                onClick = onChoose,
+                enabled = ready,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = KgTurquoise, contentColor = Color.White,
+                    disabledContainerColor = KgTurquoise.copy(alpha = 0.35f), disabledContentColor = Color.White
+                ),
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier.fillMaxWidth().height(56.dp).testTag("map_point_done")
+            ) { Text(t("Выбрать это место", "Ушул жерди тандоо"), fontWeight = FontWeight.Bold) }
         }
     }
 }

@@ -21,6 +21,7 @@ import androidx.compose.ui.viewinterop.UIKitView
 import com.example.data.model.GeoPoint
 import kotlinx.cinterop.CValue
 import kotlinx.cinterop.ObjCAction
+import kotlinx.cinterop.ObjCSignatureOverride
 import kotlinx.cinterop.allocArray
 import kotlinx.cinterop.get
 import kotlinx.cinterop.memScoped
@@ -89,6 +90,7 @@ private class AppleMap : NSObject(), MKMapViewDelegateProtocol {
     var onTap: ((GeoPoint) -> Unit)? = null
     var onPin: ((OsmPin) -> Unit)? = null
     var onCenter: ((GeoPoint) -> Unit)? = null
+    var onMoving: (() -> Unit)? = null
     var routeColor = 0
     /** How many metres one point of the screen covers now: for the ring in the middle. */
     var metersPerPoint by mutableDoubleStateOf(0.0)
@@ -219,6 +221,12 @@ private class AppleMap : NSObject(), MKMapViewDelegateProtocol {
         tell(pin)
     }
 
+    @ObjCSignatureOverride
+    override fun mapView(mapView: MKMapView, regionWillChangeAnimated: Boolean) {
+        if (view.sized) onMoving?.invoke()
+    }
+
+    @ObjCSignatureOverride
     override fun mapView(mapView: MKMapView, regionDidChangeAnimated: Boolean) {
         if (!view.sized) return
         val (lat, latSpan) = mapView.region.useContents { center.latitude to span.latitudeDelta }
@@ -250,12 +258,14 @@ actual fun OsmMapLayer(
     recenterTick: Int,
     heading: Float?,
     recenterTo: GeoPoint?,
-    onPinClick: ((OsmPin) -> Unit)?
+    onPinClick: ((OsmPin) -> Unit)?,
+    onMoving: (() -> Unit)?
 ) {
     val map = remember { AppleMap().apply { show(center, zoom, animated = false) } }
     map.onTap = onTap
     map.onPin = onPinClick
     map.onCenter = onCenterChanged
+    map.onMoving = onMoving
     map.routeColor = routeColor
 
     // With a route to show, the fit below decides the view; do not jump to the city center.

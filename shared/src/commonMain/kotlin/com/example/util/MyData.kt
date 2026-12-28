@@ -26,6 +26,10 @@ object MyData {
         return GeoPoint(parts[0].toDoubleOrNull() ?: return null, parts[1].toDoubleOrNull() ?: return null)
     }
 
+    /** The first order explains once how to put the pin on the map. */
+    fun knowsPin(c: PhoneContext): Boolean = p(c).getBoolean("knows_pin", false)
+    fun setKnowsPin(c: PhoneContext) = p(c).edit().putBoolean("knows_pin", true).apply()
+
     fun payByCard(c: PhoneContext): Boolean = p(c).getBoolean("pay_card", false)
     fun setPayByCard(c: PhoneContext, on: Boolean) = p(c).edit().putBoolean("pay_card", on).apply()
 

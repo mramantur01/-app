@@ -7,6 +7,7 @@ import com.example.data.model.KgGeoCatalog
 import com.example.data.model.KgSettlements
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlin.concurrent.Volatile
 
 data class GpsLookupResult(
     val point: GeoPoint,
@@ -60,7 +61,11 @@ object LocationAndVoiceHelper {
     suspend fun streetOnly(context: PhoneContext, point: GeoPoint): String? =
         context.streetAt(point)?.street?.takeIf { it.isNotBlank() && !plusCode.containsMatchIn(it) }
 
+    /** The last place asked about: the map with the pin finds its address, and the order asks for the same place again. */
+    @Volatile private var lastFound: Pair<GeoPoint, String>? = null
+
     suspend fun reverseGeocode(context: PhoneContext, city: KgCity, point: GeoPoint): String = withContext(Dispatchers.Default) {
+        lastFound?.takeIf { it.first == point }?.let { return@withContext it.second }
         val found = context.streetAt(point)
         val street = found?.street?.takeIf { !plusCode.containsMatchIn(it) }
         val house = found?.house?.takeIf { !plusCode.containsMatchIn(it) }
@@ -68,9 +73,14 @@ object LocationAndVoiceHelper {
         val place = found?.town?.takeIf { it.isNotBlank() } ?: KgSettlements.nearest(point)?.name ?: city.name
         when {
             // The phone does not know (no Google on it, a new street): ask the open map.
-            street.isNullOrBlank() -> KyrgyzstanRoutingClient.streetNear(point)?.let { "$it, $place" } ?: KgGeoCatalog.placeWithoutStreet(city, point)
+            // A street nobody knows is not kept: the next try may find it.
+            street.isNullOrBlank() -> KyrgyzstanRoutingClient.streetNear(point)?.let { "$it, $place" } ?: return@withContext KgGeoCatalog.placeWithoutStreet(city, point)
             !house.isNullOrBlank() && house != street -> "$street, $house, $place"
             else -> "$street, $place"
-        }
+        }.also { lastFound = point to it }
     }
+
+    /** The address of a point anywhere in the country, whatever city is chosen. */
+    suspend fun addressOf(context: PhoneContext, point: GeoPoint): String =
+        reverseGeocode(context, KgSettlements.nearest(point)?.let { KgSettlements.cityFor(it) } ?: KgGeoCatalog.cities.first(), point)
 }
