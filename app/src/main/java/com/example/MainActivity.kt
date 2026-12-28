@@ -136,7 +136,7 @@ fun KgTaxiAppRoot() {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val strings = remember(state.language) { stringsFor(state.language) }
 
-    val authUser by Firebase.auth.authStateFlow()
+    val authUser by remember { Firebase.auth.authStateFlow() }
         .collectAsStateWithLifecycle(initialValue = Firebase.auth.currentUser)
 
     var showProfile by remember { mutableStateOf(false) }
@@ -155,9 +155,9 @@ fun KgTaxiAppRoot() {
         }
     }
     // After a guest's first finished trip: offer to create an account (once).
-    androidx.compose.runtime.LaunchedEffect(state.passengerRides, authUser?.isAnonymous) {
+    androidx.compose.runtime.LaunchedEffect(state.passengerRides, authUser?.isAnonymous, state.postTripReceipt == null) {
         val prefs = context.getSharedPreferences("app_settings", android.content.Context.MODE_PRIVATE)
-        if (authUser?.isAnonymous == true && !prefs.getBoolean("guest_offer_shown", false) &&
+        if (authUser?.isAnonymous == true && state.postTripReceipt == null && !prefs.getBoolean("guest_offer_shown", false) &&
             state.passengerRides.any { it.status == com.example.data.firebase.RideStatus.COMPLETED }) {
             prefs.edit().putBoolean("guest_offer_shown", true).apply()
             showGuestOffer = true
@@ -247,15 +247,22 @@ fun KgTaxiAppRoot() {
         }
     }
 
+    // Here by phone number only: Google or an e-mail is added to the same account.
+    val byPhone = !com.example.util.AppKind.isDriver && authUser?.isAnonymous == true && com.example.ui.components.normalizeKgPhone(state.profile.phone) != null
+    var askSignOut by remember { mutableStateOf(false) }
+
     val triggerGoogleSignIn: () -> Unit = {
         isSigningIn = true
         authError = null
+        val guest = Firebase.auth.currentUser?.takeIf { it.isAnonymous }?.uid
         onGoogleSignInClicked(
             context = context,
             credentialManager = credentialManager,
+            stay = state.activeRide != null,
             onAuthSuccess = {
                 isSigningIn = false
                 authError = null
+                viewModel.afterSignIn(guest)
             },
             onAuthError = { msg ->
                 isSigningIn = false
@@ -510,7 +517,7 @@ fun KgTaxiAppRoot() {
                     viewModel = viewModel,
                     onSignInWithGoogle = { signInStartMode = "choice"; showSignInDialog = true },
                     onRegister = { signInStartMode = "email"; showSignInDialog = true },
-                    onSignOut = signOut,
+                    onSignOut = { if (byPhone) askSignOut = true else signOut() },
                     onExportAllPdf = {
                         pendingPdfSingleTrip = null
                         pdfCreateLauncher.launch("KG_Taxi_Trips_Report.pdf")
@@ -586,7 +593,7 @@ fun KgTaxiAppRoot() {
                 AlertDialog(
                     onDismissRequest = { showGuestOffer = false },
                     title = { Text(t("Спасибо за поездку!", "Сапар үчүн рахмат!")) },
-                    text = { Text(t("Создайте аккаунт, чтобы сохранить поездки, чек и бонусы.", "Сапарларды, чекти жана бонустарды сактоо үчүн аккаунт түзүңүз.")) },
+                    text = { Text(t("Добавьте Google или почту: поездки и чеки останутся с вами, даже если смените телефон.", "Google же почта кошуңуз: телефонду алмаштырсаңыз да, сапарлар жана чектер сизде калат.")) },
                     confirmButton = {
                         androidx.compose.foundation.layout.Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Button(
@@ -594,7 +601,7 @@ fun KgTaxiAppRoot() {
                                 shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
                                 colors = ButtonDefaults.buttonColors(containerColor = androidx.compose.ui.graphics.Color(0xFF1B1B1B), contentColor = androidx.compose.ui.graphics.Color.White),
                                 modifier = Modifier.fillMaxWidth().height(50.dp).testTag("guest_offer_account")
-                            ) { Text(t("Создать аккаунт", "Аккаунт түзүү")) }
+                            ) { Text(t("Добавить Google или почту", "Google же почта кошуу")) }
                             OutlinedButton(
                                 onClick = { showGuestOffer = false; showProfile = true },
                                 shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
@@ -606,12 +613,32 @@ fun KgTaxiAppRoot() {
                 )
             }
 
+            if (askSignOut) {
+                AlertDialog(
+                    onDismissRequest = { askSignOut = false },
+                    title = { Text(t("Выйти из аккаунта?", "Аккаунттан чыгасызбы?")) },
+                    text = { Text(t("Вы вошли только по номеру. После выхода поездки и чеки не вернуть.", "Сиз номер менен гана киргенсиз. Чыксаңыз, сапарлар жана чектер кайтпайт.")) },
+                    confirmButton = {
+                        Button(onClick = { askSignOut = false; signInStartMode = "choice"; showSignInDialog = true }, modifier = Modifier.testTag("sign_out_add_account")) {
+                            Text(t("Добавить Google или почту", "Google же почта кошуу"))
+                        }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { askSignOut = false; signOut() }, modifier = Modifier.testTag("sign_out_anyway")) { Text(t("Всё равно выйти", "Баары бир чыгуу")) }
+                    }
+                )
+            }
+
             if (showSignInDialog) {
                 SignInDialog(
+                    byPhone = byPhone,
+                    rideRunning = state.activeRide != null,
+                    onSignedIn = viewModel::afterSignIn,
+                    onNotice = viewModel::say,
                     startMode = signInStartMode,
                     onSignInWithGoogle = triggerGoogleSignIn,
                     onGuest = { phone -> viewModel.updateProfile { it.copy(phone = phone) } },
-                    onRegister = { phone, name, mail -> viewModel.updateProfile { it.copy(phone = phone, displayName = name, email = mail.ifBlank { it.email }) } },
+                    onRegister = { phone, name, mail -> viewModel.updateProfile { it.copy(phone = phone, displayName = name, email = mail.ifBlank { it.email }) }; viewModel.sendWaitingOrder() },
                     orderWaiting = viewModel.hasPendingRide(),
                     onDismiss = { showSignInDialog = false; if (Firebase.auth.currentUser == null) viewModel.cancelPendingRide() }
                 )

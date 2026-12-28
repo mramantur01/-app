@@ -119,7 +119,7 @@ fun RegistrationScreen(
     }
 
     // Shared form state (kept across steps).
-    var fullName by rememberSaveable { mutableStateOf(draft["fullName"] ?: defaultName.takeIf { it != "Пассажир" && it != "Гость" }.orEmpty()) }
+    var fullName by rememberSaveable { mutableStateOf(draft["fullName"] ?: defaultName.takeIf { com.example.data.local.isOwnName(it) }.orEmpty()) }
     var phone by rememberSaveable { mutableStateOf(draft["phone"] ?: defaultPhone) }
     var email by rememberSaveable { mutableStateOf(draft["email"] ?: com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.email.orEmpty()) }
     val emailOk = android.util.Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches()

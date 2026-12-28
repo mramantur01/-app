@@ -8,6 +8,8 @@ import com.example.BuildConfig
 /** Which of the two apps this build is: "KG Taxi" for passengers or "KG Taxi Водитель". */
 object AppKind {
     val isDriver: Boolean = BuildConfig.DRIVER_APP
+    /** The app's name as people see it on the phone. */
+    val title: String get() = if (isDriver) "KG Driver" else "KG Taxi"
 
     private const val DRIVER_PACKAGE = "com.kgtaxi.driver"
     private const val DRIVER_PAGE = "https://mramantur-site.vercel.app/download.html?app=driver"

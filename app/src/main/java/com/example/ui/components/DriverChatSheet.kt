@@ -79,6 +79,7 @@ fun DriverChatOverlay(
                 .fillMaxSize()
                 .statusBarsPadding()
                 .navigationBarsPadding()
+                .imePadding()
         ) {
             // Header
             Row(

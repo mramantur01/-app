@@ -1,5 +1,6 @@
 package com.example.ui.components
 
+import com.example.data.firebase.OtherAccount
 import com.example.i18n.t
 import android.app.Activity
 import android.content.Context
@@ -41,6 +42,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.google.firebase.FirebaseException
 import com.google.firebase.FirebaseTooManyRequestsException
+import com.google.firebase.auth.EmailAuthProvider
 import com.google.firebase.auth.FirebaseAuthInvalidCredentialsException
 import com.google.firebase.auth.FirebaseAuthInvalidUserException
 import com.google.firebase.auth.FirebaseAuthUserCollisionException
@@ -91,7 +93,14 @@ fun SignInDialog(
     onGuest: (String) -> Unit = {},
     onRegister: (phone: String, name: String, email: String) -> Unit = { _, _, _ -> },
     orderWaiting: Boolean = false,
-    startMode: String = "choice"
+    startMode: String = "choice",
+    /** The person has registered by phone number: only Google or an e-mail is left to add, nothing is asked again. */
+    byPhone: Boolean = false,
+    /** A ride is running: another account is not opened now, the ride would vanish from the screen. */
+    rideRunning: Boolean = false,
+    /** Signed in by e-mail. [guest]: the account by phone number only that was here before, null if there was none. */
+    onSignedIn: (guest: String?) -> Unit = {},
+    onNotice: (String) -> Unit = {}
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -138,14 +147,13 @@ fun SignInDialog(
         scope.launch {
             try {
                 val user = Firebase.auth.currentUser ?: Firebase.auth.signInAnonymously().await().user
-                if (mail.isNotEmpty() && user != null) {
-                    runCatching {
-                        user.linkWithCredential(com.google.firebase.auth.EmailAuthProvider.getCredential(mail, regPass)).await()
-                    }
-                }
-                onRegister(phone, regName.trim(), mail)
+                val added = mail.isEmpty() || runCatching {
+                    checkNotNull(user).linkWithCredential(EmailAuthProvider.getCredential(mail, regPass)).await()
+                }.isSuccess
+                onRegister(phone, regName.trim(), if (added) mail else "")
                 busy = false
                 onDismiss()
+                if (!added) onNotice(t("Аккаунт создан, но почту добавить не вышло: она занята или нет связи. Добавьте её в профиле.", "Аккаунт түзүлдү, бирок почта кошулган жок: ал бош эмес же байланыш жок. Аны профилден кошуңуз."))
             } catch (e: Exception) {
                 busy = false
                 error = t("Не получилось создать аккаунт. Проверьте интернет и попробуйте ещё раз.", "Аккаунт түзүлгөн жок. Интернетти текшерип, кайра аракет кылыңыз.")
@@ -171,18 +179,25 @@ fun SignInDialog(
             error = t("Пароль: минимум 6 символов.", "Сыр сөз: кеминде 6 белги.")
             return
         }
-        val regNumber = if (create) normalizeKgPhone(regPhone) else null
-        if (create && regNumber == null) {
+        val regNumber = if (create && !byPhone) normalizeKgPhone(regPhone) else null
+        if (create && !byPhone && regNumber == null) {
             error = t("Укажите номер телефона: он обязателен при регистрации.", "Телефон номерин жазыңыз: катталууда милдеттүү.")
+            return
+        }
+        if (!create && byPhone && rideRunning) {
+            error = OtherAccount().message
             return
         }
         busy = true
         error = null
         info = null
+        val guest = Firebase.auth.currentUser?.takeIf { it.isAnonymous }
         scope.launch {
             try {
                 if (create) {
-                    val res = Firebase.auth.createUserWithEmailAndPassword(mail, passInput).await()
+                    // Somebody here by phone number only keeps the same account and gets the e-mail added to it, so the trips stay.
+                    val res = (guest?.linkWithCredential(EmailAuthProvider.getCredential(mail, passInput))
+                        ?: Firebase.auth.createUserWithEmailAndPassword(mail, passInput)).await()
                     runCatching { res.user?.sendEmailVerification()?.await() }
                     regNumber?.let { onGuest(it) }
                 } else {
@@ -190,6 +205,7 @@ fun SignInDialog(
                 }
                 busy = false
                 onDismiss()
+                onSignedIn(guest?.uid)
             } catch (e: Exception) {
                 busy = false
                 error = emailMessage(e)
@@ -282,7 +298,7 @@ fun SignInDialog(
 
     AlertDialog(
         onDismissRequest = { if (!busy) onDismiss() },
-        title = { Text(if (verificationId != null && !driver) t("Код из SMS", "SMSтеги код") else if (orderWaiting) t("Войдите, чтобы заказать", "Буйрутма үчүн кириңиз") else if (driver) t("Вход для водителя", "Айдоочу үчүн кирүү") else t("Вход в KG Taxi", "KG Taxi'ге кирүү")) },
+        title = { Text(if (verificationId != null && !driver) t("Код из SMS", "SMSтеги код") else if (orderWaiting) t("Войдите, чтобы заказать", "Буйрутма үчүн кириңиз") else if (driver) t("Вход для водителя", "Айдоочу үчүн кирүү") else if (byPhone) t("Сохранить поездки", "Сапарларды сактоо") else t("Вход в KG Taxi", "KG Taxi'ге кирүү")) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (driver && mode == "choice") {
@@ -337,10 +353,12 @@ fun SignInDialog(
                 } else if (verificationId == null && mode == "choice") {
                     // Passengers: registering by phone number, or an account.
                     Text(
-                        if (orderWaiting) t("Ваш заказ сохранён: после входа мы сразу ищем машину. Так вы и водитель знаете друг друга, а чек и история поездок сохранятся.", "Буйрутмаңыз сакталды: киргенден кийин дароо унаа издейбиз. Чек жана сапарлар тарыхы сакталат.")
+                        if (byPhone) t("Добавьте Google или почту: поездки и чеки останутся с вами, даже если смените телефон.", "Google же почта кошуңуз: телефонду алмаштырсаңыз да, сапарлар жана чектер сизде калат.")
+                        else if (orderWaiting) t("Ваш заказ сохранён: после входа мы сразу ищем машину. Так вы и водитель знаете друг друга, а чек и история поездок сохранятся.", "Буйрутмаңыз сакталды: киргенден кийин дароо унаа издейбиз. Чек жана сапарлар тарыхы сакталат.")
                         else t("Номер нужен, чтобы водитель мог вам позвонить. Так сохранятся ваши поездки, адреса и чеки.", "Айдоочу сизге чалышы үчүн номер керек. Сапарлар, даректер жана чектер сакталат."),
                         style = MaterialTheme.typography.bodyMedium
                     )
+                    if (!byPhone) {
                     OutlinedTextField(
                         value = guestPhone,
                         onValueChange = { guestPhone = it.filter { c -> c.isDigit() || c == '+' || c == ' ' }.take(20); error = null },
@@ -365,6 +383,7 @@ fun SignInDialog(
                         modifier = Modifier.fillMaxWidth(),
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center
                     )
+                    }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                         OutlinedButton(
                             onClick = { onDismiss(); onSignInWithGoogle() },
@@ -433,7 +452,7 @@ fun SignInDialog(
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                         modifier = Modifier.fillMaxWidth().testTag("password_input")
                     )
-                    OutlinedTextField(
+                    if (!byPhone) OutlinedTextField(
                         value = regPhone,
                         onValueChange = { regPhone = it.filter { c -> c.isDigit() || c == '+' }.take(16); error = null },
                         label = { Text(t("Телефон (обязательно при регистрации)", "Телефон (катталууда милдеттүү)")) },
@@ -441,12 +460,17 @@ fun SignInDialog(
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
                         modifier = Modifier.fillMaxWidth().testTag("reg_phone_input")
                     )
-                    Button(
-                        onClick = { emailAuth(create = false) },
+                    if (byPhone) Button(
+                        onClick = { emailAuth(create = true) },
                         enabled = !busy && emailInput.isNotBlank() && passInput.isNotEmpty(),
-                        modifier = Modifier.fillMaxWidth().testTag("email_sign_in")
-                    ) { Text(t("Войти", "Кирүү")) }
-                    OutlinedButton(
+                        modifier = Modifier.fillMaxWidth().testTag("email_add")
+                    ) { Text(t("Добавить почту", "Почта кошуу")) }
+                    val signIn = { emailAuth(create = false) }
+                    val canSignIn = !busy && emailInput.isNotBlank() && passInput.isNotEmpty()
+                    val signInPlace = Modifier.fillMaxWidth().testTag("email_sign_in")
+                    if (byPhone) OutlinedButton(onClick = signIn, enabled = canSignIn, modifier = signInPlace) { Text(t("Войти", "Кирүү")) }
+                    else Button(onClick = signIn, enabled = canSignIn, modifier = signInPlace) { Text(t("Войти", "Кирүү")) }
+                    if (!byPhone) OutlinedButton(
                         onClick = { emailAuth(create = true) },
                         enabled = !busy && emailInput.isNotBlank() && passInput.isNotEmpty() && regPhone.isNotBlank(),
                         modifier = Modifier.fillMaxWidth().testTag("email_create")

@@ -9,12 +9,15 @@ import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
 import androidx.credentials.exceptions.GetCredentialCancellationException
 import com.example.R
+import com.example.i18n.t
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential.Companion.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL
 import com.google.firebase.Firebase
+import com.google.firebase.auth.AuthCredential
 import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.FirebaseAuthUserCollisionException
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.auth.GoogleAuthProvider
 import com.google.firebase.auth.auth
@@ -33,6 +36,30 @@ fun FirebaseAuth.authStateFlow(): Flow<FirebaseUser?> = callbackFlow {
     }
     addAuthStateListener(listener)
     awaitClose { removeAuthStateListener(listener) }
+}
+
+/**
+ * The Google or e-mail belongs to another account. Thrown to somebody who is here by phone number only while their
+ * ride is running: opening the other account would take the ride off the screen.
+ */
+class OtherAccount : Exception(t("Это уже другой аккаунт KG Taxi. Закончите поездку, потом войдите в него.", "Бул KG Taxi'деги башка аккаунт. Сапарды бүтүрүп, анан кириңиз."))
+
+/**
+ * Signs in. Somebody here by phone number only keeps the same account and gets this Google added to it, so the trips stay.
+ * A Google that already has an account of its own opens that one, but not while a ride is running ([stay]).
+ */
+private suspend fun FirebaseAuth.enter(credential: AuthCredential, stay: Boolean) {
+    val guest = currentUser?.takeIf { it.isAnonymous }
+    if (guest == null) {
+        signInWithCredential(credential).await()
+        return
+    }
+    try {
+        guest.linkWithCredential(credential).await()
+    } catch (e: FirebaseAuthUserCollisionException) {
+        if (stay) throw OtherAccount()
+        signInWithCredential(e.updatedCredential ?: credential).await()
+    }
 }
 
 fun attemptAutoSignIn(
@@ -81,6 +108,7 @@ fun attemptAutoSignIn(
 fun onGoogleSignInClicked(
     context: Context,
     credentialManager: CredentialManager,
+    stay: Boolean,
     onAuthSuccess: () -> Unit,
     onAuthError: (String) -> Unit,
     scope: CoroutineScope,
@@ -104,7 +132,7 @@ fun onGoogleSignInClicked(
             val cred = credentialManager.getCredential(activityContext, request).credential
             if (cred is CustomCredential && cred.type == TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
                 val token = GoogleIdTokenCredential.createFrom(cred.data).idToken
-                Firebase.auth.signInWithCredential(GoogleAuthProvider.getCredential(token, null)).await()
+                Firebase.auth.enter(GoogleAuthProvider.getCredential(token, null), stay)
                 onAuthSuccess()
             } else {
                 onAuthError("Unexpected credential type")

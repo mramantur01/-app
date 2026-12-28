@@ -86,7 +86,7 @@ fun ActiveTripCard(
             TripStatus.SEARCHING -> t("Ищем курьера рядом...", "Жакын жерден курьер издеп жатабыз...")
             TripStatus.ASSIGNED -> t("Курьер принял заказ и покупает", "Курьер буйрутманы алып, сатып жатат")
             TripStatus.ARRIVED -> t("Курьер у вас!", "Курьер сизде!")
-            TripStatus.IN_PROGRESS -> t("Курьер в пути • ${(ride.progress * 100).toInt()}%", "Курьер жолдо • ${(ride.progress * 100).toInt()}%")
+            TripStatus.IN_PROGRESS -> if (ride.progress < 0.01f) t("Курьер в пути", "Курьер жолдо") else t("Курьер в пути • ${(ride.progress * 100).toInt()}%", "Курьер жолдо • ${(ride.progress * 100).toInt()}%")
             TripStatus.COMPLETED -> t("Заказ доставлен!", "Буйрутма жеткирилди!")
             TripStatus.CANCELLED -> t("Заказ отменён", "Буйрутма жокко чыгарылды")
         }
@@ -98,7 +98,7 @@ fun ActiveTripCard(
                 t("Водитель будет через ${ride.driverEtaMin} ${strings.minUnit} (в $at)", "Айдоочу ${ride.driverEtaMin} ${strings.minUnit} кийин келет ($at)")
             } else t("Водитель в пути • уточняем время", "Айдоочу жолдо • убактысын тактап жатабыз")
             TripStatus.ARRIVED -> t("Водитель прибыл на точку подачи!", "Айдоочу отургузуу жерине келди!")
-            TripStatus.IN_PROGRESS -> t("В поездке • ${(ride.progress * 100).toInt()}%", "Сапарда • ${(ride.progress * 100).toInt()}%")
+            TripStatus.IN_PROGRESS -> if (ride.progress < 0.01f) t("В поездке", "Сапарда") else t("В поездке • ${(ride.progress * 100).toInt()}%", "Сапарда • ${(ride.progress * 100).toInt()}%")
             TripStatus.COMPLETED -> t("Поездка завершена", "Сапар аяктады")
             TripStatus.CANCELLED -> t("Отменено", "Жокко чыгарылды")
         }
@@ -230,7 +230,8 @@ fun ActiveTripCard(
             }
 
             LinearProgressIndicator(
-                progress = { ride.progress.coerceIn(0.05f, 1f) },
+                // The first quarter is the way of the car to the passenger.
+                progress = { (if (ride.status == TripStatus.IN_PROGRESS) 0.25f + 0.75f * ride.progress else ride.progress).coerceIn(0.05f, 1f) },
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(6.dp)
@@ -445,7 +446,8 @@ fun ActiveTripCard(
                     Text(
                         text = "A: ${ride.pickupAddress}",
                         style = MaterialTheme.typography.bodySmall,
-                        maxLines = 1
+                        maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                     )
                     if (!ride.pickupSpotNote.isNullOrBlank()) {
                         Text(
@@ -467,7 +469,8 @@ fun ActiveTripCard(
                         text = "B: ${ride.dropoffAddress}",
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.SemiBold,
-                        maxLines = 1
+                        maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                     )
                     if (!ride.recipientName.isNullOrBlank()) {
                         Text(

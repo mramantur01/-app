@@ -741,6 +741,10 @@ private fun PassengerProfileMenu(state: KgTaxiUiState, onOpen: (String) -> Unit,
         Spacer(Modifier.height(18.dp))
         if (!driver) {
         ProfileMenuGroup {
+            // Here by phone number only: with another phone the trips would be gone.
+            if (state.isSignedIn && com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.isAnonymous == true && com.example.ui.components.normalizeKgPhone(state.profile.phone) != null) {
+                ProfileMenuItem(Icons.Default.CloudSync, t("Сохранить поездки", "Сапарларды сактоо"), t("Добавить Google или почту", "Google же почта кошуу"), onSignIn)
+            }
             ProfileMenuItem(Icons.Default.Person, t("Мои данные", "Менин маалыматым"), t("Фото, контакты, пожелания", "Сүрөт, байланыш, каалоолор")) { onOpen("me") }
             ProfileMenuItem(Icons.Default.CardGiftcard, t("Скидки и промокод", "Арзандатуу жана промокод"), t("Ввести промокод, пригласить друга", "Промокод киргизүү, дос чакыруу")) { onOpen("promo") }
             ProfileMenuItem(Icons.Default.Payments, t("Способы оплаты", "Төлөө жолдору"), if (state.cardPayOn && state.cardMask != null) t("Карта •••• ${state.cardMask}", "Карта •••• ${state.cardMask}") else t("Наличные или QR", "Накталай же QR")) { onOpen("payment") }
