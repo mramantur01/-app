@@ -92,11 +92,12 @@ jobs:
           cp iosApp/KGTaxi.xcodeproj/project.pbxproj "$OUT/project.pbxproj.txt"
           linked || { echo "Firebase is not in the Xcode project" | tee -a "$OUT/project.log"; exit 1; }
 
+      # The app and its walks in one go: the steps below only run them.
       - name: Build
         run: |
           set -o pipefail
           xcodebuild -project iosApp/KGTaxi.xcodeproj -scheme "$APP" -configuration Debug -sdk iphonesimulator \
-            -destination 'generic/platform=iOS Simulator' -derivedDataPath build/ios CODE_SIGN_IDENTITY=- build 2>&1 \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build/ios CODE_SIGN_IDENTITY=- build-for-testing 2>&1 \
             | tee build-full.log | grep -vE "^\s*(cd|export|/Applications|builtin-|clang|swiftc) " | grep -E "error|warning: |e: |w: |BUILD|Task .*(FAILED|link|embed)|What went wrong|^\*|Undefined|ld:|symbol" | cut -c1-400 | tee "$OUT/build.log"
 
       - name: Virtual iPhone
@@ -105,8 +106,8 @@ jobs:
       - name: Walk through the pages
         run: |
           set -o pipefail
-          TEST_RUNNER_OUT="$OUT" xcodebuild test -project iosApp/KGTaxi.xcodeproj -scheme "$APP" -configuration Debug \
-            -destination "id=$(cat "$OUT/phone.txt")" -derivedDataPath build/ios CODE_SIGN_IDENTITY=- -only-testing:"${APP}Walk/${{ matrix.walk }}" 2>&1 \
+          TEST_RUNNER_OUT="$OUT" xcodebuild test-without-building -project iosApp/KGTaxi.xcodeproj -scheme "$APP" -configuration Debug \
+            -destination "id=$(cat "$OUT/phone.txt")" -derivedDataPath build/ios -only-testing:"${APP}Walk/${{ matrix.walk }}" 2>&1 \
             | tee -a build-full.log | grep -E "error:|^Test Case|Executed|^BUILD|^\*\*|What went wrong" | cut -c1-300 | tee "$OUT/walk.log"
 
       # A whole ride against a practice server on this Mac: never against the real database.
