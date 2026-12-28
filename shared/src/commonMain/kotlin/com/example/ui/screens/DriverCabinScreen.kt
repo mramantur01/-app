@@ -249,11 +249,8 @@ fun DriverCabinScreen(
         // Authentic Uber Driver / Yandex Pro 4-Tab Bottom Navigation Bar
         // Stays while waiting on the line; hidden for an offer or a ride so nothing else is on screen.
         if (state.driverAcceptedOrder == null && !offerWaiting) {
-        NavigationBar(
-            containerColor = MaterialTheme.colorScheme.surface,
-            tonalElevation = 6.dp,
-            modifier = Modifier.navigationBarsPadding()
-        ) {
+        // It keeps clear of the phone's own bottom bar by itself, and its color reaches the edge of the screen.
+        NavigationBar(containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 6.dp) {
             NavigationBarItem(
                 selected = activeTab == DriverCabinTab.LINE,
                 onClick = { activeTab = DriverCabinTab.LINE },
