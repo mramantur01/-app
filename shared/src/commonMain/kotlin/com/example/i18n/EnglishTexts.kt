@@ -1924,6 +1924,8 @@ private fun english11() = arrayOf(
     "Фото размыто. Держите телефон ровно и снимите ещё раз.", "The photo is blurry. Hold the phone steady and retake.",
     "Проверка ещё загружается. Подключите интернет и попробуйте через минуту.", "The check is still loading. Connect to the internet and try again in a minute.",
     "Не удалось открыть фото. Снимите ещё раз.", "Couldn't open the photo. Take it again.",
+    "Не удалось войти через Apple. Проверьте в Настройках телефона, что вы вошли в Аккаунт Apple.", "Couldn't sign in with Apple. Check in the phone's Settings that you are signed in to your Apple Account.",
+    "Не удалось проверить фото. Снимите ещё раз.", "Couldn't check the photo. Take it again.",
     "поездка", "trip",
     "поездки", "trips",
     "поездок", "trips",

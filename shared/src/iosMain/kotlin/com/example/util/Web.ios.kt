@@ -45,6 +45,8 @@ private suspend fun ask(url: String, headers: Map<String, String>, timeoutSec: I
 }
 
 actual fun logProblem(tag: String, message: String) {
-    // As one value: a "%" inside the message must not be read as a format.
-    NSLog("%@", "$tag: $message")
+    // As one value: a "%" inside the message must not be read as a format. NSString, because a Kotlin string is handed
+    // to a C function as plain bytes, and "%@" reading them closes the app.
+    @Suppress("CAST_NEVER_SUCCEEDS")
+    NSLog("%@", "$tag: $message" as NSString)
 }

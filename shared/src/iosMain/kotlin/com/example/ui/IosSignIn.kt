@@ -144,6 +144,11 @@ internal object IosSignIn {
     /** The log gets only the kind of the problem: its text may hold an e-mail. */
     private fun say(e: Exception, kind: String): String {
         logProblem("Auth", "sign in: $kind")
+        // Mostly a phone without an Apple account: the iPhone's own words are only a number.
+        if (e is Refused && e.error.domain == ASAuthorizationErrorDomain) return t(
+            "Не удалось войти через Apple. Проверьте в Настройках телефона, что вы вошли в Аккаунт Apple.",
+            "Apple аркылуу кирүү мүмкүн болгон жок. Телефондун Жөндөөлөрүнөн Apple аккаунтуна киргениңизди текшериңиз."
+        )
         return t("Не удалось войти: ${e.message}", "Кирүү мүмкүн болгон жок: ${e.message}")
     }
 

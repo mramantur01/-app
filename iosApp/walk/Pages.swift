@@ -33,6 +33,22 @@ class Pages: XCTestCase {
         Thread.sleep(forTimeInterval: pause)
     }
 
+    /// A button in a window of the iPhone itself, over the app. A window left open would take the taps of the next check.
+    @discardableResult
+    func answerPhone(_ button: String, within seconds: TimeInterval = 8) -> Bool {
+        let asked = phone.buttons[button]
+        guard asked.waitForExistence(timeout: seconds) else { return false }
+        asked.tap(); Thread.sleep(forTimeInterval: 3)
+        return true
+    }
+
+    /// Google's own page must open over the app; nobody signs in there.
+    func googlePage(_ name: String) {
+        tap("sign_in_google", pause: 5); shot(name)
+        answerPhone("Продолжить"); Thread.sleep(forTimeInterval: 8); shot("\(name)_page"); words("\(name)_page")
+        XCTAssertEqual(app.state, .runningForeground, "the app closed on the way to Google")
+    }
+
     /// The iPhone's way back: a finger from the left edge.
     func back() {
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.0, dy: 0.5))

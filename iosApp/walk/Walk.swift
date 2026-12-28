@@ -48,9 +48,16 @@ final class Walk: Pages {
 
     func test7Account() {
         tap("header_profile_button"); shot("account"); words("account")
-        tap("Войти"); shot("sign_in"); words("sign_in")
-        // Google's own page must open; nobody signs in.
-        tap("sign_in_google", pause: 12); shot("sign_in_google"); words("sign_in_google")
+        googlePage("sign_in_google")
+    }
+
+    /// This iPhone has no Apple account: the iPhone says so, and the app stays open and explains.
+    func test7Apple() {
+        tap("header_profile_button"); tap("Войти с Apple", pause: 2); shot("sign_in_apple")
+        XCTAssertTrue(answerPhone("Закрыть", within: 15), "no window of Apple")
+        shot("sign_in_apple_closed"); words("sign_in_apple_closed")
+        XCTAssertEqual(app.state, .runningForeground, "the app closed after Apple's window")
+        XCTAssertTrue(find("Не удалось войти через Apple").waitForExistence(timeout: 8), "the app did not say that the sign-in failed")
     }
 
     /// "Home" typed by hand leads to its real place.
