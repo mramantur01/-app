@@ -60,6 +60,15 @@ class Pages: XCTestCase {
         try? app.debugDescription.write(to: folder.appendingPathComponent("walk_\(name).txt"), atomically: true, encoding: .utf8)
     }
 
+    /// The word about respect for the driver comes over the search after every order and goes with a tap anywhere.
+    func respectNote(_ name: String) {
+        let note = find("respect_note")
+        XCTAssertTrue(note.waitForExistence(timeout: 8), "no word about respect after the order")
+        Thread.sleep(forTimeInterval: 1); shot(name)
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.9)).tap(); Thread.sleep(forTimeInterval: 1)
+        XCTAssertFalse(note.exists, "a tap did not close the word about respect")
+    }
+
     /// With a destination chosen, the app opens the map for the pickup place: agree with the pin.
     /// The very first time it explains what to do with the pin.
     func pickedUpHere() {

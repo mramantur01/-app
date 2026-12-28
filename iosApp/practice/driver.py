@@ -18,7 +18,7 @@ while True:
         step = None
         if mine is None:
             pass
-        elif mine["status"] == "SEARCHING" and passed > 12:
+        elif mine["status"] == "SEARCHING" and passed > 20:
             step = dict(status="ASSIGNED", driverId=DRIVER, driverName="Учебный водитель", driverCar="Toyota Camry", driverPlate="01KG777AAA",
                         driverPayPhone="", driverRatingAvg=4.9, driverTrips=120, driverDeaf=False, acceptedAt=now())
         elif mine["status"] == "ASSIGNED":

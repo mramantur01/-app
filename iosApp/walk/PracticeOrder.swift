@@ -27,7 +27,7 @@ final class PracticeOrder: Pages {
         shot("order_sign_in"); words("order_sign_in")
         write("0555123456", into: "guest_phone_input"); tap("sign_in_guest", pause: 2)
         write("Тест", into: "register_name"); shot("order_name")
-        tap("register_submit", pause: 4); shot("order_searching"); words("order_searching")
+        tap("register_submit", pause: 1); respectNote("order_respect"); shot("order_searching"); words("order_searching")
 
         see("Учебный водитель", within: 60, "the app did not show the driver who took the order")
         Thread.sleep(forTimeInterval: 2); shot("order_driver"); words("order_driver")
@@ -48,8 +48,9 @@ final class PracticeOrder: Pages {
     func test2Cancel() {
         tap("Мои поездки"); shot("order_trips"); words("order_trips")
         app.terminate(); app.launch(); Thread.sleep(forTimeInterval: 6)
-        choosePlaces(); tap("primary_order_ride_button", pause: 5)
+        choosePlaces(); tap("primary_order_ride_button", pause: 1)
         XCTAssertFalse(find("guest_phone_input").exists, "the app forgot who is signed in")
+        respectNote("order_respect_again")
         shot("order_second")
         tap("cancel_ride_button", pause: 2); shot("order_cancel"); words("order_cancel")
         tap("cancel_reason_2", pause: 1)
