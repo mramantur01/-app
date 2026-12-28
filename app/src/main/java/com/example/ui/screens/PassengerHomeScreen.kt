@@ -64,6 +64,11 @@ fun PassengerHomeScreen(
     androidx.activity.compose.BackHandler(enabled = state.activeRide == null) { viewModel.backToPassengerHome() }
     // Food delivery: the courier comes to the customer, so no taxi route on the map.
     val isDelivery = state.activeRide?.serviceType == ServiceType.FOOD
+    com.example.ui.components.RespectNote(
+        tripId = state.activeRide?.tripId,
+        searching = state.activeRide?.status == com.example.data.model.TripStatus.SEARCHING,
+        courier = isDelivery
+    )
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val isWide = maxWidth >= 720.dp
         if (isWide) {
