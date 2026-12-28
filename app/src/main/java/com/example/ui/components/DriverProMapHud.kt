@@ -978,7 +978,7 @@ internal fun DriverIncomingOfferSheet(
 
             if (order.serviceType == com.example.data.model.ServiceType.FOOD) Text(
                 t("Есть доставка. Готовы принять и сделать этот заказ?", "Жеткирүү бар. Бул буйрутманы кабыл алып, аткарууга даярсызбы?"),
-                style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = KgTurquoiseDark
+                style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = com.example.ui.theme.tealInk
             )
             // Header Badges: Tariff, Payment, Surge, Countdown Seconds
             Row(
@@ -1190,8 +1190,12 @@ internal fun DriverActiveOrderExecutionSheet(
     val navDestination = if (stage == DriverOrderStage.EN_ROUTE_TO_PICKUP) order.pickupPoint else order.dropoffPoint
     val navAddress = if (stage == DriverOrderStage.EN_ROUTE_TO_PICKUP) order.pickupAddress else order.dropoffAddress
     val freeLimit = if (!order.meetAndGreetSign.isNullOrBlank()) 45 * 60 else FREE_WAIT_SECONDS
+    // The clock goes on also while the car stands: the arrival time must never be in the past.
+    var clockTick by remember { mutableStateOf(0) }
+    LaunchedEffect(Unit) { while (true) { kotlinx.coroutines.delay(20_000); clockTick++ } }
+    val pickupClock = remember(order.pickupEtaMin, clockTick) { clockIn(order.pickupEtaMin) }
     val pickupNote = when (stage) {
-        DriverOrderStage.EN_ROUTE_TO_PICKUP -> t("${order.pickupEtaMin} мин · ${order.pickupDistanceKm} км • к ${clockIn(order.pickupEtaMin)}", "${order.pickupEtaMin} мүн · ${order.pickupDistanceKm} км • саат ${clockIn(order.pickupEtaMin)}")
+        DriverOrderStage.EN_ROUTE_TO_PICKUP -> t("${order.pickupEtaMin} мин · ${order.pickupDistanceKm} км • к $pickupClock", "${order.pickupEtaMin} мүн · ${order.pickupDistanceKm} км • саат $pickupClock")
         DriverOrderStage.WAITING_AT_PICKUP -> String.format(Locale.US, "%02d:%02d", waitingSeconds / 60, waitingSeconds % 60)
         DriverOrderStage.IN_TRIP -> ""
     }
@@ -1260,8 +1264,8 @@ internal fun DriverActiveOrderExecutionSheet(
                     HorizontalDivider(Modifier.padding(start = 42.dp))
                     DriverInfoRow(Icons.Default.Person, order.passengerName, com.example.data.model.ratingLabel(order.passengerRating, order.passengerTrips))
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Surface(shape = RoundedCornerShape(10.dp), color = KgTurquoiseDark.copy(alpha = 0.12f)) {
-                            Text(order.tariffName, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = KgTurquoiseDark, modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
+                        Surface(shape = RoundedCornerShape(10.dp), color = com.example.ui.theme.tealInk.copy(alpha = 0.12f)) {
+                            Text(order.tariffName, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = com.example.ui.theme.tealInk, modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
                         }
                         Spacer(Modifier.weight(1f))
                         Text(t(com.example.i18n.t("+${order.shownSom} сом", "+${order.shownSom} сом"), com.example.i18n.t("+${order.shownSom} сом", "+${order.shownSom} сом")), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold, color = UberGreen)
@@ -2509,7 +2513,7 @@ private fun DriverCancelReasonsDialog(onPick: (String) -> Unit, onDismiss: () ->
 private fun DriverRouteRequestDialog(req: RouteRequest, oldPrice: Int?, onAnswer: (Boolean) -> Unit) {
     AlertDialog(
         onDismissRequest = {},
-        icon = { Icon(Icons.Default.AltRoute, contentDescription = null, tint = KgTurquoiseDark) },
+        icon = { Icon(Icons.Default.AltRoute, contentDescription = null, tint = com.example.ui.theme.tealInk) },
         title = { Text(t("Пассажир хочет изменить маршрут", "Жүргүнчү маршрутту өзгөрткүсү келет")) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -2522,7 +2526,7 @@ private fun DriverRouteRequestDialog(req: RouteRequest, oldPrice: Int?, onAnswer
                 Text(t("Новая цена", "Жаңы баа"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(
                     (if (oldPrice != null) "$oldPrice → " else "") + com.example.i18n.t("${req.priceSom} сом", "${req.priceSom} сом"),
-                    fontSize = 22.sp, fontWeight = FontWeight.Black, color = KgTurquoiseDark
+                    fontSize = 22.sp, fontWeight = FontWeight.Black, color = com.example.ui.theme.tealInk
                 )
             }
         },

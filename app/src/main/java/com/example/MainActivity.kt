@@ -481,32 +481,6 @@ fun KgTaxiAppRoot() {
                 }
             }
 
-            // Floating Status Toast Banner
-            val bannerText = state.statusBanner
-            if (!bannerText.isNullOrBlank()) {
-                LaunchedEffect(bannerText) {
-                    kotlinx.coroutines.delay(com.example.util.bannerMillis(bannerText))
-                    viewModel.clearBanner()
-                }
-                Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = MaterialTheme.colorScheme.primary,
-                    shadowElevation = 6.dp,
-                    modifier = Modifier
-                        // On top, under the header, so it never covers the buttons at the bottom.
-                        .align(Alignment.TopCenter)
-                        .statusBarsPadding()
-                        .padding(start = 16.dp, end = 16.dp, top = 76.dp)
-                ) {
-                    Text(
-                        text = bannerText,
-                        color = MaterialTheme.colorScheme.onPrimary,
-                        style = MaterialTheme.typography.labelLarge,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
-                    )
-                }
-            }
-
             // Full-Screen Profile & Wallet Overlay (immediately accessible even without login)
             if (showProfile) {
                 ProfileWalletOverlay(
@@ -599,7 +573,6 @@ fun KgTaxiAppRoot() {
                             Button(
                                 onClick = { showGuestOffer = false; signInStartMode = "choice"; showSignInDialog = true },
                                 shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = androidx.compose.ui.graphics.Color(0xFF1B1B1B), contentColor = androidx.compose.ui.graphics.Color.White),
                                 modifier = Modifier.fillMaxWidth().height(50.dp).testTag("guest_offer_account")
                             ) { Text(t("Добавить Google или почту", "Google же почта кошуу")) }
                             OutlinedButton(
@@ -774,6 +747,33 @@ fun KgTaxiAppRoot() {
                     onRegisterDriver = viewModel::registerDriver,
                     onClose = viewModel::closeRegistration
                 )
+            }
+
+            // Floating Status Toast Banner: the last one here, so the whole-screen pages above do not cover it.
+            val bannerText = state.statusBanner
+            if (!bannerText.isNullOrBlank()) {
+                LaunchedEffect(bannerText) {
+                    kotlinx.coroutines.delay(com.example.util.bannerMillis(bannerText))
+                    viewModel.clearBanner()
+                }
+                // The greeting of the first start stays alone.
+                if (!state.showOnboarding || com.example.util.AppKind.isDriver) Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = MaterialTheme.colorScheme.primary,
+                    shadowElevation = 6.dp,
+                    modifier = Modifier
+                        // On top, under the header, so it never covers the buttons at the bottom.
+                        .align(Alignment.TopCenter)
+                        .statusBarsPadding()
+                        .padding(start = 16.dp, end = 16.dp, top = 76.dp)
+                ) {
+                    Text(
+                        text = bannerText,
+                        color = MaterialTheme.colorScheme.onPrimary,
+                        style = MaterialTheme.typography.labelLarge,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
+                    )
+                }
             }
         }
     }

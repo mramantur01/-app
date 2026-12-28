@@ -112,6 +112,8 @@ fun PassengerHomeScreen(
                 )
             }
         } else {
+            // During a ride the card is as high as what is in it and stands at the bottom, the map takes all the rest.
+            val cardMaxHeight = maxHeight - 255.dp
             Column(modifier = Modifier.fillMaxSize()) {
                 if (state.activeRide != null) InteractiveKgMap(
                     strings = strings,
@@ -140,7 +142,7 @@ fun PassengerHomeScreen(
                     onCycleMapLayer = viewModel::cycleMapLayerStyle,
                     onVoiceSearch = onRequestVoice,
                     onOpenAiAssistant = onOpenAiChat,
-                    modifier = Modifier.fillMaxWidth().height(255.dp)
+                    modifier = Modifier.fillMaxWidth().weight(1f)
                 )
                 PassengerControlSheet(
                     strings = strings,
@@ -148,7 +150,7 @@ fun PassengerHomeScreen(
                     viewModel = viewModel,
                     onRequestVoice = onRequestVoice,
                     onOpenDriverChat = onOpenDriverChat,
-                    modifier = Modifier.weight(1f).fillMaxWidth()
+                    modifier = (if (state.activeRide == null) Modifier.weight(1f) else Modifier.heightIn(max = cardMaxHeight)).fillMaxWidth()
                 )
             }
         }
@@ -255,7 +257,8 @@ private fun PassengerControlSheet(
     panel.lowRange = closedPanelPx.coerceAtLeast(1).toFloat()
     LaunchedEffect(panelLevel) { if (panelLevel != 1) scrollState.animateScrollTo(0) }
 
-    Column(modifier = modifier.navigationBarsPadding()) {
+    // The order bar below goes down to the edge of the screen and keeps its buttons above the phone's own bar itself.
+    Column(modifier = if (state.activeRide == null) modifier else modifier.navigationBarsPadding()) {
     // While an address is typed the map only shrinks to nothing: building it again each time froze slow phones.
     val mapBuilt = state.activeRide == null && state.serviceType == ServiceType.TAXI
     if (mapBuilt) OrderRouteMap(state, onBack = viewModel::backToPassengerHome, onLocate = { viewModel.locateMyGps() }, onTapMap = if (state.activeRide == null && state.serviceType == ServiceType.TAXI) ({ p -> tappedForDest = p; pickStopOnMapForDest = true }) else null, modifier = (if (showMap) Modifier.weight(1f) else Modifier.height(0.dp).clipToBounds()).fillMaxWidth().onSizeChanged { if (showMap && panelLevel == 0 && panel.progress == 0f) closedMapPx = it.height }.pointerInput(Unit) {
@@ -270,6 +273,7 @@ private fun PassengerControlSheet(
     Column(
         // Without the map it takes what is left, so the order button below keeps its size.
         modifier = (when {
+            state.activeRide != null -> Modifier.weight(1f, fill = false)
             !showMap -> Modifier.weight(1f)
             closed || closedPanelPx == 0 -> Modifier.heightIn(max = panelMaxHeight).onSizeChanged { if (panelLevel == 0 && panel.progress == 0f) closedPanelPx = it.height }
             else -> Modifier.height(with(density) {
@@ -927,7 +931,7 @@ private fun PassengerControlSheet(
     if (state.activeRide == null) {
         Surface(color = MaterialTheme.colorScheme.surface, shadowElevation = 10.dp) {
             Column(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+                modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 14.dp, vertical = 10.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
         val scheduled = state.taxiScheduledMillis.takeIf { state.serviceType == ServiceType.TAXI }

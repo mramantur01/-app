@@ -98,6 +98,7 @@ fun RegistrationScreen(
     onRegisterDriver: (DriverRegistration, Map<RegPhoto, Uri>) -> Unit,
     onClose: () -> Unit
 ) {
+    com.example.ui.theme.LightPageBars()
     val driverStatus = registration?.driverStatus
     val appContext = androidx.compose.ui.platform.LocalContext.current
     val draft = remember { com.example.util.RegistrationDraft.load(appContext) }
@@ -652,7 +653,7 @@ private fun ChoiceStep(onPassenger: () -> Unit, onDriver: () -> Unit, onCourier:
         modifier = Modifier.fillMaxWidth()
     )
     Text(
-        t("Выберите, как будете пользоваться KG Taxi", "KG Taxi тиркемесин кантип колдоносуз, тандаңыз"),
+        t("Выберите, как будете пользоваться ${com.example.util.AppKind.title}", "${com.example.util.AppKind.title} тиркемесин кантип колдоносуз, тандаңыз"),
         color = KgInk.copy(alpha = 0.7f),
         textAlign = TextAlign.Center,
         modifier = Modifier.fillMaxWidth()

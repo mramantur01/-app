@@ -435,6 +435,10 @@ fun SignInDialog(
                     ) { Text(if (orderWaiting) t("Зарегистрироваться и заказать", "Катталып буйрутма берүү") else t("Создать аккаунт", "Аккаунт түзүү")) }
                     TextButton(onClick = { mode = "choice"; error = null }, enabled = !busy) { Text(t("← Назад", "← Артка")) }
                 } else if (verificationId == null && mode == "email") {
+                    if (byPhone) Text(
+                        t("Впишите почту и придумайте пароль. Если эта почта уже есть в KG Taxi, нажмите «Войти».", "Почтаңызды жазып, сыр сөз ойлоп табыңыз. Бул почта KG Taxiде бар болсо, «Кирүү» басыңыз."),
+                        style = MaterialTheme.typography.bodyMedium
+                    )
                     OutlinedTextField(
                         value = emailInput,
                         onValueChange = { emailInput = it.take(100); error = null },

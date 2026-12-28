@@ -525,7 +525,7 @@ fun ActiveTripCard(
             }
 
             if (ride.driverDeaf) {
-                Surface(shape = RoundedCornerShape(12.dp), color = Color(0xFFFFF8E1), modifier = Modifier.fillMaxWidth().testTag("driver_deaf_notice")) {
+                Surface(shape = RoundedCornerShape(12.dp), color = Color(0xFFFFF8E1), contentColor = Color(0xFF5D4037), modifier = Modifier.fillMaxWidth().testTag("driver_deaf_notice")) {
                     Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Default.HearingDisabled, contentDescription = null, tint = Color(0xFFF9A825))
                         Spacer(Modifier.width(8.dp))
@@ -1262,8 +1262,8 @@ private fun RouteAddressField(
                 modifier = Modifier.fillMaxWidth().clickable { onChosen(place) }
             ) {
                 Column(Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
-                    Text(place.name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, maxLines = 1)
-                    if (place.address.isNotBlank() && place.address != place.name) Text(place.address, style = MaterialTheme.typography.bodySmall, maxLines = 1)
+                    Text(place.name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                    if (place.address.isNotBlank() && place.address != place.name) Text(place.address, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                 }
             }
         }

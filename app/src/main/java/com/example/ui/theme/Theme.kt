@@ -82,6 +82,17 @@ private val UberShapes = Shapes(
     extraLarge = RoundedCornerShape(28.dp)
 )
 
+/** Pages that stay light in the dark theme too (registration). While one is open, the clock and the battery above it are dark. */
+private val lightPages = androidx.compose.runtime.mutableIntStateOf(0)
+
+@Composable
+fun LightPageBars() {
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        lightPages.intValue++
+        onDispose { lightPages.intValue-- }
+    }
+}
+
 @Composable
 fun KgTaxiTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
@@ -90,13 +101,14 @@ fun KgTaxiTheme(
 ) {
     val colorScheme = if (darkTheme) DarkColors else LightColors
     val view = LocalView.current
+    val darkBars = darkTheme && lightPages.intValue == 0
     if (!view.isInEditMode) {
         SideEffect {
             val window = (view.context as? Activity)?.window
             if (window != null) {
                 WindowCompat.getInsetsController(window, view).apply {
-                    isAppearanceLightStatusBars = !darkTheme
-                    isAppearanceLightNavigationBars = !darkTheme
+                    isAppearanceLightStatusBars = !darkBars
+                    isAppearanceLightNavigationBars = !darkBars
                 }
             }
         }
@@ -132,3 +144,6 @@ fun WhitePanelTheme(content: @Composable () -> Unit) {
 fun isAppDark(): Boolean = androidx.compose.material3.MaterialTheme.colorScheme.background.let {
     it.luminance() < 0.5f
 }
+
+/** The brand's dark turquoise for letters and signs; on the dark theme its light one, or they could not be read. */
+val tealInk: Color @Composable get() = if (isAppDark()) KgTurquoiseLight else KgTurquoiseDark

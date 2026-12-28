@@ -6,7 +6,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -23,8 +25,34 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.data.model.DriverChatMessage
+import kotlinx.coroutines.flow.drop
 import com.example.ui.theme.UberBlue
 import com.example.ui.theme.UberGreen
+
+/**
+ * The list of a talk, always at its newest message: when one comes, when its [translation] adds a line
+ * and when the keyboard takes half of the page.
+ */
+@Composable
+fun rememberChatList(messages: Int, translation: String?): LazyListState {
+    val list = rememberLazyListState()
+    LaunchedEffect(messages, translation) { if (messages > 0) list.animateScrollToItem(messages - 1) }
+    LaunchedEffect(messages) {
+        snapshotFlow { list.layoutInfo.viewportSize.height }.drop(1).collect { if (messages > 0) list.scrollToItem(messages - 1) }
+    }
+    return list
+}
+
+@Composable
+fun ChatEmptyHint(modifier: Modifier = Modifier) = Box(modifier, contentAlignment = Alignment.Center) {
+    Text(
+        t("Сообщений пока нет. Нажмите готовый ответ или напишите сами.", "Азырынча билдирүү жок. Даяр жоопту басыңыз же өзүңүз жазыңыз."),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+        modifier = Modifier.widthIn(max = 260.dp).testTag("chat_empty_hint")
+    )
+}
 
 @Composable
 fun DriverChatOverlay(
@@ -156,12 +184,14 @@ fun DriverChatOverlay(
 
             // Messages
             LazyColumn(
+                state = rememberChatList(messages.size, messages.lastOrNull()?.let { done[it.id + "|" + targetFor(it)] }),
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
                     .padding(horizontal = 14.dp, vertical = 10.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
+                if (messages.isEmpty()) item { ChatEmptyHint(Modifier.fillParentMaxSize()) }
                 items(messages, key = { it.id }) { msg ->
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -205,17 +235,7 @@ fun DriverChatOverlay(
 
             // Quick Phrases Strip
             @OptIn(ExperimentalLayoutApi::class)
-            FlowRow(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                quickPhrases.forEach { phrase ->
-                    AssistChip(
-                        onClick = { onSendMessage(phrase) },
-                        label = { Text(phrase, style = MaterialTheme.typography.labelSmall) }
-                    )
-                }
-            }
+            ChatQuickPhrases(quickPhrases, onSendMessage)
 
             // Composer
             Row(
@@ -248,4 +268,24 @@ fun DriverChatOverlay(
             }
         }
     }
+}
+
+/** Ready answers under the messages. While the keyboard is open they stand in one row that slides, so the messages stay in view. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun ChatQuickPhrases(phrases: List<String>, onPick: (String) -> Unit) {
+    val typing = WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current) > 0
+    val chips = @Composable {
+        phrases.forEach { phrase ->
+            AssistChip(onClick = { onPick(phrase) }, label = { Text(phrase, maxLines = 1, style = MaterialTheme.typography.labelSmall) })
+        }
+    }
+    if (typing) Row(
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState()).padding(horizontal = 12.dp)
+    ) { chips() }
+    else FlowRow(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) { chips() }
 }
