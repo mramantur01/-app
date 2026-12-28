@@ -260,6 +260,8 @@ fun KgTaxiAppRoot() {
             onAuthError = { msg ->
                 isSigningIn = false
                 authError = msg
+                // The profile keeps the text; anywhere else the person would see nothing at all.
+                viewModel.say(msg)
             },
             scope = scope,
             onAuthCancelled = {
