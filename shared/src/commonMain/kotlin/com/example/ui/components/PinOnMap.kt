@@ -2,6 +2,7 @@ package com.example.ui.components
 
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -22,6 +23,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.i18n.t
+import com.example.ui.theme.isAppDark
 
 /** From the tip of the pin to the top of its head. */
 private val PinHeight = 58.dp
@@ -31,40 +33,43 @@ private val HintYellow = Color(0xFFFFD54F)
 @Composable
 internal fun BoxScope.StandingPin(color: Color, moving: Boolean) {
     val lift by animateDpAsState(if (moving) 14.dp else 0.dp, label = "pin")
+    // On the dark map the shadow and the cross are light, or nobody would see them.
+    val dark = isAppDark()
+    val mark = if (dark) Color.White else Color(0xFF1F2D30)
     Canvas(Modifier.align(Alignment.Center).size(48.dp, PinHeight * 2 + 40.dp)) {
         val ground = Offset(size.width / 2, size.height / 2)
         // The shadow on the ground marks the exact place.
-        drawOval(Color.Black.copy(alpha = 0.28f), Offset(ground.x - 11.dp.toPx(), ground.y - 4.dp.toPx()), Size(22.dp.toPx(), 8.dp.toPx()))
+        drawOval(mark.copy(alpha = 0.32f), Offset(ground.x - 11.dp.toPx(), ground.y - 4.dp.toPx()), Size(22.dp.toPx(), 8.dp.toPx()))
         if (lift > 2.dp) {
             val arm = 4.5.dp.toPx()
             for (side in listOf(-1f, 1f)) drawLine(
-                Color(0xFF1F2D30), Offset(ground.x - arm, ground.y - arm * side), Offset(ground.x + arm, ground.y + arm * side), 2.dp.toPx(), StrokeCap.Round
+                mark, Offset(ground.x - arm, ground.y - arm * side), Offset(ground.x + arm, ground.y + arm * side), 2.dp.toPx(), StrokeCap.Round
             )
         }
         val foot = ground.y - lift.toPx()
         val head = Offset(ground.x, foot - PinHeight.toPx() + 17.dp.toPx())
-        drawLine(lerp(color, Color.Black, 0.35f), head, Offset(ground.x, foot), 4.dp.toPx(), StrokeCap.Round)
+        drawLine(lerp(color, if (dark) Color.White else Color.Black, 0.35f), head, Offset(ground.x, foot), 4.dp.toPx(), StrokeCap.Round)
         drawCircle(Color.White, 17.dp.toPx(), head)
         drawCircle(color, 14.5.dp.toPx(), head)
         drawCircle(Color.White, 5.5.dp.toPx(), head)
     }
 }
 
-/** What happens at the place under the pin, in a dark cloud over its head. */
+/** What happens at the place under the pin, in a cloud over its head. */
 @Composable
 internal fun BoxScope.PinNote(text: String) {
+    val cloud = if (isAppDark()) Color.White else Color(0xFF1F2D30)
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier.align(Alignment.Center).graphicsLayer { translationY = -size.height / 2 - (PinHeight + 6.dp).toPx() }
     ) {
-        Surface(shape = RoundedCornerShape(14.dp), color = Color(0xFF1F2D30)) {
-            Text(
-                text, color = Color.White, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center,
-                modifier = Modifier.widthIn(max = 220.dp).padding(horizontal = 16.dp, vertical = 10.dp).testTag("pin_note")
-            )
-        }
+        // Not a Surface: that one keeps the finger to itself, and the map under the cloud would not move.
+        Text(
+            text, color = if (isAppDark()) Color(0xFF1F2D30) else Color.White, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center,
+            modifier = Modifier.widthIn(max = 250.dp).background(cloud, RoundedCornerShape(14.dp)).padding(horizontal = 16.dp, vertical = 10.dp).testTag("pin_note")
+        )
         Canvas(Modifier.size(18.dp, 9.dp)) {
-            drawPath(Path().apply { lineTo(size.width, 0f); lineTo(size.width / 2, size.height); close() }, Color(0xFF1F2D30))
+            drawPath(Path().apply { lineTo(size.width, 0f); lineTo(size.width / 2, size.height); close() }, cloud)
         }
     }
 }
