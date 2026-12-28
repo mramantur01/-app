@@ -433,7 +433,7 @@ fun ProfileWalletOverlay(
                                 )
                                 Column {
                                     Text("${place.label} (${place.city})", fontWeight = FontWeight.SemiBold)
-                                    Text(place.address, style = MaterialTheme.typography.bodySmall, maxLines = 1)
+                                    Text(place.address, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                                 }
                             }
                             IconButton(onClick = { viewModel.deleteSavedPlace(place.id) }) {
@@ -455,7 +455,7 @@ fun ProfileWalletOverlay(
                     FilterChip(
                         selected = businessTripsOnly,
                         onClick = { businessTripsOnly = !businessTripsOnly },
-                        label = { Text(t("Только B2B", "B2B гана"), style = MaterialTheme.typography.labelSmall) },
+                        label = { Text(t("Только рабочие", "Жумуш боюнча гана"), style = MaterialTheme.typography.labelSmall) },
                         modifier = Modifier.testTag("filter_b2b_trips_chip")
                     )
                 }
@@ -477,7 +477,7 @@ fun ProfileWalletOverlay(
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text("${com.example.i18n.tariffShown(trip.tariffName)} • ${trip.city}" + if (trip.businessTrip) " (B2B)" else "", fontWeight = FontWeight.Bold)
-                                    Text("${trip.pickupAddress} → ${trip.dropoffAddress}", style = MaterialTheme.typography.bodySmall, maxLines = 1)
+                                    Text("${trip.pickupAddress} → ${trip.dropoffAddress}", style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                                     Text(
                                         "${state.displayCurrency.formatSom(trip.totalPriceSom)} • ${com.example.i18n.paymentShown(trip.paymentMethod)}",
                                         fontFamily = JetBrainsMono,
@@ -680,12 +680,12 @@ private fun PassengerProfileMenu(state: KgTaxiUiState, onOpen: (String) -> Unit,
     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth().testTag("profile_menu")) {
         if ((!state.isSignedIn || (com.example.data.db.Cloud.accounts.isAnonymous && com.example.ui.components.normalizeKgPhone(state.profile.phone) == null)) && !driver) {
             Surface(shape = RoundedCornerShape(14.dp), color = KgTurquoiseLight, modifier = Modifier.fillMaxWidth().padding(bottom = 14.dp)) {
-                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                com.example.ui.theme.WhitePanelTheme { Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(t("Вы не вошли в аккаунт", "Сиз аккаунтка кире элексиз"), fontWeight = FontWeight.Bold, color = KgTurquoiseDark)
                     Text(t("Войдите, чтобы поездки, адреса и бонусы сохранялись и не потерялись.", "Сапарлар, даректер жана бонустар сакталышы үчүн кириңиз."), style = MaterialTheme.typography.bodySmall, color = KgTurquoiseDark)
                     Button(onClick = onSignIn, modifier = Modifier.fillMaxWidth().height(48.dp).testTag("profile_sign_in")) { Text(t("Войти", "Кирүү"), fontWeight = FontWeight.Bold) }
-                    TextButton(onClick = onRegister, modifier = Modifier.fillMaxWidth().testTag("profile_register")) { Text(t("Зарегистрироваться", "Катталуу")) }
-                }
+                    TextButton(onClick = onRegister, colors = ButtonDefaults.textButtonColors(contentColor = KgTurquoiseDark), modifier = Modifier.fillMaxWidth().testTag("profile_register")) { Text(t("Зарегистрироваться", "Катталуу")) }
+                } }
             }
         }
         val name = state.profile.displayName.ifBlank { if (driver) t("Водитель", "Айдоочу") else t("Пассажир", "Жүргүнчү") }
@@ -711,7 +711,7 @@ private fun PassengerProfileMenu(state: KgTaxiUiState, onOpen: (String) -> Unit,
         )
         }
         if (!driver) {
-            Text(t("${state.profile.bonusPoints} баллов", "${state.profile.bonusPoints} упай"), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.testTag("profile_bonus_line"))
+            Text(t("${state.profile.bonusPoints} баллов", "${state.profile.bonusPoints} упай"), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp).testTag("profile_bonus_line"))
             val steps = listOf(
                 state.profile.displayName.isNotBlank(), state.profile.phone.isNotBlank(),
                 state.profile.homeAddress.isNotBlank(), state.profile.workAddress.isNotBlank(), state.passengerPeople.isNotEmpty()
@@ -899,7 +899,7 @@ private fun PromoSection(state: KgTaxiUiState, viewModel: KgTaxiViewModel) {
         val code = viewModel.myInviteCode()
         if (code != null) {
             Surface(shape = RoundedCornerShape(16.dp), color = KgTurquoiseLight, modifier = Modifier.fillMaxWidth().padding(top = 6.dp)) {
-                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                com.example.ui.theme.WhitePanelTheme { Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(t("Ваш код для друзей", "Достор үчүн кодуңуз"), color = KgTurquoiseDark)
                     Text(code, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black, color = KgTurquoiseDark, modifier = Modifier.testTag("my_invite_code"))
                     Text(t("Друг получит скидку ${state.appConfig.referralPercent}% на первую поездку.", "Досуңуз биринчи сапарга ${state.appConfig.referralPercent}% арзандатуу алат."), style = MaterialTheme.typography.bodySmall, color = KgTurquoiseDark)
@@ -912,7 +912,7 @@ private fun PromoSection(state: KgTaxiUiState, viewModel: KgTaxiViewModel) {
                             context.say(t("Код скопирован", "Код көчүрүлдү"), long = false)
                         }, modifier = Modifier.weight(1f)) { Text(t("Копировать", "Көчүрүү")) }
                     }
-                }
+                } }
             }
         }
     }
@@ -1031,7 +1031,7 @@ private fun SupportSection(state: KgTaxiUiState, viewModel: KgTaxiViewModel) {
                     }
                     Surface(shape = RoundedCornerShape(50), color = if (tk.hasUnreadReply) MaterialTheme.colorScheme.primary else if (done) KgTurquoiseLight else MaterialTheme.colorScheme.surface) {
                         Text(label, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                            color = if (tk.hasUnreadReply) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface)
+                            color = if (tk.hasUnreadReply) MaterialTheme.colorScheme.onPrimary else if (done) KgTurquoiseDark else MaterialTheme.colorScheme.onSurface)
                     }
                 }
             }
@@ -1066,13 +1066,14 @@ private fun SupportBubble(fromSupport: Boolean, text: String, whenMs: Long) {
         Surface(
             shape = RoundedCornerShape(14.dp),
             color = if (fromSupport) MaterialTheme.colorScheme.surfaceVariant else KgTurquoiseLight,
+            contentColor = if (fromSupport) MaterialTheme.colorScheme.onSurface else com.example.ui.theme.KgInk,
             modifier = Modifier.fillMaxWidth(0.82f)
         ) {
             Column(Modifier.padding(10.dp)) {
                 Text(text)
                 Text(
                     (if (fromSupport) t("Поддержка • ", "Колдоо • ") else "") + fmtWhen(whenMs),
-                    style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant
+                    style = MaterialTheme.typography.labelSmall, color = if (fromSupport) MaterialTheme.colorScheme.onSurfaceVariant else KgTurquoiseDark
                 )
             }
         }
@@ -1386,14 +1387,14 @@ private fun PaymentChoiceSection(state: KgTaxiUiState, viewModel: KgTaxiViewMode
     val outline = MaterialTheme.colorScheme.outlineVariant
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Surface(shape = RoundedCornerShape(14.dp), color = KgTurquoiseLight, border = androidx.compose.foundation.BorderStroke(2.dp, MaterialTheme.colorScheme.primary), modifier = Modifier.fillMaxWidth().testTag("payment_cash")) {
-            Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            com.example.ui.theme.WhitePanelTheme { Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Icon(Icons.Default.Payments, contentDescription = null, tint = KgTurquoiseDark)
                 Column(Modifier.weight(1f)) {
                     Text(t("Наличные или QR", "Накталай же QR"), fontWeight = FontWeight.Medium)
                     Text(t("Платите водителю в машине", "Айдоочуга унаада төлөйсүз"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Icon(Icons.Default.Check, contentDescription = null, tint = KgTurquoiseDark)
-            }
+            } }
         }
         if (!state.cardPayOn) {
             Surface(shape = RoundedCornerShape(14.dp), color = Color.Transparent, border = androidx.compose.foundation.BorderStroke(1.dp, outline), modifier = Modifier.fillMaxWidth().testTag("payment_card_soon")) {
@@ -1577,7 +1578,6 @@ private fun BusinessSection(
                         Button(
                             onClick = onSignInWithGoogle,
                             shape = RoundedCornerShape(14.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1B1B1B), contentColor = Color.White),
                             modifier = Modifier.fillMaxWidth().height(50.dp).testTag("business_create_account")
                         ) { Text(t("Создать аккаунт", "Аккаунт түзүү")) }
                     }

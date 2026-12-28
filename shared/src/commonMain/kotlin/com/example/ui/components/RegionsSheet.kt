@@ -26,7 +26,7 @@ fun DetectedCityChip(cityName: String, modifier: Modifier = Modifier, onMap: Boo
     AssistChip(
         onClick = { open = true },
         label = { Text(cityName, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
-        leadingIcon = { Icon(Icons.Default.MyLocation, contentDescription = null, modifier = Modifier.size(16.dp), tint = KgTurquoiseDark) },
+        leadingIcon = { Icon(Icons.Default.MyLocation, contentDescription = null, modifier = Modifier.size(16.dp), tint = if (onMap) KgTurquoiseDark else com.example.ui.theme.tealInk) },
         colors = if (onMap) AssistChipDefaults.assistChipColors(containerColor = androidx.compose.ui.graphics.Color.White, labelColor = androidx.compose.ui.graphics.Color(0xFF1F2D30)) else AssistChipDefaults.assistChipColors(),
         elevation = if (onMap) AssistChipDefaults.assistChipElevation(elevation = 4.dp) else null,
         modifier = modifier.testTag("detected_city_chip")
@@ -45,7 +45,7 @@ fun RegionsSheet(currentCity: String, onDismiss: () -> Unit) {
             Text(t("Регионы и города", "Аймактар жана шаарлар"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold)
             Surface(shape = RoundedCornerShape(14.dp), color = KgTurquoise.copy(alpha = 0.12f), modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
                 Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.MyLocation, contentDescription = null, tint = KgTurquoiseDark)
+                    Icon(Icons.Default.MyLocation, contentDescription = null, tint = com.example.ui.theme.tealInk)
                     Spacer(Modifier.width(8.dp))
                     Column {
                         Text(t("Вы здесь: $currentCity", "Сиз бул жердесиз: $currentCity"), fontWeight = FontWeight.Bold)

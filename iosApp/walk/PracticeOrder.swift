@@ -18,7 +18,7 @@ final class PracticeOrder: Pages {
 
     /// From the main page to the price page with both places chosen.
     private func choosePlaces() {
-        tap("home_search"); tap("pick_dropoff_on_map", pause: 6)
+        openSearch(); tap("pick_dropoff_on_map", pause: 6)
         tap("map_point_done", pause: 8); pickedUpHere()
     }
 

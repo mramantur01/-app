@@ -590,7 +590,7 @@ fun DriverSidePassengerChatOverlay(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .statusBarsPadding()
+                // No gap for the clock here: the app's top bar stays above this page.
                 .navigationBarsPadding()
                 .imePadding()
         ) {
@@ -635,9 +635,11 @@ fun DriverSidePassengerChatOverlay(
             }
 
             LazyColumn(
+                state = rememberChatList(messages.size, messages.lastOrNull()?.let { done[it.id + "|" + targetFor(it)] }),
                 modifier = Modifier.weight(1f).fillMaxWidth().padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
+                if (messages.isEmpty()) item { ChatEmptyHint(Modifier.fillParentMaxSize()) }
                 items(messages, key = { it.id }) { msg ->
                     val isMeDriver = !msg.fromPassenger
                     Row(
@@ -675,18 +677,7 @@ fun DriverSidePassengerChatOverlay(
             }
 
             // 1-Tap Driver Quick Replies
-            @OptIn(ExperimentalLayoutApi::class)
-            FlowRow(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                driverTemplates.forEach { tpl ->
-                    AssistChip(
-                        onClick = { onSendDriverMessage(tpl) },
-                        label = { Text(tpl, style = MaterialTheme.typography.labelSmall) }
-                    )
-                }
-            }
+            ChatQuickPhrases(driverTemplates, onSendDriverMessage)
 
             Row(
                 modifier = Modifier.fillMaxWidth().padding(12.dp),

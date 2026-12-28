@@ -497,6 +497,10 @@ private fun DriverEarningsTabContent(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         DriverPageTitle(t("Деньги", "Акча"))
+        if (com.example.data.model.DemoExamples.ON && state.driverHistory.isEmpty()) Text(
+            t("Это пример: ваших поездок пока нет. Здесь будет ваш заработок.", "Бул мисал: сапарларыңыз азырынча жок. Бул жерде кирешеңиз болот."),
+            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.testTag("driver_money_example")
+        )
         DriverEarningsHero(state)
         DriverAccountCard(state = state, onSupport = onSupport, onTopupQr = onTopupQr, onCloseQr = onCloseQr, onPayout = onPayout, onLoadAccountNo = onLoadAccountNo)
         DriverGoalCard(state = state)
@@ -1436,7 +1440,7 @@ private fun DriverGoalCard(state: KgTaxiUiState) {
     val bonus = state.appConfig.goalBonusSom
     if (goal <= 0 || bonus <= 0) return
     val done = state.driverQuestTripsDone
-    Surface(shape = RoundedCornerShape(18.dp), color = Color(0xFFFFF8E1), modifier = Modifier.fillMaxWidth().testTag("driver_goal_card")) {
+    Surface(shape = RoundedCornerShape(18.dp), color = Color(0xFFFFF8E1), contentColor = Color(0xFF5D4037), modifier = Modifier.fillMaxWidth().testTag("driver_goal_card")) {
         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Default.EmojiEvents, contentDescription = null, tint = Color(0xFFF9A825))

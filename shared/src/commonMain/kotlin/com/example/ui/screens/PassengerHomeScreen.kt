@@ -122,6 +122,8 @@ fun PassengerHomeScreen(
                 )
             }
         } else {
+            // During a ride the card is as high as what is in it and stands at the bottom, the map takes all the rest.
+            val cardMaxHeight = maxHeight - 255.dp
             Column(modifier = Modifier.fillMaxSize()) {
                 if (state.activeRide != null) InteractiveKgMap(
                     strings = strings,
@@ -150,7 +152,7 @@ fun PassengerHomeScreen(
                     onCycleMapLayer = viewModel::cycleMapLayerStyle,
                     onVoiceSearch = onRequestVoice,
                     onOpenAiAssistant = onOpenAiChat,
-                    modifier = Modifier.fillMaxWidth().height(255.dp)
+                    modifier = Modifier.fillMaxWidth().weight(1f)
                 )
                 PassengerControlSheet(
                     strings = strings,
@@ -158,7 +160,7 @@ fun PassengerHomeScreen(
                     viewModel = viewModel,
                     onRequestVoice = onRequestVoice,
                     onOpenDriverChat = onOpenDriverChat,
-                    modifier = Modifier.weight(1f).fillMaxWidth()
+                    modifier = (if (state.activeRide == null) Modifier.weight(1f) else Modifier.heightIn(max = cardMaxHeight)).fillMaxWidth()
                 )
             }
         }
@@ -281,6 +283,7 @@ private fun PassengerControlSheet(
     Column(
         // Without the map it takes what is left, so the order button below keeps its size.
         modifier = (when {
+            state.activeRide != null -> Modifier.weight(1f, fill = false)
             !showMap -> Modifier.weight(1f)
             closed || closedPanelPx == 0 -> Modifier.heightIn(max = panelMaxHeight).onSizeChanged { if (panelLevel == 0 && panel.progress == 0f) closedPanelPx = it.height }
             else -> Modifier.height(with(density) {

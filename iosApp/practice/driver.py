@@ -22,8 +22,9 @@ while True:
     try:
         rides = everything("/rides")
         follow(rides)
-        if served is None and rides:
-            served, since = min(rides, key=lambda r: r["createdAt"])["id"], time.time()
+        waiting = [r for r in rides if r["status"] == "SEARCHING"]
+        if served is None and waiting:
+            served, since = min(waiting, key=lambda r: r["createdAt"])["id"], time.time()
         mine = next((r for r in rides if r["id"] == served), None)
         chat = everything(f"/rides/{served}/messages") if served else []
         passed = time.time() - since

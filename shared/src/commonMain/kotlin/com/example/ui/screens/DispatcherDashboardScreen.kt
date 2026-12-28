@@ -281,7 +281,7 @@ fun DispatcherDashboardScreen(
                 ) {
                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text("${order.tariffName} • ${order.passengerName} (${order.city})", fontWeight = FontWeight.Bold)
-                        Text("${order.pickupAddress} → ${order.dropoffAddress}", style = MaterialTheme.typography.bodySmall, maxLines = 1)
+                        Text("${order.pickupAddress} → ${order.dropoffAddress}", style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                         Text(
                             text = if (order.assignedDriverName != null) "Назначен: ${order.assignedDriverName}" else "Ожидает назначения • ${order.grossFareSom} ${strings.currencySom}",
                             style = MaterialTheme.typography.labelSmall,
@@ -335,7 +335,7 @@ fun DispatcherDashboardScreen(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text("LIVE • ${live.tariffName} (${live.city})", fontWeight = FontWeight.Bold, color = UberBlue)
-                        Text("${live.pickupAddress} → ${live.dropoffAddress}", style = MaterialTheme.typography.bodySmall, maxLines = 1)
+                        Text("${live.pickupAddress} → ${live.dropoffAddress}", style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                     }
                     Text("${live.totalPriceSom}с", fontFamily = JetBrainsMono, fontWeight = FontWeight.Bold)
                 }
@@ -355,7 +355,7 @@ fun DispatcherDashboardScreen(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text("${trip.serviceType} • ${trip.tariffName} (${trip.city})", fontWeight = FontWeight.SemiBold)
-                        Text("${trip.pickupAddress} → ${trip.dropoffAddress}", style = MaterialTheme.typography.bodySmall, maxLines = 1)
+                        Text("${trip.pickupAddress} → ${trip.dropoffAddress}", style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                     }
                     Text("${trip.totalPriceSom} ${strings.currencySom}", fontFamily = JetBrainsMono, fontWeight = FontWeight.Bold)
                 }

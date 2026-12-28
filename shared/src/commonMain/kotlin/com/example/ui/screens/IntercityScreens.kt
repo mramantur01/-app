@@ -777,7 +777,7 @@ fun DriverIntercityScreen(state: KgTaxiUiState, viewModel: KgTaxiViewModel, onDi
                         OutlinedButton(onClick = { chat = trip to th }, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth().testTag("trip_chat_thread")) {
                             Icon(Icons.AutoMirrored.Filled.Chat, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(8.dp))
-                            Text("${th.name.ifBlank { t("Пассажир", "Жүргүнчү") }}: ${th.lastText}", maxLines = 1, modifier = Modifier.weight(1f))
+                            Text("${th.name.ifBlank { t("Пассажир", "Жүргүнчү") }}: ${th.lastText}", maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                         }
                     }
                     requests.forEach { r ->

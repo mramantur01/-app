@@ -475,6 +475,7 @@ class KgTaxiViewModel(
         applicationWatchJob?.cancel(); applicationWatchJob = null
         roleTariffsJob?.cancel(); roleTariffsJob = null
         _uiState.update { it.copy(passengerRides = emptyList(), supportTickets = emptyList(), accountDeleting = false) }
+        rolesLoaded = false
         _uiState.update { it.copy(registration = null, registrationOpen = false, isAdmin = false, driverAllowedTariffs = emptySet(), driverAccountNo = "") }
         passengerPreordersJob?.cancel()
         passengerPreordersJob = null
@@ -565,6 +566,7 @@ class KgTaxiViewModel(
             _uiState.update {
                 it.copy(
                     allowedRoles = allowed,
+                    registrationOpen = it.registrationOpen && !(AppKind.isDriver && AppRole.DRIVER in allowed && it.registration?.type == null && !it.registrationStartAsDriver),
                     role = when {
                         AppKind.isDriver && AppRole.DRIVER in allowed -> AppRole.DRIVER
                         it.role in allowed -> it.role
@@ -1997,6 +1999,8 @@ class KgTaxiViewModel(
         viewModelScope.launch {
             val info = registrationRepo.fetch()
             val byPhone = _uiState.value.signedInUid.let { it != null && it == themePrefs().getString("by_phone_uid", null) }
+            // A driver let in without this form is not asked "Кто вы?": wait a moment for the role.
+            if (AppKind.isDriver && info.type == null) kotlinx.coroutines.withTimeoutOrNull(5_000) { while (!rolesLoaded) delay(100) }
             // Restore the phone from registration if the local profile lost it.
             if (info.phone.isNotBlank()) {
                 val saved = dao.getProfileOnce()
@@ -2009,7 +2013,7 @@ class KgTaxiViewModel(
                 it.copy(
                     registration = info,
                     // First sign-in: ask who the user is.
-                    registrationOpen = it.registrationOpen || (info.type == null && !byPhone && !(AppKind.isDriver && com.example.util.RegistrationDraft.load(appContext)["phoneDone"] == "true")),
+                    registrationOpen = it.registrationOpen || (info.type == null && !byPhone && !(AppKind.isDriver && (AppRole.DRIVER in it.allowedRoles || com.example.util.RegistrationDraft.load(appContext)["phoneDone"] == "true"))),
                     driverApplicationStatus = info.driverStatus ?: it.driverApplicationStatus
                 )
             }

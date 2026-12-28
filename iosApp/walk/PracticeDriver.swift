@@ -28,6 +28,8 @@ final class PracticeDriver: Pages {
         write(asked["DRIVER_MAIL"] ?? "", into: "email_input"); write(asked["DRIVER_WORD"] ?? "", into: "password_input")
         shot("driver_mail")
         tap("email_sign_in", pause: 6)
+        // The first time the app explains how to work; later it does not come back.
+        if find("driver_first_steps").waitForExistence(timeout: 8) || find("Понятно").exists { shot("driver_first_steps"); tap("Понятно", pause: 2) }
         see("driver_tab_line", within: 20, "the driver's pages did not open"); shot("driver_line"); words("driver_line")
     }
 

@@ -469,7 +469,7 @@ private fun QuickPlaceChip(icon: ImageVector, title: String, address: String, ta
         Row(Modifier.padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Icon(icon, contentDescription = null, tint = KgTurquoise, modifier = Modifier.size(18.dp))
             Column {
-                Text(title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = ink, maxLines = 1)
+                Text(title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = ink, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                 Text(
                     address.ifBlank { t("указать адрес", "даректи көрсөтүү") },
                     style = MaterialTheme.typography.labelSmall, color = ink.copy(alpha = 0.6f), maxLines = 1, overflow = TextOverflow.Ellipsis

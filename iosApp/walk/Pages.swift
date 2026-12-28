@@ -33,6 +33,26 @@ class Pages: XCTestCase {
         Thread.sleep(forTimeInterval: pause)
     }
 
+    /// "Куда едем?" on the main page. Writes down where the button stood: a page that moves under the finger loses the tap.
+    func openSearch() {
+        let button = find("home_search"), sheet = find("pick_dropoff_on_map")
+        XCTAssertTrue(button.waitForExistence(timeout: 10), "no «home_search» on the page")
+        var places = ""
+        for attempt in 1...3 {
+            places += "\(name) \(attempt): before \(button.frame)"
+            button.tap()
+            let opened = sheet.waitForExistence(timeout: 6)
+            places += opened ? ", opened\n" : ", after \(button.exists ? "\(button.frame)" : "gone"), lost\n"
+            if opened { break }
+            shot("search_lost_\(attempt)")
+        }
+        let file = folder.appendingPathComponent("walk_search_taps.txt")
+        let earlier = (try? String(contentsOf: file, encoding: .utf8)) ?? ""
+        try? (earlier + places).write(to: file, atomically: true, encoding: .utf8)
+        XCTAssertTrue(sheet.exists, "«Куда едем?» did not open the search")
+        Thread.sleep(forTimeInterval: 2)
+    }
+
     /// A button in a window of the iPhone itself, over the app. A window left open would take the taps of the next check.
     @discardableResult
     func answerPhone(_ button: String, within seconds: TimeInterval = 8, pause: TimeInterval = 3) -> Bool {

@@ -351,19 +351,7 @@ data class KgTaxiUiState(
     val ownerPendingBalanceSom: Int = 0,
     val ownerTotalSettledSom: Int = 0,
     val ownerCommissionLedger: List<OwnerCommissionEntry> = emptyList(),
-    val ownerSettlements: List<OwnerBankSettlementRecord> = listOf(
-        OwnerBankSettlementRecord(
-            id = "os_seed_1",
-            bankName = "MBank",
-            destinationMasked = "•••• 9960",
-            amountSom = 6840,
-            entriesCount = 42,
-            automatic = true,
-            liveGatewayDelivered = false,
-            referenceCode = "KGT-AUTO-88412",
-            timeLabel = "Вчера, 23:55"
-        )
-    ),
+    val ownerSettlements: List<OwnerBankSettlementRecord> = emptyList(),
     val ownerPayoutBusy: Boolean = false
 ) {
     /** Last digits of the card that pays, or null when none is linked. */

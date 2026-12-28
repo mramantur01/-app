@@ -29,7 +29,7 @@ final class Walk: Pages {
 
     /// Up to the page with the prices; the order button is not touched.
     func test5Search() {
-        tap("home_search"); shot("search")
+        openSearch(); shot("search")
         tap("destination_search_input"); shot("search_keyboard")
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5), "the keyboard did not open")
         if app.keyboards.count > 0 { app.typeText("Манаса 40") }
@@ -39,7 +39,7 @@ final class Walk: Pages {
 
     /// The map with a pin in the middle: it must open where the passenger is. Then the app asks where to pick up.
     func test8Pin() {
-        tap("home_search"); tap("pick_dropoff_on_map", pause: 6); shot("pin")
+        openSearch(); tap("pick_dropoff_on_map", pause: 6); shot("pin")
         tap("map_point_done", pause: 8); pickedUpHere(); shot("prices"); words("prices")
         XCTAssertTrue(find("сом").exists, "no price on the order page")
     }

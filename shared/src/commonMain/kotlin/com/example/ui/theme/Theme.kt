@@ -81,16 +81,29 @@ private val UberShapes = Shapes(
 
 /** The clock and the battery at the top of the phone stay readable on the app's background. */
 @Composable
-internal expect fun SystemBars(darkTheme: Boolean)
+internal expect fun SystemBars(darkTheme: Boolean, fromPhone: Boolean)
+
+/** Pages that stay light in the dark theme too (registration). While one is open, the clock and the battery above it are dark. */
+private val lightPages = androidx.compose.runtime.mutableIntStateOf(0)
+
+@Composable
+fun LightPageBars() {
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        lightPages.intValue++
+        onDispose { lightPages.intValue-- }
+    }
+}
 
 @Composable
 fun KgTaxiTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     textScale: Float = 1f,
+    /** The theme is the phone's own. On the iPhone the app's choice must not hide the phone's. */
+    fromPhone: Boolean = false,
     content: @Composable () -> Unit
 ) {
     val colorScheme = if (darkTheme) DarkColors else LightColors
-    SystemBars(darkTheme)
+    SystemBars(darkTheme && lightPages.intValue == 0, fromPhone)
     val text = textFont()
     val mono = monoFont()
     val typography = remember(text, mono) { kgTypography(text, mono) }
@@ -126,3 +139,6 @@ fun WhitePanelTheme(content: @Composable () -> Unit) {
 fun isAppDark(): Boolean = androidx.compose.material3.MaterialTheme.colorScheme.background.let {
     it.luminance() < 0.5f
 }
+
+/** The brand's dark turquoise for letters and signs; on the dark theme its light one, or they could not be read. */
+val tealInk: Color @Composable get() = if (isAppDark()) KgTurquoiseLight else KgTurquoiseDark
