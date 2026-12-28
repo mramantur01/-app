@@ -35,6 +35,7 @@ import platform.Foundation.NSProcessInfo
 import swiftPMImport.dev.gitlive.firebase.app.FIRApp
 import swiftPMImport.dev.gitlive.firebase.auth.FIRAuth
 import swiftPMImport.dev.gitlive.firebase.firestore.FIRFirestore
+import swiftPMImport.dev.gitlive.firebase.firestore.FIRFirestoreSettings
 
 /** Connects the iPhone app to the same database, accounts and server as the Android one. */
 @OptIn(ExperimentalForeignApi::class, kotlin.experimental.ExperimentalNativeApi::class)
@@ -47,7 +48,8 @@ object IosCloud {
         get() = if (Platform.isDebugBinary) NSProcessInfo.processInfo.environment["PRACTICE_SERVER"] as? String else null
 
     private fun store(): FIRFirestore = FIRFirestore.firestoreForDatabase(DATABASE).also { store ->
-        practice?.let { store.useEmulatorWithHost(it, 8085) }
+        // Not useEmulatorWithHost: it keeps the encryption on, and the practice server does not know it.
+        practice?.let { store.settings = FIRFirestoreSettings().apply { host = "$it:8085"; sslEnabled = false } }
     }
 
     /** Runs once when the app starts, before any screen. Firebase reads GoogleService-Info.plist of the app. */

@@ -116,7 +116,8 @@ fun KgTaxiApp(state: KgTaxiUiState, authUser: SignedInUser?, viewModel: KgTaxiVi
         authError = null
         window { problem ->
             isSigningIn = false
-            if (problem != null) authError = problem
+            // The profile keeps the text; anywhere else the person would see nothing at all.
+            if (problem != null) { authError = problem; viewModel.say(problem) }
         }
     }
 

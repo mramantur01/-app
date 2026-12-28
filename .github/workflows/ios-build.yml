@@ -122,6 +122,12 @@ jobs:
             -destination "id=$(cat "$OUT/phone.txt")" -derivedDataPath build/ios -only-testing:"${APP}Walk/${{ matrix.practice }}" 2>&1 \
             | tee -a build-full.log | grep -E "error:|^Test Case|Executed|^\*\*" | cut -c1-300 | tee "$OUT/practice.log"
 
+      # What the app itself and Firebase wrote down in all these checks: every problem has its line here.
+      - name: Own words of the app
+        if: always()
+        run: |
+          xcrun simctl spawn booted log show --last 50m --style compact --predicate 'process BEGINSWITH "KG" AND (subsystem CONTAINS "firebase" OR eventMessage BEGINSWITH "Auth: " OR eventMessage BEGINSWITH "Database: " OR eventMessage BEGINSWITH "FaceCheck: " OR eventMessage CONTAINS "Uncaught Kotlin")' | cut -c1-500 | tail -400 > "$OUT/own.log" || true
+
       # What the app asked on the internet during the walk, and how the same address search answers this Mac.
       - name: Internet during the walk
         if: always()

@@ -24,6 +24,8 @@ import com.example.data.local.LocalMaintenanceEntity
 import com.example.data.local.LocalProfileEntity
 import com.example.data.local.LocalSavedPlaceEntity
 import com.example.data.local.LocalTripEntity
+import com.example.data.local.SavedProfile
+import com.example.data.local.withoutMadeUpValues
 import com.example.data.model.*
 import com.example.i18n.AppLanguage
 import com.example.util.EmergencyHelper
@@ -187,11 +189,11 @@ class KgTaxiViewModel(
         }
     }
 
+    private val savedProfile by lazy { SavedProfile(dao::getProfileOnce, dao::upsertProfile) }
+
     private fun seedAndObserveLocalDatabase() {
         viewModelScope.launch {
-            if (dao.getProfileOnce() == null) {
-                dao.upsertProfile(LocalProfileEntity())
-            }
+            savedProfile.change { it }
             // Older versions seeded made-up data on first launch (a fake family member would even
             // receive SOS text messages). Remove those demo rows if they are still on the phone.
             listOf("home_1", "work_1", "fav_1").forEach { dao.deleteSavedPlace(it) }
@@ -202,12 +204,7 @@ class KgTaxiViewModel(
 
         viewModelScope.launch {
             dao.observeProfile().filterNotNull().collect { stored ->
-                // Older versions filled the profile with made-up values (a fake phone went to drivers with every order).
-                val profile = stored.copy(
-                    phone = stored.phone.takeUnless { it == "+996 555 010 996" }.orEmpty(),
-                    homeAddress = stored.homeAddress.takeUnless { it == "пр. Чуй 155, Бишкек" }.orEmpty(),
-                    workAddress = stored.workAddress.takeUnless { it == "ТРЦ Asia Mall, пр. Ч. Айтматова 3" }.orEmpty()
-                )
+                val profile = stored.withoutMadeUpValues()
                 val city = KgGeoCatalog.cityByName(profile.preferredCity)
                 _uiState.update { state ->
                     state.copy(
@@ -285,16 +282,16 @@ class KgTaxiViewModel(
         }
 
         viewModelScope.launch {
-            // Read the saved profile first: the screen state may still be the empty default at startup,
+            // From the saved profile: the screen state may still be the empty default at startup,
             // and writing it back would wipe the phone and saved addresses.
-            val current = dao.getProfileOnce() ?: _uiState.value.profile
-            val keepName = current.displayName.takeIf { it.isNotBlank() && it != "Пассажир" && it != "Гость" }
-            val updated = current.copy(
-                displayName = keepName ?: displayName?.takeIf { it.isNotBlank() } ?: current.displayName,
-                email = email ?: current.email,
-                phone = phoneNumber?.takeIf { it.isNotBlank() } ?: current.phone
-            )
-            dao.upsertProfile(updated)
+            val updated = savedProfile.change { current ->
+                val keepName = current.displayName.takeIf { it.isNotBlank() && it != "Пассажир" && it != "Гость" }
+                current.copy(
+                    displayName = keepName ?: displayName?.takeIf { it.isNotBlank() } ?: current.displayName,
+                    email = email ?: current.email,
+                    phone = phoneNumber?.takeIf { it.isNotBlank() } ?: current.phone
+                )
+            }
             firestoreSync.syncProfile(updated)
         }
 
@@ -308,8 +305,7 @@ class KgTaxiViewModel(
                 .collect { remote ->
                     if (remote != null) {
                         // From the database: the screen state may still hold the defaults right after a start.
-                        val local = dao.getProfileOnce() ?: _uiState.value.profile
-                        dao.upsertProfile(
+                        savedProfile.change { local ->
                             local.copy(
                                 displayName = remote.displayName.ifBlank { local.displayName },
                                 phone = remote.phone.ifBlank { local.phone },
@@ -329,7 +325,7 @@ class KgTaxiViewModel(
                                 darkTheme = local.darkTheme,
                                 soundEnabled = local.soundEnabled
                             )
-                        )
+                        }
                     }
                 }
         }
@@ -1972,9 +1968,7 @@ class KgTaxiViewModel(
             if (info.phone.isNotBlank()) {
                 val saved = dao.getProfileOnce()
                 if (saved != null && saved.phone.isBlank()) {
-                    val fixed = saved.copy(phone = info.phone)
-                    dao.upsertProfile(fixed)
-                    firestoreSync.syncProfile(fixed)
+                    firestoreSync.syncProfile(savedProfile.change { it.copy(phone = it.phone.ifBlank { info.phone }) })
                 }
             }
             _uiState.update {
@@ -2556,7 +2550,7 @@ class KgTaxiViewModel(
                 } else null
             }
             if (res.isSuccess) {
-                dao.upsertProfile(LocalProfileEntity())
+                savedProfile.change { LocalProfileEntity() }
                 docPrefs.edit().clear().apply()
                 _uiState.update {
                     it.copy(
@@ -3152,6 +3146,9 @@ class KgTaxiViewModel(
     }
 
     /** Banner for features that are switched off in [FeatureFlags]. */
+    /** A short message at the top of the screen. */
+    fun say(message: String) = _uiState.update { it.copy(statusBanner = message) }
+
     fun showComingSoon(featureName: String) {
         _uiState.update { it.copy(statusBanner = t("$featureName скоро появится в KG Taxi.", "$featureName жакында KG Taxi'де чыгат.")) }
     }
@@ -4294,8 +4291,7 @@ class KgTaxiViewModel(
             // Award 10% cashback with KG Plus (KG One) or 5% standard
             val rate = if ((FeatureFlags.WALLET && _uiState.value.profile.kgOneActive)) 0.10 else 0.05
             val bonusGain = max(10, (r.totalPriceSom * rate).roundToInt())
-            val nextProfile = _uiState.value.profile.copy(bonusPoints = _uiState.value.profile.bonusPoints + bonusGain)
-            dao.upsertProfile(nextProfile)
+            val nextProfile = savedProfile.change { it.copy(bonusPoints = it.bonusPoints + bonusGain) }
             if (_uiState.value.isSignedIn) {
                 firestoreSync.syncTripCreate(entity)
                 firestoreSync.syncProfile(nextProfile)
@@ -4365,9 +4361,9 @@ class KgTaxiViewModel(
             )
         }
         viewModelScope.launch {
-            dao.upsertProfile(updated)
+            val saved = savedProfile.change(transform)
             if (_uiState.value.isSignedIn) {
-                firestoreSync.syncProfile(updated)
+                firestoreSync.syncProfile(saved)
             }
         }
     }
