@@ -31,7 +31,9 @@ import kotlin.coroutines.resume
 
 /** The iPhone's notifications: shown now or at a set time (then also with the app closed). */
 internal object IosNotices {
+    /** The server gives its pushes the same names (functions/index.js). */
     const val NEW_ORDER = "new_order"
+    const val HELP_CALL = "help_call"
     private const val MY_TRIPS = "my_trips"
     private const val INTERCITY_ORDER = "intercity_order"
 

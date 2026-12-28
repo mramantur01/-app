@@ -48,18 +48,32 @@ async function tokenOf(uid, collection) {
   return snap.exists ? snap.get("token") : null;
 }
 
+// An iPhone shows a push by itself, also when the app is closed, so the push names the sound: a file KG Driver keeps on
+// the phone (IosDriverSignals.kt) or the usual one. The collapse id lets the app replace and take back its own alert.
+const IPHONE_ALERTS = {
+  new_ride: { sound: "new_order.wav", id: "new_order" },
+  help_call: { sound: "help.wav", id: "help_call" },
+};
+function forIphone(title, body, type) {
+  const loud = IPHONE_ALERTS[type];
+  if (!loud) return { payload: { aps: { sound: "default" } } };
+  return {
+    headers: { "apns-collapse-id": loud.id },
+    payload: { aps: { alert: { title, body }, sound: loud.sound, "interruption-level": "time-sensitive" } },
+  };
+}
+
 async function send(tokens, title, body, data = {}, channelId = "kg_taxi_trips", dataOnly = false) {
   const list = tokens.filter(Boolean);
   if (list.length === 0) return;
   // dataOnly: the app builds the alert itself (siren, full screen), so it runs even when the app is closed.
   const res = await getMessaging().sendEachForMulticast(
     dataOnly
-      ? { tokens: list, data: { ...data, title, body }, android: { priority: "high" } }
+      ? { tokens: list, data: { ...data, title, body }, android: { priority: "high" }, apns: forIphone(title, body, data.type) }
       : {
         tokens: list, notification: { title, body }, data,
         android: { priority: "high", notification: { channelId } },
-        // An iPhone shows a push without a sound unless it is asked for one.
-        apns: { payload: { aps: { sound: "default" } } },
+        apns: forIphone(title, body, data.type),
       }
   );
   // Forget tokens of uninstalled apps.

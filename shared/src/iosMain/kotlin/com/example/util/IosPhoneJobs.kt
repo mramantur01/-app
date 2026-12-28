@@ -57,6 +57,7 @@ internal object IosPhoneJobs : PhoneJobs {
     override fun clearHelpAlert() {
         stopOrderVibration()
         IosDriverSignals.stopSiren()
+        IosNotices.remove(IosNotices.HELP_CALL)
     }
     override fun rideIsMine(rideId: String) = NewsAlerts.mine(IosPhone, this, rideId)
 

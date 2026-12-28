@@ -14,14 +14,17 @@ import platform.Foundation.NSFileManager
 import platform.Foundation.NSHomeDirectory
 import platform.Foundation.NSURL
 import platform.Foundation.writeToFile
+import platform.darwin.DISPATCH_QUEUE_PRIORITY_DEFAULT
 import platform.darwin.DISPATCH_TIME_NOW
 import platform.darwin.dispatch_after
+import platform.darwin.dispatch_async
+import platform.darwin.dispatch_get_global_queue
 import platform.darwin.dispatch_get_main_queue
 import platform.darwin.dispatch_time
 
 /** The loud signals of KG Driver: a new order and another driver's call for help. */
 internal object IosDriverSignals {
-    /** The iPhone finds the sounds of notifications by name in this folder. */
+    /** The iPhone finds the sounds of notifications by name in Library/Sounds. The server names these files too (functions/index.js). */
     const val NEW_ORDER_SOUND = "new_order.wav"
     private const val SIREN = "help.wav"
     private const val ORDER_MS = 10_000L
@@ -35,13 +38,13 @@ internal object IosDriverSignals {
 
     /** Three calls of three rising tones: about five seconds. */
     private val ringing = List(3) { listOf(Note(1050, 160), Note(0, 50), Note(1320, 160), Note(0, 50), Note(1760, 320), Note(0, 60), Note(1760, 320), Note(0, 500)) }.flatten()
-    /** One turn of the siren; it is played round and round. */
-    private val wail = listOf(Note(960, 480), Note(720, 480))
+    /** Ten turns of the siren. In the app it is played round and round, a push of the server plays it once. */
+    private val wail = List(10) { listOf(Note(960, 480), Note(720, 480)) }.flatten()
 
     private fun soundFile(name: String): String = "${NSHomeDirectory()}/Library/Sounds/$name"
 
     /** Makes the sound files once. */
-    fun prepare() {
+    fun prepare() = dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT.toLong(), 0u)) {
         NSFileManager.defaultManager.createDirectoryAtPath("${NSHomeDirectory()}/Library/Sounds", withIntermediateDirectories = true, attributes = null, error = null)
         listOf(NEW_ORDER_SOUND to ringing, SIREN to wail).forEach { (name, notes) ->
             if (!NSFileManager.defaultManager.fileExistsAtPath(soundFile(name))) CueSound.wav(notes).toData().writeToFile(soundFile(name), atomically = true)
