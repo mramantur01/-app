@@ -1,0 +1,52 @@
+import XCTest
+
+/// What every check of the app needs: opening it, finding words and buttons, pictures.
+class Pages: XCTestCase {
+    let app = XCUIApplication()
+    let phone = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+    let folder = URL(fileURLWithPath: ProcessInfo.processInfo.environment["OUT"] ?? NSTemporaryDirectory())
+
+    /// Passes the iPhone's question about notifications and the greeting, which is shown until it is passed once.
+    func open() {
+        continueAfterFailure = true
+        app.launch()
+        let allow = phone.buttons["Разрешить"]
+        if allow.waitForExistence(timeout: 8) { allow.tap() }
+        let skip = find("Пропустить")
+        if skip.waitForExistence(timeout: 6) { shot("greeting"); skip.tap() }
+        Thread.sleep(forTimeInterval: 4)
+    }
+
+    func shot(_ name: String) {
+        try? XCUIScreen.main.screenshot().pngRepresentation.write(to: folder.appendingPathComponent("walk_\(name).png"))
+    }
+
+    func find(_ words: String) -> XCUIElement {
+        app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@ OR identifier == %@", words, words)).firstMatch
+    }
+
+    func tap(_ words: String, pause: TimeInterval = 3) {
+        let element = find(words)
+        for _ in 0..<4 where !(element.waitForExistence(timeout: 3) && element.isHittable) { app.swipeUp() }
+        XCTAssertTrue(element.exists, "no «\(words)» on the page")
+        if element.exists { element.tap() }
+        Thread.sleep(forTimeInterval: pause)
+    }
+
+    /// The iPhone's way back: a finger from the left edge.
+    func back() {
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.0, dy: 0.5))
+            .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.5)))
+        Thread.sleep(forTimeInterval: 2)
+    }
+
+    func words(_ name: String) {
+        try? app.debugDescription.write(to: folder.appendingPathComponent("walk_\(name).txt"), atomically: true, encoding: .utf8)
+    }
+
+    /// With a destination chosen, the app opens the map for the pickup place: agree with the pin.
+    func pickedUpHere() {
+        XCTAssertTrue(find("Точка А: где вас забрать?").waitForExistence(timeout: 8), "the app did not ask where to pick up")
+        tap("map_point_done", pause: 6)
+    }
+}

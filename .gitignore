@@ -27,3 +27,5 @@ keystore.properties
 
 # Made on a Mac from iosApp/project.yml
 /iosApp/*.xcodeproj
+# Firebase settings of the iPhone apps: made by the build (see .github/workflows/ios-build.yml)
+/iosApp/**/GoogleService-Info.plist

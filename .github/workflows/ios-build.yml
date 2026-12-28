@@ -51,15 +51,24 @@ jobs:
           HOMEBREW_NO_AUTO_UPDATE=1 brew install xcodegen
           mkdir -p ~/.gradle && printf 'org.gradle.workers.max=2\norg.gradle.configuration-cache=false\n' >> ~/.gradle/gradle.properties
 
-      # Until the iPhone app is registered in Firebase, it starts with an empty address book: no sign-in, no database.
-      - name: Stand-in Firebase settings
+      # The app's Firebase settings. The key is the one already public in google-services.json; the file for the
+      # App Store build has a key of its own and is kept outside git.
+      - name: Firebase settings
         run: |
-          P=iosApp/iosApp/GoogleService-Info.plist; [ -f "$P" ] && exit 0
-          B=/usr/libexec/PlistBuddy
-          for kv in "API_KEY $(printf 'A%.0s' $(seq 39))" "GCM_SENDER_ID 123456789012" "GOOGLE_APP_ID 1:123456789012:ios:0123456789abcdef012345" \
-                    "PROJECT_ID kgtaxi-placeholder" "BUNDLE_ID com.kgtaxi.app" "STORAGE_BUCKET kgtaxi-placeholder.appspot.com" "PLIST_VERSION 1"; do
-            $B -c "Add :${kv%% *} string ${kv#* }" "$P"
-          done
+          P=iosApp/iosApp/GoogleService-Info.plist
+          python3 - "$P" <<'PY'
+          import json, plistlib, sys
+          known = json.load(open("app/google-services.json"))
+          client = "97349031867-rn7ps5e9qkrnu4tde5edujb4c2ec0jad"
+          plistlib.dump({
+              "API_KEY": known["client"][0]["api_key"][0]["current_key"], "GCM_SENDER_ID": known["project_info"]["project_number"],
+              "PROJECT_ID": known["project_info"]["project_id"], "STORAGE_BUCKET": known["project_info"]["storage_bucket"],
+              "GOOGLE_APP_ID": "1:97349031867:ios:3b2566c564e3b16757969e", "BUNDLE_ID": "com.kgtaxi.app", "PLIST_VERSION": "1",
+              "CLIENT_ID": client + ".apps.googleusercontent.com", "REVERSED_CLIENT_ID": "com.googleusercontent.apps." + client,
+              "IS_GCM_ENABLED": True, "IS_SIGNIN_ENABLED": True}, open(sys.argv[1], "wb"))
+          PY
+          # Only for the practice server on this Mac (http without encryption).
+          /usr/libexec/PlistBuddy -c "Add :NSAppTransportSecurity dict" -c "Add :NSAppTransportSecurity:NSAllowsLocalNetworking bool true" iosApp/iosApp/Info.plist
 
       - name: Xcode project
         run: |
@@ -85,14 +94,24 @@ jobs:
         run: |
           set -o pipefail
           TEST_RUNNER_OUT="$OUT" xcodebuild test -project iosApp/KGTaxi.xcodeproj -scheme KGTaxi -configuration Debug \
-            -destination "id=$(cat "$OUT/phone.txt")" -derivedDataPath build/ios CODE_SIGN_IDENTITY=- 2>&1 \
+            -destination "id=$(cat "$OUT/phone.txt")" -derivedDataPath build/ios CODE_SIGN_IDENTITY=- -only-testing:KGTaxiWalk/Walk 2>&1 \
             | tee -a build-full.log | grep -E "error:|^Test Case|Executed|^BUILD|^\*\*|What went wrong" | cut -c1-300 | tee "$OUT/walk.log"
+
+      # A whole ride against a practice server on this Mac: never against the real database.
+      - name: Practice ride
+        if: ${{ !cancelled() && hashFiles('ios-out/phone.txt') != '' }}
+        run: |
+          set -o pipefail
+          bash iosApp/practice/start.sh "$OUT"
+          TEST_RUNNER_OUT="$OUT" xcodebuild test-without-building -project iosApp/KGTaxi.xcodeproj -scheme KGTaxi -configuration Debug \
+            -destination "id=$(cat "$OUT/phone.txt")" -derivedDataPath build/ios -only-testing:KGTaxiWalk/PracticeOrder 2>&1 \
+            | tee -a build-full.log | grep -E "error:|^Test Case|Executed|^\*\*" | cut -c1-300 | tee "$OUT/practice.log"
 
       # What the app asked on the internet during the walk, and how the same address search answers this Mac.
       - name: Internet during the walk
         if: always()
         run: |
-          xcrun simctl spawn booted log show --last 14m --style compact --predicate 'process == "KGTaxi" AND (eventMessage CONTAINS "url: https" OR eventMessage CONTAINS "summary for task")' | cut -c1-420 | grep -v crashlytics | tail -150 > "$OUT/net.log" || true
+          xcrun simctl spawn booted log show --last 25m --style compact --predicate 'process == "KGTaxi" AND (eventMessage CONTAINS "url: https" OR eventMessage CONTAINS "summary for task")' | cut -c1-420 | grep -v crashlytics | tail -150 > "$OUT/net.log" || true
           for u in "api/?q=%D0%9C%D0%B0%D0%BD%D0%B0%D1%81%D0%B0%2040&limit=3" "reverse?lat=42.8746&lon=74.5698&limit=2"; do
             curl -s -m 20 -w '\n%{http_code} %{time_total}s\n' "https://photon.komoot.io/$u" | cut -c1-300 >> "$OUT/net.log" || true
           done

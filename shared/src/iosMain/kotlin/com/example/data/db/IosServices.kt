@@ -22,6 +22,7 @@ import com.google.firebase.auth.PhoneAuthOptions
 import com.google.firebase.auth.PhoneAuthProvider
 import com.google.firebase.functions.FirebaseFunctions
 import com.google.firebase.functions.FirebaseFunctionsException
+import kotlin.native.Platform
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.awaitClose
@@ -29,18 +30,29 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.tasks.await
+import platform.Foundation.NSProcessInfo
 import swiftPMImport.dev.gitlive.firebase.app.FIRApp
+import swiftPMImport.dev.gitlive.firebase.auth.FIRAuth
 import swiftPMImport.dev.gitlive.firebase.firestore.FIRFirestore
 
 /** Connects the iPhone app to the same database, accounts and server as the Android one. */
-@OptIn(ExperimentalForeignApi::class)
+@OptIn(ExperimentalForeignApi::class, kotlin.experimental.ExperimentalNativeApi::class)
 object IosCloud {
     private const val DATABASE = "ai-studio-android-kgtaxi-68b2dabe-46af-41b4-a972-626508d00f13"
-    private val database by lazy { IosDb(FIRFirestore.firestoreForDatabase(DATABASE)) }
+    private val database by lazy { IosDb(store()) }
+
+    /** Test builds only: the address of a practice server (folder iosApp/practice), so checks never touch the real database. */
+    private val practice: String?
+        get() = if (Platform.isDebugBinary) NSProcessInfo.processInfo.environment["PRACTICE_SERVER"] as? String else null
+
+    private fun store(): FIRFirestore = FIRFirestore.firestoreForDatabase(DATABASE).also { store ->
+        practice?.let { store.useEmulatorWithHost(it, 8085) }
+    }
 
     /** Runs once when the app starts, before any screen. Firebase reads GoogleService-Info.plist of the app. */
     fun start(version: String) {
         if (FIRApp.defaultApp() == null) FIRApp.configure()
+        practice?.let { FIRAuth.auth().useEmulatorWithHost(it, 9099) }
         AppKind.isDriver = false
         AppKind.version = version
         RegistrationDraft.account = { IosAccounts.uid }
