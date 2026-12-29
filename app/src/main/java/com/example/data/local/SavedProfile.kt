@@ -50,7 +50,12 @@ class SavedProfile(private val read: suspend () -> LocalProfileEntity?, private 
     }
 
     private suspend fun join(account: String, kept: UserProfileDto?) = oneAtATime.withLock {
-        if (kept != null) write(saved().with(kept).withEarly())
+        if (kept != null) {
+            val here = saved()
+            // Two different numbers: the copy here is of another person, so nothing of it fills the gaps of this account.
+            val theirs = here.phone.isBlank() || kept.phone.isBlank() || here.phone == kept.phone
+            write((if (theirs) here else here.withoutPerson()).with(kept).withEarly())
+        }
         early.clear()
         joined = account
     }

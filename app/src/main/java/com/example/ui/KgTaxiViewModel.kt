@@ -792,10 +792,11 @@ class KgTaxiViewModel(
         // Signed out and in again with another account: maybe another person, so nothing of the one before goes to it.
         val before = themePrefs().getString("profile_owner", null)
         val another = _uiState.value.signedInUid == null && before != null && before != uid
-        themePrefs().edit().putString("profile_owner", uid).apply()
         val ready = viewModelScope.launch {
             savedProfile.signedIn(uid, another)
             if (another) { dao.forgetTrips(); dao.forgetSavedPlaces(); dao.forgetFamily(); dao.forgetMaintenance() }
+            // Only now: if the phone goes off in between, the next start clears everything again.
+            themePrefs().edit().putString("profile_owner", uid).apply()
         }
         _uiState.update {
             // Straight from one account to another: somebody here by phone number only opened a Google or an e-mail they had before.

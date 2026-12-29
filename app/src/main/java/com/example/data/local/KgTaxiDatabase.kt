@@ -29,7 +29,10 @@ abstract class KgTaxiDatabase : RoomDatabase() {
                     context.applicationContext,
                     KgTaxiDatabase::class.java,
                     "kg_taxi_local.db"
-                ).fallbackToDestructiveMigration(dropAllTables = true).build().also { INSTANCE = it }
+                )
+                    // Written to the disk at once: the usual way loses the last changes when the phone goes off suddenly.
+                    .setJournalMode(JournalMode.TRUNCATE)
+                    .fallbackToDestructiveMigration(dropAllTables = true).build().also { INSTANCE = it }
             }
         }
     }
