@@ -20,10 +20,12 @@ jobs:
     timeout-minutes: 90
     strategy:
       fail-fast: false
+      # GitHub rarely has two free Macs at once, and the one that waits is cancelled: one after the other.
+      max-parallel: 1
       matrix:
         include:
-          - { app: KGTaxi, results: ios-results, walk: Walk, practice: PracticeOrder, other: driver }
           - { app: KGDriver, results: ios-results-driver, walk: DriverWalk, practice: PracticeDriver, other: passenger }
+          - { app: KGTaxi, results: ios-results, walk: Walk, practice: PracticeOrder, other: driver }
     env:
       APP: ${{ matrix.app }}
       DEVELOPER_DIR: /Applications/Xcode_26.4.1.app/Contents/Developer
