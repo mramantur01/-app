@@ -94,6 +94,18 @@ class SavedProfileTest {
         assertEquals(LocalProfileEntity(displayName = "Аида", phone = "+996700000000", language = "KG"), sent.single())
     }
 
+    /** The phone went off right after another person signed in, and the copy of the first one came back. */
+    @Test
+    fun aCopyWithAnotherNumberFillsNothing() {
+        kept = LocalProfileEntity(displayName = "Айбек", phone = "+996555112233", homeAddress = "Манаса 40", language = "KG")
+        val sent = mutableListOf<LocalProfileEntity>()
+        runBlocking {
+            profile.signedIn("b", another = false)
+            profile.send("b", { Result.success(UserProfileDto(displayName = "Аида", phone = "+996700000000")) }) { sent += it }
+        }
+        assertEquals(listOf("Аида", "+996700000000", "", "KG"), sent.single().run { listOf(displayName, phone, homeAddress, language) })
+    }
+
     @Test
     fun onlyANameThePersonGaveIsTheirs() {
         assertEquals(listOf(true, false, false, false, false), listOf("Айгуль", "Пассажир", "Пользователь KG Taxi", " ", null).map(::isOwnName))

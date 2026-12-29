@@ -16,6 +16,8 @@ private val databaseLock = Any()
 
 fun KgTaxiDatabase.Companion.getInstance(context: Context): KgTaxiDatabase = database ?: synchronized(databaseLock) {
     database ?: Room.databaseBuilder(context.applicationContext, KgTaxiDatabase::class.java, KgTaxiDatabase.FILE)
+        // Written to the disk at once: the usual way loses the last changes when the phone goes off suddenly.
+        .setJournalMode(androidx.room.RoomDatabase.JournalMode.TRUNCATE)
         .fallbackToDestructiveMigration(dropAllTables = true)
         .build()
         .also { database = it }
