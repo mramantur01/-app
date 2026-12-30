@@ -90,6 +90,10 @@ class DriverMapViewTest {
         assertEquals("the whole order", listOf(from, to), seen.fitTo)
         assertEquals(listOf("A", "B", ""), seen.pins.map { it.label })
         assertTrue("the card covers the map from below: ${seen.coveredBottom}", seen.coveredBottom.value > 100f)
+        val offered = seen.locateTick
+        state = state.copy(driverLocateTick = 5)
+        pass(1500)
+        assertEquals("the offered order stays on the map", offered, seen.locateTick)
 
         state = state.copy(driverIncomingOrders = emptyList())
         pass(1500)
@@ -99,6 +103,10 @@ class DriverMapViewTest {
         state = state.copy(driverAcceptedOrder = order, driverOrderStage = DriverOrderStage.EN_ROUTE_TO_PICKUP, driverPosition = me)
         pass(1500)
         assertEquals("on the way the map stays on the driver", me, seen.follow)
+        val moved = GeoPoint(42.8720, 74.5760)
+        state = state.copy(driverGpsPoint = moved)
+        pass(1500)
+        assertEquals("the newest place", moved, seen.follow)
 
         state = state.copy(driverAcceptedOrder = null)
         pass(1500)

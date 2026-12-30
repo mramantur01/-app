@@ -1114,7 +1114,8 @@ class KgTaxiViewModel(
                 }
                 stepIdx = com.example.util.TurnByTurnNavigator.nextStepIndex(r, pos, stepIdx)
                 val g = com.example.util.TurnByTurnNavigator.guidance(r, pos, stepIdx)
-                _uiState.update { it.copy(driverNav = g, driverNavLine = r.line, driverPosition = pos) }
+                driverFix = pos
+                _uiState.update { it.copy(driverNav = g, driverNavLine = r.line, driverPosition = pos, driverGpsPoint = pos) }
                 if (!voiceOn()) continue
                 when {
                     g.arrived -> if (!arrivedSpoken) {

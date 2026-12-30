@@ -121,7 +121,8 @@ fun DriverLineMapCockpit(
     var locateTaps by remember { androidx.compose.runtime.mutableIntStateOf(0) }
     // The arrow button: the map follows the car and turns the way it is heading.
     var headingOn by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
-    val headingMe = state.driverPosition.takeIf { state.driverAcceptedOrder != null } ?: state.driverGpsPoint
+    // Read every 3 s on the way and every 15 s at other times, so it is never older than driverPosition.
+    val headingMe = state.driverGpsPoint ?: state.driverPosition
     val heading = rememberHeading(headingOn, headingMe)
     val toggleHeading = {
         if (!headingOn) onLocateMe(false)
@@ -242,7 +243,7 @@ fun DriverLineMapCockpit(
             locateZoom = locateZoom(locateTaps),
             heading = heading,
             headingFollow = headingMe.takeIf { headingOn },
-            driverPos = if (state.driverAcceptedOrder != null) state.driverPosition else null,
+            driverPos = if (state.driverAcceptedOrder != null) headingMe else null,
             creditBottom = if (waiting) FILTER_PEEK else if (state.driverAcceptedOrder != null) orderCardHeight
                 else if (state.driverOnline && currentOffer != null) offerCardHeight + 12.dp else 0.dp,
             coveredTop = underTurn,
@@ -1602,7 +1603,9 @@ private fun DriverNavigationMapSurface(
             backTick++
         }
     }
-    val placeTick = locateTick + backTick
+    // An offered order stays whole on the map, even when the phone has just found the driver.
+    var placeTick by remember { mutableIntStateOf(0) }
+    LaunchedEffect(locateTick, backTick) { if (locateTick + backTick > 0 && currentOffer == null) placeTick++ }
     val google = DriverMap.google
     if (google != null && !offlineMode) {
         google(
