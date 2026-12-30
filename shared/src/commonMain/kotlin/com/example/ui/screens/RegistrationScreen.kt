@@ -208,7 +208,8 @@ fun RegistrationScreen(
     }
     BackHandler(enabled = !sending && !(signedOut && step == RegStep.CHOICE)) { back() }
 
-    Surface(color = KgTurquoiseBg, modifier = Modifier.fillMaxSize().testTag("registration_screen")) {
+    // The page stays light at night, so its letters and fields are the light theme's: white ones could not be read here.
+    com.example.ui.theme.WhitePanelTheme { Surface(color = KgTurquoiseBg, modifier = Modifier.fillMaxSize().testTag("registration_screen")) {
         Column(modifier = Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding()) {
             // Top bar
             Row(
@@ -614,7 +615,7 @@ fun RegistrationScreen(
                 }
             }
         }
-    }
+    } }
 }
 
 /** A clear notice at the top of the application: no orders until the registration is complete and checked. */

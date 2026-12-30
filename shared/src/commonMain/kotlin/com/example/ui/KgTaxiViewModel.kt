@@ -2981,7 +2981,8 @@ class KgTaxiViewModel(
                     // An old destination left in another city: clear it ("Куда едем?").
                     dropoffAddress = if (it.serviceType == ServiceType.TAXI && KgGeoCatalog.haversineKm(res.point, it.dropoffPoint) > 40.0) "" else it.dropoffAddress,
                     dropoffPoint = if (it.serviceType == ServiceType.TAXI && KgGeoCatalog.haversineKm(res.point, it.dropoffPoint) > 40.0) res.point else it.dropoffPoint,
-                    statusBanner = if (res.fromRealGps) t("GPS определён: ${res.address}", "GPS аныкталды: ${res.address}") else t("Точка подачи (${matchedCity.name}): ${res.address}", "Отургузуу чекити (${matchedCity.name}): ${res.address}")
+                    // The pickup place is the passenger's. Over the driver's map the message only hid the turn.
+                    statusBanner = if (com.example.util.AppKind.isDriver) it.statusBanner else if (res.fromRealGps) t("GPS определён: ${res.address}", "GPS аныкталды: ${res.address}") else t("Точка подачи (${matchedCity.name}): ${res.address}", "Отургузуу чекити (${matchedCity.name}): ${res.address}")
                 )
             }
             refreshLiveRoadRoute()

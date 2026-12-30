@@ -76,8 +76,8 @@ class RegistrationShotTest {
 
     private val told = mutableListOf<Pair<String, String>>()
 
-    private fun open(asDriver: Boolean) = rule.setContent {
-        KgTaxiTheme {
+    private fun open(asDriver: Boolean, night: Boolean = false) = rule.setContent {
+        KgTaxiTheme(darkTheme = night) {
             RegistrationScreen(
                 registration = null, startAsDriver = asDriver, sending = false, defaultName = "Айбек", defaultPhone = "0555123456",
                 defaultCity = "Бишкек", onRegisterPassenger = { name, phone -> told += name to phone }, onRegisterDriver = { _, _ -> }, onClose = {}
@@ -108,6 +108,22 @@ class RegistrationShotTest {
         rule.onNodeWithTag("reg_continue").assertIsEnabled().performClick()
         rule.waitForIdle()
         assertEquals(listOf("Айбек" to "+996700123456"), told)
+    }
+
+    /** The page is light at night too: what is typed must be dark on it, not white on white. */
+    @Test fun readableAtNight() {
+        if (com.example.util.AppKind.isDriver) return
+        open(asDriver = false, night = true)
+        rule.waitForIdle(); shot("registration_night")
+        val picture = android.graphics.BitmapFactory.decodeFile("build/registration_night.png")
+        for (tag in listOf("reg_full_name", "reg_phone")) {
+            val field = rule.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
+            // Inside the frame: only the letters.
+            val dark = (field.top.toInt() + 40 until field.bottom.toInt() - 12).sumOf { y ->
+                (field.left.toInt() + 12 until field.right.toInt() - 12).count { x -> picture.getPixel(x, y).let { android.graphics.Color.red(it) + android.graphics.Color.green(it) + android.graphics.Color.blue(it) } < 300 }
+            }
+            assertTrue("$tag cannot be read at night: $dark dark points", dark > 150)
+        }
     }
 
     /** SMS is not connected: the driver's phone is written down, no code is waited for. */
