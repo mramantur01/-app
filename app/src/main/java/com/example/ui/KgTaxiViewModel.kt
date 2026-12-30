@@ -1192,6 +1192,8 @@ class KgTaxiViewModel(
             if (voiceOn()) VoiceAnnouncer.speak(appContext, "Диспетчер назначил вам заказ")
         }
         val banner = if (fromDispatcher) t("Диспетчер назначил вам заказ", "Диспетчер сизге буйрутма берди")
+        // The list may show the order before the answer to the driver's own tap comes: nothing was restored then.
+        else if ("accept" in com.example.util.Busy) _uiState.value.statusBanner
         else t("Текущий заказ восстановлен", "Учурдагы буйрутма калыбына келтирилди")
         _uiState.update { it.copy(driverOrderStage = stage, statusBanner = banner) }
         startDriverLocationSharing(active.id)
@@ -2405,7 +2407,7 @@ class KgTaxiViewModel(
 
     // --- DRIVER APPLICATION ---
 
-    // --- REGISTRATION (passenger: passport; driver: passport, licence, car, photo check) ---
+    // --- REGISTRATION (passenger: name and number; driver: passport, licence, car, photo check) ---
 
     private val payments by lazy { com.example.data.firebase.PaymentRepository(appContext) }
     private var qrSwitchJob: Job? = null
@@ -2564,31 +2566,11 @@ class KgTaxiViewModel(
 
     fun closeRegistration() = _uiState.update { it.copy(registrationOpen = false, registrationStartAsDriver = false) }
 
-    fun registerPassenger(fullName: String, phone: String, passportNumber: String, photos: Map<com.example.data.firebase.RegPhoto, android.net.Uri>) {
-        _uiState.update { it.copy(registrationSending = true) }
-        viewModelScope.launch {
-            val encoded = mutableMapOf<com.example.data.firebase.RegPhoto, String>()
-            for ((kind, uri) in photos) {
-                val data = registrationRepo.encodePhoto(uri)
-                if (data == null) {
-                    _uiState.update { it.copy(registrationSending = false, statusBanner = t("Не удалось прочитать фото «${kind.title}». Сфотографируйте ещё раз.", "«${kind.title}» сүрөтү окулбай калды. Кайра сүрөткө тартыңыз.")) }
-                    return@launch
-                }
-                encoded[kind] = data
-            }
-            val res = registrationRepo.registerPassenger(fullName, phone, passportNumber, encoded)
-            res.onSuccess {
-                updateProfile { p -> p.copy(displayName = fullName.trim(), phone = phone.trim()) }
-            }
-            _uiState.update {
-                it.copy(
-                    registrationSending = false,
-                    registrationOpen = res.isFailure,
-                    registration = if (res.isSuccess) com.example.data.firebase.RegistrationInfo("passenger", fullName.trim()) else it.registration,
-                    role = if (res.isSuccess) AppRole.PASSENGER else it.role,
-                    statusBanner = if (res.isSuccess) t("Регистрация завершена. Можно заказывать такси!", "Каттоо бүттү. Такси буйрутма кылсаңыз болот!") else t("Не удалось сохранить. Проверьте интернет и попробуйте снова.", "Сакталбай калды. Интернетти текшерип, кайра аракет кылыңыз.")
-                )
-            }
+    /** A passenger gives a name and a number, nothing else: both are kept in the profile. */
+    fun registerPassenger(name: String, phone: String) {
+        updateProfile { it.copy(displayName = name.trim(), phone = phone.trim()) }
+        _uiState.update {
+            it.copy(registrationOpen = false, role = AppRole.PASSENGER, statusBanner = t("Готово. Можно заказывать такси!", "Даяр. Такси буйрутма кылсаңыз болот!"))
         }
     }
 
@@ -3543,7 +3525,8 @@ class KgTaxiViewModel(
                     // An old destination left in another city: clear it ("Куда едем?").
                     dropoffAddress = if (it.serviceType == ServiceType.TAXI && KgGeoCatalog.haversineKm(res.point, it.dropoffPoint) > 40.0) "" else it.dropoffAddress,
                     dropoffPoint = if (it.serviceType == ServiceType.TAXI && KgGeoCatalog.haversineKm(res.point, it.dropoffPoint) > 40.0) res.point else it.dropoffPoint,
-                    statusBanner = if (res.fromRealGps) t("GPS определён: ${res.address}", "GPS аныкталды: ${res.address}") else t("Точка подачи (${matchedCity.name}): ${res.address}", "Отургузуу чекити (${matchedCity.name}): ${res.address}")
+                    // The pickup place is the passenger's. Over the driver's map the message only hid the turn.
+                    statusBanner = if (com.example.util.AppKind.isDriver) it.statusBanner else if (res.fromRealGps) t("GPS определён: ${res.address}", "GPS аныкталды: ${res.address}") else t("Точка подачи (${matchedCity.name}): ${res.address}", "Отургузуу чекити (${matchedCity.name}): ${res.address}")
                 )
             }
             refreshLiveRoadRoute()
@@ -5459,11 +5442,14 @@ class KgTaxiViewModel(
             res.onSuccess {
                 DriverWorkPrefs.countOffer(appContext, accepted = true)
                 _uiState.update { it.copy(driverAcceptancePercent = DriverWorkPrefs.acceptanceRate(appContext)) }
-                driverRideId = order.id
-                applyAcceptedDriverOrder(order)
-                startDriverLocationSharing(order.id)
-                watchDriverRide(order.id)
-                startDriverChat(order.id)
+                // Already on the screen when the list of rides was faster than this answer.
+                if (driverRideId != order.id) {
+                    driverRideId = order.id
+                    applyAcceptedDriverOrder(order)
+                    startDriverLocationSharing(order.id)
+                    watchDriverRide(order.id)
+                    startDriverChat(order.id)
+                }
             }.onFailure { e ->
                 _uiState.update {
                     it.copy(

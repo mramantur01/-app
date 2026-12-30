@@ -191,8 +191,8 @@ private fun PassengerControlSheet(
     var pinPickupOnMap by remember { mutableStateOf(false) }
     var pickupPinned by remember { mutableStateOf(false) }
     // Taxi: once the destination is known, the passenger must mark point A on the map first,
-    // so the driver and the passenger do not look for each other.
-    val needsPin = state.serviceType == ServiceType.TAXI && state.dropoffAddress.isNotBlank() && !pickupPinned
+    // so the driver and the passenger do not look for each other. Not again over a running order.
+    val needsPin = state.activeRide == null && state.serviceType == ServiceType.TAXI && state.dropoffAddress.isNotBlank() && !pickupPinned
     androidx.compose.runtime.LaunchedEffect(state.dropoffAddress, state.serviceType) {
         if (needsPin) pinPickupOnMap = true
     }

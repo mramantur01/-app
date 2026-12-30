@@ -302,7 +302,8 @@ fun SignInDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (driver && mode == "choice") {
-                    // Drivers see everything on one screen: SMS code by phone, or Google / e-mail.
+                    // Drivers see everything on one screen: SMS code by phone (once it is connected), or Google / e-mail.
+                    if (SMS_SIGN_IN) {
                     OutlinedTextField(
                         value = phoneInput,
                         onValueChange = { phoneInput = it.take(20); verificationId = null; codeInput = ""; error = null },
@@ -339,6 +340,10 @@ fun SignInDialog(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.fillMaxWidth(),
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                    )
+                    } else Text(
+                        t("Выберите, как войти. Новому водителю дальше откроется анкета.", "Кантип кирериңизди тандаңыз. Жаңы айдоочуга андан ары анкета ачылат."),
+                        style = MaterialTheme.typography.bodyMedium
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                         OutlinedButton(
