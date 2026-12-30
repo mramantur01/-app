@@ -122,7 +122,8 @@ fun DriverLineMapCockpit(
     var locateTaps by remember { androidx.compose.runtime.mutableIntStateOf(0) }
     // The arrow button: the map follows the car and turns the way it is heading.
     var headingOn by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
-    val headingMe = state.driverPosition.takeIf { state.driverAcceptedOrder != null } ?: state.driverGpsPoint
+    // Read every 3 s on the way and every 15 s at other times, so it is never older than driverPosition.
+    val headingMe = state.driverGpsPoint ?: state.driverPosition
     val heading = rememberHeading(headingOn, headingMe)
     val toggleHeading = {
         if (!headingOn) onLocateMe(false)
@@ -138,6 +139,7 @@ fun DriverLineMapCockpit(
     var showCancelReasons by remember { mutableStateOf(false) }
     var showRadar by remember { mutableStateOf(false) }
     var orderCardHeight by remember { mutableStateOf(0.dp) }
+    var offerCardHeight by remember { mutableStateOf(0.dp) }
     // What else stands over the map on an order, measured: the turn banner on top, the next order and SOS above the card.
     var mapHeight by remember { mutableStateOf(0.dp) }
     var turnHeight by remember { mutableStateOf(0.dp) }
@@ -182,10 +184,12 @@ fun DriverLineMapCockpit(
     var offerSecondsLeft by remember(currentOffer?.id, state.driverOnline, state.driverCoffeeBreakActive) { mutableIntStateOf(OFFER_SECONDS) }
     val offerLifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     val offerContext = androidx.compose.ui.platform.LocalContext.current
-    LaunchedEffect(currentOffer?.id, state.driverOnline, state.driverAcceptedOrder?.id, state.driverAutoAccept, state.driverCoffeeBreakActive) {
+    // The window "Поездка завершена" covers the next offer: its ten seconds begin when the window is closed.
+    val offerCovered = state.driverPendingPassengerRating != null && !state.driverAutoAccept
+    LaunchedEffect(currentOffer?.id, state.driverOnline, state.driverAcceptedOrder?.id, state.driverAutoAccept, state.driverCoffeeBreakActive, offerCovered) {
         // The countdown runs only while the driver can see the offer: with the screen off it must not skip it.
         offerLifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
-        if (state.driverOnline && !state.driverCoffeeBreakActive && state.driverAcceptedOrder == null && currentOffer != null) {
+        if (state.driverOnline && !state.driverCoffeeBreakActive && state.driverAcceptedOrder == null && currentOffer != null && !offerCovered) {
             if (state.driverAutoAccept) {
                 delay(1800)
                 onAcceptOrder(currentOffer)
@@ -240,8 +244,10 @@ fun DriverLineMapCockpit(
             locateZoom = locateZoom(locateTaps),
             heading = heading,
             headingFollow = headingMe.takeIf { headingOn },
-            driverPos = if (state.driverAcceptedOrder != null) state.driverPosition else null,
-            creditBottom = if (waiting) FILTER_PEEK else if (state.driverAcceptedOrder != null) orderCardHeight else 0.dp,
+            driverPos = if (state.driverAcceptedOrder != null) headingMe else null,
+            creditBottom = if (waiting) FILTER_PEEK else if (state.driverAcceptedOrder != null) orderCardHeight
+                else if (state.driverOnline && currentOffer != null) offerCardHeight + 12.dp else 0.dp,
+            coveredTop = underTurn,
             modifier = Modifier.fillMaxSize()
         )
 
@@ -774,16 +780,18 @@ fun DriverLineMapCockpit(
                         currentOffer.dropoffAddress.contains(targetKey, ignoreCase = true) ||
                             currentOffer.pickupAddress.contains(targetKey, ignoreCase = true)
                         )
-                    DriverIncomingOfferSheet(
-                        order = currentOffer,
-                        secondsLeft = offerSecondsLeft,
-                        isOnTheWayHome = isHomeMatch,
-                        autoAcceptOn = state.driverAutoAccept,
-                        needSom = state.accountNeedFor(currentOffer),
-                        onAccept = { onAcceptOrder(currentOffer) },
-                        onSkip = { onSkipOrder(currentOffer) },
-                        onGoOffline = onToggleOnline
-                    )
+                    Box(Modifier.onSizeChanged { offerCardHeight = with(hudDensity) { it.height.toDp() } }) {
+                        DriverIncomingOfferSheet(
+                            order = currentOffer,
+                            secondsLeft = offerSecondsLeft,
+                            isOnTheWayHome = isHomeMatch,
+                            autoAcceptOn = state.driverAutoAccept,
+                            needSom = state.accountNeedFor(currentOffer),
+                            onAccept = { onAcceptOrder(currentOffer) },
+                            onSkip = { onSkipOrder(currentOffer) },
+                            onGoOffline = onToggleOnline
+                        )
+                    }
                 }
 
                 // STATE A2: ONLINE — waiting for orders. The map stays clean, the tabs stay below.
@@ -1555,6 +1563,87 @@ private fun DriverActionRow(
     }
 }
 
+/** The driver's map on Google Maps. */
+@Composable
+private fun GoogleDriverLayer(
+    city: KgCity,
+    pins: List<OsmPin>,
+    line: List<GeoPoint>,
+    lineColor: Int,
+    fitTo: List<GeoPoint>,
+    me: GeoPoint?,
+    follow: GeoPoint?,
+    showSurgeHeatmap: Boolean,
+    darkTheme: Boolean,
+    heat: List<GeoPoint>,
+    locateTick: Int,
+    locateZoom: Double,
+    coveredTop: androidx.compose.ui.unit.Dp,
+    creditBottom: androidx.compose.ui.unit.Dp,
+    modifier: Modifier
+) {
+    val camState = rememberCameraPositionState {
+        position = CameraPosition.fromLatLngZoom(LatLng(city.center.lat, city.center.lng), 13.5f)
+    }
+    LaunchedEffect(city.name) {
+        if (fitTo.isEmpty() && follow == null) camState.position = CameraPosition.fromLatLngZoom(LatLng(city.center.lat, city.center.lng), 13.5f)
+    }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val density = androidx.compose.ui.platform.LocalDensity.current.density
+    var size by remember { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
+    // On a low phone the card may leave almost nothing: the map keeps a little room anyway.
+    val freeHeight = size.height / density - coveredTop.value - creditBottom.value
+    // The whole order (A and B) in view when it appears, in the free part of the map.
+    LaunchedEffect(fitTo, size, coveredTop, creditBottom, follow == null) {
+        if (follow != null || fitTo.size < 2) return@LaunchedEffect
+        val stand = standFor(fitTo, size.width / density, freeHeight, side = 40f, top = 54f, bottom = 16f) ?: return@LaunchedEffect
+        camState.animate(com.google.android.gms.maps.CameraUpdateFactory.newLatLngZoom(LatLng(stand.center.lat, stand.center.lng), stand.zoom.toFloat()), 600)
+    }
+    // The "my location" button: first tap finds the phone, the second zooms in.
+    LaunchedEffect(locateTick) {
+        val p = me
+        if (locateTick > 0 && p != null) {
+            camState.animate(com.google.android.gms.maps.CameraUpdateFactory.newLatLngZoom(LatLng(p.lat, p.lng), locateZoom.toFloat()), 700)
+        }
+    }
+    // Navigation: the map stays on the driver.
+    LaunchedEffect(follow, coveredTop, creditBottom) {
+        val p = follow ?: return@LaunchedEffect
+        camState.animate(com.google.android.gms.maps.CameraUpdateFactory.newLatLngZoom(LatLng(p.lat, p.lng), 17f), 600)
+    }
+    GoogleMap(
+        modifier = modifier.onSizeChanged { size = it },
+        cameraPositionState = camState,
+        // What stands over the map: its middle and Google's name are in the part that is seen.
+        contentPadding = if (freeHeight > 60f) PaddingValues(top = coveredTop, bottom = creditBottom) else PaddingValues(bottom = creditBottom),
+        properties = MapProperties(isTrafficEnabled = true, mapStyleOptions = googleMapStyle(darkTheme)),
+        uiSettings = MapUiSettings(zoomControlsEnabled = false, compassEnabled = false, mapToolbarEnabled = false)
+    ) {
+        if (showSurgeHeatmap) {
+            city.activeSurgeZones.forEach { z ->
+                Circle(
+                    center = LatLng(z.center.lat, z.center.lng),
+                    radius = z.radiusKm * 750.0,
+                    fillColor = UberPurple.copy(alpha = 0.24f),
+                    strokeColor = UberPurple,
+                    strokeWidth = 2f
+                )
+            }
+        }
+        heat.forEach { h ->
+            Circle(
+                center = LatLng(h.lat, h.lng),
+                radius = 350.0,
+                fillColor = Color(0xFFFF9800).copy(alpha = 0.22f),
+                strokeColor = Color.Transparent,
+                strokeWidth = 0f
+            )
+        }
+        if (line.size >= 2) Polyline(points = line.map { LatLng(it.lat, it.lng) }, color = Color(lineColor), width = 14f)
+        pins.forEachIndexed { i, pin -> GooglePin(context, pin, i) }
+    }
+}
+
 @Composable
 private fun DriverNavigationMapSurface(
     city: KgCity,
@@ -1567,7 +1656,9 @@ private fun DriverNavigationMapSurface(
     heat: List<GeoPoint> = emptyList(),
     navLine: List<GeoPoint> = emptyList(),
     driverPos: GeoPoint? = null,
+    /** What covers the map: the card below, the top row and the turn above. */
     creditBottom: androidx.compose.ui.unit.Dp = 0.dp,
+    coveredTop: androidx.compose.ui.unit.Dp = 0.dp,
     homeLine: List<GeoPoint> = emptyList(),
     home: GeoPoint? = null,
     me: GeoPoint? = null,
@@ -1577,135 +1668,68 @@ private fun DriverNavigationMapSurface(
     headingFollow: GeoPoint? = null,
     modifier: Modifier = Modifier
 ) {
+    val targetOrder = activeOrder ?: currentOffer
+    // The same marks on both maps.
+    val pins = buildList {
+        if (targetOrder != null) {
+            add(OsmPin(targetOrder.pickupPoint, "A", 0xFF0097A7.toInt(), t("Подача: ${targetOrder.pickupAddress}", "Отургузуу: ${targetOrder.pickupAddress}")))
+            add(OsmPin(targetOrder.dropoffPoint, "B", 0xFF1F2D30.toInt(), t("Куда: ${targetOrder.dropoffAddress}", "Кайда: ${targetOrder.dropoffAddress}")))
+        }
+        if (driverPos != null) add(OsmPin(driverPos, "", 0xFF2962FF.toInt(), t("Вы здесь", "Сиз бул жердесиз"), small = true))
+        if (targetOrder == null && home != null) {
+            add(OsmPin(home, "Д", 0xFF2F7A5B.toInt(), t("Дом", "Үй")))
+        }
+        // The driver's own dot is always there once the phone has found where it is.
+        if (driverPos == null && me != null) add(OsmPin(me, "", 0xFF2962FF.toInt(), t("Вы здесь", "Сиз бул жердесиз"), small = true))
+    }
+    val showHome = targetOrder == null && homeLine.size >= 2
+    val homeWay = if (showHome) homeLine else emptyList()
+    val line = if (navLine.size >= 2) navLine else if (targetOrder != null) listOf(targetOrder.pickupPoint, targetOrder.dropoffPoint) else homeLine
+    val lineColor = if (orderStage == DriverOrderStage.IN_TRIP) 0xFF05944F.toInt() else if (showHome) 0xFF2F7A5B.toInt() else 0xFF0097A7.toInt()
+    // The whole road home is shown once; later position updates do not move the map again.
+    val fitTo = remember(targetOrder?.id, showHome, home) { targetOrder?.let { listOf(it.pickupPoint, it.dropoffPoint) } ?: homeWay }
+    // A new order is shown whole, even to a driver whose map turns with the road.
+    val follow = driverPos ?: headingFollow.takeIf { currentOffer == null }
+    // The order is over or the offer is gone: the map comes back to the driver.
+    var backTick by remember { mutableIntStateOf(0) }
+    LaunchedEffect(fitTo.isEmpty(), follow == null, me != null) {
+        if (fitTo.isEmpty() && follow == null && me != null) {
+            delay(400)
+            backTick++
+        }
+    }
+    // An offered order stays whole on the map, even when the phone has just found the driver.
+    var placeTick by remember { mutableIntStateOf(0) }
+    LaunchedEffect(locateTick, backTick) { if (locateTick + backTick > 0 && currentOffer == null) placeTick++ }
     val hasValidMapsKey = remember {
         BuildConfig.MAPS_API_KEY.isNotBlank() &&
             !BuildConfig.MAPS_API_KEY.contains("YOUR_GOOGLE_MAPS_API_KEY")
     }
     if (hasValidMapsKey && !offlineMode) {
-        val camState = rememberCameraPositionState {
-            position = CameraPosition.fromLatLngZoom(LatLng(city.center.lat, city.center.lng), 13.5f)
-        }
-        LaunchedEffect(city.name) {
-            camState.position = CameraPosition.fromLatLngZoom(LatLng(city.center.lat, city.center.lng), 13.5f)
-        }
-        val gTarget = activeOrder ?: currentOffer
-        var gLoaded by remember { mutableStateOf(false) }
-        // The whole order (A and B) in view when it appears.
-        LaunchedEffect(gTarget?.id, gLoaded) {
-            val o = gTarget ?: return@LaunchedEffect
-            if (!gLoaded) return@LaunchedEffect
-            val box = com.google.android.gms.maps.model.LatLngBounds.builder()
-                .include(LatLng(o.pickupPoint.lat, o.pickupPoint.lng))
-                .include(LatLng(o.dropoffPoint.lat, o.dropoffPoint.lng)).build()
-            try { camState.animate(com.google.android.gms.maps.CameraUpdateFactory.newLatLngBounds(box, 160)) } catch (_: Exception) { }
-        }
-        // The "my location" button: first tap finds the phone, the second zooms in.
-        LaunchedEffect(locateTick) {
-            val p = me
-            if (locateTick > 0 && p != null) {
-                camState.animate(com.google.android.gms.maps.CameraUpdateFactory.newLatLngZoom(LatLng(p.lat, p.lng), locateZoom.toFloat()), 700)
-            }
-        }
-        // Navigation: the map stays on the driver.
-        val gFollow = driverPos ?: headingFollow
-        LaunchedEffect(gFollow) {
-            val p = gFollow ?: return@LaunchedEffect
-            camState.animate(com.google.android.gms.maps.CameraUpdateFactory.newLatLngZoom(LatLng(p.lat, p.lng), 17f), 600)
-        }
-        GoogleMap(
-            modifier = modifier,
-            cameraPositionState = camState,
-            properties = MapProperties(isTrafficEnabled = true, mapStyleOptions = googleMapStyle(darkTheme)),
-            uiSettings = MapUiSettings(zoomControlsEnabled = false, compassEnabled = false, mapToolbarEnabled = false),
-            onMapLoaded = { gLoaded = true }
-        ) {
-            if (showSurgeHeatmap) {
-                city.activeSurgeZones.forEach { z ->
-                    Circle(
-                        center = LatLng(z.center.lat, z.center.lng),
-                        radius = z.radiusKm * 750.0,
-                        fillColor = UberPurple.copy(alpha = 0.24f),
-                        strokeColor = UberPurple,
-                        strokeWidth = 2f
-                    )
-                }
-            }
-            heat.forEach { h ->
-                Circle(
-                    center = LatLng(h.lat, h.lng),
-                    radius = 350.0,
-                    fillColor = Color(0xFFFF9800).copy(alpha = 0.22f),
-                    strokeColor = Color.Transparent,
-                    strokeWidth = 0f
-                )
-            }
-            val showHomeG = gTarget == null && homeLine.size >= 2
-            val line = if (navLine.size >= 2) navLine
-                else if (gTarget != null) listOf(gTarget.pickupPoint, gTarget.dropoffPoint)
-                else homeLine
-            if (line.size >= 2) {
-                Polyline(
-                    points = line.map { LatLng(it.lat, it.lng) },
-                    color = if (orderStage == DriverOrderStage.IN_TRIP) UberGreen else if (showHomeG) Color(0xFF2F7A5B) else Color(0xFF0097A7),
-                    width = 14f
-                )
-            }
-            if (gTarget != null) {
-                Marker(
-                    state = MarkerState(position = LatLng(gTarget.pickupPoint.lat, gTarget.pickupPoint.lng)),
-                    title = t("Подача: ${gTarget.pickupAddress}", "Отургузуу: ${gTarget.pickupAddress}"),
-                    icon = com.google.android.gms.maps.model.BitmapDescriptorFactory.defaultMarker(com.google.android.gms.maps.model.BitmapDescriptorFactory.HUE_CYAN)
-                )
-                Marker(
-                    state = MarkerState(position = LatLng(gTarget.dropoffPoint.lat, gTarget.dropoffPoint.lng)),
-                    title = t("Куда: ${gTarget.dropoffAddress}", "Кайда: ${gTarget.dropoffAddress}")
-                )
-            } else if (home != null) {
-                Marker(
-                    state = MarkerState(position = LatLng(home.lat, home.lng)),
-                    title = t("Дом", "Үй"),
-                    icon = com.google.android.gms.maps.model.BitmapDescriptorFactory.defaultMarker(com.google.android.gms.maps.model.BitmapDescriptorFactory.HUE_GREEN)
-                )
-            }
-            // The driver's own dot.
-            (driverPos ?: me)?.let { d ->
-                Circle(center = LatLng(d.lat, d.lng), radius = 14.0, fillColor = Color(0xFF2962FF), strokeColor = Color.White, strokeWidth = 4f, zIndex = 2f)
-            }
-        }
+        GoogleDriverLayer(
+            city = city, pins = pins, line = line, lineColor = lineColor, fitTo = fitTo, me = me, follow = follow,
+            showSurgeHeatmap = showSurgeHeatmap, darkTheme = darkTheme, heat = heat, locateTick = placeTick, locateZoom = locateZoom,
+            coveredTop = coveredTop, creditBottom = creditBottom, modifier = modifier
+        )
     } else if (!offlineMode) {
         // Free real street map (OpenStreetMap) when there is no Google Maps key.
-        val targetOrder = activeOrder ?: currentOffer
-        val pins = buildList {
-            if (targetOrder != null) {
-                add(OsmPin(targetOrder.pickupPoint, "A", 0xFF0097A7.toInt(), t("Подача: ${targetOrder.pickupAddress}", "Отургузуу: ${targetOrder.pickupAddress}")))
-                add(OsmPin(targetOrder.dropoffPoint, "B", 0xFF1F2D30.toInt(), t("Куда: ${targetOrder.dropoffAddress}", "Кайда: ${targetOrder.dropoffAddress}")))
-            }
-            if (driverPos != null) add(OsmPin(driverPos, "", 0xFF2962FF.toInt(), t("Вы здесь", "Сиз бул жердесиз"), small = true))
-            if (targetOrder == null && home != null) {
-                add(OsmPin(home, "Д", 0xFF2F7A5B.toInt(), t("Дом", "Үй")))
-            }
-            // The driver's own dot is always there once the phone has found where it is.
-            if (driverPos == null && me != null) add(OsmPin(me, "", 0xFF2962FF.toInt(), t("Вы здесь", "Сиз бул жердесиз"), small = true))
-        }
-        val showHome = targetOrder == null && homeLine.size >= 2
         OsmMapLayer(
             center = city.center,
             centerKey = city.name,
             pins = pins,
             // With navigation: the real road route with turns; otherwise a simple A→B line.
-            route = if (navLine.size >= 2) navLine else if (targetOrder != null) listOf(targetOrder.pickupPoint, targetOrder.dropoffPoint) else homeLine,
-            routeColor = if (orderStage == DriverOrderStage.IN_TRIP) 0xFF05944F.toInt() else if (showHome) 0xFF2F7A5B.toInt() else 0xFF0097A7.toInt(),
+            route = line,
+            routeColor = lineColor,
             darkTheme = darkTheme,
-            // The whole road home is shown once; later position updates do not move the map again.
-            fitTo = remember(targetOrder?.id, showHome, home) { targetOrder?.let { listOf(it.pickupPoint, it.dropoffPoint) } ?: if (showHome) homeLine else emptyList() },
+            fitTo = fitTo,
             bottomCovered = !showHome,
             onTap = null,
             modifier = modifier,
             heat = heat,
-            follow = driverPos ?: headingFollow,
+            follow = follow,
             heading = heading,
             creditBottom = creditBottom,
-            recenterTick = locateTick,
+            recenterTick = placeTick,
             recenterTo = me,
             recenterZoom = locateZoom
         )

@@ -228,7 +228,7 @@ private fun PlacePanel(title: String, address: String?, color: Color, ready: Boo
 
 /** Where the phone is now, or null when there is no permission, no GPS or no answer. */
 @android.annotation.SuppressLint("MissingPermission")
-private suspend fun findPhoneLocation(context: android.content.Context): GeoPoint? {
+internal suspend fun findPhoneLocation(context: android.content.Context): GeoPoint? {
     val granted = androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.ACCESS_FINE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED ||
         androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.ACCESS_COARSE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED
     if (!granted) return null

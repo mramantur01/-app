@@ -126,6 +126,9 @@ object LocationAndVoiceHelper {
     /** The last place asked about: the map with the pin finds its address, and the order asks for the same place again. */
     @Volatile private var lastFound: Pair<GeoPoint, String>? = null
 
+    /** The address when it is known already, without asking anybody. */
+    fun knownAddress(point: GeoPoint): String? = lastFound?.takeIf { it.first == point }?.second
+
     suspend fun reverseGeocode(context: Context, city: KgCity, point: GeoPoint): String {
         lastFound?.takeIf { it.first == point }?.let { return it.second }
         val first = phoneMaps(context, point)

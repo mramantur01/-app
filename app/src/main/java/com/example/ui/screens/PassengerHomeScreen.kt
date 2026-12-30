@@ -64,6 +64,9 @@ fun PassengerHomeScreen(
     androidx.activity.compose.BackHandler(enabled = state.activeRide == null) { viewModel.backToPassengerHome() }
     // Food delivery: the courier comes to the customer, so no taxi route on the map.
     val isDelivery = state.activeRide?.serviceType == ServiceType.FOOD
+    // The points of the order itself: the ones chosen for the next order may already be others.
+    val rideTo = state.activeRide?.dropoffPoint ?: state.dropoffPoint
+    val rideFrom = if (isDelivery) rideTo else state.activeRide?.pickupPoint ?: state.pickupPoint
     com.example.ui.components.RespectNote(
         tripId = state.activeRide?.tripId,
         searching = state.activeRide?.status == com.example.data.model.TripStatus.SEARCHING,
@@ -76,8 +79,8 @@ fun PassengerHomeScreen(
                 if (state.activeRide != null) InteractiveKgMap(
                     strings = strings,
                     city = state.selectedCity,
-                    pickupPoint = state.pickupPoint,
-                    dropoffPoint = if (isDelivery) state.pickupPoint else state.dropoffPoint,
+                    pickupPoint = rideFrom,
+                    dropoffPoint = rideTo,
                     waypoints = state.waypoints,
                     routePolyline = if (isDelivery) emptyList() else state.routePolyline,
                     routeFromOsrm = state.routeFromOsrm,
@@ -92,7 +95,8 @@ fun PassengerHomeScreen(
                     offlineMode = state.offlineMode,
                     mapLayerStyle = state.mapLayerStyle,
                     onSelectCity = viewModel::selectCity,
-                    onTapMapPoint = { viewModel.onMapTapPickPoint(it) },
+                    // A chance touch must not change where the car goes.
+                    onTapMapPoint = {},
                     onTogglePickTarget = viewModel::toggleMapPickTarget,
                     onLocateGps = onRequestGps,
                     onToggleSurge = viewModel::toggleSurgeHeatmap,
@@ -118,8 +122,8 @@ fun PassengerHomeScreen(
                 if (state.activeRide != null) InteractiveKgMap(
                     strings = strings,
                     city = state.selectedCity,
-                    pickupPoint = state.pickupPoint,
-                    dropoffPoint = if (isDelivery) state.pickupPoint else state.dropoffPoint,
+                    pickupPoint = rideFrom,
+                    dropoffPoint = rideTo,
                     waypoints = state.waypoints,
                     routePolyline = if (isDelivery) emptyList() else state.routePolyline,
                     routeFromOsrm = state.routeFromOsrm,
@@ -134,7 +138,8 @@ fun PassengerHomeScreen(
                     offlineMode = state.offlineMode,
                     mapLayerStyle = state.mapLayerStyle,
                     onSelectCity = viewModel::selectCity,
-                    onTapMapPoint = { viewModel.onMapTapPickPoint(it) },
+                    // A chance touch must not change where the car goes.
+                    onTapMapPoint = {},
                     onTogglePickTarget = viewModel::toggleMapPickTarget,
                     onLocateGps = onRequestGps,
                     onToggleSurge = viewModel::toggleSurgeHeatmap,

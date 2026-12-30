@@ -1276,6 +1276,15 @@ class KgTaxiViewModel(
         }
     }
 
+    /** The way of a running order on the map: when the app was opened again, and when the destination changed. */
+    private fun showWayOf(ride: ActiveRideState) {
+        if (ride.serviceType == ServiceType.FOOD) return
+        _uiState.update {
+            it.copy(pickupPoint = ride.pickupPoint, pickupAddress = ride.pickupAddress, dropoffPoint = ride.dropoffPoint, dropoffAddress = ride.dropoffAddress)
+        }
+        refreshLiveRoadRoute()
+    }
+
     private fun attachPassengerRide(shared: SharedRide) {
         val pickup = GeoPoint(shared.pickupLat, shared.pickupLng)
         val dropoff = GeoPoint(shared.dropoffLat, shared.dropoffLng)
@@ -1294,7 +1303,11 @@ class KgTaxiViewModel(
             totalPriceSom = shared.priceSom,
             paymentMethod = PaymentMethod.CASH,
             status = TripStatus.SEARCHING,
-            driverName = shared.driverName ?: if (shared.serviceType == "FOOD") "Ищем курьера…" else "Водитель",
+            driverName = shared.driverName ?: when {
+                shared.serviceType == "FOOD" -> "Ищем курьера…"
+                shared.status == RideStatus.SEARCHING -> "Ищем водителя…"
+                else -> "Водитель"
+            },
             driverCar = shared.driverCar.orEmpty(),
             driverRating = shared.driverRatingAvg ?: 0.0,
             driverEtaMin = 0,
@@ -1304,6 +1317,7 @@ class KgTaxiViewModel(
         )
         passengerRideId = shared.id
         _uiState.update { it.copy(activeRide = ride, driverChatMessages = emptyList()) }
+        showWayOf(ride)
         startPassengerChat(shared.id)
         observePassengerRide(shared.id)
     }
@@ -1618,7 +1632,8 @@ class KgTaxiViewModel(
                 }
                 stepIdx = com.example.util.TurnByTurnNavigator.nextStepIndex(r, pos, stepIdx)
                 val g = com.example.util.TurnByTurnNavigator.guidance(r, pos, stepIdx)
-                _uiState.update { it.copy(driverNav = g, driverNavLine = r.line, driverPosition = pos) }
+                driverFix = pos
+                _uiState.update { it.copy(driverNav = g, driverNavLine = r.line, driverPosition = pos, driverGpsPoint = pos) }
                 if (!voiceOn()) continue
                 when {
                     g.arrived -> if (!arrivedSpoken) {
@@ -2225,6 +2240,7 @@ class KgTaxiViewModel(
                     )
                     else it.copy(statusBanner = t("Не удалось изменить адрес. Проверьте интернет.", "Дарек өзгөргөн жок. Интернетти текшериңиз."))
                 }
+                if (changed.isSuccess) _uiState.value.activeRide?.let { showWayOf(it) }
                 return@launch
             }
             val res = rides.requestRouteChange(id, req)
@@ -3406,8 +3422,17 @@ class KgTaxiViewModel(
         }
     }
 
+    /** What the last road was asked for. */
+    private var roadEnds: List<Any>? = null
+
     fun refreshLiveRoadRoute() {
         routeFetchJob?.cancel()
+        // Until the new road comes, the old one must not give its length and price to other points.
+        val ends = _uiState.value.let { listOf(it.pickupPoint, it.dropoffPoint, it.waypoints.map { w -> w.point }) }
+        if (ends != roadEnds) {
+            roadEnds = ends
+            _uiState.update { it.copy(routePolyline = emptyList(), liveRouteDistanceKm = null, liveRouteDurationMin = null) }
+        }
         routeFetchJob = viewModelScope.launch {
             delay(180)
             val s = _uiState.value
@@ -3475,12 +3500,22 @@ class KgTaxiViewModel(
 
     fun onMapTapPickPoint(point: GeoPoint, isDropoff: Boolean = _uiState.value.mapPickModeIsDropoff) {
         viewModelScope.launch {
+            // A running order is changed only by "change the route", where the driver learns of it too.
+            if (_uiState.value.activeRide != null) return@launch
             val city = _uiState.value.selectedCity
-            val resolved = LocationAndVoiceHelper.reverseGeocode(appContext, city, point)
-            if (_uiState.value.activeRide != null && _uiState.value.activeRide?.status == TripStatus.IN_PROGRESS) {
-                editDestinationInTrip(resolved, point)
-                return@launch
+            // On bad internet the address comes late: an order made meanwhile must not go to the old place.
+            val late = LocationAndVoiceHelper.knownAddress(point) == null
+            if (late) {
+                val near = KgGeoCatalog.placeWithoutStreet(city, point)
+                _uiState.update {
+                    if (isDropoff) it.copy(dropoffPoint = point, dropoffAddress = near)
+                    else it.copy(pickupPoint = point, pickupAddress = near, pickupConfirmed = true)
+                }
+                refreshLiveRoadRoute()
             }
+            val resolved = LocationAndVoiceHelper.reverseGeocode(appContext, city, point)
+            // Ordered or chosen anew while the address was looked for.
+            if (_uiState.value.let { it.activeRide != null || late && (if (isDropoff) it.dropoffPoint else it.pickupPoint) != point }) return@launch
             _uiState.update {
                 if (isDropoff) {
                     it.copy(dropoffPoint = point, dropoffAddress = resolved, statusBanner = t("Точка Б: $resolved", "Б чекити: $resolved"))
@@ -3509,6 +3544,8 @@ class KgTaxiViewModel(
     fun locateMyGps(confirm: Boolean = false) {
         viewModelScope.launch {
             val res = LocationAndVoiceHelper.fetchCurrentLocation(appContext, _uiState.value.selectedCity)
+            // The driver goes to the place in the order: where the phone is now must not move it.
+            if (!com.example.util.AppKind.isDriver && _uiState.value.activeRide != null) return@launch
             if (!res.fromRealGps && (confirm || _uiState.value.pickupConfirmed)) {
                 // Without a signal there is only the middle of the city: it must not become the place where the driver comes.
                 _uiState.update { it.copy(statusBanner = t("Не нашли, где вы. Включите геолокацию в телефоне.", "Сиз кайдасыз — таба алган жокпуз. Телефондо геолокацияны иштетиңиз.")) }
@@ -3573,7 +3610,13 @@ class KgTaxiViewModel(
 
     fun setDestinationFromMap(point: GeoPoint) {
         viewModelScope.launch {
+            // On bad internet the address comes late: an order made meanwhile must not go to the old place.
+            if (LocationAndVoiceHelper.knownAddress(point) == null) {
+                _uiState.update { it.copy(dropoffPoint = point, dropoffAddress = KgGeoCatalog.placeWithoutStreet(it.selectedCity, point)) }
+                refreshLiveRoadRoute()
+            }
             val address = LocationAndVoiceHelper.reverseGeocode(appContext, _uiState.value.selectedCity, point)
+            if (_uiState.value.activeRide != null) return@launch
             _uiState.update { it.copy(dropoffPoint = point, dropoffAddress = address, searchQuery = "", liveSearchResults = emptyList()) }
             refreshLiveRoadRoute()
         }
@@ -4715,6 +4758,7 @@ class KgTaxiViewModel(
             }
         }
         _uiState.update { it.copy(passengerRouteRequestStatus = rq?.status) }
+        val wasGoingTo = _uiState.value.activeRide?.dropoffPoint
         _uiState.update { st ->
             val r = st.activeRide ?: return@update st
             st.copy(
@@ -4742,7 +4786,9 @@ class KgTaxiViewModel(
                 )
             )
         }
-            if (status == TripStatus.ARRIVED) startPassengerWaitingClock()
+        // The driver agreed to another destination: the map shows the new way too.
+        _uiState.value.activeRide?.let { if (it.dropoffPoint != wasGoingTo) showWayOf(it) }
+        if (status == TripStatus.ARRIVED) startPassengerWaitingClock()
     }
 
     /**
