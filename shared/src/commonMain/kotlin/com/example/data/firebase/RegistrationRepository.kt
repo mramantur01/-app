@@ -29,7 +29,7 @@ enum class RegPhoto(val id: String, private val ru: String, private val kg: Stri
     val title: String get() = com.example.i18n.t(ru, kg)
 
     companion object {
-        val PASSENGER = listOf(PASSPORT, PASSPORT_BACK, SELFIE_DOC)
+        val COURIER = listOf(PASSPORT, PASSPORT_BACK, SELFIE_DOC)
         val DRIVER_DOCS = listOf(DRIVER_FACE, PASSPORT, PASSPORT_BACK, SELFIE_DOC, LICENSE, LICENSE_BACK, TECH_PASSPORT, INSURANCE, NO_CRIMINAL)
         /** Photo check, one step after another: passport, licence, the driver's face, then the car. */
         val PHOTO_CHECK = listOf(PASSPORT, PASSPORT_BACK, SELFIE_DOC, LICENSE, LICENSE_BACK, NO_CRIMINAL, DRIVER_FACE, CAR_FRONT, CAR_BACK, CAR_LEFT, CAR_RIGHT, CAR_INTERIOR, CAR_BACK_SEATS, CAR_TRUNK)
@@ -82,7 +82,7 @@ data class DriverRegistration(
 )
 
 /**
- * Registration of passengers (passport) and drivers (passport, licence, car, photo check).
+ * Registration of couriers (passport) and drivers (passport, licence, car, photo check). Passengers have only a profile.
  * Photos are stored as small JPEGs inside Firestore documents (no Cloud Storage needed):
  * registrations/{uid}/photos/{kind}. Only the owner and admins can read them (firestore.rules).
  */
@@ -193,28 +193,6 @@ class RegistrationRepository(private val db: Db, private val currentUid: () -> S
             }
             if (shown != null) db.collection(shown).document(id).delete()
             db.collection("registrations").document(id).collection("photos").document(kind.id).delete()
-        }
-    }
-
-    suspend fun registerPassenger(
-        fullName: String,
-        phone: String,
-        passportNumber: String,
-        photos: Map<RegPhoto, String>
-    ): Result<Unit> {
-        val id = uid ?: return Result.failure(IllegalStateException("Войдите в аккаунт"))
-        return runCatchingFs("registrations/$id") {
-            savePhotos(id, photos)
-            db.collection("registrations").document(id).set(
-                mapOf(
-                    "userId" to id,
-                    "type" to "passenger",
-                    "fullName" to fullName.trim().take(80),
-                    "phone" to phone.trim().take(20),
-                    "passportNumber" to passportNumber.trim().uppercase().take(20),
-                    "createdAt" to ServerTime
-                )
-            )
         }
     }
 

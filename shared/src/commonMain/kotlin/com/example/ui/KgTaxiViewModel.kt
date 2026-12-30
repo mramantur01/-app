@@ -1887,7 +1887,7 @@ class KgTaxiViewModel(
 
     // --- DRIVER APPLICATION ---
 
-    // --- REGISTRATION (passenger: passport; driver: passport, licence, car, photo check) ---
+    // --- REGISTRATION (passenger: name and number; driver: passport, licence, car, photo check) ---
 
     private val payments by lazy { com.example.data.firebase.PaymentRepository(appContext) }
     private var qrSwitchJob: Job? = null
@@ -2042,31 +2042,11 @@ class KgTaxiViewModel(
 
     fun closeRegistration() = _uiState.update { it.copy(registrationOpen = false, registrationStartAsDriver = false) }
 
-    fun registerPassenger(fullName: String, phone: String, passportNumber: String, photos: Map<com.example.data.firebase.RegPhoto, com.example.data.firebase.PhotoRef>) {
-        _uiState.update { it.copy(registrationSending = true) }
-        viewModelScope.launch {
-            val encoded = mutableMapOf<com.example.data.firebase.RegPhoto, String>()
-            for ((kind, uri) in photos) {
-                val data = com.example.data.firebase.encodePhoto(appContext, uri)
-                if (data == null) {
-                    _uiState.update { it.copy(registrationSending = false, statusBanner = t("Не удалось прочитать фото «${kind.title}». Сфотографируйте ещё раз.", "«${kind.title}» сүрөтү окулбай калды. Кайра сүрөткө тартыңыз.")) }
-                    return@launch
-                }
-                encoded[kind] = data
-            }
-            val res = registrationRepo.registerPassenger(fullName, phone, passportNumber, encoded)
-            res.onSuccess {
-                updateProfile { p -> p.copy(displayName = fullName.trim(), phone = phone.trim()) }
-            }
-            _uiState.update {
-                it.copy(
-                    registrationSending = false,
-                    registrationOpen = res.isFailure,
-                    registration = if (res.isSuccess) com.example.data.firebase.RegistrationInfo("passenger", fullName.trim()) else it.registration,
-                    role = if (res.isSuccess) AppRole.PASSENGER else it.role,
-                    statusBanner = if (res.isSuccess) t("Регистрация завершена. Можно заказывать такси!", "Каттоо бүттү. Такси буйрутма кылсаңыз болот!") else t("Не удалось сохранить. Проверьте интернет и попробуйте снова.", "Сакталбай калды. Интернетти текшерип, кайра аракет кылыңыз.")
-                )
-            }
+    /** A passenger gives a name and a number, nothing else: both are kept in the profile. */
+    fun registerPassenger(name: String, phone: String) {
+        updateProfile { it.copy(displayName = name.trim(), phone = phone.trim()) }
+        _uiState.update {
+            it.copy(registrationOpen = false, role = AppRole.PASSENGER, statusBanner = t("Готово. Можно заказывать такси!", "Даяр. Такси буйрутма кылсаңыз болот!"))
         }
     }
 

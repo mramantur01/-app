@@ -15,7 +15,11 @@ import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performTextClearance
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performClick
 import com.example.data.db.Accounts
 import com.example.data.db.Cloud
@@ -68,19 +72,50 @@ class RegistrationShotTest {
         File("build/$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
+    private val told = mutableListOf<Pair<String, String>>()
+
     private fun open(asDriver: Boolean) = rule.setContent {
         KgTaxiTheme {
             RegistrationScreen(
                 registration = null, startAsDriver = asDriver, sending = false, defaultName = "Айбек", defaultPhone = "0555123456",
-                defaultCity = "Бишкек", onRegisterPassenger = { _, _, _, _ -> }, onRegisterDriver = { _, _ -> }, onClose = {}
+                defaultCity = "Бишкек", onRegisterPassenger = { name, phone -> told += name to phone }, onRegisterDriver = { _, _ -> }, onClose = {}
             )
         }
     }
 
+    private fun count(tag: String) = rule.onAllNodesWithTag(tag).fetchSemanticsNodes().size
+
+    /** A passenger gives a name and a number and nothing else: no passport, no photos, no "Кто вы?". */
     @Test fun firstPage() {
         open(asDriver = false)
         rule.onNodeWithTag("registration_screen").assertIsDisplayed()
         rule.waitForIdle(); shot("registration_first")
+        assertEquals("no passport number is asked at the start", 0, count("reg_passport"))
+        if (com.example.util.AppKind.isDriver) {
+            rule.onNodeWithTag("reg_choice_driver").assertIsDisplayed()
+            rule.onNodeWithTag("reg_choice_courier").assertIsDisplayed()
+            return
+        }
+        assertEquals(0, count("reg_choice_driver"))
+        assertEquals("no photos either", 0, rule.onAllNodes(androidx.compose.ui.test.SemanticsMatcher("a photo") { n ->
+            n.config.getOrElseNullable(androidx.compose.ui.semantics.SemanticsProperties.TestTag) { null }?.startsWith("reg_photo") == true
+        }).fetchSemanticsNodes().size)
+        rule.onNodeWithTag("reg_phone").performTextClearance()
+        rule.onNodeWithTag("reg_continue").assertIsNotEnabled()
+        rule.onNodeWithTag("reg_phone").performTextInput("0700123456")
+        rule.onNodeWithTag("reg_continue").assertIsEnabled().performClick()
+        rule.waitForIdle()
+        assertEquals(listOf("Айбек" to "+996700123456"), told)
+    }
+
+    /** SMS is not connected: the driver's phone is written down, no code is waited for. */
+    @Test fun aDriverGoesOnWithoutACode() {
+        if (!com.example.util.AppKind.isDriver) return
+        open(asDriver = true)
+        rule.onNodeWithTag("reg_choice_driver").performClick()
+        rule.waitForIdle(); shot("registration_phone")
+        assertEquals(0, count("reg_send_code"))
+        rule.onNodeWithTag("reg_continue").assertIsEnabled()
     }
 
     /** A driver who left half way comes back to the same step, with the photos whose files are still on the phone. */

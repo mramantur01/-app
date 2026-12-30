@@ -238,7 +238,7 @@ fun KgTaxiApp(state: KgTaxiUiState, authUser: SignedInUser?, viewModel: KgTaxiVi
                                     defaultCity = state.selectedCity.name,
                                     signedOut = true,
                                     onGoogle = { showSignInDialog = true },
-                                    onRegisterPassenger = { _, _, _, _ -> },
+                                    onRegisterPassenger = { _, _ -> },
                                     onRegisterDriver = { _, _ -> },
                                     onClose = {}
                                 )
@@ -550,8 +550,8 @@ fun KgTaxiApp(state: KgTaxiUiState, authUser: SignedInUser?, viewModel: KgTaxiVi
                 )
             }
 
-            // Registration: "Кто вы?" passenger / driver, documents, car and photo check.
-            // A guest (ordered by phone only) is not sent to the passport form; the offer comes after the trip.
+            // KG Taxi: the name and the number, when they are not known yet. KG Driver: "Кто вы?", documents, car and photo check.
+            // Somebody here by phone number only has told both already; the offer to add an e-mail comes after the trip.
             if (state.registrationOpen && state.isSignedIn && authUser?.isAnonymous != true) {
                 com.example.ui.screens.RegistrationScreen(
                     registration = state.registration,

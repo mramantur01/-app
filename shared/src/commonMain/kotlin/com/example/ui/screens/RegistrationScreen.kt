@@ -77,8 +77,8 @@ private fun choiceLabel(value: String) = when (value) {
 }
 
 /**
- * Registration after the first Google sign-in: "Кто вы?" → passenger (passport) or
- * driver (passport + licence → car from the list → photo check of the car).
+ * After the first sign-in. KG Taxi: only the passenger's name and number.
+ * KG Driver: "Кто вы?" → courier (passport) or driver (passport + licence → car from the list → photo check of the car).
  * Tariffs for the car are chosen automatically; the owner approves the driver.
  */
 @Composable
@@ -92,7 +92,7 @@ fun RegistrationScreen(
     /** The driver app with nobody signed in: the phone code is the sign-in. */
     signedOut: Boolean = false,
     onGoogle: () -> Unit = {},
-    onRegisterPassenger: (name: String, phone: String, passport: String, photos: Map<RegPhoto, PhotoRef>) -> Unit,
+    onRegisterPassenger: (name: String, phone: String) -> Unit,
     onRegisterDriver: (DriverRegistration, Map<RegPhoto, PhotoRef>) -> Unit,
     onClose: () -> Unit
 ) {
@@ -111,8 +111,9 @@ fun RegistrationScreen(
                 startAsDriver && savedStep != null -> savedStep
                 // The phone is already confirmed: the driver goes on from the map (GO) with the role chosen at the start.
                 startAsDriver && draft["phoneDone"] == "true" -> if (draft["role"] == "courier") RegStep.COURIER_DOCS else RegStep.DRIVER_DOCS
-                startAsDriver -> RegStep.CHOICE
-                else -> RegStep.CHOICE
+                // Drivers and couriers have their own app, so nobody is asked "Кто вы?" in KG Taxi.
+                AppKind.isDriver -> RegStep.CHOICE
+                else -> RegStep.PASSENGER
             }
         )
     }
@@ -195,7 +196,6 @@ fun RegistrationScreen(
 
     val back: () -> Unit = {
         step = when (step) {
-            RegStep.PASSENGER -> RegStep.CHOICE
             RegStep.PHONE -> RegStep.CHOICE
             RegStep.DRIVER_DOCS, RegStep.COURIER_DOCS -> if (phoneFirst) { onClose(); step } else RegStep.CHOICE
             RegStep.DRIVER_ID -> RegStep.DRIVER_DOCS
@@ -203,7 +203,7 @@ fun RegistrationScreen(
             RegStep.DRIVER_CAR -> RegStep.DRIVER_PARK
             RegStep.DRIVER_TECH -> RegStep.DRIVER_CAR
             RegStep.DRIVER_PHOTOS -> RegStep.DRIVER_TECH
-            RegStep.CHOICE, RegStep.DRIVER_STATUS -> { onClose(); step }
+            RegStep.PASSENGER, RegStep.CHOICE, RegStep.DRIVER_STATUS -> { onClose(); step }
         }
     }
     BackHandler(enabled = !sending && !(signedOut && step == RegStep.CHOICE)) { back() }
@@ -217,7 +217,7 @@ fun RegistrationScreen(
             ) {
                 IconButton(onClick = back, enabled = !sending) {
                     Icon(
-                        if (step == RegStep.CHOICE || step == RegStep.DRIVER_STATUS) Icons.Default.Close else Icons.AutoMirrored.Filled.ArrowBack,
+                        if (step == RegStep.PASSENGER || step == RegStep.CHOICE || step == RegStep.DRIVER_STATUS) Icons.Default.Close else Icons.AutoMirrored.Filled.ArrowBack,
                         contentDescription = t("Назад", "Артка"),
                         tint = KgInk
                     )
@@ -226,7 +226,7 @@ fun RegistrationScreen(
                     when (step) {
                         RegStep.CHOICE -> t("Регистрация", "Катталуу")
                         RegStep.PHONE -> t("Ваш телефон", "Телефонуңуз")
-                        RegStep.PASSENGER -> t("Регистрация пассажира", "Жүргүнчүнү каттоо")
+                        RegStep.PASSENGER -> t("Ваше имя и номер", "Атыңыз жана номериңиз")
                         RegStep.COURIER_DOCS -> t("Регистрация курьера", "Курьерди каттоо")
                         RegStep.DRIVER_DOCS -> t("Водитель • 1 из 6: о вас", "Айдоочу • 1/6: сиз жөнүндө")
                         RegStep.DRIVER_ID -> t("Водитель • 2 из 6: паспорт и права", "Айдоочу • 2/6: паспорт жана күбөлүк")
@@ -260,34 +260,27 @@ fun RegistrationScreen(
             ) {
                 when (step) {
                     RegStep.CHOICE -> ChoiceStep(
-                        onPassenger = { step = RegStep.PASSENGER },
-                        // Drivers and couriers register in their own app.
-                        onDriver = { if (AppKind.isDriver) { chosenRole = "driver"; step = RegStep.PHONE } else AppKind.openDriverApp(appContext) },
-                        onCourier = { if (AppKind.isDriver) { chosenRole = "courier"; step = RegStep.PHONE } else AppKind.openDriverApp(appContext) },
-                        // No "Passenger" card: the passenger skips this screen and goes on to the form.
-                        showPassenger = false,
-                        onSkip = if (AppKind.isDriver) null else ({ step = RegStep.PASSENGER }),
+                        onDriver = { chosenRole = "driver"; step = RegStep.PHONE },
+                        onCourier = { chosenRole = "courier"; step = RegStep.PHONE },
                         onGoogle = if (signedOut) onGoogle else null
                     )
 
                     RegStep.PASSENGER -> {
                         Text(
-                            t("Для безопасности поездок нужен паспорт. Его видит только администрация KG Taxi.", "Сапарлардын коопсуздугу үчүн паспорт керек. Аны KG Taxi администрациясы гана көрөт."),
+                            t("Водитель позвонит на этот номер, когда подъедет.", "Айдоочу келгенде ушул номерге чалат."),
                             color = KgInk.copy(alpha = 0.75f)
                         )
-                        RegField(fullName, { fullName = it }, t("ФИО", "Аты-жөнү"), "reg_full_name")
+                        RegField(fullName, { fullName = it.take(40) }, t("Ваше имя", "Атыңыз"), "reg_full_name")
                         RegField(phone, { phone = it.filter { c -> c.isDigit() || c == '+' } }, t("Телефон", "Телефон"), "reg_phone", KeyboardType.Phone)
                         if (phone.isNotBlank() && com.example.ui.components.normalizeKgPhone(phone) == null) {
                             Text(t("Регистрация только с номером Кыргызстана: +996 555 123 456", "Каттоо Кыргызстандын номери менен гана: +996 555 123 456"), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                         }
-                        RegField(passport, { passport = it.uppercase().take(20) }, t("Номер паспорта (ID-карты)", "Паспорттун (ID-картанын) номери"), "reg_passport")
-                        CameraOnlyNote()
-                        RegPhoto.PASSENGER.forEach { k -> PhotoSlot(k, photos[k], { photos.remove(k) }) { photos[k] = it } }
                     }
 
                     RegStep.PHONE -> {
                         Text(
-                            t("Подтвердите номер телефона. Заказы откроются после полной регистрации и проверки документов.", "Телефон номериңизди тастыктаңыз. Буйрутмалар толук каттоодон жана документтер текшерилгенден кийин ачылат."),
+                            if (phoneCodeOn) t("Подтвердите номер телефона. Заказы откроются после полной регистрации и проверки документов.", "Телефон номериңизди тастыктаңыз. Буйрутмалар толук каттоодон жана документтер текшерилгенден кийин ачылат.")
+                            else t("Впишите номер телефона. Заказы откроются после полной регистрации и проверки документов.", "Телефон номериңизди жазыңыз. Буйрутмалар толук каттоодон жана документтер текшерилгенден кийин ачылат."),
                             color = KgInk.copy(alpha = 0.75f)
                         )
                         RegField(phone, { phone = it.filter { c -> c.isDigit() || c == '+' } }, t("Телефон", "Телефон"), "reg_phone", KeyboardType.Phone)
@@ -366,7 +359,7 @@ fun RegistrationScreen(
                         ChipRow(COURIER_TRANSPORT, courierTransport, ::choiceLabel) { courierTransport = it }
                         RegField(passport, { passport = it.uppercase().take(20) }, t("Номер паспорта (ID-карты)", "Паспорттун (ID-картанын) номери"), "reg_passport")
                         CameraOnlyNote()
-                        RegPhoto.PASSENGER.forEach { k -> PhotoSlot(k, photos[k], { photos.remove(k) }) { photos[k] = it } }
+                        RegPhoto.COURIER.forEach { k -> PhotoSlot(k, photos[k], { photos.remove(k) }) { photos[k] = it } }
                     }
 
                     RegStep.DRIVER_DOCS -> {
@@ -489,11 +482,10 @@ fun RegistrationScreen(
                 RegStep.CHOICE, RegStep.DRIVER_STATUS -> false
                 RegStep.PHONE -> phoneOk &&
                     (!phoneCodeOn || com.example.ui.components.normalizeKgPhone(phone)?.filter { it.isDigit() }.let { n -> n != null && (confirmedPhone == n || phoneCodes.confirmedDigits() == n) })
-                RegStep.PASSENGER -> fullName.trim().length >= 3 && phoneOk &&
-                    passport.length >= 6 && RegPhoto.PASSENGER.all { photos[it] != null }
+                RegStep.PASSENGER -> fullName.trim().length >= 2 && phoneOk
                 RegStep.COURIER_DOCS -> fullName.trim().length >= 3 && phoneOk && emailOk &&
                     passport.length >= 6 && (ageFromRuDate(birthDate) ?: 0) >= MIN_COURIER_AGE &&
-                    RegPhoto.PASSENGER.all { photos[it] != null }
+                    RegPhoto.COURIER.all { photos[it] != null }
                 RegStep.DRIVER_DOCS -> fullName.trim().length >= 3 && phoneOk && emailOk &&
                     (!phoneCodeOn || com.example.ui.components.normalizeKgPhone(phone)?.filter { it.isDigit() }.let { n -> n != null && (confirmedPhone == n || phoneCodes.confirmedDigits() == n) }) &&
                     (ageFromRuDate(birthDate) ?: 0) >= MIN_DRIVER_AGE &&
@@ -511,11 +503,13 @@ fun RegistrationScreen(
                         if (!canContinue && !sending) {
                             Text(
                                 when (step) {
-                                    RegStep.PHONE -> t("Введите номер +996 и подтвердите его кодом из SMS", "+996 номерин жазып, SMS-код менен тастыктаңыз")
+                                    RegStep.PHONE -> if (phoneCodeOn) t("Введите номер +996 и подтвердите его кодом из SMS", "+996 номерин жазып, SMS-код менен тастыктаңыз")
+                                        else t("Введите номер: 0555 123 456", "Номерди жазыңыз: 0555 123 456")
                                     RegStep.DRIVER_PHOTOS -> t("Нужны все 7 фото", "7 сүрөттүн баары керек")
-                                    RegStep.PASSENGER -> t("Заполните поля и снимите паспорт с двух сторон и селфи с паспортом", "Талааларды толтуруп, паспортту эки тарабынан жана паспорт кармаган селфини тартыңыз")
+                                    RegStep.PASSENGER -> t("Впишите имя и номер: 0555 123 456", "Атыңызды жана номериңизди жазыңыз: 0555 123 456")
                                     RegStep.COURIER_DOCS -> t("Нужно: почта, возраст от $MIN_COURIER_AGE лет, паспорт с двух сторон и селфи с паспортом", "Керек: почта, $MIN_COURIER_AGE жаштан өйдө, паспорттун эки тарабы жана паспорт менен селфи")
-                                    RegStep.DRIVER_DOCS -> t("Нужно: имя, подтверждённый телефон, почта, возраст от $MIN_DRIVER_AGE лет и ваше фото", "Керек: аты-жөнү, тастыкталган телефон, почта, $MIN_DRIVER_AGE жаштан өйдө жана сиздин сүрөтүңүз")
+                                    RegStep.DRIVER_DOCS -> if (phoneCodeOn) t("Нужно: имя, подтверждённый телефон, почта, возраст от $MIN_DRIVER_AGE лет и ваше фото", "Керек: аты-жөнү, тастыкталган телефон, почта, $MIN_DRIVER_AGE жаштан өйдө жана сиздин сүрөтүңүз")
+                                        else t("Нужно: имя, телефон, почта, возраст от $MIN_DRIVER_AGE лет и ваше фото", "Керек: аты-жөнү, телефон, почта, $MIN_DRIVER_AGE жаштан өйдө жана сиздин сүрөтүңүз")
                                     RegStep.DRIVER_ID -> t("Снимите паспорт и права с двух сторон", "Паспорт менен күбөлүктү эки тарабынан тартыңыз")
                                     RegStep.DRIVER_PARK -> t("Напишите название таксопарка", "Таксопарктын атын жазыңыз")
                                     RegStep.DRIVER_TECH -> t("Снимите техпаспорт", "Техпаспортту тартыңыз")
@@ -530,7 +524,7 @@ fun RegistrationScreen(
                         Button(
                             onClick = {
                                 when (step) {
-                                    RegStep.PASSENGER -> onRegisterPassenger(fullName, com.example.ui.components.normalizeKgPhone(phone) ?: phone, passport, RegPhoto.PASSENGER.associateWith { photos.getValue(it) })
+                                    RegStep.PASSENGER -> onRegisterPassenger(fullName, com.example.ui.components.normalizeKgPhone(phone) ?: phone)
                                     RegStep.COURIER_DOCS -> onRegisterDriver(
                                         // The database expects car and licence fields; a courier has neither.
                                         DriverRegistration(
@@ -551,7 +545,7 @@ fun RegistrationScreen(
                                             workType = t("Курьер", "Курьер"),
                                             email = email.trim()
                                         ),
-                                        RegPhoto.PASSENGER.associateWith { photos.getValue(it) }
+                                        RegPhoto.COURIER.associateWith { photos.getValue(it) }
                                     )
                                     RegStep.PHONE -> {
                                         // Phone done: remember it and the role, then show the map; orders stay closed until the application is approved.
@@ -607,7 +601,7 @@ fun RegistrationScreen(
                             } else {
                                 Text(
                                     when (step) {
-                                        RegStep.PASSENGER -> t("Завершить регистрацию", "Каттоону аяктоо")
+                                        RegStep.PASSENGER -> t("Готово", "Даяр")
                                         RegStep.COURIER_DOCS -> t("Отправить на проверку", "Текшерүүгө жөнөтүү")
                                         RegStep.DRIVER_PHOTOS -> t("Отправить на проверку", "Текшерүүгө жөнөтүү")
                                         else -> t("Далее", "Кийинки")
@@ -639,7 +633,7 @@ private fun OrdersAfterRegistrationNote() {
 }
 
 @Composable
-private fun ChoiceStep(onPassenger: () -> Unit, onDriver: () -> Unit, onCourier: () -> Unit, showPassenger: Boolean = true, onSkip: (() -> Unit)? = null, onGoogle: (() -> Unit)? = null) {
+private fun ChoiceStep(onDriver: () -> Unit, onCourier: () -> Unit, onGoogle: (() -> Unit)? = null) {
     Spacer(Modifier.height(12.dp))
     Text(
         com.example.i18n.t("Кто вы?", "Сиз кимсиз?"),
@@ -656,14 +650,6 @@ private fun ChoiceStep(onPassenger: () -> Unit, onDriver: () -> Unit, onCourier:
         modifier = Modifier.fillMaxWidth()
     )
     Spacer(Modifier.height(8.dp))
-    if (showPassenger) RoleCard(
-        icon = Icons.Default.Person,
-        title = com.example.i18n.t("Пассажир", "Жүргүнчү"),
-        subtitle = t("Заказываю такси и межгород.\nНужен только паспорт.", "Такси жана шаар аралык буйрутма берем.\nПаспорт гана керек."),
-        filled = true,
-        tag = "reg_choice_passenger",
-        onClick = onPassenger
-    )
     RoleCard(
         icon = Icons.Default.DirectionsCar,
         title = com.example.i18n.t("Водитель", "Айдоочу"),
@@ -684,12 +670,6 @@ private fun ChoiceStep(onPassenger: () -> Unit, onDriver: () -> Unit, onCourier:
         Spacer(Modifier.height(8.dp))
         TextButton(onClick = onGoogle, modifier = Modifier.fillMaxWidth().testTag("reg_choice_google")) {
             Text(com.example.i18n.t("Уже есть аккаунт? Войти через Google", "Аккаунт барбы? Google аркылуу кирүү"), color = com.example.ui.theme.KgTurquoiseDark, fontWeight = FontWeight.Bold)
-        }
-    }
-    if (onSkip != null) {
-        Spacer(Modifier.height(8.dp))
-        TextButton(onClick = onSkip, modifier = Modifier.fillMaxWidth().testTag("reg_choice_skip")) {
-            Text(com.example.i18n.t("Пропустить", "Өткөрүп жиберүү"), color = com.example.ui.theme.KgTurquoiseDark, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
         }
     }
 }

@@ -51,14 +51,33 @@ final class PracticeDriver: Pages {
 
     /// The photo check: the page opens, and without a camera the app does not close.
     func test4PhotoCheck() {
-        tap("driver_tab_vehicle"); tap("driver_photo_check_open"); shot("driver_photo_check"); words("driver_photo_check")
+        tap("driver_tab_vehicle"); see("Фотоконтроль", within: 5, "no photo check on the page of the car")
+        tap("photo_check_all"); shot("driver_photo_check"); words("driver_photo_check")
+        XCTAssertEqual(app.state, .runningForeground, "the app closed without a camera")
+    }
+
+    /// The driver has 10 seconds for an order. This Mac may need more for one tap, so an order that went by is waited for again:
+    /// the practice passenger orders once more. The tap goes to the place of the button, without looking for it a second time.
+    private func takeTheOrder() {
+        let accept = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH %@", "driver_accept_")).firstMatch
+        var tries = ""
+        for attempt in 1...5 {
+            guard accept.waitForExistence(timeout: 90) else { tries += "\(attempt): no order\n"; continue }
+            let seen = Date(), place = accept.frame
+            if attempt == 1 { shot("driver_offer") }
+            app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: place.midX, dy: place.midY)).tap()
+            let taken = find("driver_active_execution_card").waitForExistence(timeout: 12)
+            tries += "\(attempt): button \(place), tapped after \(Date().timeIntervalSince(seen)) s with the wait, taken \(taken)\n"
+            if taken { break }
+            shot("driver_offer_lost_\(attempt)")
+        }
+        try? tries.write(to: folder.appendingPathComponent("walk_driver_offers.txt"), atomically: true, encoding: .utf8)
     }
 
     func test5Ride() {
         stand(42.8746, 74.5698)
         tap("driver_tab_line"); tap("driver_online_toggle_button", pause: 4); shot("driver_online"); words("driver_online")
-        see("driver_live_offer_card", within: 90, "the order did not come"); shot("driver_offer"); words("driver_offer")
-        tap("driver_accept_practice-ride", pause: 4); shot("driver_taken"); words("driver_taken")
+        takeTheOrder(); shot("driver_taken"); words("driver_taken")
         see("driver_active_execution_card", within: 15, "the order was not taken")
 
         tap("driver_order_handle", pause: 2); shot("driver_order_open"); words("driver_order_open")
