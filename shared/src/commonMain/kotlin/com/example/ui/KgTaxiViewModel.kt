@@ -1077,6 +1077,9 @@ class KgTaxiViewModel(
                 } ?: continue
                 if (!gps.fromRealGps) continue
                 val pos = gps.point
+                // At once: with slow or no internet the road comes late or not at all, the map and SOS need the place now.
+                driverFix = pos
+                _uiState.update { it.copy(driverGpsPoint = pos) }
                 val current = route
                 // During a trip the route is also asked again every 3 minutes, so the time left follows the jams.
                 val old = stage == DriverOrderStage.IN_TRIP && nowMillis() - fetchedAt > 180_000
@@ -1114,8 +1117,7 @@ class KgTaxiViewModel(
                 }
                 stepIdx = com.example.util.TurnByTurnNavigator.nextStepIndex(r, pos, stepIdx)
                 val g = com.example.util.TurnByTurnNavigator.guidance(r, pos, stepIdx)
-                driverFix = pos
-                _uiState.update { it.copy(driverNav = g, driverNavLine = r.line, driverPosition = pos, driverGpsPoint = pos) }
+                _uiState.update { it.copy(driverNav = g, driverNavLine = r.line, driverPosition = pos) }
                 if (!voiceOn()) continue
                 when {
                     g.arrived -> if (!arrivedSpoken) {
