@@ -42,6 +42,9 @@ import com.google.android.gms.maps.model.LatLng
 import com.google.maps.android.compose.*
 import java.util.Locale
 
+/** The length of the trip lies over the map below on the left: so much room, in dp, stays free of the map's own name. */
+private const val TRIP_LENGTH_ROOM = 50
+
 /** What the map of a trip shows: its marks, its way and the points that must be in view. */
 private class TripPicture(val pins: List<OsmPin>, val route: List<GeoPoint>, val fitTo: List<GeoPoint>)
 
@@ -177,6 +180,7 @@ fun InteractiveKgMap(
                 routeColor = 0xFF0097A7.toInt(),
                 darkTheme = darkTheme && mapLayerStyle != MapLayerStyle.SATELLITE,
                 fitTo = trip.fitTo,
+                creditBottom = TRIP_LENGTH_ROOM.dp,
                 onTap = onTapMapPoint,
                 modifier = Modifier.fillMaxSize()
             )
@@ -545,8 +549,8 @@ private fun RealGoogleMapsLayer(
     LaunchedEffect(fitTo, size, label) {
         if (fitTo.size < 2) return@LaunchedEffect
         val stand = standFor(
-            fitTo, size.width / density, size.height / density,
-            side = if (label) 96f else 48f, top = if (label) 88f else 58f, bottom = 58f
+            fitTo, size.width / density, size.height / density - TRIP_LENGTH_ROOM,
+            side = if (label) 96f else 48f, top = if (label) 88f else 58f, bottom = 8f
         ) ?: return@LaunchedEffect
         cameraState.animate(
             com.google.android.gms.maps.CameraUpdateFactory.newLatLngZoom(LatLng(stand.center.lat, stand.center.lng), stand.zoom.toFloat()), 600
@@ -562,6 +566,8 @@ private fun RealGoogleMapsLayer(
     GoogleMap(
         modifier = Modifier.fillMaxSize().onSizeChanged { size = it },
         cameraPositionState = cameraState,
+        // Google's name must be seen: it stands above the length of the trip.
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = TRIP_LENGTH_ROOM.dp),
         properties = MapProperties(
             isTrafficEnabled = showTrafficOverlay,
             mapType = if (mapLayerStyle == MapLayerStyle.SATELLITE) MapType.HYBRID else MapType.NORMAL,
