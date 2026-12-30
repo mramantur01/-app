@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.UIKitView
 import com.example.data.model.GeoPoint
+import com.example.data.model.KgGeoCatalog
 import kotlinx.cinterop.CValue
 import kotlinx.cinterop.ObjCAction
 import kotlinx.cinterop.ObjCSignatureOverride
@@ -26,6 +27,7 @@ import kotlinx.cinterop.allocArray
 import kotlinx.cinterop.get
 import kotlinx.cinterop.memScoped
 import kotlinx.cinterop.useContents
+import platform.CoreGraphics.CGPointMake
 import platform.CoreGraphics.CGRectMake
 import platform.CoreLocation.CLLocationCoordinate2D
 import platform.CoreLocation.CLLocationCoordinate2DMake
@@ -56,8 +58,13 @@ import platform.UIKit.UITapGestureRecognizer
 import platform.UIKit.UIUserInterfaceStyle
 import platform.UIKit.UIView
 import platform.darwin.NSObject
+import kotlin.math.PI
+import kotlin.math.atan
 import kotlin.math.cos
+import kotlin.math.ln
 import kotlin.math.pow
+import kotlin.math.sinh
+import kotlin.math.tan
 
 private fun GeoPoint.native(): CValue<CLLocationCoordinate2D> = CLLocationCoordinate2DMake(lat, lng)
 
@@ -99,6 +106,7 @@ private class AppleMap : NSObject(), MKMapViewDelegateProtocol {
         view.delegate = this
         view.showsCompass = false
         view.pitchEnabled = false
+        view.insetsLayoutMarginsFromSafeArea = false
         view.addGestureRecognizer(UITapGestureRecognizer(target = this, action = NSSelectorFromString("tapped:")))
         view.onSized = {
             waiting?.invoke(false)
@@ -123,11 +131,29 @@ private class AppleMap : NSObject(), MKMapViewDelegateProtocol {
     /** [zoom] as in the street map tiles: each step is twice as close. */
     fun show(center: GeoPoint, zoom: Double, animated: Boolean) = move(animated) { stand(center, zoom, it) }
 
+    /** The part of the map under a card. Apple's name on the map must stay visible above it. */
+    fun cardBelow(height: Float) = view.setLayoutMargins(UIEdgeInsetsMake(0.0, 8.0, height.toDouble(), 8.0))
+
+    /**
+     * [center] comes to the middle of the whole map, one point of the screen is one point of the tiles of [zoom].
+     * Apple fits a region into the part inside the map's margins, so the region is given for that part.
+     */
     private fun stand(center: GeoPoint, zoom: Double, smoothly: Boolean) {
         val (w, h) = view.bounds.useContents { size.width to size.height }
-        val lng = 360.0 / 2.0.pow(zoom) * (w / 256.0)
-        val lat = lng * (h / w) * cos(center.lat * kotlin.math.PI / 180)
-        view.setRegion(MKCoordinateRegionMake(center.native(), MKCoordinateSpanMake(lat.coerceAtMost(120.0), lng.coerceAtMost(300.0))), smoothly)
+        val (wide, high, lower) = view.layoutMargins.useContents { Triple(w - left - right, h - top - bottom, (top - bottom) / 2) }
+        if (wide < 1 || high < 1) return
+        val world = 256 * 2.0.pow(zoom)
+        val y = 0.5 - ln(tan(PI / 4 + center.lat * PI / 360)) / (2 * PI) + lower / world
+        val middle = GeoPoint(atan(sinh(PI * (1 - 2 * y))) * 180 / PI, center.lng)
+        val lng = 360.0 * wide / world
+        val lat = 360.0 * high / world * cos(middle.lat * PI / 180)
+        view.setRegion(MKCoordinateRegionMake(middle.native(), MKCoordinateSpanMake(lat.coerceAtMost(120.0), lng.coerceAtMost(300.0))), smoothly)
+    }
+
+    /** The place at this height of the screen, in the middle of the map from side to side; not Apple's region, which knows only the part inside the margins. */
+    private fun placeAt(share: Double): GeoPoint {
+        val (w, h) = view.bounds.useContents { size.width to size.height }
+        return view.convertPoint(CGPointMake(w / 2, h * share), toCoordinateFromView = view).useContents { GeoPoint(latitude, longitude) }
     }
 
     /** What stands over the map, above and below: everything is shown between them. */
@@ -236,10 +262,9 @@ private class AppleMap : NSObject(), MKMapViewDelegateProtocol {
     @ObjCSignatureOverride
     override fun mapView(mapView: MKMapView, regionDidChangeAnimated: Boolean) {
         if (!view.sized) return
-        val (lat, latSpan) = mapView.region.useContents { center.latitude to span.latitudeDelta }
-        val height = mapView.bounds.useContents { size.height }
-        if (height > 1.0) metersPerPoint = latSpan * 111_320.0 / height
-        onCenter?.invoke(GeoPoint(lat, mapView.region.useContents { center.longitude }))
+        val height = view.bounds.useContents { size.height }
+        if (height > 1.0) metersPerPoint = KgGeoCatalog.straightKm(placeAt(0.25), placeAt(0.75)) * 1000 / (height / 2)
+        onCenter?.invoke(placeAt(0.5))
     }
 }
 
@@ -281,6 +306,7 @@ actual fun OsmMapLayer(
     LaunchedEffect(centerRingKm) { if (centerRingKm > 0) map.show(center, ringZoom(centerRingKm), animated = true) }
     LaunchedEffect(heading) { map.turn(heading) }
     // The pin of the place picker stands in the very middle: only a map with a row above has a free part of its own.
+    map.cardBelow(creditBottom.value)
     map.above = coveredTop.value
     map.below = if (coveredTop.value > 0f) creditBottom.value else 0f
     LaunchedEffect(recenterTick) { if (recenterTick > 0 && recenterTo != null) map.showFree(recenterTo, recenterZoom) }
@@ -292,8 +318,6 @@ actual fun OsmMapLayer(
     Box(modifier.clipToBounds()) {
         UIKitView(factory = { map.view }, modifier = Modifier.fillMaxSize(), update = { v ->
             v.overrideUserInterfaceStyle = if (darkTheme) UIUserInterfaceStyle.UIUserInterfaceStyleDark else UIUserInterfaceStyle.UIUserInterfaceStyleLight
-            // Apple's name on the map must stay visible above the panel.
-            v.layoutMargins = UIEdgeInsetsMake(0.0, 8.0, creditBottom.value.toDouble(), 8.0)
         })
         if (centerRingKm > 0 && map.metersPerPoint > 0) Canvas(Modifier.fillMaxSize()) {
             val r = (centerRingKm * 1000 / map.metersPerPoint).dp.toPx()

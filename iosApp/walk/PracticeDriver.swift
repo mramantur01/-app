@@ -77,7 +77,7 @@ final class PracticeDriver: Pages {
     /// The card lowers itself after a few seconds, so its button is tapped at once, by its place, and again if the card was quicker.
     /// With an unread message the button opens the chat, without one the ready phrases.
     private func openTheChat() {
-        let button = find("driver_open_passenger_chat_button"), field = find("driver_chat_input"), chip = find("driver_open_chat_chip")
+        let button = find("driver_open_passenger_chat_button"), field = find("driver_side_chat_input"), chip = find("driver_open_chat_chip")
         for attempt in 1...5 where !field.exists {
             if !button.exists { tap("driver_order_handle", pause: 1) }
             guard button.waitForExistence(timeout: 3) else { continue }
@@ -97,9 +97,9 @@ final class PracticeDriver: Pages {
         openTheChat()
         see("Я у входа в парк", within: 15, "the passenger's message did not come")
         shot("driver_chat"); words("driver_chat")
-        write("Подъезжаю", into: "driver_chat_input"); tap("driver_chat_send_button", pause: 1)
+        write("Подъезжаю", into: "driver_side_chat_input"); tap("driver_side_chat_send", pause: 1)
         see("Хорошо, спасибо", within: 20, "the passenger's answer did not come")
-        tap("close_driver_chat_button")
+        tap("close_driver_side_chat")
 
         stand(42.8752, 74.5706)
         // Next to the passenger the slide goes over by itself.
