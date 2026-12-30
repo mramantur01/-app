@@ -1,5 +1,8 @@
 package com.example.ui.components
 
+import kotlinx.coroutines.launch
+import com.example.util.say
+import com.example.util.whereAmI
 import com.example.util.fixed
 import com.example.data.db.phoneContext
 import com.example.i18n.t
@@ -37,15 +40,17 @@ import com.example.data.model.*
 import com.example.i18n.KgStrings
 import com.example.ui.theme.*
 
-/** What the map of a trip shows. */
+/** What the map of a trip shows: the same marks and the same way as on the street map. */
 class TripMapView(
     val city: KgCity,
-    val pickupPoint: GeoPoint,
-    val dropoffPoint: GeoPoint,
-    val waypoints: List<KgPlace>,
-    val routePolyline: List<GeoPoint>,
-    val nearbyDrivers: List<NearbyDriverMarker>,
-    val activeRide: ActiveRideState?,
+    val pins: List<OsmPin>,
+    val route: List<GeoPoint>,
+    /** The points that must be in view. */
+    val fitTo: List<GeoPoint>,
+    /** "My location": where to go, and how many times it was asked. */
+    val recenterTick: Int,
+    val recenterTo: GeoPoint,
+    val recenterZoom: Double,
     val showSurgeHeatmap: Boolean,
     val showTrafficOverlay: Boolean,
     val mapLayerStyle: MapLayerStyle,
@@ -55,6 +60,65 @@ class TripMapView(
 object TripMap {
     /** The app's own Google map, when it has a key for it. Without one the trip is on the free street map. */
     var google: (@Composable (TripMapView) -> Unit)? = null
+}
+
+/** What the map of a trip shows: its marks, its way and the points that must be in view. */
+private class TripPicture(val pins: List<OsmPin>, val route: List<GeoPoint>, val fitTo: List<GeoPoint>)
+
+/** [held]: the passenger asked "where am I", so the route does not move the map. */
+@Composable
+private fun tripPicture(
+    pickupPoint: GeoPoint,
+    dropoffPoint: GeoPoint,
+    waypoints: List<KgPlace>,
+    routePolyline: List<GeoPoint>,
+    nearbyDrivers: List<NearbyDriverMarker>,
+    activeRide: ActiveRideState?,
+    me: GeoPoint?,
+    held: Boolean
+): TripPicture {
+    val carNow = activeRide?.driverPoint
+    val beforePickup = activeRide != null && activeRide.status != com.example.data.model.TripStatus.IN_PROGRESS &&
+        activeRide.status != com.example.data.model.TripStatus.COMPLETED
+    val ctx = phoneContext()
+    // The street the car is on now, and its road to the passenger; refreshed when the car has moved ~100 m.
+    val carKey = carNow?.let { "${(it.lat * 1000).toInt()},${(it.lng * 1000).toInt()}" }
+    val carStreet by produceState<String?>(null, carKey) {
+        value = carNow?.let { runCatching { com.example.util.LocationAndVoiceHelper.streetOnly(ctx, it) }.getOrNull() }
+            ?.takeIf { it.isNotBlank() }
+    }
+    val carRoad by produceState<List<GeoPoint>>(emptyList(), carKey, beforePickup) {
+        value = if (carNow != null && beforePickup) com.example.util.TurnByTurnNavigator.fetchRoute(carNow, pickupPoint)?.line.orEmpty() else emptyList()
+    }
+    val route = when {
+        carRoad.size >= 2 -> carRoad
+        routePolyline.size >= 2 -> routePolyline
+        else -> listOf(pickupPoint, dropoffPoint)
+    }
+    val pins = buildList {
+        nearbyDrivers.forEach { d -> add(OsmPin(d.point, "", 0xFF3B82F6.toInt(), "KG Taxi", small = true)) }
+        waypoints.forEachIndexed { i, wp -> add(OsmPin(wp.point, "${i + 1}", 0xFFFF9500.toInt(), wp.name)) }
+        add(OsmPin(pickupPoint, "A", 0xFF0097A7.toInt(), t("Подача", "Отургузуу")))
+        add(OsmPin(dropoffPoint, "B", 0xFF1F2D30.toInt(), t("Куда", "Кайда")))
+        carNow?.let {
+            val eta = activeRide?.driverEtaMin?.takeIf { m -> m > 0 && beforePickup }?.let { m -> t("$m мин", "$m мүн") }
+            val bubble = listOfNotNull(carStreet, eta).joinToString(" · ").ifBlank { null }
+            add(OsmPin(it, "", 0xFF05944F.toInt(), activeRide?.driverName ?: "", bubble = bubble))
+        }
+        // In the trip the passenger is in the car: its mark is enough.
+        me?.takeIf { beforePickup }?.let { add(OsmPin(it, t("Я", "Мен"), 0xFF2962FF.toInt(), t("Вы здесь", "Сиз бул жердесиз"))) }
+    }
+    // After a tap on "my location" the route no longer holds the map, until the trip moves on.
+    val fitTo = remember(pickupPoint, dropoffPoint, activeRide?.driverPoint, activeRide?.status, held) {
+        if (held) return@remember emptyList()
+        // With a live car: show the car and the next stop (the passenger before pickup, the destination in the trip).
+        val car = activeRide?.driverPoint
+        if (car != null && activeRide?.status != null) {
+            val inTrip = activeRide.status == com.example.data.model.TripStatus.IN_PROGRESS
+            listOf(car, if (inTrip) dropoffPoint else pickupPoint)
+        } else listOf(pickupPoint, dropoffPoint)
+    }
+    return TripPicture(pins, route, fitTo)
 }
 
 @Composable
@@ -88,6 +152,12 @@ fun InteractiveKgMap(
     modifier: Modifier = Modifier
 ) {
     var locateTaps by remember(activeRide?.status) { androidx.compose.runtime.mutableIntStateOf(0) }
+    // The phone's own place, once the passenger asked for it.
+    var me by remember { mutableStateOf<GeoPoint?>(null) }
+    var locating by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val trip = tripPicture(pickupPoint, dropoffPoint, waypoints, routePolyline, nearbyDrivers, activeRide, me, held = locateTaps > 0)
+    val ctx = phoneContext()
     val google = TripMap.google
     var forceVectorMap by remember { mutableStateOf(google == null) }
     val useGoogleMaps = google != null && !offlineMode && !forceVectorMap
@@ -100,12 +170,12 @@ fun InteractiveKgMap(
         if (google != null && useGoogleMaps) {
             google(TripMapView(
                 city = city,
-                pickupPoint = pickupPoint,
-                dropoffPoint = dropoffPoint,
-                waypoints = waypoints,
-                routePolyline = routePolyline,
-                nearbyDrivers = nearbyDrivers,
-                activeRide = activeRide,
+                pins = trip.pins,
+                route = trip.route,
+                fitTo = trip.fitTo,
+                recenterTick = locateTaps,
+                recenterTo = me ?: pickupPoint,
+                recenterZoom = locateZoom(locateTaps),
                 showSurgeHeatmap = showSurgeHeatmap,
                 showTrafficOverlay = showTrafficOverlay,
                 mapLayerStyle = mapLayerStyle,
@@ -113,55 +183,17 @@ fun InteractiveKgMap(
             ))
         } else if (!offlineMode) {
             // Free real street map (OpenStreetMap) when there is no Google Maps key.
-            val carNow = activeRide?.driverPoint
-            val beforePickup = activeRide != null && activeRide.status != com.example.data.model.TripStatus.IN_PROGRESS &&
-                activeRide.status != com.example.data.model.TripStatus.COMPLETED
-            val ctx = phoneContext()
-            // The street the car is on now, and its road to the passenger; refreshed when the car has moved ~100 m.
-            val carKey = carNow?.let { "${(it.lat * 1000).toInt()},${(it.lng * 1000).toInt()}" }
-            val carStreet by produceState<String?>(null, carKey) {
-                value = carNow?.let { runCatching { com.example.util.LocationAndVoiceHelper.streetOnly(ctx, it) }.getOrNull() }
-                    ?.takeIf { it.isNotBlank() }
-            }
-            val carRoad by produceState<List<GeoPoint>>(emptyList(), carKey, beforePickup) {
-                value = if (carNow != null && beforePickup) com.example.util.TurnByTurnNavigator.fetchRoute(carNow, pickupPoint)?.line.orEmpty() else emptyList()
-            }
-            val route = when {
-                carRoad.size >= 2 -> carRoad
-                routePolyline.size >= 2 -> routePolyline
-                else -> listOf(pickupPoint, dropoffPoint)
-            }
-            val pins = buildList {
-                nearbyDrivers.forEach { d -> add(OsmPin(d.point, "", 0xFF3B82F6.toInt(), "KG Taxi", small = true)) }
-                waypoints.forEachIndexed { i, wp -> add(OsmPin(wp.point, "${i + 1}", 0xFFFF9500.toInt(), wp.name)) }
-                add(OsmPin(pickupPoint, "A", 0xFF0097A7.toInt(), t("Подача", "Отургузуу")))
-                add(OsmPin(dropoffPoint, "B", 0xFF1F2D30.toInt(), t("Куда", "Кайда")))
-                carNow?.let {
-                    val eta = activeRide?.driverEtaMin?.takeIf { m -> m > 0 && beforePickup }?.let { m -> t("$m мин", "$m мүн") }
-                    val bubble = listOfNotNull(carStreet, eta).joinToString(" · ").ifBlank { null }
-                    add(OsmPin(it, "", 0xFF05944F.toInt(), activeRide?.driverName ?: "", bubble = bubble))
-                }
-            }
             OsmMapLayer(
                 recenterTick = locateTaps,
-                recenterTo = pickupPoint,
+                recenterTo = me ?: pickupPoint,
                 recenterZoom = locateZoom(locateTaps),
                 center = city.center,
                 centerKey = city.name,
-                pins = pins,
-                route = route,
+                pins = trip.pins,
+                route = trip.route,
                 routeColor = 0xFF0097A7.toInt(),
                 darkTheme = darkTheme && mapLayerStyle != MapLayerStyle.SATELLITE,
-                // After a tap on "my location" the route no longer holds the map, until the trip moves on.
-                fitTo = remember(pickupPoint, dropoffPoint, activeRide?.driverPoint, activeRide?.status, locateTaps > 0) {
-                    if (locateTaps > 0) return@remember emptyList()
-                    // With a live car: show the car and the next stop (the passenger before pickup, the destination in the trip).
-                    val car = activeRide?.driverPoint
-                    if (car != null && activeRide?.status != null) {
-                        val inTrip = activeRide.status == com.example.data.model.TripStatus.IN_PROGRESS
-                        listOf(car, if (inTrip) dropoffPoint else pickupPoint)
-                    } else listOf(pickupPoint, dropoffPoint)
-                },
+                fitTo = trip.fitTo,
                 onTap = onTapMapPoint,
                 modifier = Modifier.fillMaxSize()
             )
@@ -401,13 +433,30 @@ fun InteractiveKgMap(
 
                 // GPS "My Location" Button
                 SmallFloatingActionButton(
-                    onClick = { locateTaps++; onLocateGps() },
+                    onClick = {
+                        // Where the phone is now; the place in the order stays. The next tap comes closer.
+                        if (me != null) locateTaps++
+                        if (!locating) {
+                            locating = true
+                            scope.launch {
+                                val found = ctx.whereAmI()
+                                locating = false
+                                val first = me == null
+                                if (found != null) { me = found; if (first) locateTaps++ }
+                                else if (first) {
+                                    onLocateGps()
+                                    ctx.say(t("Не удалось определить местоположение. Включите GPS и разрешите доступ к геолокации", "Жайгашкан жерди аныктоо мүмкүн болгон жок. GPS күйгүзүп, уруксат бериңиз"))
+                                }
+                            }
+                        }
+                    },
                     containerColor = MaterialTheme.colorScheme.primary,
                     contentColor = MaterialTheme.colorScheme.onPrimary,
                     shape = CircleShape,
                     modifier = Modifier.testTag("gps_locate_button")
                 ) {
-                    Icon(Icons.Default.MyLocation, contentDescription = strings.myLocation, modifier = Modifier.size(20.dp))
+                    if (locating && me == null) CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimary)
+                    else Icon(Icons.Default.MyLocation, contentDescription = strings.myLocation, modifier = Modifier.size(20.dp))
                 }
             }
         }

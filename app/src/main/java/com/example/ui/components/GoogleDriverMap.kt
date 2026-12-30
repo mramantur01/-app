@@ -1,5 +1,6 @@
 package com.example.ui.components
 
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -7,15 +8,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onSizeChanged
 import com.example.data.model.activeSurgeZones
-import com.example.i18n.t
-import com.example.ui.theme.UberGreen
 import com.example.ui.theme.UberPurple
 import com.google.android.gms.maps.CameraUpdateFactory
-import com.google.android.gms.maps.model.BitmapDescriptorFactory
 import com.google.android.gms.maps.model.CameraPosition
 import com.google.android.gms.maps.model.LatLng
-import com.google.android.gms.maps.model.LatLngBounds
 import com.google.maps.android.compose.*
 
 /** The driver's map on Google Maps. */
@@ -25,17 +23,18 @@ internal fun GoogleDriverMap(view: DriverMapView) = with(view) {
         position = CameraPosition.fromLatLngZoom(LatLng(city.center.lat, city.center.lng), 13.5f)
     }
     LaunchedEffect(city.name) {
-        camState.position = CameraPosition.fromLatLngZoom(LatLng(city.center.lat, city.center.lng), 13.5f)
+        if (fitTo.isEmpty() && follow == null) camState.position = CameraPosition.fromLatLngZoom(LatLng(city.center.lat, city.center.lng), 13.5f)
     }
-    var loaded by remember { mutableStateOf(false) }
-    // The whole order (A and B) in view when it appears.
-    LaunchedEffect(target?.id, loaded) {
-        val o = target ?: return@LaunchedEffect
-        if (!loaded) return@LaunchedEffect
-        val box = LatLngBounds.builder()
-            .include(LatLng(o.pickupPoint.lat, o.pickupPoint.lng))
-            .include(LatLng(o.dropoffPoint.lat, o.dropoffPoint.lng)).build()
-        try { camState.animate(CameraUpdateFactory.newLatLngBounds(box, 160)) } catch (_: Exception) { }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val density = androidx.compose.ui.platform.LocalDensity.current.density
+    var size by remember { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
+    // On a low phone the card may leave almost nothing: the map keeps a little room anyway.
+    val freeHeight = size.height / density - coveredTop.value - coveredBottom.value
+    // The whole order (A and B) in view when it appears, in the free part of the map.
+    LaunchedEffect(fitTo, size, coveredTop, coveredBottom, follow == null) {
+        if (follow != null || fitTo.size < 2) return@LaunchedEffect
+        val stand = standFor(fitTo, size.width / density, freeHeight, side = 40f, top = 54f, bottom = 16f) ?: return@LaunchedEffect
+        camState.animate(CameraUpdateFactory.newLatLngZoom(LatLng(stand.center.lat, stand.center.lng), stand.zoom.toFloat()), 600)
     }
     // The "my location" button: first tap finds the phone, the second zooms in.
     LaunchedEffect(locateTick) {
@@ -45,16 +44,17 @@ internal fun GoogleDriverMap(view: DriverMapView) = with(view) {
         }
     }
     // Navigation: the map stays on the driver.
-    LaunchedEffect(follow) {
+    LaunchedEffect(follow, coveredTop, coveredBottom) {
         val p = follow ?: return@LaunchedEffect
         camState.animate(CameraUpdateFactory.newLatLngZoom(LatLng(p.lat, p.lng), 17f), 600)
     }
     GoogleMap(
-        modifier = modifier,
+        modifier = modifier.onSizeChanged { size = it },
         cameraPositionState = camState,
+        // What stands over the map: its middle and Google's name are in the part that is seen.
+        contentPadding = if (freeHeight > 60f) PaddingValues(top = coveredTop, bottom = coveredBottom) else PaddingValues(bottom = coveredBottom),
         properties = MapProperties(isTrafficEnabled = true, mapStyleOptions = googleMapStyle(darkTheme)),
-        uiSettings = MapUiSettings(zoomControlsEnabled = false, compassEnabled = false, mapToolbarEnabled = false),
-        onMapLoaded = { loaded = true }
+        uiSettings = MapUiSettings(zoomControlsEnabled = false, compassEnabled = false, mapToolbarEnabled = false)
     ) {
         if (showSurgeHeatmap) {
             city.activeSurgeZones.forEach { z ->
@@ -76,39 +76,7 @@ internal fun GoogleDriverMap(view: DriverMapView) = with(view) {
                 strokeWidth = 0f
             )
         }
-        val target = target
-        val home = home
-        val showHome = target == null && homeLine.size >= 2
-        val line = if (navLine.size >= 2) navLine
-            else if (target != null) listOf(target.pickupPoint, target.dropoffPoint)
-            else homeLine
-        if (line.size >= 2) {
-            Polyline(
-                points = line.map { LatLng(it.lat, it.lng) },
-                color = if (inTrip) UberGreen else if (showHome) Color(0xFF2F7A5B) else Color(0xFF0097A7),
-                width = 14f
-            )
-        }
-        if (target != null) {
-            Marker(
-                state = markerAt(target.pickupPoint.lat, target.pickupPoint.lng),
-                title = t("Подача: ${target.pickupAddress}", "Отургузуу: ${target.pickupAddress}"),
-                icon = BitmapDescriptorFactory.defaultMarker(BitmapDescriptorFactory.HUE_CYAN)
-            )
-            Marker(
-                state = markerAt(target.dropoffPoint.lat, target.dropoffPoint.lng),
-                title = t("Куда: ${target.dropoffAddress}", "Кайда: ${target.dropoffAddress}")
-            )
-        } else if (home != null) {
-            Marker(
-                state = markerAt(home.lat, home.lng),
-                title = t("Дом", "Үй"),
-                icon = BitmapDescriptorFactory.defaultMarker(BitmapDescriptorFactory.HUE_GREEN)
-            )
-        }
-        // The driver's own dot.
-        (driverPos ?: me)?.let { d ->
-            Circle(center = LatLng(d.lat, d.lng), radius = 14.0, fillColor = Color(0xFF2962FF), strokeColor = Color.White, strokeWidth = 4f, zIndex = 2f)
-        }
+        if (line.size >= 2) Polyline(points = line.map { LatLng(it.lat, it.lng) }, color = Color(lineColor), width = 14f)
+        pins.forEachIndexed { i, pin -> GooglePin(context, pin, i) }
     }
 }

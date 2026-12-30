@@ -39,6 +39,8 @@ expect fun OsmMapLayer(
     bottomCovered: Boolean = true,
     /** Space under the map credit line, so a panel at the bottom does not hide it. */
     creditBottom: androidx.compose.ui.unit.Dp = 0.dp,
+    /** Over the map there is a top row and a card of [creditBottom]: what matters stands between them (iPhone). */
+    coveredTop: androidx.compose.ui.unit.Dp = 0.dp,
     /** A circle of this radius that stays in the middle of the screen (0 = none). The map zooms to show it. */
     centerRingKm: Int = 0,
     /** Each increase moves the map to [recenterTo] (the "my location" button). */

@@ -499,9 +499,12 @@ fun KgTaxiApp(state: KgTaxiUiState, authUser: SignedInUser?, viewModel: KgTaxiVi
                 OnboardingOverlay(onComplete = viewModel::completeOnboarding)
             }
 
+            // An offered order waits ten seconds only: no window of ours opens over it, an open one steps aside and comes back.
+            val offered = state.driverOnline && !state.driverCoffeeBreakActive && state.driverAcceptedOrder == null && state.driverIncomingOrders.isNotEmpty()
+
             // A driver is asked right away to let the app work without battery limits.
             if (state.role == AppRole.DRIVER && (com.example.util.AppKind.isDriver || !state.showOnboarding) && state.updateAvailable == null &&
-                state.driverAcceptedOrder == null
+                state.driverAcceptedOrder == null && !offered
             ) {
                 // The driver app first explains how to work, then asks about the battery.
                 val context = phoneContext()
@@ -517,7 +520,7 @@ fun KgTaxiApp(state: KgTaxiUiState, authUser: SignedInUser?, viewModel: KgTaxiVi
             val news = com.example.data.model.Announcement.pick(
                 state.announcements, com.example.util.AppKind.isDriver, state.selectedCity.name, state.announcementSeenMillis, nowMillis()
             )
-            if (news != null && state.activeRide == null && state.driverAcceptedOrder == null && state.updateAvailable == null && !state.registrationOpen) {
+            if (news != null && !offered && state.activeRide == null && state.driverAcceptedOrder == null && state.updateAvailable == null && !state.registrationOpen) {
                 AlertDialog(
                     onDismissRequest = { viewModel.closeAnnouncement(news.createdAtMillis) },
                     title = { Text(if (news.audience == "park") t("Объявление таксопарка", "Таксопарктын жарыясы") else t("Объявление KG Taxi", "KG Taxi жарыясы")) },
@@ -527,7 +530,7 @@ fun KgTaxiApp(state: KgTaxiUiState, authUser: SignedInUser?, viewModel: KgTaxiVi
             }
 
             // New version on the website (installs outside Google Play).
-            state.updateAvailable?.let { upd ->
+            state.updateAvailable?.takeIf { !offered }?.let { upd ->
                 val downloading = state.updateProgress in 0..99
                 AlertDialog(
                     onDismissRequest = { if (!downloading) viewModel.dismissUpdate() },

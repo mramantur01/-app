@@ -12,17 +12,15 @@ import com.example.data.model.KgCity
 /** What the driver's map shows. */
 class DriverMapView(
     val city: KgCity,
-    /** The order the driver is on, or the one being offered. */
-    val target: DriverIncomingOrder?,
-    val inTrip: Boolean,
+    /** The order with A and B, the home, the driver's own dot: the same marks as on the street map. */
+    val pins: List<OsmPin>,
+    val line: List<GeoPoint>,
+    val lineColor: Int,
+    /** The points that must be in view; empty when there is nothing to show. */
+    val fitTo: List<GeoPoint>,
     val showSurgeHeatmap: Boolean,
     val darkTheme: Boolean,
     val heat: List<GeoPoint>,
-    val navLine: List<GeoPoint>,
-    val homeLine: List<GeoPoint>,
-    val home: GeoPoint?,
-    /** The car during navigation. */
-    val driverPos: GeoPoint?,
     /** Where the phone is. */
     val me: GeoPoint?,
     /** The map keeps this point in the middle. */
@@ -30,6 +28,9 @@ class DriverMapView(
     /** Grows with every tap on "where am I". */
     val locateTick: Int,
     val locateZoom: Double,
+    /** What stands over the map: the top row with the turn, and the card below. */
+    val coveredTop: androidx.compose.ui.unit.Dp,
+    val coveredBottom: androidx.compose.ui.unit.Dp,
     val modifier: Modifier
 )
 

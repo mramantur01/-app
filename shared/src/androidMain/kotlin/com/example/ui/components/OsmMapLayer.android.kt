@@ -49,6 +49,7 @@ actual fun OsmMapLayer(
     follow: GeoPoint?,
     bottomCovered: Boolean,
     creditBottom: androidx.compose.ui.unit.Dp,
+    coveredTop: androidx.compose.ui.unit.Dp,
     centerRingKm: Int,
     recenterTick: Int,
     heading: Float?,
@@ -206,9 +207,7 @@ actual fun OsmMapLayer(
             pins.forEach { pin ->
                 val m = Marker(mv).apply {
                     position = org.osmdroid.util.GeoPoint(pin.point.lat, pin.point.lng)
-                    icon = pinIcon(mv.context, pin.color, pin.label, pin.small).let { base ->
-                        pin.bubble?.let { withBubble(mv.context, base, it) } ?: base
-                    }
+                    icon = pinPicture(mv.context, pin)
                     setAnchor(Marker.ANCHOR_CENTER, if (pin.small) Marker.ANCHOR_CENTER else Marker.ANCHOR_BOTTOM)
                     title = pin.title
                     setOnMarkerClickListener { marker, _ -> pinHandler?.invoke(pin) ?: marker.showInfoWindow(); true }
@@ -268,6 +267,10 @@ private fun mapTiles(dark: Boolean): org.osmdroid.tileprovider.tilesource.ITileS
                 "/" + org.osmdroid.util.MapTileIndex.getY(pMapTileIndex) + "@2x?access_token=" + com.example.util.RoadServer.mapboxToken
     }
 }
+
+/** The picture of a mark: the same on the street map and on Google's. */
+fun pinPicture(context: Context, pin: OsmPin): BitmapDrawable =
+    pinIcon(context, pin.color, pin.label, pin.small).let { base -> pin.bubble?.let { withBubble(context, base, it) } ?: base }
 
 /** Round pin with a letter (A, B, 1, 2…) or a small dot for cars. */
 private fun pinIcon(context: Context, color: Int, label: String, small: Boolean): BitmapDrawable {

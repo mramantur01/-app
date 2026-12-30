@@ -121,26 +121,33 @@ private class AppleMap : NSObject(), MKMapViewDelegateProtocol {
     }
 
     /** [zoom] as in the street map tiles: each step is twice as close. */
-    fun show(center: GeoPoint, zoom: Double, animated: Boolean) = move(animated) { smoothly ->
+    fun show(center: GeoPoint, zoom: Double, animated: Boolean) = move(animated) { stand(center, zoom, it) }
+
+    private fun stand(center: GeoPoint, zoom: Double, smoothly: Boolean) {
         val (w, h) = view.bounds.useContents { size.width to size.height }
         val lng = 360.0 / 2.0.pow(zoom) * (w / 256.0)
         val lat = lng * (h / w) * cos(center.lat * kotlin.math.PI / 180)
         view.setRegion(MKCoordinateRegionMake(center.native(), MKCoordinateSpanMake(lat.coerceAtMost(120.0), lng.coerceAtMost(300.0))), smoothly)
     }
 
-    fun fit(points: List<GeoPoint>, bottomCovered: Boolean) = move(animated = false) {
-        val top = points.maxOf { it.lat }; val bottom = points.minOf { it.lat }
-        val right = points.maxOf { it.lng }; val left = points.minOf { it.lng }
-        val span = (top - bottom).coerceAtLeast(0.005)
-        // The bottom part of the screen is covered by the order card: keep the route in the upper half.
-        val low = bottom - 0.004 - if (bottomCovered) span * 1.1 else 0.0
-        val high = top + 0.004
-        view.setRegion(
-            MKCoordinateRegionMake(
-                CLLocationCoordinate2DMake((high + low) / 2, (left + right) / 2),
-                MKCoordinateSpanMake((high - low) * 1.25, (right - left + 0.008) * 1.35)
-            ), animated = false
-        )
+    /** What stands over the map, above and below: everything is shown between them. */
+    var above = 0f
+    var below = 0f
+
+    /** All points in view; [label] is the street and the minutes above the car. */
+    fun fit(points: List<GeoPoint>, label: Boolean) = move(animated = false) {
+        val (w, h) = view.bounds.useContents { size.width.toFloat() to size.height.toFloat() }
+        val free = above > 0f
+        standFor(
+            points, w, h, side = if (label) 96f else 48f,
+            top = above + if (label) 88f else 58f, bottom = below + if (free) 16f else 58f
+        )?.let { stand(it.center, it.zoom, false) }
+    }
+
+    /** The point in the middle of the free part of the map. */
+    fun showFree(point: GeoPoint, zoom: Double) = move(animated = true) {
+        val (w, h) = view.bounds.useContents { size.width.toFloat() to size.height.toFloat() }
+        standFor(listOf(point), w, h, side = 0f, top = above, bottom = below, closest = zoom)?.let { s -> stand(s.center, s.zoom, it) }
     }
 
     fun turn(to: Float?) {
@@ -254,6 +261,7 @@ actual fun OsmMapLayer(
     follow: GeoPoint?,
     bottomCovered: Boolean,
     creditBottom: Dp,
+    coveredTop: Dp,
     centerRingKm: Int,
     recenterTick: Int,
     heading: Float?,
@@ -272,9 +280,13 @@ actual fun OsmMapLayer(
     LaunchedEffect(centerKey) { if (fitTo.size < 2) map.show(center, zoom, animated = true) }
     LaunchedEffect(centerRingKm) { if (centerRingKm > 0) map.show(center, ringZoom(centerRingKm), animated = true) }
     LaunchedEffect(heading) { map.turn(heading) }
-    LaunchedEffect(recenterTick) { if (recenterTick > 0 && recenterTo != null) map.show(recenterTo, recenterZoom, animated = true) }
-    LaunchedEffect(follow) { if (follow != null) map.show(follow, 16.5, animated = true) }
-    LaunchedEffect(fitTo) { if (follow == null && fitTo.size >= 2) map.fit(fitTo, bottomCovered) }
+    // The pin of the place picker stands in the very middle: only a map with a row above has a free part of its own.
+    map.above = coveredTop.value
+    map.below = if (coveredTop.value > 0f) creditBottom.value else 0f
+    LaunchedEffect(recenterTick) { if (recenterTick > 0 && recenterTo != null) map.showFree(recenterTo, recenterZoom) }
+    LaunchedEffect(follow, coveredTop, creditBottom) { if (follow != null) map.showFree(follow, 16.5) }
+    val label = pins.any { it.bubble != null }
+    LaunchedEffect(fitTo, label, map.above, map.below) { if (follow == null && fitTo.size >= 2) map.fit(fitTo, label) }
     LaunchedEffect(pins, route, heat, routeColor) { map.draw(pins, route, heat) }
 
     Box(modifier.clipToBounds()) {

@@ -137,6 +137,7 @@ fun DriverLineMapCockpit(
     var showCancelReasons by remember { mutableStateOf(false) }
     var showRadar by remember { mutableStateOf(false) }
     var orderCardHeight by remember { mutableStateOf(0.dp) }
+    var offerCardHeight by remember { mutableStateOf(0.dp) }
     // What else stands over the map on an order, measured: the turn banner on top, the next order and SOS above the card.
     var mapHeight by remember { mutableStateOf(0.dp) }
     var turnHeight by remember { mutableStateOf(0.dp) }
@@ -181,10 +182,12 @@ fun DriverLineMapCockpit(
     var offerSecondsLeft by remember(currentOffer?.id, state.driverOnline, state.driverCoffeeBreakActive) { mutableIntStateOf(OFFER_SECONDS) }
     val offerLifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     val offerContext = phoneContext()
-    LaunchedEffect(currentOffer?.id, state.driverOnline, state.driverAcceptedOrder?.id, state.driverAutoAccept, state.driverCoffeeBreakActive) {
+    // The window "Поездка завершена" covers the next offer: its ten seconds begin when the window is closed.
+    val offerCovered = state.driverPendingPassengerRating != null && !state.driverAutoAccept
+    LaunchedEffect(currentOffer?.id, state.driverOnline, state.driverAcceptedOrder?.id, state.driverAutoAccept, state.driverCoffeeBreakActive, offerCovered) {
         // The countdown runs only while the driver can see the offer: with the screen off it must not skip it.
         offerLifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
-        if (state.driverOnline && !state.driverCoffeeBreakActive && state.driverAcceptedOrder == null && currentOffer != null) {
+        if (state.driverOnline && !state.driverCoffeeBreakActive && state.driverAcceptedOrder == null && currentOffer != null && !offerCovered) {
             if (state.driverAutoAccept) {
                 delay(1800)
                 onAcceptOrder(currentOffer)
@@ -240,7 +243,9 @@ fun DriverLineMapCockpit(
             heading = heading,
             headingFollow = headingMe.takeIf { headingOn },
             driverPos = if (state.driverAcceptedOrder != null) state.driverPosition else null,
-            creditBottom = if (waiting) FILTER_PEEK else if (state.driverAcceptedOrder != null) orderCardHeight else 0.dp,
+            creditBottom = if (waiting) FILTER_PEEK else if (state.driverAcceptedOrder != null) orderCardHeight
+                else if (state.driverOnline && currentOffer != null) offerCardHeight + 12.dp else 0.dp,
+            coveredTop = underTurn,
             modifier = Modifier.fillMaxSize()
         )
 
@@ -773,16 +778,18 @@ fun DriverLineMapCockpit(
                         currentOffer.dropoffAddress.contains(targetKey, ignoreCase = true) ||
                             currentOffer.pickupAddress.contains(targetKey, ignoreCase = true)
                         )
-                    DriverIncomingOfferSheet(
-                        order = currentOffer,
-                        secondsLeft = offerSecondsLeft,
-                        isOnTheWayHome = isHomeMatch,
-                        autoAcceptOn = state.driverAutoAccept,
-                        needSom = state.accountNeedFor(currentOffer),
-                        onAccept = { onAcceptOrder(currentOffer) },
-                        onSkip = { onSkipOrder(currentOffer) },
-                        onGoOffline = onToggleOnline
-                    )
+                    Box(Modifier.onSizeChanged { offerCardHeight = with(hudDensity) { it.height.toDp() } }) {
+                        DriverIncomingOfferSheet(
+                            order = currentOffer,
+                            secondsLeft = offerSecondsLeft,
+                            isOnTheWayHome = isHomeMatch,
+                            autoAcceptOn = state.driverAutoAccept,
+                            needSom = state.accountNeedFor(currentOffer),
+                            onAccept = { onAcceptOrder(currentOffer) },
+                            onSkip = { onSkipOrder(currentOffer) },
+                            onGoOffline = onToggleOnline
+                        )
+                    }
                 }
 
                 // STATE A2: ONLINE — waiting for orders. The map stays clean, the tabs stay below.
@@ -1553,7 +1560,9 @@ private fun DriverNavigationMapSurface(
     heat: List<GeoPoint> = emptyList(),
     navLine: List<GeoPoint> = emptyList(),
     driverPos: GeoPoint? = null,
+    /** What covers the map: the card below, the top row and the turn above. */
     creditBottom: androidx.compose.ui.unit.Dp = 0.dp,
+    coveredTop: androidx.compose.ui.unit.Dp = 0.dp,
     homeLine: List<GeoPoint> = emptyList(),
     home: GeoPoint? = null,
     me: GeoPoint? = null,
@@ -1563,50 +1572,66 @@ private fun DriverNavigationMapSurface(
     headingFollow: GeoPoint? = null,
     modifier: Modifier = Modifier
 ) {
+    val targetOrder = activeOrder ?: currentOffer
+    // The same marks on both maps.
+    val pins = buildList {
+        if (targetOrder != null) {
+            add(OsmPin(targetOrder.pickupPoint, "A", 0xFF0097A7.toInt(), t("Подача: ${targetOrder.pickupAddress}", "Отургузуу: ${targetOrder.pickupAddress}")))
+            add(OsmPin(targetOrder.dropoffPoint, "B", 0xFF1F2D30.toInt(), t("Куда: ${targetOrder.dropoffAddress}", "Кайда: ${targetOrder.dropoffAddress}")))
+        }
+        if (driverPos != null) add(OsmPin(driverPos, "", 0xFF2962FF.toInt(), t("Вы здесь", "Сиз бул жердесиз"), small = true))
+        if (targetOrder == null && home != null) {
+            add(OsmPin(home, "Д", 0xFF2F7A5B.toInt(), t("Дом", "Үй")))
+        }
+        // The driver's own dot is always there once the phone has found where it is.
+        if (driverPos == null && me != null) add(OsmPin(me, "", 0xFF2962FF.toInt(), t("Вы здесь", "Сиз бул жердесиз"), small = true))
+    }
+    val showHome = targetOrder == null && homeLine.size >= 2
+    val homeWay = if (showHome) homeLine else emptyList()
+    val line = if (navLine.size >= 2) navLine else if (targetOrder != null) listOf(targetOrder.pickupPoint, targetOrder.dropoffPoint) else homeLine
+    val lineColor = if (orderStage == DriverOrderStage.IN_TRIP) 0xFF05944F.toInt() else if (showHome) 0xFF2F7A5B.toInt() else 0xFF0097A7.toInt()
+    // The whole road home is shown once; later position updates do not move the map again.
+    val fitTo = remember(targetOrder?.id, showHome, home) { targetOrder?.let { listOf(it.pickupPoint, it.dropoffPoint) } ?: homeWay }
+    // A new order is shown whole, even to a driver whose map turns with the road.
+    val follow = driverPos ?: headingFollow.takeIf { currentOffer == null }
+    // The order is over or the offer is gone: the map comes back to the driver.
+    var backTick by remember { mutableIntStateOf(0) }
+    LaunchedEffect(fitTo.isEmpty(), follow == null, me != null) {
+        if (fitTo.isEmpty() && follow == null && me != null) {
+            delay(400)
+            backTick++
+        }
+    }
+    val placeTick = locateTick + backTick
     val google = DriverMap.google
     if (google != null && !offlineMode) {
         google(
             DriverMapView(
-                city = city, target = activeOrder ?: currentOffer, inTrip = orderStage == DriverOrderStage.IN_TRIP,
-                showSurgeHeatmap = showSurgeHeatmap, darkTheme = darkTheme, heat = heat, navLine = navLine, homeLine = homeLine,
-                home = home, driverPos = driverPos, me = me, follow = driverPos ?: headingFollow,
-                locateTick = locateTick, locateZoom = locateZoom, modifier = modifier
+                city = city, pins = pins, line = line, lineColor = lineColor, fitTo = fitTo, me = me, follow = follow,
+                showSurgeHeatmap = showSurgeHeatmap, darkTheme = darkTheme, heat = heat,
+                locateTick = placeTick, locateZoom = locateZoom, coveredTop = coveredTop, coveredBottom = creditBottom, modifier = modifier
             )
         )
     } else if (!offlineMode) {
         // Free real street map (OpenStreetMap) when there is no Google Maps key.
-        val targetOrder = activeOrder ?: currentOffer
-        val pins = buildList {
-            if (targetOrder != null) {
-                add(OsmPin(targetOrder.pickupPoint, "A", 0xFF0097A7.toInt(), t("Подача: ${targetOrder.pickupAddress}", "Отургузуу: ${targetOrder.pickupAddress}")))
-                add(OsmPin(targetOrder.dropoffPoint, "B", 0xFF1F2D30.toInt(), t("Куда: ${targetOrder.dropoffAddress}", "Кайда: ${targetOrder.dropoffAddress}")))
-            }
-            if (driverPos != null) add(OsmPin(driverPos, "", 0xFF2962FF.toInt(), t("Вы здесь", "Сиз бул жердесиз"), small = true))
-            if (targetOrder == null && home != null) {
-                add(OsmPin(home, "Д", 0xFF2F7A5B.toInt(), t("Дом", "Үй")))
-            }
-            // The driver's own dot is always there once the phone has found where it is.
-            if (driverPos == null && me != null) add(OsmPin(me, "", 0xFF2962FF.toInt(), t("Вы здесь", "Сиз бул жердесиз"), small = true))
-        }
-        val showHome = targetOrder == null && homeLine.size >= 2
         OsmMapLayer(
             center = city.center,
             centerKey = city.name,
             pins = pins,
             // With navigation: the real road route with turns; otherwise a simple A→B line.
-            route = if (navLine.size >= 2) navLine else if (targetOrder != null) listOf(targetOrder.pickupPoint, targetOrder.dropoffPoint) else homeLine,
-            routeColor = if (orderStage == DriverOrderStage.IN_TRIP) 0xFF05944F.toInt() else if (showHome) 0xFF2F7A5B.toInt() else 0xFF0097A7.toInt(),
+            route = line,
+            routeColor = lineColor,
             darkTheme = darkTheme,
-            // The whole road home is shown once; later position updates do not move the map again.
-            fitTo = remember(targetOrder?.id, showHome, home) { targetOrder?.let { listOf(it.pickupPoint, it.dropoffPoint) } ?: if (showHome) homeLine else emptyList() },
+            fitTo = fitTo,
             bottomCovered = !showHome,
             onTap = null,
             modifier = modifier,
             heat = heat,
-            follow = driverPos ?: headingFollow,
+            follow = follow,
             heading = heading,
             creditBottom = creditBottom,
-            recenterTick = locateTick,
+            coveredTop = coveredTop,
+            recenterTick = placeTick,
             recenterTo = me,
             recenterZoom = locateZoom
         )

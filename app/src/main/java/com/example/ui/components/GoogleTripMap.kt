@@ -3,15 +3,18 @@ package com.example.ui.components
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onSizeChanged
 import com.example.BuildConfig
 import com.example.data.model.GeoPoint
 import com.example.data.model.MapLayerStyle
 import com.example.data.model.activeSurgeZones
-import com.example.i18n.t
 import com.example.ui.theme.UberAmber
-import com.example.ui.theme.UberBlue
 import com.example.ui.theme.UberRed
 import com.google.android.gms.maps.model.CameraPosition
 import com.google.android.gms.maps.model.LatLng
@@ -27,52 +30,41 @@ internal fun GoogleTripMap(view: TripMapView) = with(view) {
     val cameraState = rememberCameraPositionState {
         position = CameraPosition.fromLatLngZoom(LatLng(city.center.lat, city.center.lng), 12.8f)
     }
-    LaunchedEffect(city.name) {
-        cameraState.position = CameraPosition.fromLatLngZoom(LatLng(city.center.lat, city.center.lng), 12.8f)
+    val context = androidx.compose.ui.platform.LocalContext.current
+    // The whole trip in view, later the car and where it goes.
+    var size by remember { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
+    val density = androidx.compose.ui.platform.LocalDensity.current.density
+    // Above the car there is a label with its street and minutes, below on the left the length of the trip.
+    val label = pins.any { it.bubble != null }
+    LaunchedEffect(fitTo, size, label) {
+        if (fitTo.size < 2) return@LaunchedEffect
+        val stand = standFor(
+            fitTo, size.width / density, size.height / density,
+            side = if (label) 96f else 48f, top = if (label) 88f else 58f, bottom = 58f
+        ) ?: return@LaunchedEffect
+        cameraState.animate(
+            com.google.android.gms.maps.CameraUpdateFactory.newLatLngZoom(LatLng(stand.center.lat, stand.center.lng), stand.zoom.toFloat()), 600
+        )
     }
-
-    val polyPoints = remember(routePolyline, pickupPoint, dropoffPoint) {
-        if (routePolyline.size >= 2) {
-            routePolyline.map { LatLng(it.lat, it.lng) }
-        } else {
-            listOf(
-                LatLng(pickupPoint.lat, pickupPoint.lng),
-                LatLng((pickupPoint.lat + dropoffPoint.lat) / 2.0 + 0.002, (pickupPoint.lng + dropoffPoint.lng) / 2.0 - 0.002),
-                LatLng(dropoffPoint.lat, dropoffPoint.lng)
-            )
-        }
+    // The "my location" button: the first tap finds the phone, the second comes closer.
+    LaunchedEffect(recenterTick) {
+        if (recenterTick > 0) cameraState.animate(
+            com.google.android.gms.maps.CameraUpdateFactory.newLatLngZoom(LatLng(recenterTo.lat, recenterTo.lng), recenterZoom.toFloat()), 700
+        )
     }
 
     GoogleMap(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxSize().onSizeChanged { size = it },
         cameraPositionState = cameraState,
         properties = MapProperties(
             isTrafficEnabled = showTrafficOverlay,
             mapType = if (mapLayerStyle == MapLayerStyle.SATELLITE) MapType.HYBRID else MapType.NORMAL,
             mapStyleOptions = googleMapStyle(com.example.ui.theme.isAppDark() && mapLayerStyle != MapLayerStyle.SATELLITE)
         ),
-        uiSettings = MapUiSettings(zoomControlsEnabled = false, myLocationButtonEnabled = false),
+        uiSettings = MapUiSettings(zoomControlsEnabled = false, myLocationButtonEnabled = false, compassEnabled = false, mapToolbarEnabled = false),
         onMapClick = { latLng -> onTapMapPoint(GeoPoint(latLng.latitude, latLng.longitude)) }
     ) {
-        Marker(
-            state = markerAt(pickupPoint.lat, pickupPoint.lng),
-            title = t("Подача (A)", "Отургузуу (A)")
-        )
-        waypoints.forEachIndexed { idx, wp ->
-            Marker(
-                state = markerAt(wp.point.lat, wp.point.lng),
-                title = t("Остановка ${idx + 1}: ${wp.name}", "${idx + 1}-аялдама: ${wp.name}")
-            )
-        }
-        Marker(
-            state = markerAt(dropoffPoint.lat, dropoffPoint.lng),
-            title = t("Назначение (B)", "Барчу жер (B)")
-        )
-        Polyline(
-            points = polyPoints,
-            color = UberBlue,
-            width = 11f
-        )
+        if (route.size >= 2) Polyline(points = route.map { LatLng(it.lat, it.lng) }, color = Color(0xFF0097A7), width = 14f)
         if (showSurgeHeatmap) {
             city.activeSurgeZones.forEach { zone ->
                 Circle(
@@ -84,34 +76,21 @@ internal fun GoogleTripMap(view: TripMapView) = with(view) {
                 )
             }
         }
-        nearbyDrivers.forEach { d ->
-            Marker(
-                state = markerAt(d.point.lat, d.point.lng),
-                title = if (d.isEv) "Green EV" else "KG Taxi"
-            )
-        }
-        val ride = activeRide
-        if (ride != null && polyPoints.size >= 2) {
-            // Real ride: live GPS position of the driver. Demo ride: position along the route.
-            val pos = ride.driverPoint?.let { LatLng(it.lat, it.lng) }
-                ?: interpolateLatLng(polyPoints, ride.progress.coerceIn(0f, 1f))
-            Marker(
-                state = markerAt(pos.latitude, pos.longitude),
-                title = ride.driverName
-            )
-        }
+        pins.forEachIndexed { i, pin -> GooglePin(context, pin, i) }
     }
 }
 
-private fun interpolateLatLng(points: List<LatLng>, fraction: Float): LatLng {
-    if (points.size < 2) return points.first()
-    val scaled = fraction.coerceIn(0f, 1f) * (points.size - 1)
-    val idx = scaled.toInt().coerceIn(0, points.size - 2)
-    val localT = scaled - idx
-    val a = points[idx]
-    val b = points[idx + 1]
-    return LatLng(a.latitude + (b.latitude - a.latitude) * localT, a.longitude + (b.longitude - a.longitude) * localT)
-}
-
+/** A mark of the street map on Google's map. */
 @Composable
-internal fun markerAt(lat: Double, lng: Double): MarkerState = remember(lat, lng) { MarkerState(position = LatLng(lat, lng)) }
+internal fun GooglePin(context: android.content.Context, pin: OsmPin, order: Int) {
+    val icon = remember(pin.color, pin.label, pin.small, pin.bubble) {
+        com.google.android.gms.maps.model.BitmapDescriptorFactory.fromBitmap(pinPicture(context, pin).bitmap)
+    }
+    Marker(
+        state = remember(pin.point) { MarkerState(position = LatLng(pin.point.lat, pin.point.lng)) },
+        title = pin.title,
+        icon = icon,
+        anchor = androidx.compose.ui.geometry.Offset(0.5f, if (pin.small) 0.5f else 1f),
+        zIndex = order.toFloat()
+    )
+}
