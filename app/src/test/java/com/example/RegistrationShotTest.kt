@@ -44,6 +44,8 @@ internal object Offline : java.lang.reflect.InvocationHandler {
         m.name == "getUid" || m.name == "getEmail" || m.name == "errorOf" || m.name == "problemOf" -> null
         m.name == "isAnonymous" -> false
         m.name == "report" -> Unit
+        // Somebody who watches the database just hears nothing.
+        m.name == "snapshots" -> kotlinx.coroutines.flow.emptyFlow<Any>()
         m.name == "toString" -> "offline"
         else -> throw IllegalStateException("no internet in tests: ${m.name}")
     }

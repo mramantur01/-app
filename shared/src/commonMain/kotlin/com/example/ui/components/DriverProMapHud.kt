@@ -137,6 +137,16 @@ fun DriverLineMapCockpit(
     var showCancelReasons by remember { mutableStateOf(false) }
     var showRadar by remember { mutableStateOf(false) }
     var orderCardHeight by remember { mutableStateOf(0.dp) }
+    // What else stands over the map on an order, measured: the turn banner on top, the next order and SOS above the card.
+    var mapHeight by remember { mutableStateOf(0.dp) }
+    var turnHeight by remember { mutableStateOf(0.dp) }
+    var aboveCardHeight by remember { mutableStateOf(0.dp) }
+    var orderCardOpen by remember { mutableStateOf(false) }
+    val hudDensity = androidx.compose.ui.platform.LocalDensity.current
+    val underTurn = MAP_TOP_ROW + if (turnHeight > 0.dp) turnHeight + 8.dp else 0.dp
+    // The round buttons share the line with SOS, unless something wide stands above SOS.
+    val roomForCard = if (mapHeight == 0.dp) androidx.compose.ui.unit.Dp.Infinity
+    else mapHeight - underTurn - 58.dp - if (aboveCardHeight > 60.dp) aboveCardHeight + 8.dp else 0.dp
     var declinedNext by remember { mutableStateOf(emptySet<String>()) }
     var sentPhrases by remember(state.driverAcceptedOrder?.id, state.driverOrderStage) { mutableStateOf(emptySet<String>()) }
     // Close to the drop-off, an order that starts near it is offered; 7 seconds to answer.
@@ -198,7 +208,7 @@ fun DriverLineMapCockpit(
     var panelHeightPx by remember { mutableStateOf(0) }
     var mapTouches by remember { mutableStateOf(0) }
     Box(
-        modifier = modifier.fillMaxSize().pointerInput(Unit) {
+        modifier = modifier.fillMaxSize().onSizeChanged { mapHeight = with(hudDensity) { it.height.toDp() } }.pointerInput(Unit) {
             awaitPointerEventScope {
                 while (true) {
                     val event = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
@@ -347,7 +357,11 @@ fun DriverLineMapCockpit(
 
             // Turn-by-turn: the next manoeuvre, distance to it, and what is left to the target.
             val nav = state.driverNav
-            if (state.driverAcceptedOrder != null && nav != null) DriverNavBannerAuto(nav, state.driverOrderStage)
+            if (state.driverAcceptedOrder != null && nav != null) DriverNavBannerAuto(
+                nav, state.driverOrderStage,
+                // The card itself says how far the passenger is.
+                short = orderCardOpen && state.driverOrderStage != DriverOrderStage.IN_TRIP && mapHeight < 780.dp
+            ) { turnHeight = it }
             if (state.driverAcceptedOrder != null) Column(
                 Modifier.fillMaxWidth(),
                 horizontalAlignment = Alignment.End,
@@ -413,7 +427,7 @@ fun DriverLineMapCockpit(
                     }
                 }
                 // A tall order panel leaves no room for a column: then the buttons stand in one row, on the left.
-                val tight = windowHeight() - orderCardHeight < 520.dp
+                val tight = mapHeight - underTurn - 168.dp < aboveCardHeight + orderCardHeight + 10.dp
                 if (tight) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) { buttons() }
                 else buttons()
             }
@@ -644,7 +658,7 @@ fun DriverLineMapCockpit(
                 // STATE C: ACTIVE ORDER STEP-BY-STEP EXECUTION (Yandex Pro / Uber Driver)
                 activeOrder != null -> {
                     Column(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp).onSizeChanged { aboveCardHeight = with(hudDensity) { it.height.toDp() } },
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
@@ -703,6 +717,8 @@ fun DriverLineMapCockpit(
                         onOpenElqr = onOpenElqrDialog,
                         onOpenMeetGreet = onOpenMeetGreetPlacard,
                         onHeight = { orderCardHeight = it },
+                        room = roomForCard,
+                        onOpen = { orderCardOpen = it },
                         mapTouches = mapTouches,
                         onHeightPx = { panelHeightPx = it }
                     )
@@ -924,6 +940,9 @@ private fun PulsingGoOnlineButton(
 
 /** How long the driver has to take a new order. */
 private const val OFFER_SECONDS = 10
+
+/** The top row over the map (the city, the earnings, the settings) with the space around it. */
+private val MAP_TOP_ROW = 66.dp
 
 /** The part of the "take" button whose time has run out. */
 private val TakeSpent = Color(0xFF063D30)
@@ -1152,6 +1171,9 @@ fun DriverActiveOrderExecutionSheet(
     onOpenElqr: () -> Unit,
     onOpenMeetGreet: () -> Unit,
     onHeight: (androidx.compose.ui.unit.Dp) -> Unit,
+    /** How tall the card may get at most; what does not fit is reached by scrolling inside it. */
+    room: androidx.compose.ui.unit.Dp = androidx.compose.ui.unit.Dp.Infinity,
+    onOpen: (Boolean) -> Unit = {},
     mapTouches: Int = 0,
     onHeightPx: (Int) -> Unit = {},
     onDeliveryPhoto: (com.example.data.firebase.PhotoRef, () -> Unit) -> Unit = { _, done -> done() }
@@ -1168,6 +1190,7 @@ fun DriverActiveOrderExecutionSheet(
     var askCode by remember(order.id) { mutableStateOf(false) }
     if (askCode) DeliveryCodeDialog(order.passengerPin, onDismiss = { askCode = false }) { askCode = false; handOver() }
     var open by rememberSaveable(order.id, stage) { mutableStateOf(true) }
+    LaunchedEffect(open) { onOpen(open) }
     var dragged by remember { mutableStateOf(0f) }
     // The panel lowers itself a few seconds after a new step starts; a touch on the handle lifts it again.
     LaunchedEffect(order.id, stage) { kotlinx.coroutines.delay(6000); open = false }
@@ -1228,7 +1251,8 @@ fun DriverActiveOrderExecutionSheet(
             if (open) Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(max = windowHeight() * 0.46f)
+                    // 136 dp: the handle, the slide and the space around them.
+                    .heightIn(max = minOf(windowHeight() * 0.5f, (room - 136.dp).coerceAtLeast(120.dp)))
                     .nestedScroll(rememberPullPanel { open = it })
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = 16.dp),
@@ -2568,17 +2592,20 @@ private fun DriverOfferFlash(key: String) {
 
 /** The "you have arrived" banner goes away by itself after 2 seconds; manoeuvre banners stay. */
 @Composable
-fun DriverNavBannerAuto(nav: com.example.util.NavGuidance, stage: DriverOrderStage) {
+fun DriverNavBannerAuto(nav: com.example.util.NavGuidance, stage: DriverOrderStage, short: Boolean = false, onHeight: (androidx.compose.ui.unit.Dp) -> Unit = {}) {
     var show by remember(nav.arrived, stage) { mutableStateOf(true) }
     LaunchedEffect(nav.arrived, stage) {
         if (nav.arrived) { kotlinx.coroutines.delay(2000); show = false }
     }
-    if (show) DriverNavBanner(nav, stage)
+    if (!show) return
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { onHeight(0.dp) } }
+    Box(Modifier.onSizeChanged { onHeight(with(density) { it.height.toDp() }) }) { DriverNavBanner(nav, stage, short) }
 }
 
-/** Navigation banner: arrow, "250 м", "Поверните направо", street, and km/min left. */
+/** Navigation banner: arrow, "250 м", "Поверните направо", street, and km/min left; the short one is a single line with the first three. */
 @Composable
-private fun DriverNavBanner(nav: com.example.util.NavGuidance, stage: DriverOrderStage) {
+private fun DriverNavBanner(nav: com.example.util.NavGuidance, stage: DriverOrderStage, short: Boolean) {
     val icon = when {
         nav.arrived -> Icons.Default.Flag
         nav.type == "roundabout" || nav.type == "rotary" -> Icons.Default.Loop
@@ -2593,6 +2620,15 @@ private fun DriverNavBanner(nav: com.example.util.NavGuidance, stage: DriverOrde
         shadowElevation = 8.dp,
         modifier = Modifier.fillMaxWidth().testTag("driver_nav_banner")
     ) {
+        if (short) Row(Modifier.padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(32.dp))
+            Spacer(Modifier.width(10.dp))
+            if (!nav.arrived) Text(
+                com.example.util.TurnByTurnNavigator.distanceLabel(nav.distanceM),
+                color = Color.White, fontWeight = FontWeight.Black, fontSize = 20.sp, maxLines = 1, modifier = Modifier.padding(end = 10.dp)
+            )
+            Text(nav.instruction, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        } else
         Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(40.dp))

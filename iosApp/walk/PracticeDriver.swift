@@ -80,8 +80,12 @@ final class PracticeDriver: Pages {
         takeTheOrder(); shot("driver_taken"); words("driver_taken")
         see("driver_active_execution_card", within: 15, "the order was not taken")
 
-        tap("driver_order_handle", pause: 2); shot("driver_order_open"); words("driver_order_open")
-        tap("driver_open_chat_chip"); see("Я у входа в парк", within: 15, "the passenger's message did not come")
+        // The card lowers itself after a few seconds. With an unread message its button opens the chat, without one the ready phrases.
+        if !find("driver_open_passenger_chat_button").exists { tap("driver_order_handle", pause: 2) }
+        shot("driver_order_open"); words("driver_order_open")
+        tap("driver_open_passenger_chat_button", pause: 2)
+        if find("driver_open_chat_chip").exists { tap("driver_open_chat_chip", pause: 2) }
+        see("Я у входа в парк", within: 15, "the passenger's message did not come")
         shot("driver_chat"); words("driver_chat")
         write("Подъезжаю", into: "driver_chat_input"); tap("driver_chat_send_button", pause: 1)
         see("Хорошо, спасибо", within: 20, "the passenger's answer did not come")
