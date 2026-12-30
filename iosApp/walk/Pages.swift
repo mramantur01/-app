@@ -33,6 +33,14 @@ class Pages: XCTestCase {
         Thread.sleep(forTimeInterval: pause)
     }
 
+    /// The first tap after a cold start can get lost on GitHub's slow Mac: tap again once, and leave a note about it.
+    func tap(_ words: String, opens next: String) {
+        tap(words)
+        if find(next).waitForExistence(timeout: 10) { return }
+        try? "«\(words)» needed a second tap to open «\(next)»".write(to: folder.appendingPathComponent("walk_lost_tap.txt"), atomically: true, encoding: .utf8)
+        tap(words)
+    }
+
     /// "Куда едем?" on the main page. Writes down where the button stood: a page that moves under the finger loses the tap.
     func openSearch() {
         let button = find("home_search"), sheet = find("pick_dropoff_on_map")

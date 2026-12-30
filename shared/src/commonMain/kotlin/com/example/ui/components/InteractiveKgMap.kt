@@ -62,6 +62,9 @@ object TripMap {
     var google: (@Composable (TripMapView) -> Unit)? = null
 }
 
+/** The length of the trip lies over the map below on the left: so much room, in dp, stays free of the map's own name. */
+const val TRIP_LENGTH_ROOM = 50
+
 /** What the map of a trip shows: its marks, its way and the points that must be in view. */
 private class TripPicture(val pins: List<OsmPin>, val route: List<GeoPoint>, val fitTo: List<GeoPoint>)
 
@@ -194,6 +197,7 @@ fun InteractiveKgMap(
                 routeColor = 0xFF0097A7.toInt(),
                 darkTheme = darkTheme && mapLayerStyle != MapLayerStyle.SATELLITE,
                 fitTo = trip.fitTo,
+                creditBottom = TRIP_LENGTH_ROOM.dp,
                 onTap = onTapMapPoint,
                 modifier = Modifier.fillMaxSize()
             )

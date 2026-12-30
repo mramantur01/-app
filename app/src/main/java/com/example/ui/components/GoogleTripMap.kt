@@ -10,6 +10,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.unit.dp
 import com.example.BuildConfig
 import com.example.data.model.GeoPoint
 import com.example.data.model.MapLayerStyle
@@ -39,8 +40,8 @@ internal fun GoogleTripMap(view: TripMapView) = with(view) {
     LaunchedEffect(fitTo, size, label) {
         if (fitTo.size < 2) return@LaunchedEffect
         val stand = standFor(
-            fitTo, size.width / density, size.height / density,
-            side = if (label) 96f else 48f, top = if (label) 88f else 58f, bottom = 58f
+            fitTo, size.width / density, size.height / density - TRIP_LENGTH_ROOM,
+            side = if (label) 96f else 48f, top = if (label) 88f else 58f, bottom = 8f
         ) ?: return@LaunchedEffect
         cameraState.animate(
             com.google.android.gms.maps.CameraUpdateFactory.newLatLngZoom(LatLng(stand.center.lat, stand.center.lng), stand.zoom.toFloat()), 600
@@ -56,6 +57,8 @@ internal fun GoogleTripMap(view: TripMapView) = with(view) {
     GoogleMap(
         modifier = Modifier.fillMaxSize().onSizeChanged { size = it },
         cameraPositionState = cameraState,
+        // Google's name must be seen: it stands above the length of the trip.
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = TRIP_LENGTH_ROOM.dp),
         properties = MapProperties(
             isTrafficEnabled = showTrafficOverlay,
             mapType = if (mapLayerStyle == MapLayerStyle.SATELLITE) MapType.HYBRID else MapType.NORMAL,
