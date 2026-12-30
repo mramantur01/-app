@@ -343,6 +343,8 @@ fun KgTaxiApp(state: KgTaxiUiState, authUser: SignedInUser?, viewModel: KgTaxiVi
             }
 
             if (phoneCheckReady && !com.example.util.AppKind.isDriver && authUser != null && authUser?.isAnonymous != true &&
+                // The page with the name and the number asks for it too: one question at a time.
+                state.registration != null && !state.registrationOpen &&
                 com.example.ui.components.normalizeKgPhone(state.profile.phone) == null
             ) {
                 var phoneText by remember { mutableStateOf("") }
