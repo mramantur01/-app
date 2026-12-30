@@ -88,6 +88,17 @@ private enum class DriverCabinTab(private val ru: String, private val kg: String
     val label: String get() = t(ru, kg)
 }
 
+/** The tab's word in one line: on a narrow phone or with big letters it gets smaller, it is never cut. */
+@Composable
+private fun TabLabel(tab: DriverCabinTab) {
+    val normal = androidx.compose.material3.LocalTextStyle.current.fontSize
+    var size by remember(tab.label, normal) { mutableStateOf(normal) }
+    Text(
+        tab.label, fontSize = size, maxLines = 1, softWrap = false,
+        onTextLayout = { if (it.didOverflowWidth && size.value > 7f) size = (size.value - 0.5f).sp }
+    )
+}
+
 @Composable
 fun DriverCabinScreen(
     strings: KgStrings,
@@ -255,35 +266,35 @@ fun DriverCabinScreen(
                 selected = activeTab == DriverCabinTab.LINE,
                 onClick = { activeTab = DriverCabinTab.LINE },
                 icon = { Icon(Icons.Default.Navigation, contentDescription = t("Заказы", "Буйрутмалар")) },
-                label = { Text(DriverCabinTab.LINE.label) },
+                label = { TabLabel(DriverCabinTab.LINE) },
                 modifier = Modifier.testTag("driver_tab_line")
             )
             if (!courierOnly) NavigationBarItem(
                 selected = activeTab == DriverCabinTab.INTERCITY,
                 onClick = { activeTab = DriverCabinTab.INTERCITY },
                 icon = { Icon(Icons.Default.Route, contentDescription = t("Межгород", "Шаар аралык")) },
-                label = { Text(DriverCabinTab.INTERCITY.label, maxLines = 1) },
+                label = { TabLabel(DriverCabinTab.INTERCITY) },
                 modifier = Modifier.testTag("driver_tab_intercity")
             )
             NavigationBarItem(
                 selected = activeTab == DriverCabinTab.EARNINGS,
                 onClick = { activeTab = DriverCabinTab.EARNINGS },
                 icon = { Icon(Icons.Default.Payments, contentDescription = t("Деньги", "Акча")) },
-                label = { Text(DriverCabinTab.EARNINGS.label) },
+                label = { TabLabel(DriverCabinTab.EARNINGS) },
                 modifier = Modifier.testTag("driver_tab_earnings")
             )
             if (!courierOnly) NavigationBarItem(
                 selected = activeTab == DriverCabinTab.VEHICLE,
                 onClick = { activeTab = DriverCabinTab.VEHICLE },
                 icon = { Icon(Icons.Default.DirectionsCar, contentDescription = t("Авто", "Унаа")) },
-                label = { Text(DriverCabinTab.VEHICLE.label) },
+                label = { TabLabel(DriverCabinTab.VEHICLE) },
                 modifier = Modifier.testTag("driver_tab_vehicle")
             )
             NavigationBarItem(
                 selected = activeTab == DriverCabinTab.PRO,
                 onClick = { activeTab = DriverCabinTab.PRO },
                 icon = { Icon(Icons.Default.Person, contentDescription = t("Профиль", "Профиль")) },
-                label = { Text(DriverCabinTab.PRO.label) },
+                label = { TabLabel(DriverCabinTab.PRO) },
                 modifier = Modifier.testTag("driver_tab_pro")
             )
         }

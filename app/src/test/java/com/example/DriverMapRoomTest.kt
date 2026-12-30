@@ -32,7 +32,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** On an order nothing over the driver's map covers anything else: the turn, the round buttons, SOS, the card. On every size of phone. */
+/** Nothing over the driver's map covers anything else, on an order and without one: the turn, the round buttons, SOS, the card, GO. On every size of phone. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class DriverMapRoomTest {
@@ -56,16 +56,38 @@ class DriverMapRoomTest {
     private fun place(tag: String): Rect = rule.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
 
     private fun check(name: String, stage: DriverOrderStage) {
+        val height = show(
+            name, bottom = 0,
+            KgTaxiUiState(
+                driverOnline = true, driverAcceptedOrder = order, driverOrderStage = stage,
+                driverNav = NavGuidance("Поверните налево", "Бейшеналиева көчөсү", 100, "left", "turn", 0.2, 1, false)
+            )
+        )
+        apart(
+            name, "driver_line_settings_button", "driver_nav_banner", "driver_last_order", "driver_order_go_home", "driver_order_heading",
+            "driver_sos_102_button", "driver_active_execution_card"
+        )
+        val slide = place("driver_complete_order_button")
+        assertTrue("$name: the slide is off the screen", slide.bottom <= height && slide.height > 0)
+    }
+
+    /** No order: the bottom tabs take their part of the screen too. */
+    private fun idle(name: String, online: Boolean) {
+        show(name, bottom = TABS, KgTaxiUiState(driverOnline = online))
+        apart(
+            name, "driver_line_settings_button", "driver_sos_idle_button", "driver_preorders_button", "driver_demand_button", "hud_area", "hud_go_home",
+            "driver_locate_me", "hud_heading", if (online) "driver_waiting_card" else "driver_online_toggle_button"
+        )
+    }
+
+    private fun show(name: String, bottom: Int, state: KgTaxiUiState): Int {
         rule.mainClock.autoAdvance = false
         rule.setContent {
             KgTaxiTheme {
-                Box(Modifier.fillMaxSize().padding(top = HEADER.dp)) {
+                Box(Modifier.fillMaxSize().padding(top = HEADER.dp, bottom = bottom.dp)) {
                     DriverLineMapCockpit(
                         strings = stringsFor(AppLanguage.RU),
-                        state = KgTaxiUiState(
-                            driverOnline = true, driverAcceptedOrder = order, driverOrderStage = stage,
-                            driverNav = NavGuidance("Поверните налево", "Бейшеналиева көчөсү", 100, "left", "turn", 0.2, 1, false)
-                        ),
+                        state = state,
                         onToggleOnline = {}, onAcceptOrder = {}, onSkipOrder = {}, onAdvanceStage = {}, onCancelAcceptedOrder = {}, onToggleSurgeMap = {},
                         onToggleAutoAccept = {}, onToggleHomeFilter = {}, onToggleCoffeeBreak = {}, onAcceptBackToBack = {}, onDeclineBackToBack = {},
                         onOpenDriverPassengerChat = {}, onSelectCity = {}, onOpenEarningsTab = {}, onOpenProTab = {}, onOpenVoiceControl = {},
@@ -79,19 +101,24 @@ class DriverMapRoomTest {
         val bitmap = android.graphics.Bitmap.createBitmap(view.width, view.height, android.graphics.Bitmap.Config.ARGB_8888)
         rule.runOnUiThread { view.draw(android.graphics.Canvas(bitmap)) }
         java.io.File("build/driver_room_$name.png").outputStream().use { bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+        return view.height
+    }
 
-        val places = listOf(
-            "driver_line_settings_button", "driver_nav_banner", "driver_last_order", "driver_order_go_home", "driver_order_heading",
-            "driver_sos_102_button", "driver_active_execution_card"
-        ).associateWith(::place)
+    private fun apart(name: String, vararg tags: String) {
+        val places = tags.associateWith(::place)
         for ((a, first) in places) for ((b, second) in places) if (a < b) {
             val over = first.intersect(second)
             assertTrue("$name: $a $first and $b $second cover each other", over.width <= 1f || over.height <= 1f)
         }
-        val slide = place("driver_complete_order_button")
-        assertTrue("$name: the slide is off the screen", slide.bottom <= view.height && slide.height > 0)
     }
 
+    @Config(sdk = [36], qualifiers = "w360dp-h640dp-xhdpi") @Test fun smallPhoneNoOrder() = idle("small_off", online = false)
+    @Config(sdk = [36], qualifiers = "w360dp-h640dp-xhdpi") @Test fun smallPhoneOnTheLine() = idle("small_line", online = true)
+    @Config(sdk = [36], qualifiers = "w360dp-h720dp-xhdpi") @Test fun shortPhoneOnTheLine() = idle("short_line", online = true)
+    @Config(sdk = [36], qualifiers = "w360dp-h780dp-xhdpi") @Test fun commonPhoneNoOrder() = idle("common_off", online = false)
+    @Config(sdk = [36], qualifiers = "w360dp-h780dp-xhdpi") @Test fun commonPhoneOnTheLine() = idle("common_line", online = true)
+    @Config(sdk = [36], qualifiers = "w402dp-h874dp-xhdpi") @Test fun iphoneOnTheLine() = idle("iphone_line", online = true)
+    @Config(sdk = [36], qualifiers = "w412dp-h915dp-xhdpi") @Test fun tallPhoneNoOrder() = idle("tall_off", online = false)
     @Config(sdk = [36], qualifiers = "w360dp-h640dp-xhdpi") @Test fun smallPhone() = check("small", DriverOrderStage.EN_ROUTE_TO_PICKUP)
     @Config(sdk = [36], qualifiers = "w360dp-h640dp-xhdpi") @Test fun smallPhoneInTrip() = check("small_trip", DriverOrderStage.IN_TRIP)
     @Config(sdk = [36], qualifiers = "w360dp-h780dp-xhdpi") @Test fun commonPhone() = check("common", DriverOrderStage.EN_ROUTE_TO_PICKUP)
@@ -100,5 +127,5 @@ class DriverMapRoomTest {
     @Config(sdk = [36], qualifiers = "w402dp-h874dp-xhdpi") @Test fun iphoneInTrip() = check("iphone_trip", DriverOrderStage.IN_TRIP)
     @Config(sdk = [36], qualifiers = "w412dp-h915dp-xhdpi") @Test fun tallPhone() = check("tall", DriverOrderStage.EN_ROUTE_TO_PICKUP)
 
-    private companion object { const val HEADER = 120 }
+    private companion object { const val HEADER = 120; const val TABS = 104 }
 }

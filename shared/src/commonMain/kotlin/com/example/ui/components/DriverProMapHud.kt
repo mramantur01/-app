@@ -580,22 +580,10 @@ fun DriverLineMapCockpit(
             var pickAreaOnMap by remember { mutableStateOf(false) }
             val hudContext = phoneContext()
             val noHomeUses = t("Сегодня уже включали 2 раза. Попробуйте завтра.", "Бүгүн 2 жолу күйгүздүңүз. Эртең аракет кылыңыз.")
-            Column(
-                // A little above the middle, so the buttons clear the GO button and are easy to reach.
-                modifier = Modifier.align(androidx.compose.ui.BiasAlignment(1f, -0.4f)).padding(end = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                // Help without an order too: a breakdown, a flat tyre, a threat. The dialog only opens here (no alert yet),
-                // so a wrong tap does not wake the park; the alert goes out when the driver calls for help or presses a service.
-                var idleSos by remember { mutableStateOf(false) }
-                if (idleSos) DriverSosDialog(me = state.driverGpsPoint, name = state.profile.displayName, car = state.driverCar, plate = state.driverPlate, city = state.selectedCity.name, onDismiss = { idleSos = false })
-                DriverRoundHudButton(onClick = { idleSos = true }, modifier = Modifier.size(54.dp).testTag("driver_sos_idle_button")) {
-                    Icon(Icons.Default.Shield, contentDescription = "SOS", tint = UberRed, modifier = Modifier.size(26.dp))
-                }
-                DriverPreordersFab(state = state, onClick = { showPreorders = true })
-                DriverDemandFab(on = state.driverShowDemand, count = state.driverDemandPoints.size, onClick = onToggleDemand)
-                DriverShortcutButton(Icons.Default.CropFree, t("Мой район", "Менин районум"), on = state.driverArea != null, tag = "hud_area") { pickAreaOnMap = true }
+            // One column where it fits under the top row, a little above the middle: easy to reach and clear of GO.
+            // On a small phone two short ones, or SOS covers the settings button.
+            val twoColumns = mapHeight > 0.dp && mapHeight - MAP_TOP_ROW - 56.dp < IDLE_BUTTONS
+            val lowerButtons: @Composable () -> Unit = {
                 DriverShortcutButton(Icons.Default.Home, t("Еду домой", "Үйгө баратам"), on = state.driverHomeModeOn, tag = "hud_go_home") {
                     when {
                         state.driverHomePoint == null -> pickHomeOnMap = true
@@ -608,6 +596,26 @@ fun DriverLineMapCockpit(
                     Icon(Icons.Default.MyLocation, contentDescription = t("Моё местоположение", "Менин жайгашкан жерим"), tint = UberBlue, modifier = Modifier.size(26.dp))
                 }
                 DriverShortcutButton(Icons.Default.NearMe, t("Моё направление", "Менин багытым"), on = headingOn, tag = "hud_heading", onClick = toggleHeading)
+            }
+            Row(
+                Modifier.align(Alignment.TopEnd)
+                    .padding(top = if (twoColumns) MAP_TOP_ROW else ((mapHeight - IDLE_BUTTONS) * 0.3f).coerceAtLeast(MAP_TOP_ROW), end = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                if (twoColumns) Column(verticalArrangement = Arrangement.spacedBy(10.dp), horizontalAlignment = Alignment.CenterHorizontally) { lowerButtons() }
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    // Help without an order too: a breakdown, a flat tyre, a threat. The dialog only opens here (no alert yet),
+                    // so a wrong tap does not wake the park; the alert goes out when the driver calls for help or presses a service.
+                    var idleSos by remember { mutableStateOf(false) }
+                    if (idleSos) DriverSosDialog(me = state.driverGpsPoint, name = state.profile.displayName, car = state.driverCar, plate = state.driverPlate, city = state.selectedCity.name, onDismiss = { idleSos = false })
+                    DriverRoundHudButton(onClick = { idleSos = true }, modifier = Modifier.size(54.dp).testTag("driver_sos_idle_button")) {
+                        Icon(Icons.Default.Shield, contentDescription = "SOS", tint = UberRed, modifier = Modifier.size(26.dp))
+                    }
+                    DriverPreordersFab(state = state, onClick = { showPreorders = true })
+                    DriverDemandFab(on = state.driverShowDemand, count = state.driverDemandPoints.size, onClick = onToggleDemand)
+                    DriverShortcutButton(Icons.Default.CropFree, t("Мой район", "Менин районум"), on = state.driverArea != null, tag = "hud_area") { pickAreaOnMap = true }
+                    if (!twoColumns) lowerButtons()
+                }
             }
             if (pickHomeOnMap) {
                 MapPointPickerDialog(
@@ -943,6 +951,8 @@ private const val OFFER_SECONDS = 10
 
 /** The top row over the map (the city, the earnings, the settings) with the space around it. */
 private val MAP_TOP_ROW = 66.dp
+/** The seven round buttons of the waiting map in one column. */
+private val IDLE_BUTTONS = 426.dp
 
 /** The part of the "take" button whose time has run out. */
 private val TakeSpent = Color(0xFF063D30)
