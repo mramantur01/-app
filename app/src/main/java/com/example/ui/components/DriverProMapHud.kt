@@ -207,6 +207,10 @@ fun DriverLineMapCockpit(
         }
     }
 
+    // The card of the next order stands over the middle of the map: while it is there, the driver is shown above it, if there is room.
+    val nextShown = onTheWay != null || (state.driverOrderStage == DriverOrderStage.IN_TRIP && state.driverBackToBackOffer != null)
+    val nextCovers = if (nextShown && mapHeight - underTurn - orderCardHeight - aboveCardHeight > 110.dp) aboveCardHeight + 10.dp else 0.dp
+
     // On the line with nothing to do: the pull-up panel sits at the very bottom.
     val waiting = state.driverOnline && !state.driverCoffeeBreakActive && state.driverAcceptedOrder == null && currentOffer == null
 
@@ -245,7 +249,7 @@ fun DriverLineMapCockpit(
             heading = heading,
             headingFollow = headingMe.takeIf { headingOn },
             driverPos = if (state.driverAcceptedOrder != null) headingMe else null,
-            creditBottom = if (waiting) FILTER_PEEK else if (state.driverAcceptedOrder != null) orderCardHeight
+            creditBottom = if (waiting) FILTER_PEEK else if (state.driverAcceptedOrder != null) orderCardHeight + nextCovers
                 else if (state.driverOnline && currentOffer != null) offerCardHeight + 12.dp else 0.dp,
             coveredTop = underTurn,
             modifier = Modifier.fillMaxSize()
