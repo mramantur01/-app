@@ -74,17 +74,27 @@ final class PracticeDriver: Pages {
         try? tries.write(to: folder.appendingPathComponent("walk_driver_offers.txt"), atomically: true, encoding: .utf8)
     }
 
+    /// The card lowers itself after a few seconds, so its button is tapped at once, by its place, and again if the card was quicker.
+    /// With an unread message the button opens the chat, without one the ready phrases.
+    private func openTheChat() {
+        let button = find("driver_open_passenger_chat_button"), field = find("driver_chat_input"), chip = find("driver_open_chat_chip")
+        for attempt in 1...5 where !field.exists {
+            if !button.exists { tap("driver_order_handle", pause: 1) }
+            guard button.waitForExistence(timeout: 3) else { continue }
+            let place = button.frame
+            app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: place.midX, dy: place.midY)).tap()
+            if !field.waitForExistence(timeout: 4), chip.exists { chip.tap() }
+            if !field.waitForExistence(timeout: 3) { shot("driver_chat_missed_\(attempt)") }
+        }
+    }
+
     func test5Ride() {
         stand(42.8746, 74.5698)
         tap("driver_tab_line"); tap("driver_online_toggle_button", pause: 4); shot("driver_online"); words("driver_online")
         takeTheOrder(); shot("driver_taken"); words("driver_taken")
         see("driver_active_execution_card", within: 15, "the order was not taken")
 
-        // The card lowers itself after a few seconds. With an unread message its button opens the chat, without one the ready phrases.
-        if !find("driver_open_passenger_chat_button").exists { tap("driver_order_handle", pause: 2) }
-        shot("driver_order_open"); words("driver_order_open")
-        tap("driver_open_passenger_chat_button", pause: 2)
-        if find("driver_open_chat_chip").exists { tap("driver_open_chat_chip", pause: 2) }
+        openTheChat()
         see("Я у входа в парк", within: 15, "the passenger's message did not come")
         shot("driver_chat"); words("driver_chat")
         write("Подъезжаю", into: "driver_chat_input"); tap("driver_chat_send_button", pause: 1)

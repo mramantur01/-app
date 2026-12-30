@@ -142,6 +142,7 @@ fun DriverLineMapCockpit(
     var turnHeight by remember { mutableStateOf(0.dp) }
     var aboveCardHeight by remember { mutableStateOf(0.dp) }
     var orderCardOpen by remember { mutableStateOf(false) }
+    LaunchedEffect(state.driverAcceptedOrder == null) { if (state.driverAcceptedOrder == null) { orderCardHeight = 0.dp; orderCardOpen = false } }
     val hudDensity = androidx.compose.ui.platform.LocalDensity.current
     val underTurn = MAP_TOP_ROW + if (turnHeight > 0.dp) turnHeight + 8.dp else 0.dp
     // The round buttons share the line with SOS, unless something wide stands above SOS.
@@ -427,7 +428,8 @@ fun DriverLineMapCockpit(
                     }
                 }
                 // A tall order panel leaves no room for a column: then the buttons stand in one row, on the left.
-                val tight = mapHeight - underTurn - 168.dp < aboveCardHeight + orderCardHeight + 10.dp
+                // Not measured yet: a new order's card opens tall.
+                val tight = orderCardHeight == 0.dp || mapHeight - underTurn - 168.dp < aboveCardHeight + orderCardHeight + 10.dp
                 if (tight) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) { buttons() }
                 else buttons()
             }

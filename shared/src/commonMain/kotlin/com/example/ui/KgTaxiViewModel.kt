@@ -676,6 +676,8 @@ class KgTaxiViewModel(
             if (voiceOn()) VoiceAnnouncer.speak(appContext, "Диспетчер назначил вам заказ")
         }
         val banner = if (fromDispatcher) t("Диспетчер назначил вам заказ", "Диспетчер сизге буйрутма берди")
+        // The list may show the order before the answer to the driver's own tap comes: nothing was restored then.
+        else if ("accept" in com.example.util.Busy) _uiState.value.statusBanner
         else t("Текущий заказ восстановлен", "Учурдагы буйрутма калыбына келтирилди")
         _uiState.update { it.copy(driverOrderStage = stage, statusBanner = banner) }
         startDriverLocationSharing(active.id)
@@ -4892,11 +4894,14 @@ class KgTaxiViewModel(
             res.onSuccess {
                 DriverWorkPrefs.countOffer(appContext, accepted = true)
                 _uiState.update { it.copy(driverAcceptancePercent = DriverWorkPrefs.acceptanceRate(appContext)) }
-                driverRideId = order.id
-                applyAcceptedDriverOrder(order)
-                startDriverLocationSharing(order.id)
-                watchDriverRide(order.id)
-                startDriverChat(order.id)
+                // Already on the screen when the list of rides was faster than this answer.
+                if (driverRideId != order.id) {
+                    driverRideId = order.id
+                    applyAcceptedDriverOrder(order)
+                    startDriverLocationSharing(order.id)
+                    watchDriverRide(order.id)
+                    startDriverChat(order.id)
+                }
             }.onFailure { e ->
                 _uiState.update {
                     it.copy(

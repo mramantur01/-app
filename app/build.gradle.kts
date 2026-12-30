@@ -163,6 +163,7 @@ dependencies {
   // implementation(libs.retrofit)
   testImplementation("org.json:json:20231013")
   testImplementation(libs.androidx.compose.ui.test.junit4)
+  testImplementation(libs.osmdroid) // LowMapTest
   testImplementation(libs.androidx.core)
   testImplementation(libs.androidx.junit)
   testImplementation(libs.junit)

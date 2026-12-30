@@ -27,6 +27,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.dp
 import com.example.FeatureFlags
 import com.example.i18n.AppLanguage
@@ -87,7 +88,10 @@ fun OrderRouteMap(state: KgTaxiUiState, onBack: () -> Unit, onLocate: () -> Unit
             )
         )
     }
-    Box(modifier) {
+    // On a small phone the map is so low that the city would stand under "my location": there it moves to the left of it.
+    var low by remember { mutableStateOf(false) }
+    val lowMap = with(androidx.compose.ui.platform.LocalDensity.current) { 114.dp.roundToPx() }
+    Box(modifier.onSizeChanged { low = it.height in 1 until lowMap }) {
         OsmMapLayer(
             center = pickup,
             centerKey = "${pickup.lat},${pickup.lng},$hasDestination,$recenter",
@@ -116,7 +120,7 @@ fun OrderRouteMap(state: KgTaxiUiState, onBack: () -> Unit, onLocate: () -> Unit
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = t("Главная", "Башкы бет"))
             }
         }
-        Box(Modifier.align(Alignment.TopEnd).padding(10.dp)) {
+        Box(Modifier.align(Alignment.TopEnd).padding(top = 10.dp, end = if (low) 68.dp else 10.dp)) {
             com.example.ui.components.DetectedCityChip(state.selectedCity.name, Modifier.testTag("order_city_picker"), onMap = true)
         }
         Surface(

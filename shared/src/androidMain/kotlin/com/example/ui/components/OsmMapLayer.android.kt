@@ -150,9 +150,15 @@ actual fun OsmMapLayer(
             val pad = ((if (bottomCovered) 64 else 52) * mapView.resources.displayMetrics.density).toInt()
             // The map may not be laid out yet: fit after the first layout, otherwise right away.
             if (mapView.width > 0 && mapView.height > 0) {
-                mapView.post { runCatching { mapView.zoomToBoundingBox(box, false, pad) } }
+                mapView.post { mapView.showWhole(box, pad) }
             } else {
-                mapView.addOnFirstLayoutListener { _, _, _, _, _ -> runCatching { mapView.zoomToBoundingBox(box, false, pad) } }
+                mapView.addOnFirstLayoutListener { _, _, _, _, _ -> mapView.showWhole(box, pad) }
+            }
+            // After the search the map is still growing back: the route is fitted again as it grows.
+            var height = mapView.height
+            repeat(12) {
+                kotlinx.coroutines.delay(100)
+                if (mapView.height != height) { height = mapView.height; mapView.showWhole(box, pad) }
             }
         }
     }
@@ -372,4 +378,13 @@ private fun setUpMaps(context: Context) {
 /** Remembers the last inputs the map overlays were built from. */
 private class OverlayHolder {
     var last: Any? = null
+}
+
+/**
+ * Shows the whole [box] with [margin] pixels around it. On a low map the margins take half of it at most: when they leave
+ * nothing, osmdroid counts the zoom for ever and the app stops answering.
+ */
+fun org.osmdroid.views.MapView.showWhole(box: BoundingBox, margin: Int) {
+    if (width <= 0 || height <= 0) return
+    runCatching { zoomToBoundingBox(box, false, minOf(margin, width / 4, height / 4)) }
 }
