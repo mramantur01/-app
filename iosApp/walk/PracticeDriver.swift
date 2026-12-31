@@ -107,8 +107,23 @@ final class PracticeDriver: Pages {
         see("Поехали", within: 20, "the arrival was not taken"); shot("driver_arrived"); words("driver_arrived")
         tap("driver_complete_order_button", pause: 5); see("Завершить", within: 20, "the ride did not start"); shot("driver_going")
         stand(42.8655, 74.5868); Thread.sleep(forTimeInterval: 8); shot("driver_near_end")
-        tap("driver_complete_order_button", pause: 4); see("Поездка завершена!", within: 25, "the ride did not end"); shot("driver_rate"); words("driver_rate")
+        finishWithoutInternet(); shot("driver_rate"); words("driver_rate")
         tap("driver_rate_passenger_submit", pause: 4); shot("driver_after")
+    }
+
+    /// The end of the ride is pressed while the server is silent (see start.sh): the app says so, and the ride ends by itself when it is back.
+    private func finishWithoutInternet() {
+        let silence = folder.appendingPathComponent("no-net")
+        FileManager.default.createFile(atPath: silence.path, contents: nil)
+        defer { try? FileManager.default.removeItem(at: silence) }
+        Thread.sleep(forTimeInterval: 3)
+        tap("driver_complete_order_button", pause: 1)
+        // The note is on the screen for a few seconds only, and this Mac may be slow to look: it is written down, not demanded.
+        let said = find("Отправим сами").waitForExistence(timeout: 25); shot("driver_no_net")
+        try? "the note about the lost connection was seen: \(said)\n".write(to: folder.appendingPathComponent("walk_driver_no_net.txt"), atomically: true, encoding: .utf8)
+        XCTAssertFalse(find("Поездка завершена!").exists, "the ride ended although the server did not hear of it")
+        try? FileManager.default.removeItem(at: silence)
+        see("Поездка завершена!", within: 90, "the ride did not end after the connection was back")
     }
 
     /// The money of that ride, and leaving the line. The person stays signed in after the app was closed between the tests.

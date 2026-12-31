@@ -1614,7 +1614,8 @@ private fun DriverNavigationMapSurface(
     var placeTick by remember { mutableIntStateOf(0) }
     LaunchedEffect(locateTick, backTick) { if (locateTick + backTick > 0 && currentOffer == null) placeTick++ }
     val google = DriverMap.google
-    if (google != null && !offlineMode) {
+    val noRealMap = com.example.util.RealMap.shown.missing(offlineMode)
+    if (google != null && !noRealMap) {
         google(
             DriverMapView(
                 city = city, pins = pins, line = line, lineColor = lineColor, fitTo = fitTo, me = me, follow = follow,
@@ -1622,7 +1623,7 @@ private fun DriverNavigationMapSurface(
                 locateTick = placeTick, locateZoom = locateZoom, coveredTop = coveredTop, coveredBottom = creditBottom, modifier = modifier
             )
         )
-    } else if (!offlineMode) {
+    } else if (!noRealMap) {
         // Free real street map (OpenStreetMap) when there is no Google Maps key.
         OsmMapLayer(
             center = city.center,

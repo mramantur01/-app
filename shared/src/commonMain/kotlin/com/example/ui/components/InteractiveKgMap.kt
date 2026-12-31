@@ -163,7 +163,8 @@ fun InteractiveKgMap(
     val ctx = phoneContext()
     val google = TripMap.google
     var forceVectorMap by remember { mutableStateOf(google == null) }
-    val useGoogleMaps = google != null && !offlineMode && !forceVectorMap
+    val noRealMap = com.example.util.RealMap.shown.missing(offlineMode)
+    val useGoogleMaps = google != null && !noRealMap && !forceVectorMap
 
     Box(
         modifier = modifier
@@ -184,7 +185,7 @@ fun InteractiveKgMap(
                 mapLayerStyle = mapLayerStyle,
                 onTapMapPoint = onTapMapPoint
             ))
-        } else if (!offlineMode) {
+        } else if (!noRealMap) {
             // Free real street map (OpenStreetMap) when there is no Google Maps key.
             OsmMapLayer(
                 recenterTick = locateTaps,
