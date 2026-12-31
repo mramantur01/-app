@@ -1,0 +1,76 @@
+{
+ "rides": [
+  {
+   "serviceType": "TAXI",
+   "dropoffAddress": "Проспект Манаса, 40",
+   "passengerName": "Айгуль",
+   "dropoffLat": 42.8655,
+   "passengerRatingAvg": 4.9,
+   "city": "Бишкек",
+   "passengerTrips": "12",
+   "priceSom": "180",
+   "createdAt": "2026-12-31T20:42:11.094245Z",
+   "pickupLat": 42.8752,
+   "passengerPhone": "0555000000",
+   "pickupAddress": "Проспект Чуй, 147",
+   "passengerId": "practice-passenger",
+   "pickupLng": 74.5706,
+   "dropoffLng": 74.5868,
+   "paymentMethod": "CASH",
+   "driverPlate": "01KG777AAA",
+   "driverCar": "Toyota Camry 70, белый",
+   "driverId": "1LpqJFZmkT80ClGwrK86CYrNZgsm",
+   "driverDeaf": false,
+   "driverName": "Азамат",
+   "driverPayPhone": "0555000001",
+   "driverRatingAvg": 0.0,
+   "driverTrips": "0",
+   "acceptedAt": "2026-12-31T20:42:37.593Z",
+   "arrivedAt": "2026-12-31T20:44:13.214Z",
+   "startedAt": "2026-12-31T20:44:25.019Z",
+   "driverLng": 74.5868,
+   "driverLat": 42.8655,
+   "status": "COMPLETED",
+   "completedAt": "2026-12-31T20:45:05.423Z",
+   "passengerRating": "5",
+   "updatedAt": "2026-12-31T20:45:17.353Z",
+   "id": "practice-ride-1"
+  }
+ ],
+ "chat": [
+  {
+   "senderId": "practice-passenger",
+   "role": "passenger",
+   "text": "Хорошо, спасибо",
+   "createdAt": "2026-12-31T20:43:38.695072Z",
+   "id": "IG38Xx9nQb3ISwoD1u1y"
+  },
+  {
+   "role": "driver",
+   "senderId": "1LpqJFZmkT80ClGwrK86CYrNZgsm",
+   "text": "Подъезжаю",
+   "createdAt": "2026-12-31T20:43:37.069Z",
+   "id": "hxlcLGnCmOQJQM9I3bxe"
+  },
+  {
+   "senderId": "practice-passenger",
+   "role": "passenger",
+   "text": "Я у входа в парк",
+   "createdAt": "2026-12-31T20:42:38.948436Z",
+   "id": "kgZa4eMlCY3u1I6gZPH6"
+  }
+ ],
+ "online": [
+  {
+   "busy": false,
+   "car": "Toyota Camry 70, белый",
+   "city": "Бишкек",
+   "lat": 42.8655,
+   "lng": 74.5868,
+   "name": "Азамат",
+   "plate": "01KG777AAA",
+   "updatedAt": "2026-12-31T20:45:20.697Z",
+   "id": "1LpqJFZmkT80ClGwrK86CYrNZgsm"
+  }
+ ]
+}

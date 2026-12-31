@@ -1,0 +1,154 @@
+	Connected Path: (null)
+	Duration: 30.235s, QUIC @0.035s took 0.000s,  took 4294967.295s
+2026-12-31 20:39:31.565 Df KGDriver[60004:28163] [com.apple.network:connection] [C10 61C5CBED-05F4-4256-A260-62855E730D31 172.217.117.4:443 quic-connection, url: https://firebaselogging-pa.googleapis.com/v1/firelog/legacy/batchlog, tls, definite, attribution: developer] cancel
+2026-12-31 20:39:31.565 Df KGDriver[60004:28163] [com.apple.network:connection] [C10 61C5CBED-05F4-4256-A260-62855E730D31 172.217.117.4:443 quic-connection, url: https://firebaselogging-pa.googleapis.com/v1/firelog/legacy/batchlog, tls, definite, attribution: developer] cancelled
+	[C10 68278EC1-23C8-46D1-9407-CAA3FABC72DF <NULL><-><NULL>]
+	Connected Path: (null)
+	Duration: 30.197s, QUIC @0.003s took 0.000s,  took 4294967.295s
+2026-12-31 20:39:31.740 Df KGDriver[60004:28163] [com.apple.network:connection] [C11 1C6466B6-A131-4FBD-A1B8-C90234F51D5B 172.217.119.4:443 quic-connection, url: https://firebaselogging-pa.googleapis.com/v1/firelog/legacy/batchlog, tls, definite, attribution: developer] cancel
+2026-12-31 20:39:31.741 Df KGDriver[60004:28163] [com.apple.network:connection] [C11 1C6466B6-A131-4FBD-A1B8-C90234F51D5B 172.217.119.4:443 quic-connection, url: https://firebaselogging-pa.googleapis.com/v1/firelog/legacy/batchlog, tls, definite, attribution: developer] cancelled
+	[C11 0B51E5F4-B28B-4291-9D7E-54B65920F38A <NULL><-><NULL>]
+	Connected Path: (null)
+	Duration: 30.171s, QUIC @0.024s took 0.000s,  took 4294967.295s
+2026-12-31 20:39:31.748 Df KGDriver[60004:28163] [com.apple.network:connection] [C3 E68386A8-45F3-4959-ADFC-8BDCAD5F6C96 firebaselogging-pa.googleapis.com:443 quic-connection, url: https://firebaselogging-pa.googleapis.com/v1/firelog/legacy/batchlog, definite, attribution: developer] cancel
+2026-12-31 20:39:31.748 Df KGDriver[60004:28163] [com.apple.network:connection] [C3 firebaselogging-pa.googleapis.com:443 quic-connection, url: https://firebaselogging-pa.googleapis.com/v1/firelog/legacy/batchlog, definite, attribution: developer] cancelled
+2026-12-31 20:39:31.749 Df KGDriver[60004:28163] [com.apple.CFNetwork:Summary] Task <56CC2B4E-3786-4D8A-A17F-9BEA12F7E6C6>.<1> summary for task failure {transaction_duration_ms=32434, response_status=200, connection=3, reused=1, reused_after_ms=0, request_start_ms=0, request_duration_ms=0, response_start_ms=0, response_duration_ms=0, request_bytes=0, request_throughput_kbps=0, response_bytes=0, response_throughput_kb
+2026-12-31 20:39:54.749 Df KGDriver[60004:294a4] [com.apple.network:connection] [C13 A65451EC-6D48-4D9D-8140-9ABC7A13A161 firebaselogging-pa.googleapis.com:443 quic-connection, url: https://firebaselogging-pa.googleapis.com/v1/firelog/legacy/batchlog, definite, attribution: developer, context: com.apple.CFNetwork.NSURLSession.{952F4161-AB1C-40EC-8A04-91025783A126}{(null)}{Y}{2}{0x0} (private), proc: 0BF9F44F-E2DE-37A
+2026-12-31 20:39:54.767 Df KGDriver[60004:294a4] [com.apple.network:connection] [C14 58C2A4B2-B7C9-4E7B-A6AA-50B0D881DA08 172.217.115.4:443 quic-connection, url: https://firebaselogging-pa.googleapis.com/v1/firelog/legacy/batchlog, tls, definite, attribution: developer, context: com.apple.CFNetwork.NSURLSession.{952F4161-AB1C-40EC-8A04-91025783A126}{(null)}{Y}{2}{0x0} (private), proc: 0BF9F44F-E2DE-37AE-BA6A-FA8AE850
+2026-12-31 20:39:56.561 Df KGDriver[60004:294a4] [com.apple.CFNetwork:Summary] Task <0E4E21A6-E0F9-4EE0-B331-60A41749CEF0>.<1> summary for task success {transaction_duration_ms=1830, response_status=200, connection=13, protocol="h3", domain_lookup_duration_ms=4, connect_duration_ms=61, secure_connection_duration_ms=58, private_relay=false, request_start_ms=114, request_duration_ms=4, response_start_ms=1815, response_
+2026-12-31 20:39:56.562 Df KGDriver[60004:29e05] [com.apple.network:connection] [C14 58C2A4B2-B7C9-4E7B-A6AA-50B0D881DA08 172.217.115.4:443 quic-connection, url: https://firebaselogging-pa.googleapis.com/v1/firelog/legacy/batchlog, tls, definite, attribution: developer] cancel
+2026-12-31 20:39:56.562 Df KGDriver[60004:29e05] [com.apple.network:connection] [C14 58C2A4B2-B7C9-4E7B-A6AA-50B0D881DA08 172.217.115.4:443 quic-connection, url: https://firebaselogging-pa.googleapis.com/v1/firelog/legacy/batchlog, tls, definite, attribution: developer] cancelled
+	[C14 CB35DF91-E6CD-4C12-B7B2-C308DA70AE42 192.168.64.8:50155<->172.217.115.4:443]
+	Connected Path: satisfied (Path is satisfied), interface: en0
+	Duration: 1.795s, QUIC @0.000s took 0.001s, TLS 1.3 took 0.051s
+	bytes in/out: 10780/6196, packets in/out: 16/16, rtt: 0.012s, retransmitted bytes: 0, out-of-order bytes: 1234
+	ecn packets sent/acked/marked/lost: 6/5/0/0
+2026-12-31 20:39:56.566 Df KGDriver[60004:29e05] [com.apple.network:connection] [C13 A65451EC-6D48-4D9D-8140-9ABC7A13A161 firebaselogging-pa.googleapis.com:443 quic-connection, url: https://firebaselogging-pa.googleapis.com/v1/firelog/legacy/batchlog, definite, attribution: developer] cancel
+2026-12-31 20:39:56.566 Df KGDriver[60004:29e05] [com.apple.network:connection] [C13 A65451EC-6D48-4D9D-8140-9ABC7A13A161 firebaselogging-pa.googleapis.com:443 quic-connection, url: https://firebaselogging-pa.googleapis.com/v1/firelog/legacy/batchlog, definite, attribution: developer] cancelled
+	[C13.1.1.1 CB35DF91-E6CD-4C12-B7B2-C308DA70AE42 <NULL><->172.217.115.4:443]
+	Connected Path: satisfied (Path is satisfied), interface: en0
+	Privacy Stance: Not Eligible
+	Duration: 1.816s, DNS @0.004s took 0.004s, QUIC @0.013s took 0.060s
+	bytes in/out: 10780/6196, packets in/out: 16/16, rtt: 0.012s, retransmitted bytes: 0, out-of-order bytes: 1234
+	ecn packets sent/acked/marked/lost: 6/5/0/0
+2026-12-31 20:40:17.451 Df KGDriver[63942:2a72f] [com.apple.network:connection] [C1 FC3FEC9C-C532-433E-BE16-D3EF58A27ABA api.open-meteo.com:443 quic-connection, url: https://api.open-meteo.com/v1/forecast, definite, attribution: developer, context: com.apple.CFNetwork.NSURLSession.{9EBE3D4C-D8AC-4611-A797-59B77363FC90}{(null)}{Y}{2}{0x0} (private), proc: 0BF9F44F-E2DE-37AE-BA6A-FA8AE8506DFA, delegated upid: 0] start
+2026-12-31 20:40:18.535 Df KGDriver[63942:2a71b] [com.apple.CFNetwork:Summary] Task <81C34C9A-F284-4DA1-9D78-425782F6FDAF>.<1> summary for task success {transaction_duration_ms=1915, response_status=200, connection=1, protocol="http/1.1", domain_lookup_duration_ms=0, connect_duration_ms=663, secure_connection_duration_ms=530, private_relay=false, request_start_ms=1826, request_duration_ms=0, response_start_ms=1887, r
+2026-12-31 20:40:18.549 Df KGDriver[63942:2a72f] [com.apple.network:connection] [C2 0C70D876-C41E-4B15-9C95-7138F5612989 air-quality-api.open-meteo.com:443 quic-connection, url: https://air-quality-api.open-meteo.com/v1/air-quality, definite, attribution: developer, context: com.apple.CFNetwork.NSURLSession.{9EBE3D4C-D8AC-4611-A797-59B77363FC90}{(null)}{Y}{2}{0x0} (private), proc: 0BF9F44F-E2DE-37AE-BA6A-FA8AE8506DFA
+2026-12-31 20:40:19.558 Df KGDriver[63942:2a955] [com.apple.network:path] nw_path_evaluator_start [B72C6ACD-5C77-443A-872C-261EE7D354FF configuration.ls.apple.com:443 generic, url: https://configuration.ls.apple.com/config/defaults, attribution: developer]
+	path: satisfied (Path is satisfied), interface: en0
+2026-12-31 20:40:19.948 Df KGDriver[63942:2a95e] [com.apple.CFNetwork:Summary] Task <152E31A1-E03B-4E59-B4B1-E704EE1DC2EC>.<2> summary for task success {transaction_duration_ms=1402, response_status=200, connection=2, protocol="http/1.1", domain_lookup_duration_ms=1, connect_duration_ms=1093, secure_connection_duration_ms=890, private_relay=false, request_start_ms=1165, request_duration_ms=2, response_start_ms=1289, 
+2026-12-31 20:40:28.898 Df KGDriver[63942:2a72c] [com.apple.CFNetwork:Summary] Task <5C9193D1-FF2E-4EE9-8EEA-7C0105A1253E>.<3> summary for task success {transaction_duration_ms=1, response_status=200, cache_hit=true}
+2026-12-31 20:40:44.809 Df KGDriver[63942:2a72d] [com.apple.network:connection] [C4 EDEE6B5F-ADA6-4B15-8389-06B5116E4369 firebaselogging-pa.googleapis.com:443 quic-connection, url: https://firebaselogging-pa.googleapis.com/v1/firelog/legacy/batchlog, definite, attribution: developer, context: com.apple.CFNetwork.NSURLSession.{B664168E-8800-47AF-90A7-679F9F1537CD}{(null)}{Y}{2}{0x0} (private), proc: 0BF9F44F-E2DE-37AE
+2026-12-31 20:40:44.837 Df KGDriver[63942:2a72d] [com.apple.network:connection] [C5 30884B80-AA96-49B7-956B-5C2CABF83704 172.217.115.4:443 quic-connection, url: https://firebaselogging-pa.googleapis.com/v1/firelog/legacy/batchlog, tls, definite, attribution: developer, context: com.apple.CFNetwork.NSURLSession.{B664168E-8800-47AF-90A7-679F9F1537CD}{(null)}{Y}{2}{0x0} (private), proc: 0BF9F44F-E2DE-37AE-BA6A-FA8AE8506
+2026-12-31 20:40:46.678 Df KGDriver[63942:2a71b] [com.apple.CFNetwork:Summary] Task <02DC5446-AA3A-49D7-9842-4751EDD6694E>.<1> summary for task success {transaction_duration_ms=1873, response_status=200, connection=4, protocol="h3", domain_lookup_duration_ms=4, connect_duration_ms=55, secure_connection_duration_ms=52, private_relay=false, request_start_ms=100, request_duration_ms=6, response_start_ms=1851, response_d
+2026-12-31 20:40:46.682 Df KGDriver[63942:2a72d] [com.apple.network:connection] [C5 30884B80-AA96-49B7-956B-5C2CABF83704 172.217.115.4:443 quic-connection, url: https://firebaselogging-pa.googleapis.com/v1/firelog/legacy/batchlog, tls, definite, attribution: developer] cancel
+2026-12-31 20:40:46.682 Df KGDriver[63942:2a72d] [com.apple.network:connection] [C5 30884B80-AA96-49B7-956B-5C2CABF83704 172.217.115.4:443 quic-connection, url: https://firebaselogging-pa.googleapis.com/v1/firelog/legacy/batchlog, tls, definite, attribution: developer] cancelled
+	[C5 5EDE2469-41C1-4226-AA8D-9CB06A573780 192.168.64.8:52756<->172.217.115.4:443]
+	Connected Path: satisfied (Path is satisfied), interface: en0
+	Duration: 1.845s, QUIC @0.000s took 0.001s, TLS 1.3 took 0.045s
+	bytes in/out: 10739/6170, packets in/out: 17/17, rtt: 0.013s, retransmitted bytes: 0, out-of-order bytes: 1235
+	ecn packets sent/acked/marked/lost: 8/7/0/0
+2026-12-31 20:40:46.689 Df KGDriver[63942:2a72d] [com.apple.network:connection] [C4 EDEE6B5F-ADA6-4B15-8389-06B5116E4369 firebaselogging-pa.googleapis.com:443 quic-connection, url: https://firebaselogging-pa.googleapis.com/v1/firelog/legacy/batchlog, definite, attribution: developer] cancel
+2026-12-31 20:40:46.690 Df KGDriver[63942:2a72d] [com.apple.network:connection] [C4 EDEE6B5F-ADA6-4B15-8389-06B5116E4369 firebaselogging-pa.googleapis.com:443 quic-connection, url: https://firebaselogging-pa.googleapis.com/v1/firelog/legacy/batchlog, definite, attribution: developer] cancelled
+	[C4.1.1.1 5EDE2469-41C1-4226-AA8D-9CB06A573780 <NULL><->172.217.115.4:443]
+	Connected Path: satisfied (Path is satisfied), interface: en0
+	Privacy Stance: Not Eligible
+	Duration: 1.880s, DNS @0.003s took 0.004s, QUIC @0.022s took 0.055s
+	bytes in/out: 10739/6170, packets in/out: 17/17, rtt: 0.013s, retransmitted bytes: 0, out-of-order bytes: 1235
+	ecn packets sent/acked/marked/lost: 8/7/0/0
+2026-12-31 20:40:48.619 Df KGDriver[63942:2a71b] [com.apple.network:connection] [C1 FC3FEC9C-C532-433E-BE16-D3EF58A27ABA api.open-meteo.com:443 quic-connection, url: https://api.open-meteo.com/v1/forecast, definite, attribution: developer] cancel
+2026-12-31 20:40:48.619 Df KGDriver[63942:2a71b] [com.apple.network:connection] [C1 FC3FEC9C-C532-433E-BE16-D3EF58A27ABA api.open-meteo.com:443 quic-connection, url: https://api.open-meteo.com/v1/forecast, definite, attribution: developer] cancelled
+	[C1.1.1.1 AF1FEADC-B87C-4382-8F53-1788817426DB 192.168.64.8:55371<->51.81.167.44:443]
+	Connected Path: satisfied (Path is satisfied), interface: en0
+	Privacy Stance: Not Eligible
+	Duration: 31.163s, DNS @0.169s took 0.000s, TCP @0.325s took 0.129s, TLS 1.3 took 0.530s
+	bytes in/out: 6126/1918, packets in/out: 5/4, rtt: 0.058s, retransmitted bytes: 0, out-of-order bytes: 0
+	ecn packets sent/acked/marked/lost: 0/0/0/0
+2026-12-31 20:40:50.158 Df KGDriver[63942:2b7f2] [com.apple.network:connection] [C2 0C70D876-C41E-4B15-9C95-7138F5612989 air-quality-api.open-meteo.com:443 quic-connection, url: https://air-quality-api.open-meteo.com/v1/air-quality, definite, attribution: developer] cancel
+2026-12-31 20:40:50.158 Df KGDriver[63942:2b7f2] [com.apple.network:connection] [C2 0C70D876-C41E-4B15-9C95-7138F5612989 air-quality-api.open-meteo.com:443 quic-connection, url: https://air-quality-api.open-meteo.com/v1/air-quality, definite, attribution: developer] cancelled
+	[C2.1.1.1 ED857E21-1607-499B-9367-82C345820430 192.168.64.8:55372<->152.53.84.73:443]
+	Connected Path: satisfied (Path is satisfied), interface: en0
+	Privacy Stance: Not Eligible
+	Duration: 31.608s, DNS @0.047s took 0.001s, TCP @0.062s took 0.135s, TLS 1.3 took 0.890s
+	bytes in/out: 6548/1891, packets in/out: 6/4, rtt: 0.122s, retransmitted bytes: 0, out-of-order bytes: 0
+	ecn packets sent/acked/marked/lost: 0/0/0/0
+2026-12-31 20:41:09.723 Df KGDriver[66867:2c05f] [com.apple.network:connection] [C1 A4BEF034-65E7-4872-BE2F-2C8E68599F5C api.open-meteo.com:443 quic-connection, url: https://api.open-meteo.com/v1/forecast, definite, attribution: developer, context: com.apple.CFNetwork.NSURLSession.{7049D859-4AED-4581-AB7B-BBEC42E09D31}{(null)}{Y}{2}{0x0} (private), proc: 0BF9F44F-E2DE-37AE-BA6A-FA8AE8506DFA, delegated upid: 0] start
+2026-12-31 20:41:11.066 Df KGDriver[66867:2c10a] [com.apple.CFNetwork:Summary] Task <E93E5550-4C51-4D61-8E73-60EE4FAF76A9>.<1> summary for task success {transaction_duration_ms=1441, response_status=200, connection=1, protocol="http/1.1", domain_lookup_duration_ms=27, connect_duration_ms=506, secure_connection_duration_ms=411, private_relay=false, request_start_ms=1322, request_duration_ms=0, response_start_ms=1419, 
+2026-12-31 20:41:11.122 Df KGDriver[66867:2c0aa] [com.apple.network:connection] [C2 302C140F-A913-4423-94A5-C33F6AF638BC air-quality-api.open-meteo.com:443 quic-connection, url: https://air-quality-api.open-meteo.com/v1/air-quality, definite, attribution: developer, context: com.apple.CFNetwork.NSURLSession.{7049D859-4AED-4581-AB7B-BBEC42E09D31}{(null)}{Y}{2}{0x0} (private), proc: 0BF9F44F-E2DE-37AE-BA6A-FA8AE8506DFA
+2026-12-31 20:41:12.000 Df KGDriver[66867:2c10d] [com.apple.CFNetwork:Summary] Task <CF9BF7BD-106E-4E4E-BE37-80E8833CE511>.<2> summary for task success {transaction_duration_ms=906, response_status=200, connection=2, protocol="http/1.1", domain_lookup_duration_ms=1, connect_duration_ms=636, secure_connection_duration_ms=438, private_relay=false, request_start_ms=689, request_duration_ms=0, response_start_ms=885, resp
+2026-12-31 20:41:12.319 Df KGDriver[66867:2c0af] [com.apple.network:path] nw_path_evaluator_start [6C1CC457-93E0-4C4A-AEEB-CE9B52100B1B configuration.ls.apple.com:443 generic, url: https://configuration.ls.apple.com/config/defaults, attribution: developer]
+	path: satisfied (Path is satisfied), interface: en0
+2026-12-31 20:41:21.454 Df KGDriver[66867:2c1c6] [com.apple.CFNetwork:Summary] Task <7F0C5F4D-2607-494B-92CC-70A3B522A49A>.<3> summary for task success {transaction_duration_ms=2, response_status=200, cache_hit=true}
+2026-12-31 20:41:40.045 Df KGDriver[66867:2c1e3] [com.apple.network:connection] [C4 9127D3A1-7E79-4294-8A5D-CC451E0C0678 firebaselogging-pa.googleapis.com:443 quic-connection, url: https://firebaselogging-pa.googleapis.com/v1/firelog/legacy/batchlog, definite, attribution: developer, context: com.apple.CFNetwork.NSURLSession.{CCB347C6-FCC8-4717-AF6E-4CB7413FB038}{(null)}{Y}{2}{0x0} (private), proc: 0BF9F44F-E2DE-37AE
+2026-12-31 20:41:40.083 Df KGDriver[66867:2c1e3] [com.apple.network:connection] [C5 ADBD2B65-525E-46E9-914E-DF4E3658125C 172.217.115.4:443 quic-connection, url: https://firebaselogging-pa.googleapis.com/v1/firelog/legacy/batchlog, tls, definite, attribution: developer, context: com.apple.CFNetwork.NSURLSession.{CCB347C6-FCC8-4717-AF6E-4CB7413FB038}{(null)}{Y}{2}{0x0} (private), proc: 0BF9F44F-E2DE-37AE-BA6A-FA8AE8506
+2026-12-31 20:41:41.119 Df KGDriver[66867:2c1e3] [com.apple.network:connection] [C1 A4BEF034-65E7-4872-BE2F-2C8E68599F5C api.open-meteo.com:443 quic-connection, url: https://api.open-meteo.com/v1/forecast, definite, attribution: developer] cancel
+2026-12-31 20:41:41.119 Df KGDriver[66867:2c1e3] [com.apple.network:connection] [C1 A4BEF034-65E7-4872-BE2F-2C8E68599F5C api.open-meteo.com:443 quic-connection, url: https://api.open-meteo.com/v1/forecast, definite, attribution: developer] cancelled
+	[C1.1.1.1 0A1BAF83-1503-42C5-973B-F144B9A00FBE 192.168.64.8:55551<->51.81.167.44:443]
+	Connected Path: satisfied (Path is satisfied), interface: en0
+	Privacy Stance: Not Eligible
+	Duration: 31.396s, DNS @0.600s took 0.027s, TCP @0.716s took 0.091s, TLS 1.3 took 0.411s
+	bytes in/out: 6126/1918, packets in/out: 5/4, rtt: 0.057s, retransmitted bytes: 0, out-of-order bytes: 0
+	ecn packets sent/acked/marked/lost: 0/0/0/0
+2026-12-31 20:41:41.982 Df KGDriver[66867:2c1e0] [com.apple.CFNetwork:Summary] Task <CD79B7E2-AE83-4FC9-84A7-B9E011B70DDB>.<1> summary for task success {transaction_duration_ms=1942, response_status=200, connection=4, protocol="h3", domain_lookup_duration_ms=9, connect_duration_ms=50, secure_connection_duration_ms=47, private_relay=false, request_start_ms=98, request_duration_ms=3, response_start_ms=1924, response_du
+2026-12-31 20:41:41.984 Df KGDriver[66867:2c05e] [com.apple.network:connection] [C5 ADBD2B65-525E-46E9-914E-DF4E3658125C 172.217.115.4:443 quic-connection, url: https://firebaselogging-pa.googleapis.com/v1/firelog/legacy/batchlog, tls, definite, attribution: developer] cancel
+2026-12-31 20:41:41.985 Df KGDriver[66867:2c05e] [com.apple.network:connection] [C5 ADBD2B65-525E-46E9-914E-DF4E3658125C 172.217.115.4:443 quic-connection, url: https://firebaselogging-pa.googleapis.com/v1/firelog/legacy/batchlog, tls, definite, attribution: developer] cancelled
+	[C5 5B708EFC-A386-4769-B4AD-68AC7CE69589 192.168.64.8:62818<->172.217.115.4:443]
+	Connected Path: satisfied (Path is satisfied), interface: en0
+	Duration: 1.901s, QUIC @0.000s took 0.001s, TLS 1.3 took 0.038s
+	bytes in/out: 10799/6136, packets in/out: 16/16, rtt: 0.010s, retransmitted bytes: 0, out-of-order bytes: 1232
+	ecn packets sent/acked/marked/lost: 6/5/0/0
+2026-12-31 20:41:41.986 Df KGDriver[66867:2c05e] [com.apple.network:connection] [C4 9127D3A1-7E79-4294-8A5D-CC451E0C0678 firebaselogging-pa.googleapis.com:443 quic-connection, url: https://firebaselogging-pa.googleapis.com/v1/firelog/legacy/batchlog, definite, attribution: developer] cancel
+2026-12-31 20:41:41.986 Df KGDriver[66867:2c05e] [com.apple.network:connection] [C4 9127D3A1-7E79-4294-8A5D-CC451E0C0678 firebaselogging-pa.googleapis.com:443 quic-connection, url: https://firebaselogging-pa.googleapis.com/v1/firelog/legacy/batchlog, definite, attribution: developer] cancelled
+	[C4.1.1.1 5B708EFC-A386-4769-B4AD-68AC7CE69589 <NULL><->172.217.115.4:443]
+	Connected Path: satisfied (Path is satisfied), interface: en0
+	Privacy Stance: Not Eligible
+	Duration: 1.941s, DNS @0.001s took 0.009s, QUIC @0.032s took 0.049s
+	bytes in/out: 10799/6136, packets in/out: 16/16, rtt: 0.010s, retransmitted bytes: 0, out-of-order bytes: 1232
+	ecn packets sent/acked/marked/lost: 6/5/0/0
+2026-12-31 20:41:42.683 Df KGDriver[66867:2ce03] [com.apple.network:connection] [C2 302C140F-A913-4423-94A5-C33F6AF638BC air-quality-api.open-meteo.com:443 quic-connection, url: https://air-quality-api.open-meteo.com/v1/air-quality, definite, attribution: developer] cancel
+2026-12-31 20:41:42.683 Df KGDriver[66867:2ce03] [com.apple.network:connection] [C2 302C140F-A913-4423-94A5-C33F6AF638BC air-quality-api.open-meteo.com:443 quic-connection, url: https://air-quality-api.open-meteo.com/v1/air-quality, definite, attribution: developer] cancelled
+	[C2.1.1.1 E9AD3A45-35FC-436C-8CE0-E7CC7B6DF186 192.168.64.8:55559<->152.53.84.73:443]
+	Connected Path: satisfied (Path is satisfied), interface: en0
+	Privacy Stance: Not Eligible
+	Duration: 31.561s, DNS @0.015s took 0.001s, TCP @0.019s took 0.156s, TLS 1.3 took 0.438s
+	bytes in/out: 6538/1891, packets in/out: 5/4, rtt: 0.127s, retransmitted bytes: 0, out-of-order bytes: 0
+	ecn packets sent/acked/marked/lost: 0/0/0/0
+2026-12-31 20:42:38.119 Df KGDriver[66867:2d1c8] [com.apple.network:connection] [C6 33D4009B-51D3-4D78-A7BE-96180163555D router.project-osrm.org:443 quic-connection, url: https://router.project-osrm.org/route/v1/driving/74.5706,42.8752;74.5868,42.8655, definite, attribution: developer, context: com.apple.CFNetwork.NSURLSession.{7049D859-4AED-4581-AB7B-BBEC42E09D31}{(null)}{Y}{2}{0x0} (private), proc: 0BF9F44F-E2DE-37
+2026-12-31 20:42:38.552 Df KGDriver[66867:2dbf3] [com.apple.CFNetwork:Summary] Task <9A4DBA55-0CBF-4438-81D0-138521C4390C>.<4> summary for task success {transaction_duration_ms=461, response_status=200, connection=6, protocol="h2", domain_lookup_duration_ms=24, connect_duration_ms=272, secure_connection_duration_ms=147, private_relay=false, request_start_ms=338, request_duration_ms=0, response_start_ms=460, response_
+2026-12-31 20:42:41.099 Df KGDriver[66867:2de49] [com.apple.CFNetwork:Summary] Task <68287F9F-683E-490B-9041-62AA9A43A798>.<5> summary for task success {transaction_duration_ms=191, response_status=200, connection=6, reused=1, reused_after_ms=2367, request_start_ms=32, request_duration_ms=4, response_start_ms=186, response_duration_ms=4, request_bytes=88, request_throughput_kbps=172, response_bytes=1114, response_thr
+2026-12-31 20:43:56.071 Df KGDriver[66867:2e828] [com.apple.network:connection] [C6 33D4009B-51D3-4D78-A7BE-96180163555D router.project-osrm.org:443 quic-connection, url: https://router.project-osrm.org/route/v1/driving/74.5706,42.8752;74.5868,42.8655, definite, attribution: developer] cancel
+2026-12-31 20:43:56.071 Df KGDriver[66867:2e828] [com.apple.network:connection] [C6 33D4009B-51D3-4D78-A7BE-96180163555D router.project-osrm.org:443 quic-connection, url: https://router.project-osrm.org/route/v1/driving/74.5706,42.8752;74.5868,42.8655, definite, attribution: developer] cancelled
+	[C6.1.1.1 4A5B2C4A-5F2D-4824-BB8B-C015893838C5 192.168.64.8:56256<->5.148.170.168:443]
+	Connected Path: satisfied (Path is satisfied), interface: en0
+	Privacy Stance: Not Eligible
+	Duration: 77.951s, DNS @0.010s took 0.024s, TCP @0.036s took 0.123s, TLS 1.3 took 0.147s
+	bytes in/out: 8866/2035, packets in/out: 7/7, rtt: 0.126s, retransmitted bytes: 0, out-of-order bytes: 0
+	ecn packets sent/acked/marked/lost: 7/6/0/0
+2026-12-31 20:44:26.609 Df KGDriver[66867:2f150] [com.apple.network:connection] [C7 0C33CCA1-455F-46D4-B2E2-86A967AC6166 router.project-osrm.org:443 quic-connection, url: https://router.project-osrm.org/route/v1/driving/74.5706,42.8752;74.5868,42.8655, definite, attribution: developer, context: com.apple.CFNetwork.NSURLSession.{7049D859-4AED-4581-AB7B-BBEC42E09D31}{(null)}{Y}{2}{0x0} (private), proc: 0BF9F44F-E2DE-37
+2026-12-31 20:44:27.195 Df KGDriver[66867:2de51] [com.apple.CFNetwork:Summary] Task <A3616FF4-C654-413D-9650-F99C81AB7EA1>.<6> summary for task success {transaction_duration_ms=613, response_status=200, connection=7, protocol="h2", domain_lookup_duration_ms=5, connect_duration_ms=346, secure_connection_duration_ms=219, private_relay=false, request_start_ms=420, request_duration_ms=1, response_start_ms=604, response_d
+2026-12-31 20:45:42.230 Df KGDriver[76669:320de] [com.apple.network:connection] [C1 160982A6-81BB-4C68-9CEF-C96EB1AD8421 api.open-meteo.com:443 quic-connection, url: https://api.open-meteo.com/v1/forecast, definite, attribution: developer, context: com.apple.CFNetwork.NSURLSession.{E126920C-C6A4-4A1D-9EC7-71855710110E}{(null)}{Y}{2}{0x0} (private), proc: 0BF9F44F-E2DE-37AE-BA6A-FA8AE8506DFA, delegated upid: 0] start
+2026-12-31 20:45:43.687 Df KGDriver[76669:32118] [com.apple.network:path] nw_path_evaluator_start [134F17AF-0DEA-4AA5-8F0F-5DCB002FF934 configuration.ls.apple.com:443 generic, url: https://configuration.ls.apple.com/config/defaults, attribution: developer]
+	path: satisfied (Path is satisfied), interface: en0
+2026-12-31 20:45:43.932 Df KGDriver[76669:32178] [com.apple.CFNetwork:Summary] Task <E4CB7A30-283A-4DB2-B416-272741DF66B9>.<1> summary for task success {transaction_duration_ms=2699, response_status=200, connection=1, protocol="http/1.1", domain_lookup_duration_ms=265, connect_duration_ms=984, secure_connection_duration_ms=463, private_relay=false, request_start_ms=2559, request_duration_ms=0, response_start_ms=2619,
+2026-12-31 20:45:44.509 Df KGDriver[76669:32184] [com.apple.network:connection] [C3 4B255D54-109D-48F2-AD74-261ED61A56D9 air-quality-api.open-meteo.com:443 quic-connection, url: https://air-quality-api.open-meteo.com/v1/air-quality, definite, attribution: developer, context: com.apple.CFNetwork.NSURLSession.{E126920C-C6A4-4A1D-9EC7-71855710110E}{(null)}{Y}{2}{0x0} (private), proc: 0BF9F44F-E2DE-37AE-BA6A-FA8AE8506DFA
+2026-12-31 20:45:46.222 Df KGDriver[76669:32178] [com.apple.CFNetwork:Summary] Task <F37F740D-F219-45D3-B560-B496A3095769>.<2> summary for task success {transaction_duration_ms=2206, response_status=200, connection=3, protocol="http/1.1", domain_lookup_duration_ms=51, connect_duration_ms=1358, secure_connection_duration_ms=875, private_relay=false, request_start_ms=2052, request_duration_ms=0, response_start_ms=2183,
+2026-12-31 20:46:14.188 Df KGDriver[76669:320f5] [com.apple.network:connection] [C1 160982A6-81BB-4C68-9CEF-C96EB1AD8421 api.open-meteo.com:443 quic-connection, url: https://api.open-meteo.com/v1/forecast, definite, attribution: developer] cancel
+2026-12-31 20:46:14.188 Df KGDriver[76669:320f5] [com.apple.network:connection] [C1 160982A6-81BB-4C68-9CEF-C96EB1AD8421 api.open-meteo.com:443 quic-connection, url: https://api.open-meteo.com/v1/forecast, definite, attribution: developer] cancelled
+	[C1.1.1.1 04755D8E-A996-40F7-AD4A-9CF0182A73C6 192.168.64.8:57842<->51.81.167.44:443]
+	Connected Path: satisfied (Path is satisfied), interface: en0
+	Privacy Stance: Not Eligible
+	Duration: 31.956s, DNS @0.246s took 0.265s, TCP @0.516s took 0.458s, TLS 1.3 took 0.463s
+	bytes in/out: 5570/1918, packets in/out: 5/4, rtt: 0.059s, retransmitted bytes: 0, out-of-order bytes: 0
+	ecn packets sent/acked/marked/lost: 0/0/0/0
+2026-12-31 20:46:16.635 Df KGDriver[76669:320f5] [com.apple.network:connection] [C3 4B255D54-109D-48F2-AD74-261ED61A56D9 air-quality-api.open-meteo.com:443 quic-connection, url: https://air-quality-api.open-meteo.com/v1/air-quality, definite, attribution: developer] cancel
+2026-12-31 20:46:16.635 Df KGDriver[76669:320f5] [com.apple.network:connection] [C3 4B255D54-109D-48F2-AD74-261ED61A56D9 air-quality-api.open-meteo.com:443 quic-connection, url: https://air-quality-api.open-meteo.com/v1/air-quality, definite, attribution: developer] cancelled
+	[C3.1.1.1 A65CBDBA-4E5C-4835-ACAC-EEA23726A061 192.168.64.8:57847<->152.53.84.73:443]
+	Connected Path: satisfied (Path is satisfied), interface: en0
+	Privacy Stance: Not Eligible
+	Duration: 32.125s, DNS @0.140s took 0.051s, TCP @0.199s took 0.203s, TLS 1.3 took 0.875s
+	bytes in/out: 6034/1891, packets in/out: 5/4, rtt: 0.124s, retransmitted bytes: 0, out-of-order bytes: 0
+	ecn packets sent/acked/marked/lost: 0/0/0/0
+{"type":"FeatureCollection","features":[{"type":"Feature","properties":{"osm_type":"W","osm_id":49130674,"osm_key":"building","osm_value":"yes","type":"house","housenumber":"40","street":"проспект Манаса","district":"Ленин району","city":"Bishkek","country":"Кыргызстан","postcode":"720222","countryc
+200 0.755788s
+{"type":"FeatureCollection","features":[{"type":"Feature","properties":{"osm_type":"W","osm_id":188629342,"osm_key":"building","osm_value":"yes","type":"house","housenumber":"259","street":"улица Токтогула","district":"Биринчи май району","city":"Bishkek","country":"Кыргызстан","postcode":"720040","
+200 0.497968s

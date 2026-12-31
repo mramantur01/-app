@@ -1,0 +1,16 @@
+Test Case '-[KGDriverWalk.PracticeDriver test1SignIn]' started.
+Test Case '-[KGDriverWalk.PracticeDriver test1SignIn]' passed (184.732 seconds).
+Test Case '-[KGDriverWalk.PracticeDriver test2Pages]' started.
+Test Case '-[KGDriverWalk.PracticeDriver test2Pages]' passed (104.035 seconds).
+Test Case '-[KGDriverWalk.PracticeDriver test3Settings]' started.
+Test Case '-[KGDriverWalk.PracticeDriver test3Settings]' passed (79.163 seconds).
+Test Case '-[KGDriverWalk.PracticeDriver test4PhotoCheck]' started.
+Test Case '-[KGDriverWalk.PracticeDriver test4PhotoCheck]' passed (56.533 seconds).
+Test Case '-[KGDriverWalk.PracticeDriver test5Ride]' started.
+Test Case '-[KGDriverWalk.PracticeDriver test5Ride]' passed (262.040 seconds).
+Test Case '-[KGDriverWalk.PracticeDriver test6Money]' started.
+Test Case '-[KGDriverWalk.PracticeDriver test6Money]' passed (68.171 seconds).
+	 Executed 6 tests, with 0 failures (0 unexpected) in 754.674 (754.709) seconds
+	 Executed 6 tests, with 0 failures (0 unexpected) in 754.674 (754.714) seconds
+	 Executed 6 tests, with 0 failures (0 unexpected) in 754.674 (754.717) seconds
+** TEST EXECUTE SUCCEEDED **

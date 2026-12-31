@@ -1,0 +1,752 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		04AA2EE3EF9824DAE01AD962 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 87AF6CC3E656788599C6BF1F /* Assets.xcassets */; };
+		260BF93C330CDAD16114DAD7 /* Walk.swift in Sources */ = {isa = PBXBuildFile; fileRef = B99E70C506AC3133F04ECACF /* Walk.swift */; };
+		59082C7D2315210482A100A2 /* GoogleService-Info.plist in Resources */ = {isa = PBXBuildFile; fileRef = 33129DA55337662118786D55 /* GoogleService-Info.plist */; };
+		68A9C8E4B427023BB9C8D495 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = AFA6377E8F41068004604024 /* Assets.xcassets */; };
+		6AA673307F601C816206B987 /* DriverWalk.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D39DC34FBF83516F4C05FB7 /* DriverWalk.swift */; };
+		71775A6594215AC4DF12B21E /* PracticeDriver.swift in Sources */ = {isa = PBXBuildFile; fileRef = 753399F83F9A8CEA54A0A578 /* PracticeDriver.swift */; };
+		8443119BA6911C15233D1393 /* UserNotifications.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = DABB0504069D2100F7FF0863 /* UserNotifications.framework */; };
+		9245D34EB57454F76D074D22 /* KGTaxiApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 54EA0134E0D047CC4A95632A /* KGTaxiApp.swift */; };
+		971B44B8DD2BCCB1F232874D /* KotlinMultiplatformLinkedPackage in Frameworks */ = {isa = PBXBuildFile; productRef = B0D3A94CE4568DD76B896CB6 /* KotlinMultiplatformLinkedPackage */; };
+		9D8B5D85D2FC6BC98765EE02 /* UserNotifications.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = DABB0504069D2100F7FF0863 /* UserNotifications.framework */; };
+		A72538E2DEE55AA59CF54E7A /* KGTaxiApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 54EA0134E0D047CC4A95632A /* KGTaxiApp.swift */; };
+		BAD00DC6C90D5EB23951533A /* PracticeOrder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 15723B02F971D212EC2F59EC /* PracticeOrder.swift */; };
+		BF1B0DC2EC3FDD81773A2E1C /* GoogleService-Info.plist in Resources */ = {isa = PBXBuildFile; fileRef = 93B521651FBC509631EFF1E9 /* GoogleService-Info.plist */; };
+		CD272206BB3D608FF4AC9E7F /* Pages.swift in Sources */ = {isa = PBXBuildFile; fileRef = C39E646F71D1C102A7E5F286 /* Pages.swift */; };
+		DC523E5F18A49BA85768D40B /* Pages.swift in Sources */ = {isa = PBXBuildFile; fileRef = C39E646F71D1C102A7E5F286 /* Pages.swift */; };
+		F66256947F2F7666F60D456C /* KotlinMultiplatformLinkedPackage in Frameworks */ = {isa = PBXBuildFile; productRef = FD92C05872CC4E190D876A19 /* KotlinMultiplatformLinkedPackage */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		1E0F8D61323B9FDD63B2CC74 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 8C80ACD287F611C432FAE62B /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 59EC8BF00D1FF2B60D6239FB;
+			remoteInfo = KGTaxi;
+		};
+		9C17D511829491F4DA0EB1B5 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 8C80ACD287F611C432FAE62B /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 4F64C00D57A057CCAD5A1384;
+			remoteInfo = KGDriver;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		15723B02F971D212EC2F59EC /* PracticeOrder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PracticeOrder.swift; sourceTree = "<group>"; };
+		24B961267855B0F64B6705AA /* KGDriver.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = KGDriver.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		33129DA55337662118786D55 /* GoogleService-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = "GoogleService-Info.plist"; sourceTree = "<group>"; };
+		4D39DC34FBF83516F4C05FB7 /* DriverWalk.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DriverWalk.swift; sourceTree = "<group>"; };
+		54EA0134E0D047CC4A95632A /* KGTaxiApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KGTaxiApp.swift; sourceTree = "<group>"; };
+		54F3BDEB339CF2A6D80E562B /* KGTaxiWalk.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = KGTaxiWalk.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		753399F83F9A8CEA54A0A578 /* PracticeDriver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PracticeDriver.swift; sourceTree = "<group>"; };
+		87AF6CC3E656788599C6BF1F /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		93B521651FBC509631EFF1E9 /* GoogleService-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = "GoogleService-Info.plist"; sourceTree = "<group>"; };
+		AEB335EABAA4F7BAF61393EE /* KGDriverWalk.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = KGDriverWalk.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		AFA6377E8F41068004604024 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		B1255FFC1A1B369E39FEDFD5 /* KGTaxi.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = KGTaxi.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		B99E70C506AC3133F04ECACF /* Walk.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Walk.swift; sourceTree = "<group>"; };
+		C39E646F71D1C102A7E5F286 /* Pages.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Pages.swift; sourceTree = "<group>"; };
+		C6F83B9E40441B92279FCDC9 /* KotlinMultiplatformLinkedPackage */ = {isa = PBXFileReference; lastKnownFileType = folder; name = KotlinMultiplatformLinkedPackage; path = KotlinMultiplatformLinkedPackage; sourceTree = SOURCE_ROOT; };
+		DABB0504069D2100F7FF0863 /* UserNotifications.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = UserNotifications.framework; path = System/Library/Frameworks/UserNotifications.framework; sourceTree = SDKROOT; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		35F7D88BDA7167B60DCC4918 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				8443119BA6911C15233D1393 /* UserNotifications.framework in Frameworks */,
+				F66256947F2F7666F60D456C /* KotlinMultiplatformLinkedPackage in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		9139EB89FC7661ABD5FE6E19 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				9D8B5D85D2FC6BC98765EE02 /* UserNotifications.framework in Frameworks */,
+				971B44B8DD2BCCB1F232874D /* KotlinMultiplatformLinkedPackage in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		113E9CFB0CC7615837DE63D2 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				24B961267855B0F64B6705AA /* KGDriver.app */,
+				AEB335EABAA4F7BAF61393EE /* KGDriverWalk.xctest */,
+				B1255FFC1A1B369E39FEDFD5 /* KGTaxi.app */,
+				54F3BDEB339CF2A6D80E562B /* KGTaxiWalk.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		145803BA1EC25FFB7B0E303B /* Packages */ = {
+			isa = PBXGroup;
+			children = (
+				C6F83B9E40441B92279FCDC9 /* KotlinMultiplatformLinkedPackage */,
+			);
+			name = Packages;
+			sourceTree = "<group>";
+		};
+		32E2316E8775810EA97A221E /* walk */ = {
+			isa = PBXGroup;
+			children = (
+				4D39DC34FBF83516F4C05FB7 /* DriverWalk.swift */,
+				C39E646F71D1C102A7E5F286 /* Pages.swift */,
+				753399F83F9A8CEA54A0A578 /* PracticeDriver.swift */,
+				15723B02F971D212EC2F59EC /* PracticeOrder.swift */,
+				B99E70C506AC3133F04ECACF /* Walk.swift */,
+			);
+			path = walk;
+			sourceTree = "<group>";
+		};
+		8D838004B30E065CD200FDB2 /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+				DABB0504069D2100F7FF0863 /* UserNotifications.framework */,
+			);
+			name = Frameworks;
+			sourceTree = "<group>";
+		};
+		8E5952BC91B4F6D2BF28DF73 /* driver */ = {
+			isa = PBXGroup;
+			children = (
+				AFA6377E8F41068004604024 /* Assets.xcassets */,
+				33129DA55337662118786D55 /* GoogleService-Info.plist */,
+			);
+			path = driver;
+			sourceTree = "<group>";
+		};
+		A54266593C61180224BB7FF6 = {
+			isa = PBXGroup;
+			children = (
+				8E5952BC91B4F6D2BF28DF73 /* driver */,
+				E02BE730BEB4BFA3B2BFF563 /* iosApp */,
+				145803BA1EC25FFB7B0E303B /* Packages */,
+				32E2316E8775810EA97A221E /* walk */,
+				8D838004B30E065CD200FDB2 /* Frameworks */,
+				113E9CFB0CC7615837DE63D2 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		E02BE730BEB4BFA3B2BFF563 /* iosApp */ = {
+			isa = PBXGroup;
+			children = (
+				87AF6CC3E656788599C6BF1F /* Assets.xcassets */,
+				93B521651FBC509631EFF1E9 /* GoogleService-Info.plist */,
+				54EA0134E0D047CC4A95632A /* KGTaxiApp.swift */,
+			);
+			path = iosApp;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		4792EB1532B4912F3E9ECFA6 /* KGTaxiWalk */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = EB579F3EE312F6C3F164D32B /* Build configuration list for PBXNativeTarget "KGTaxiWalk" */;
+			buildPhases = (
+				7DD12619E2FA6B4D2C5ACCFC /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				D4AAA4B7E2CFE2DE90F1FEEB /* PBXTargetDependency */,
+			);
+			name = KGTaxiWalk;
+			packageProductDependencies = (
+			);
+			productName = KGTaxiWalk;
+			productReference = 54F3BDEB339CF2A6D80E562B /* KGTaxiWalk.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+		4F64C00D57A057CCAD5A1384 /* KGDriver */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 415F385E900676E9243EA257 /* Build configuration list for PBXNativeTarget "KGDriver" */;
+			buildPhases = (
+				35A88672C983CE5BBE9F9D4C /* Kotlin */,
+				CC84C8E3308FB3B7A47E4E42 /* Sources */,
+				35EF1A357C566A56FCB4F7E3 /* Resources */,
+				35F7D88BDA7167B60DCC4918 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = KGDriver;
+			packageProductDependencies = (
+				FD92C05872CC4E190D876A19 /* KotlinMultiplatformLinkedPackage */,
+			);
+			productName = KGDriver;
+			productReference = 24B961267855B0F64B6705AA /* KGDriver.app */;
+			productType = "com.apple.product-type.application";
+		};
+		59EC8BF00D1FF2B60D6239FB /* KGTaxi */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = D11E5B04B95EB0A5DFFEE2D3 /* Build configuration list for PBXNativeTarget "KGTaxi" */;
+			buildPhases = (
+				67F30DBFBE918B9A31F1F69B /* Kotlin */,
+				9C7F9FDA5E4023CDD3C757BE /* Sources */,
+				66409195A8126E81466C917E /* Resources */,
+				9139EB89FC7661ABD5FE6E19 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = KGTaxi;
+			packageProductDependencies = (
+				B0D3A94CE4568DD76B896CB6 /* KotlinMultiplatformLinkedPackage */,
+			);
+			productName = KGTaxi;
+			productReference = B1255FFC1A1B369E39FEDFD5 /* KGTaxi.app */;
+			productType = "com.apple.product-type.application";
+		};
+		A234C9573DCE2330F0D0CFF9 /* KGDriverWalk */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 93B4D8CEB3D3E93AC52564E9 /* Build configuration list for PBXNativeTarget "KGDriverWalk" */;
+			buildPhases = (
+				161B073B9198A38AAA0EEBEC /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				48CDDEC9052366F2F7011887 /* PBXTargetDependency */,
+			);
+			name = KGDriverWalk;
+			packageProductDependencies = (
+			);
+			productName = KGDriverWalk;
+			productReference = AEB335EABAA4F7BAF61393EE /* KGDriverWalk.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		8C80ACD287F611C432FAE62B /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1600;
+				TargetAttributes = {
+					4792EB1532B4912F3E9ECFA6 = {
+						TestTargetID = 59EC8BF00D1FF2B60D6239FB;
+					};
+					A234C9573DCE2330F0D0CFF9 = {
+						TestTargetID = 4F64C00D57A057CCAD5A1384;
+					};
+				};
+			};
+			buildConfigurationList = 8E830332F99296A71A859674 /* Build configuration list for PBXProject "KGTaxi" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = A54266593C61180224BB7FF6;
+			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				0AF1149446916A3F9E12C34A /* XCLocalSwiftPackageReference "KotlinMultiplatformLinkedPackage" */,
+			);
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 113E9CFB0CC7615837DE63D2 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				59EC8BF00D1FF2B60D6239FB /* KGTaxi */,
+				4F64C00D57A057CCAD5A1384 /* KGDriver */,
+				4792EB1532B4912F3E9ECFA6 /* KGTaxiWalk */,
+				A234C9573DCE2330F0D0CFF9 /* KGDriverWalk */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		35EF1A357C566A56FCB4F7E3 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				68A9C8E4B427023BB9C8D495 /* Assets.xcassets in Resources */,
+				59082C7D2315210482A100A2 /* GoogleService-Info.plist in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		66409195A8126E81466C917E /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				04AA2EE3EF9824DAE01AD962 /* Assets.xcassets in Resources */,
+				BF1B0DC2EC3FDD81773A2E1C /* GoogleService-Info.plist in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXShellScriptBuildPhase section */
+		35A88672C983CE5BBE9F9D4C /* Kotlin */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = Kotlin;
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "cd \"$SRCROOT/..\"\n./gradlew :shared:embedAndSignAppleFrameworkForXcode --no-configuration-cache --console=plain\n";
+		};
+		67F30DBFBE918B9A31F1F69B /* Kotlin */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = Kotlin;
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "cd \"$SRCROOT/..\"\n./gradlew :shared:embedAndSignAppleFrameworkForXcode --no-configuration-cache --console=plain\n";
+		};
+/* End PBXShellScriptBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		161B073B9198A38AAA0EEBEC /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				6AA673307F601C816206B987 /* DriverWalk.swift in Sources */,
+				DC523E5F18A49BA85768D40B /* Pages.swift in Sources */,
+				71775A6594215AC4DF12B21E /* PracticeDriver.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		7DD12619E2FA6B4D2C5ACCFC /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				CD272206BB3D608FF4AC9E7F /* Pages.swift in Sources */,
+				BAD00DC6C90D5EB23951533A /* PracticeOrder.swift in Sources */,
+				260BF93C330CDAD16114DAD7 /* Walk.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		9C7F9FDA5E4023CDD3C757BE /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				9245D34EB57454F76D074D22 /* KGTaxiApp.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		CC84C8E3308FB3B7A47E4E42 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A72538E2DEE55AA59CF54E7A /* KGTaxiApp.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		48CDDEC9052366F2F7011887 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 4F64C00D57A057CCAD5A1384 /* KGDriver */;
+			targetProxy = 9C17D511829491F4DA0EB1B5 /* PBXContainerItemProxy */;
+		};
+		D4AAA4B7E2CFE2DE90F1FEEB /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 59EC8BF00D1FF2B60D6239FB /* KGTaxi */;
+			targetProxy = 1E0F8D61323B9FDD63B2CC74 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		06E54DA6C3F262A9ED3508AD /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ARCHS = arm64;
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.kgtaxi.app.walk;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = KGTaxi;
+			};
+			name = Debug;
+		};
+		387A70F15E9A2AF5E3ABBF02 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 98;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				MAPBOX_TOKEN = "";
+				MARKETING_VERSION = 3.77;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		593C81AE3DF032C585653CBD /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ARCHS = arm64;
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.kgtaxi.driver.walk;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = KGDriver;
+			};
+			name = Debug;
+		};
+		753EAE98C02CB9C06F710D26 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ARCHS = arm64;
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = driver/KGDriver.entitlements;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				FIREBASE_URL_SCHEME = "com.googleusercontent.apps.97349031867-divhhp9cd7bu4gp1oh9s62jrfi8oj15u";
+				FRAMEWORK_SEARCH_PATHS = "$(inherited) $(SRCROOT)/../shared/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)";
+				INFOPLIST_FILE = driver/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				OTHER_LDFLAGS = "$(inherited) -framework Shared";
+				PRODUCT_BUNDLE_IDENTIFIER = com.kgtaxi.driver;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		7A5179DEAE4E374CADEB81F5 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ARCHS = arm64;
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = iosApp/KGTaxi.entitlements;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				FIREBASE_URL_SCHEME = "com.googleusercontent.apps.97349031867-rn7ps5e9qkrnu4tde5edujb4c2ec0jad";
+				FRAMEWORK_SEARCH_PATHS = "$(inherited) $(SRCROOT)/../shared/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)";
+				INFOPLIST_FILE = iosApp/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				OTHER_LDFLAGS = "$(inherited) -framework Shared";
+				PRODUCT_BUNDLE_IDENTIFIER = com.kgtaxi.app;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+		A3AFF551657FCDEA21C885AA /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 98;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				MAPBOX_TOKEN = "";
+				MARKETING_VERSION = 3.77;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		A5C7C47358E2498B47B19A0D /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ARCHS = arm64;
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.kgtaxi.driver.walk;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = KGDriver;
+			};
+			name = Release;
+		};
+		AE70AB1BE32734FA80523B51 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ARCHS = arm64;
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = driver/KGDriver.entitlements;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				FIREBASE_URL_SCHEME = "com.googleusercontent.apps.97349031867-divhhp9cd7bu4gp1oh9s62jrfi8oj15u";
+				FRAMEWORK_SEARCH_PATHS = "$(inherited) $(SRCROOT)/../shared/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)";
+				INFOPLIST_FILE = driver/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				OTHER_LDFLAGS = "$(inherited) -framework Shared";
+				PRODUCT_BUNDLE_IDENTIFIER = com.kgtaxi.driver;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+		D019274E86B4C748803FD232 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ARCHS = arm64;
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.kgtaxi.app.walk;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = KGTaxi;
+			};
+			name = Release;
+		};
+		D490629C939E5FA6E77D135C /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ARCHS = arm64;
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = iosApp/KGTaxi.entitlements;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				FIREBASE_URL_SCHEME = "com.googleusercontent.apps.97349031867-rn7ps5e9qkrnu4tde5edujb4c2ec0jad";
+				FRAMEWORK_SEARCH_PATHS = "$(inherited) $(SRCROOT)/../shared/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)";
+				INFOPLIST_FILE = iosApp/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				OTHER_LDFLAGS = "$(inherited) -framework Shared";
+				PRODUCT_BUNDLE_IDENTIFIER = com.kgtaxi.app;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		415F385E900676E9243EA257 /* Build configuration list for PBXNativeTarget "KGDriver" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				753EAE98C02CB9C06F710D26 /* Debug */,
+				AE70AB1BE32734FA80523B51 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		8E830332F99296A71A859674 /* Build configuration list for PBXProject "KGTaxi" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				387A70F15E9A2AF5E3ABBF02 /* Debug */,
+				A3AFF551657FCDEA21C885AA /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		93B4D8CEB3D3E93AC52564E9 /* Build configuration list for PBXNativeTarget "KGDriverWalk" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				593C81AE3DF032C585653CBD /* Debug */,
+				A5C7C47358E2498B47B19A0D /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		D11E5B04B95EB0A5DFFEE2D3 /* Build configuration list for PBXNativeTarget "KGTaxi" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				D490629C939E5FA6E77D135C /* Debug */,
+				7A5179DEAE4E374CADEB81F5 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		EB579F3EE312F6C3F164D32B /* Build configuration list for PBXNativeTarget "KGTaxiWalk" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				06E54DA6C3F262A9ED3508AD /* Debug */,
+				D019274E86B4C748803FD232 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		0AF1149446916A3F9E12C34A /* XCLocalSwiftPackageReference "KotlinMultiplatformLinkedPackage" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = KotlinMultiplatformLinkedPackage;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		B0D3A94CE4568DD76B896CB6 /* KotlinMultiplatformLinkedPackage */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = KotlinMultiplatformLinkedPackage;
+		};
+		FD92C05872CC4E190D876A19 /* KotlinMultiplatformLinkedPackage */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = KotlinMultiplatformLinkedPackage;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = 8C80ACD287F611C432FAE62B /* Project object */;
+}

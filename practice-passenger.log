@@ -1,0 +1,8 @@
+the driver's account is ready 1LpqJFZmkT80ClGwrK86CYrNZgsm
+the driver is on the line at 42.8746 74.5698 Бишкек
+20:42:13 practice-ride-1 SEARCHING 180 Проспект Чуй, 147 -> Проспект Манаса, 40
+20:42:38 practice-ride-1 ASSIGNED 180 Проспект Чуй, 147 -> Проспект Манаса, 40
+20:44:14 practice-ride-1 ARRIVED 180 Проспект Чуй, 147 -> Проспект Манаса, 40
+20:44:25 practice-ride-1 IN_PROGRESS 180 Проспект Чуй, 147 -> Проспект Манаса, 40
+20:44:51 TimeoutError timed out
+20:45:06 practice-ride-1 COMPLETED 180 Проспект Чуй, 147 -> Проспект Манаса, 40

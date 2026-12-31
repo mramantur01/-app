@@ -1,0 +1,1 @@
+the note about the lost connection was seen: true

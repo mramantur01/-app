@@ -1,0 +1,20 @@
+Starting a Gradle Daemon (subsequent builds will be faster)
+> Task :shared:generateSyntheticLinkageSwiftPMImportProjectForLinkageForCli
+
+> Task :shared:integrateLinkagePackage
+Building for debugging...
+[0/6] Write sources
+[0/6] Write mutatePbxproj-entitlement.plist
+[2/6] Write swift-version-3EF66BD97523F833.txt
+[4/8] Emitting module mutatePbxproj
+[5/8] Compiling mutatePbxproj main.swift
+[5/8] Write Objects.LinkFileList
+[6/8] Linking mutatePbxproj
+[7/8] Applying mutatePbxproj
+Build complete! (11.66s)
+Loading DevToolsCore from file:///Applications/Xcode_26.4.1.app/Contents/Frameworks/DevToolsCore.framework/DevToolsCore
+gradle/actions: Writing build results to /Users/runner/work/_temp/.gradle-actions/build-results/__run_4-1798747762611.json
+
+BUILD SUCCESSFUL in 42s
+2 actionable tasks: 2 executed
+Firebase was not added, writing it in

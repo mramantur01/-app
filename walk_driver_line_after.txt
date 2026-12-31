@@ -1,0 +1,100 @@
+Attributes: Application, 0x118a8f980, pid: 76669, label: 'KG Driver'
+Element subtree:
+ →Application, 0x118a8f980, pid: 76669, label: 'KG Driver'
+    Window (Main), 0x118a8fac0, {{0.0, 0.0}, {402.0, 874.0}}
+      Other, 0x118a8fc00, {{0.0, 0.0}, {402.0, 874.0}}
+        Other, 0x118a8fd40, {{0.0, 0.0}, {402.0, 874.0}}
+          Other, 0x118a8fe80, {{0.0, 0.0}, {402.0, 874.0}}
+            Other, 0x118a8ebc0, {{0.0, 0.0}, {402.0, 874.0}}
+              Other, 0x118a8ed00, {{0.0, 0.0}, {402.0, 874.0}}
+                Other, 0x118a8ee40, {{0.0, 0.0}, {402.0, 874.0}}
+                Other, 0x118a8ef80, {{0.0, 0.0}, {402.0, 874.0}}
+                ScrollView, 0x118a8f0c0, {{0.0, 0.0}, {402.0, 874.0}}
+                  Other, 0x118a8f200, {{0.0, 0.0}, {402.0, 874.0}}
+                    Other, 0x118a8f340, {{0.0, 0.0}, {402.0, 874.0}}
+                      Other, 0x118a8f480, {{0.0, 0.0}, {402.0, 874.0}}
+                      Other, 0x118a8f5c0, {{0.0, 0.0}, {402.0, 120.0}}
+                      Other, 0x118a8f700, {{5.0, 67.0}, {48.0, 48.0}}
+                      StaticText, 0x118a8f840, {{18.7, 80.0}, {20.7, 22.0}}, label: 'KG'
+                      StaticText, 0x118a90000, {{54.0, 81.7}, {82.3, 19.0}}, label: 'Водитель'
+                      Button, 0x118a90140, {{152.0, 67.0}, {46.7, 48.0}}, identifier: 'language_switcher', label: 'RU'
+                        StaticText, 0x118a90280, {{167.0, 84.0}, {17.7, 14.3}}, label: 'RU'
+                      Button, 0x118a903c0, {{198.7, 67.0}, {42.0, 48.0}}, identifier: 'sound_toggle', label: 'Sound notifications'
+                        Image, 0x118a90500, {{212.7, 81.0}, {20.0, 20.0}}, label: 'Sound notifications'
+                      Button, 0x118a90640, {{240.7, 67.0}, {47.0, 48.0}}, identifier: 'theme_toggle', label: 'Toggle theme'
+                        Image, 0x118a90780, {{254.7, 81.0}, {20.0, 20.0}}, label: 'Toggle theme'
+                      Button, 0x118a908c0, {{287.7, 67.0}, {59.3, 48.0}}, label: 'Азамат'
+                        StaticText, 0x118a90a00, {{295.7, 84.0}, {44.3, 14.3}}, label: 'Азамат'
+                      Button, 0x118a90b40, {{347.0, 67.0}, {48.0, 48.0}}, identifier: 'header_profile_button', label: 'Профиль'
+                        Image, 0x118a90c80, {{361.0, 81.0}, {20.0, 20.0}}, label: 'Профиль'
+                      Other, 0x118a90dc0, {{0.0, 120.0}, {402.0, 640.0}}
+                      Other, 0x118a90f00, {{0.0, 120.0}, {402.0, 754.0}}
+                      Other, 0x118a91040, {{0.0, 120.0}, {402.0, 640.0}}
+                      Button, 0x118a91180, {{12.0, 130.0}, {102.7, 48.0}}, identifier: 'detected_city_chip', label: 'Бишкек'
+                        StaticText, 0x118a912c0, {{44.0, 145.7}, {54.7, 16.7}}, label: 'Бишкек'
+                      Button, 0x118a91400, {{177.0, 130.3}, {48.0, 48.0}}, identifier: 'driver_hud_earnings_pill', label: '$'
+                        StaticText, 0x118a91540, {{191.7, 138.7}, {18.7, 31.0}}, label: '$'
+                      Button, 0x118a91680, {{343.0, 130.0}, {48.0, 48.0}}, identifier: 'driver_line_settings_button', label: 'Тарифы и город'
+                        Image, 0x118a917c0, {{355.0, 142.0}, {24.0, 24.0}}, label: 'Тарифы и город'
+                      Button, 0x118a91900, {{336.0, 186.0}, {54.0, 54.0}}, identifier: 'driver_sos_idle_button', label: 'SOS'
+                        Image, 0x118a91a40, {{350.0, 200.0}, {26.0, 26.0}}, label: 'SOS'
+                      Button, 0x118a91b80, {{336.0, 250.0}, {54.0, 54.0}}, identifier: 'driver_preorders_button', label: 'Предзаказы'
+                        Image, 0x118a91cc0, {{350.0, 264.0}, {26.0, 26.0}}, label: 'Предзаказы'
+                      Button, 0x118a91e00, {{336.0, 314.0}, {54.0, 54.0}}, identifier: 'driver_demand_button', label: 'Карта спроса'
+                        Image, 0x118a91f40, {{350.0, 328.0}, {26.0, 26.0}}, label: 'Карта спроса'
+                      Button, 0x118a92080, {{338.0, 378.0}, {50.0, 50.0}}, identifier: 'hud_area', label: 'Мой район'
+                        Image, 0x118a921c0, {{350.0, 390.0}, {26.0, 26.0}}, label: 'Мой район'
+                      Button, 0x118a92300, {{338.0, 438.0}, {50.0, 50.0}}, identifier: 'hud_go_home', label: 'Еду домой'
+                        Image, 0x118a92440, {{350.0, 450.0}, {26.0, 26.0}}, label: 'Еду домой'
+                      Button, 0x118a92580, {{336.0, 498.0}, {54.0, 54.0}}, identifier: 'driver_locate_me', label: 'Моё местоположение'
+                        Image, 0x118a926c0, {{350.0, 512.0}, {26.0, 26.0}}, label: 'Моё местоположение'
+                      Button, 0x118a92800, {{149.3, 603.3}, {104.0, 104.0}}, identifier: 'driver_online_toggle_button', label: 'GO, В путь'
+                        StaticText, 0x118a92940, {{176.0, 628.0}, {50.7, 38.3}}, label: 'GO'
+                        StaticText, 0x118a92a80, {{178.7, 666.3}, {45.3, 16.7}}, label: 'В путь'
+                      Button, 0x118a92bc0, {{338.0, 562.0}, {50.0, 50.0}}, identifier: 'hud_heading', label: 'Моё направление'
+                        Image, 0x118a92d00, {{350.0, 574.0}, {26.0, 26.0}}, label: 'Моё направление'
+                      Other, 0x118a92e40, {{102.0, 719.3}, {198.3, 30.7}}, identifier: 'driver_offline_card'
+                      Other, 0x118a92f80, {{96.0, 710.7}, {48.0, 48.0}}
+                      StaticText, 0x118a930c0, {{130.0, 726.3}, {156.3, 16.7}}, label: 'Не на линии • Бишкек'
+                      Other, 0x118a93200, {{0.0, 760.0}, {402.0, 80.0}}
+                      Other, 0x118a93340, {{0.0, 760.0}, {402.0, 114.0}}
+                      Button, 0x118a93480, {{0.0, 760.0}, {74.0, 80.0}}, identifier: 'driver_tab_line', label: 'Заказы', Selected
+                        Other, 0x118a935c0, {{9.0, 764.0}, {56.0, 48.0}}
+                        Other, 0x118a93700, {{9.0, 764.0}, {56.0, 48.0}}
+                        Other, 0x118a93840, {{25.0, 776.0}, {24.0, 24.0}}
+                        Other, 0x118a93980, {{13.0, 792.0}, {48.0, 48.0}}
+                          StaticText, 0x118a93ac0, {{15.0, 808.0}, {44.0, 16.0}}, label: 'Заказы'
+                      Button, 0x118a93c00, {{82.0, 760.0}, {74.0, 80.0}}, identifier: 'driver_tab_intercity', label: 'Межгород'
+                        Other, 0x118a93d40, {{95.0, 764.0}, {48.0, 44.0}}
+                        Other, 0x118a93e80, {{91.0, 764.0}, {56.0, 48.0}}
+                        Other, 0x118a98000, {{107.0, 776.0}, {24.0, 24.0}}
+                        Other, 0x118a98140, {{87.7, 792.0}, {62.7, 48.0}}
+                          StaticText, 0x118a98280, {{87.7, 808.0}, {62.7, 16.0}}, label: 'Межгород'
+                      Button, 0x118a983c0, {{164.0, 760.0}, {74.0, 80.0}}, identifier: 'driver_tab_earnings', label: 'Деньги'
+                        Other, 0x118a98500, {{177.0, 764.0}, {48.0, 48.0}}
+                        Other, 0x118a98640, {{173.0, 764.0}, {56.0, 48.0}}
+                        Other, 0x118a98780, {{189.0, 776.0}, {24.0, 24.0}}
+                        Other, 0x118a988c0, {{177.0, 792.0}, {48.0, 48.0}}
+                          StaticText, 0x118a98a00, {{179.3, 808.0}, {43.3, 16.0}}, label: 'Деньги'
+                      Button, 0x118a98b40, {{246.0, 760.0}, {74.0, 80.0}}, identifier: 'driver_tab_vehicle', label: 'Авто'
+                        Other, 0x118a98c80, {{259.0, 764.0}, {48.0, 48.0}}
+                        Other, 0x118a98dc0, {{255.0, 764.0}, {56.0, 48.0}}
+                        Other, 0x118a98f00, {{271.0, 776.0}, {24.0, 24.0}}
+                        Other, 0x118a99040, {{259.0, 792.0}, {48.0, 48.0}}
+                          StaticText, 0x118a99180, {{268.7, 808.0}, {28.3, 16.0}}, label: 'Авто'
+                      Button, 0x118a992c0, {{328.0, 760.0}, {74.0, 80.0}}, identifier: 'driver_tab_pro', label: 'Профиль'
+                        Other, 0x118a99400, {{341.0, 764.0}, {48.0, 44.0}}
+                        Other, 0x118a99540, {{337.0, 764.0}, {56.0, 48.0}}
+                        Other, 0x118a99680, {{353.0, 776.0}, {24.0, 24.0}}
+                        Other, 0x118a997c0, {{337.7, 792.0}, {54.3, 48.0}}
+                          StaticText, 0x118a99900, {{337.7, 808.0}, {54.3, 16.0}}, label: 'Профиль'
+    Window, 0x118a99a40, {{0.0, 0.0}, {402.0, 874.0}}
+      Other, 0x118a99b80, {{0.0, 0.0}, {402.0, 874.0}}
+        Other, 0x118a99cc0, {{0.0, 0.0}, {402.0, 874.0}}
+Path to element:
+ →Application, 0x118a8f980, pid: 76669, label: 'KG Driver'
+Query chain:
+ →Find: Target Application 'com.kgtaxi.driver'
+  Output: {
+    Application, 0x118a99e00, pid: 76669, label: 'KG Driver'
+  }
