@@ -26,6 +26,10 @@ object SharedTrip {
         r.isIntercityPreorder() && r.status in RideStatus.ACTIVE && members(mine, r).size >= 2
     }
 
+    /** «Бишкек → Чолпон-Ата»: the towns, not the whole address. */
+    fun title(r: SharedRide): String =
+        r.city + " → " + (KgGeoCatalog.intercityRoutes.firstOrNull { it.fromCity == r.city && r.dropoffAddress.contains(it.toCity) }?.toCity ?: r.dropoffAddress.take(50))
+
     fun seatsTaken(members: List<SharedRide>): Int = members.sumOf { it.seats ?: 1 }
 
     fun freeSeats(members: List<SharedRide>, bookedInApp: Int = 0, seats: Int = SEATS): Int = (seats - seatsTaken(members) - bookedInApp).coerceAtLeast(0)

@@ -116,6 +116,9 @@ fun DriverCabinScreen(
     androidx.compose.runtime.LaunchedEffect(offerWaiting, state.driverAcceptedOrder?.id) {
         if (offerWaiting || state.driverAcceptedOrder != null) activeTab = DriverCabinTab.LINE
     }
+    // So does a run with several passengers: its page opens over the map.
+    val onRun = com.example.data.model.SharedTrip.running(state.driverHistory) != null
+    androidx.compose.runtime.LaunchedEffect(onRun) { if (onRun) activeTab = DriverCabinTab.LINE }
 
     Column(modifier = modifier.fillMaxSize()) {
         // Main Tab Content Area
