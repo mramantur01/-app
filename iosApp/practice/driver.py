@@ -7,6 +7,7 @@ DRIVER = "practice-driver"
 
 served, since, answered = None, time.time(), False
 began = {}  # when each state of the ride came
+told = 0  # when the car last told where it is
 
 
 def where(ride):
@@ -46,8 +47,8 @@ while True:
         if step:
             write(f"/rides/{served}", updatedAt=now(), **step); since = time.time()
             if step["status"] == "ASSIGNED": say(served, "Здравствуйте, еду к вам", DRIVER, "driver")
-        elif mine and mine["status"] in ("ASSIGNED", "IN_PROGRESS") and int(time.time()) % 4 == 0:
-            write(f"/rides/{served}", **where(mine))
+        elif mine and mine["status"] in ("ASSIGNED", "IN_PROGRESS") and time.time() - told >= 4:
+            told = time.time(); write(f"/rides/{served}", **where(mine))
         report(rides=rides, chat=chat, people=everything("/users"))
     except Exception as problem:
         print(now().strftime("%H:%M:%S"), type(problem).__name__, problem, flush=True)
