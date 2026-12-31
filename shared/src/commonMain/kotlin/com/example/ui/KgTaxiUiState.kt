@@ -279,9 +279,6 @@ data class KgTaxiUiState(
     val dispatcherActiveOrders: List<DriverIncomingOrder> = emptyList(),
     val sosAlerts: List<EmergencySosAlert> = emptyList(),
     // Fuel Calculator
-    val fuelDistanceKm: String = "120",
-    val fuelConsumptionPer100: String = "8.5",
-    val fuelPriceSom: String = "74",
     // Persisted Lists (Room + Firestore Sync)
     val trips: List<LocalTripEntity> = emptyList(),
     val savedPlaces: List<LocalSavedPlaceEntity> = emptyList(),

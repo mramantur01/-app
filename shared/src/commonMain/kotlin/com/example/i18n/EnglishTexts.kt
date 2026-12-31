@@ -1839,8 +1839,6 @@ private fun english11() = arrayOf(
     "отправка…", "sending…",
     "добавлен", "added",
     "добавить", "add",
-    "Топливо и прибыль", "Fuel and profit",
-    "Сколько остаётся после бензина", "What's left after petrol",
     "Л/100км", "L/100km",
     "Сом/л", "Som/L",
     "{1} л · {2} сом", "{1} L · {2} som",
