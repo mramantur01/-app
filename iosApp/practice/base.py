@@ -1,6 +1,6 @@
 """What the practice driver and the practice passenger both need: the practice database, read and written with the
 emulator's own master key ("owner"). The app itself has to pass the real rules."""
-import json, sys, urllib.request
+import json, os, sys, urllib.request
 from datetime import datetime, timezone
 
 PROJECT, DATABASE, REPORT = sys.argv[1:4]
@@ -57,5 +57,7 @@ def follow(rides):
 
 
 def report(**what):
-    with open(REPORT, "w", encoding="utf-8") as file:
+    # Written aside and put in place at once: a test reads it at any moment.
+    with open(REPORT + ".new", "w", encoding="utf-8") as file:
         json.dump(what, file, ensure_ascii=False, indent=1)
+    os.replace(REPORT + ".new", REPORT)

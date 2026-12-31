@@ -29,6 +29,9 @@ class RideRepository(private val db: Db, private val uid: () -> String?) {
 
     val currentUid: String? get() = uid()
 
+    /** The id of an order before it is sent: a cancel can then follow it even while it is still on its way. */
+    fun newRideId(): String = rides.document().id
+
     /** Creates an order. Returns its id. Only cash payment is allowed by the rules for now. */
     suspend fun createRide(
         passengerName: String,
@@ -51,10 +54,11 @@ class RideRepository(private val db: Db, private val uid: () -> String?) {
         passengerRatingAvg: Double? = null,
         passengerTrips: Int = 0,
         blockedDrivers: List<String> = emptyList(),
-        favoriteDrivers: List<String> = emptyList()
+        favoriteDrivers: List<String> = emptyList(),
+        rideId: String = newRideId()
     ): Result<String> {
         val uid = currentUid ?: return Result.failure(IllegalStateException("Войдите в аккаунт, чтобы заказать"))
-        val doc = rides.document()
+        val doc = rides.document(rideId)
         val payload = hashMapOf<String, Any?>(
             "passengerId" to uid,
             "passengerName" to passengerName.ifBlank { "Пассажир" }.take(80),

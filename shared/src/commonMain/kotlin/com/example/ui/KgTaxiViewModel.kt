@@ -83,6 +83,8 @@ class KgTaxiViewModel(
 
     // Real rides (Firestore). Null when the current ride is a local demo ride.
     private var passengerRideId: String? = null
+    /** The order the server has not answered about yet. */
+    private var sendingRideId: String? = null
     private var passengerRideJob: Job? = null
     private var driverRideId: String? = null
     private var driverOpenRidesJob: Job? = null
@@ -688,6 +690,7 @@ class KgTaxiViewModel(
     // --- INTERCITY PRE-ORDERS ---
 
     private val MAX_OPEN_PREORDERS = 1
+    private val ORDER_ON_ITS_WAY_MS = 2 * 60_000L
     private val MAX_OTHER_PREORDERS = 3
 
     private var ordersJob: kotlinx.coroutines.Job? = null
@@ -3723,11 +3726,15 @@ class KgTaxiViewModel(
         }
         rideSimulationJob?.cancel()
         val wasFood = _uiState.value.activeRide?.serviceType == ServiceType.FOOD
-        val realId = passengerRideId
+        // An order still on its way is cancelled as well: the database would send it later by itself.
+        val onItsWay = sendingRideId
+        sendingRideId = null
+        val realId = passengerRideId ?: onItsWay
         if (realId != null) {
             stopPassengerRideObserver()
             viewModelScope.launch {
                 val res = rides.cancelAsPassenger(realId, reason)
+                if (onItsWay != null) return@launch
                 if (res.isSuccess && wasFood) shopRepo.cancelOrder(realId, foodExtraShops)
                 if (res.isFailure) {
                     _uiState.update { it.copy(statusBanner = t("Не удалось отменить заказ: проверьте интернет", "Буйрутма жокко чыгарылбай калды: интернетти текшериңиз")) }
@@ -3765,6 +3772,16 @@ class KgTaxiViewModel(
     /** Orders only for registered accounts: an old hidden guest (anonymous) account does not count. */
     private fun isRegisteredUser(): Boolean =
         _uiState.value.isSignedIn && (!Cloud.accounts.isAnonymous || com.example.ui.components.normalizeKgPhone(_uiState.value.profile.phone) != null)
+
+    /**
+     * Sends an order of this phone. Without a connection the database keeps it and sends it later by itself, so an order
+     * that waited too long is taken back: no driver comes to a person who has already gone another way.
+     */
+    private suspend fun sendOrder(id: String, send: suspend () -> Result<String>): Result<String> =
+        withTimeoutOrNull(ORDER_ON_ITS_WAY_MS) { send() } ?: run {
+            if (sendingRideId == id) viewModelScope.launch { rides.cancelAsPassenger(id, "Нет связи") }
+            Result.failure(IllegalStateException(t("нет интернета", "интернет жок")))
+        }
 
     private fun requestRealRide(customPriceSom: Int?) {
         val s = _uiState.value
@@ -3880,7 +3897,7 @@ class KgTaxiViewModel(
         }
 
         val pending = ActiveRideState(
-            tripId = "pending_${nowMillis()}",
+            tripId = com.example.data.model.ON_ITS_WAY + nowMillis(),
             serviceType = s.serviceType,
             tariffName = tariffLabel,
             city = s.selectedCity.name,
@@ -3904,8 +3921,11 @@ class KgTaxiViewModel(
         )
         _uiState.update { it.copy(activeRide = pending, driverChatMessages = emptyList(), statusBanner = t("Отправляем заказ водителям…", "Буйрутма айдоочуларга жөнөтүлүүдө…")) }
 
+        val orderId = rides.newRideId()
+        sendingRideId = orderId
         viewModelScope.launch {
-            val created = rides.createRide(
+            val created = sendOrder(orderId) { rides.createRide(
+                rideId = orderId,
                 blockedDrivers = com.example.data.model.DriverMarks.ids(s.blockedDrivers),
                 favoriteDrivers = com.example.data.model.DriverMarks.ids(s.favoriteDrivers),
                 passengerName = s.profile.displayName,
@@ -3926,7 +3946,10 @@ class KgTaxiViewModel(
                 paymentMethod = if (s.ridePayment == "CARD") "CASH" else s.ridePayment,
                 passengerRatingAvg = s.passengerRides.mapNotNull { it.passengerRating }.takeIf { it.isNotEmpty() }?.average(),
                 passengerTrips = s.passengerRides.count { it.status == RideStatus.COMPLETED }
-            )
+            ) }
+            // Cancelled while it was on its way.
+            if (sendingRideId != orderId) return@launch
+            sendingRideId = null
             created.onSuccess { id ->
                 passengerRideId = id
                 startPassengerChat(id)
@@ -3987,7 +4010,7 @@ class KgTaxiViewModel(
             "PIN $pin"
         ).joinToString(" • ")
         val pending = ActiveRideState(
-            tripId = "pending_" + nowMillis(),
+            tripId = com.example.data.model.ON_ITS_WAY + nowMillis(),
             serviceType = ServiceType.FOOD,
             tariffName = "Доставка: $kind",
             city = s.selectedCity.name,
@@ -4009,8 +4032,11 @@ class KgTaxiViewModel(
             progress = 0f
         )
         _uiState.update { it.copy(activeRide = pending, driverChatMessages = emptyList(), statusBanner = t("Отправляем заказ курьерам…", "Буйрутма курьерлерге жөнөтүлүүдө…")) }
+        val orderId = rides.newRideId()
+        sendingRideId = orderId
         viewModelScope.launch {
-            val created = rides.createRide(
+            val created = sendOrder(orderId) { rides.createRide(
+                rideId = orderId,
                 blockedDrivers = com.example.data.model.DriverMarks.ids(s.blockedDrivers),
                 favoriteDrivers = com.example.data.model.DriverMarks.ids(s.favoriteDrivers),
                 passengerName = s.profile.displayName,
@@ -4029,7 +4055,10 @@ class KgTaxiViewModel(
                 paymentMethod = "CASH",
                 passengerRatingAvg = s.passengerRides.mapNotNull { it.passengerRating }.takeIf { it.isNotEmpty() }?.average(),
                 passengerTrips = s.passengerRides.count { it.status == RideStatus.COMPLETED }
-            )
+            ) }
+            // Cancelled while it was on its way.
+            if (sendingRideId != orderId) return@launch
+            sendingRideId = null
             created.onSuccess { id ->
                 passengerRideId = id
                 foodExtraShops = more.map { it.shopId }

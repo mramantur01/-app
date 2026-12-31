@@ -64,4 +64,31 @@ final class PracticeOrder: Pages {
         tap("cancel_reason_2", pause: 1)
         Thread.sleep(forTimeInterval: 5); shot("order_cancelled")
     }
+
+    /// The server falls silent. The app says that the order is not sent, and an order cancelled meanwhile is cancelled on the server too:
+    /// before, it was sent by itself later and a driver came for nothing.
+    func test3NoInternet() {
+        choosePlaces()
+        let before = rides().count, silence = folder.appendingPathComponent("no-net")
+        FileManager.default.createFile(atPath: silence.path, contents: nil)
+        defer { try? FileManager.default.removeItem(at: silence) }
+        Thread.sleep(forTimeInterval: 3)
+        tap("primary_order_ride_button", pause: 1); respectNote("order_respect_no_net")
+        see("заказ ещё не отправлен", within: 25, "the app did not say that the order was not sent"); shot("order_no_net")
+        tap("cancel_ride_button", pause: 2); tap("cancel_reason_2", pause: 2)
+
+        try? FileManager.default.removeItem(at: silence)
+        let end = Date().addingTimeInterval(90)
+        while Date() < end, rides().count == before || rides().last?["status"] as? String != "CANCELLED" { Thread.sleep(forTimeInterval: 3) }
+        XCTAssertEqual(rides().count, before + 1, "the server did not hear of the order")
+        XCTAssertEqual(rides().last?["status"] as? String, "CANCELLED", "a cancelled order came to life")
+        XCTAssertFalse(find("cancel_ride_button").exists, "the cancelled order is on the screen again"); shot("order_no_net_after")
+    }
+
+    /// The orders on the practice server, the newest last (the practice driver writes them down every second or two).
+    private func rides() -> [[String: Any]] {
+        guard let data = try? Data(contentsOf: folder.appendingPathComponent("practice.json")),
+              let all = try? JSONSerialization.jsonObject(with: data) as? [String: Any], let rides = all["rides"] as? [[String: Any]] else { return [] }
+        return rides.sorted { ($0["createdAt"] as? String ?? "") < ($1["createdAt"] as? String ?? "") }
+    }
 }

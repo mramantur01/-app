@@ -91,7 +91,13 @@ fun ActiveTripCard(
     var pendingPayment by remember { mutableStateOf<Boolean?>(null) }
     var newDestText by remember(ride.dropoffAddress) { mutableStateOf(ride.dropoffAddress) }
 
-    val statusText = if (ride.serviceType == ServiceType.FOOD) {
+    // The server is silent about the order for a few seconds: nobody is looking for a driver yet, and the passenger must know it.
+    var late by remember(ride.tripId) { mutableStateOf(false) }
+    val onItsWay = ride.status == TripStatus.SEARCHING && ride.tripId.startsWith(com.example.data.model.ON_ITS_WAY)
+    LaunchedEffect(ride.tripId) { if (onItsWay) { kotlinx.coroutines.delay(8_000); late = true } }
+    val notSent = onItsWay && late
+
+    val statusText = if (notSent) t("Нет связи: заказ ещё не отправлен", "Байланыш жок: буйрутма али жөнөтүлө элек") else if (ride.serviceType == ServiceType.FOOD) {
         when (ride.status) {
             TripStatus.SEARCHING -> t("Ищем курьера рядом...", "Жакын жерден курьер издеп жатабыз...")
             TripStatus.ASSIGNED -> t("Курьер принял заказ и покупает", "Курьер буйрутманы алып, сатып жатат")
@@ -422,7 +428,7 @@ fun ActiveTripCard(
                     }
                     Column {
                         Text(
-                            text = if (ride.status == com.example.data.model.TripStatus.SEARCHING) ride.driverName else "${ride.driverName} ${com.example.data.model.ratingLabel(ride.driverRating, ride.driverTrips)}",
+                            text = if (notSent) t("Отправим сами, когда появится интернет", "Интернет пайда болгондо өзүбүз жөнөтөбүз") else if (ride.status == com.example.data.model.TripStatus.SEARCHING) ride.driverName else "${ride.driverName} ${com.example.data.model.ratingLabel(ride.driverRating, ride.driverTrips)}",
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.Bold
                         )

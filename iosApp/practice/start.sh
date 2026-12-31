@@ -24,4 +24,10 @@ rm -f "$WORK/account.txt"
 nohup "$PYTHON" "$WHO.py" "$PROJECT" "$DB" "$OUT/practice.json" "$WORK/account.txt" > "$OUT/practice-$WHO.log" 2>&1 &
 # The account of the practice driver: the test reads it from here, it is not kept with the results.
 [ "$WHO" = driver ] || for i in $(seq 1 20); do [ -s "$WORK/account.txt" ] && break; sleep 1; done
+# The check of a lost connection: while the test keeps the file "no-net" in the results, the practice server is silent.
+rm -f "$OUT/no-net"; SERVER=$(lsof -ti tcp:8085 -sTCP:LISTEN 2>/dev/null | head -1)
+[ -z "$SERVER" ] || nohup bash -c 'was=0; while kill -0 "$1" 2>/dev/null; do
+  now=0; [ -f "$0/no-net" ] && now=1
+  if [ $now != $was ]; then [ $now = 1 ] && kill -STOP "$1" || kill -CONT "$1"; was=$now; fi
+  sleep 1; done' "$OUT" "$SERVER" > /dev/null 2>&1 &
 echo "the practice server is ready"

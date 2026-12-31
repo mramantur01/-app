@@ -293,6 +293,8 @@ private fun english1() = arrayOf(
     "Курьер в пути • {1}%", "Courier on the way • {1}%",
     "Заказ доставлен!", "Order delivered!",
     "Ищем ближайшего водителя...", "Looking for the nearest driver...",
+    "Нет связи: заказ ещё не отправлен", "No connection: the order is not sent yet",
+    "Отправим сами, когда появится интернет", "We will send it once the internet is back",
     "Водитель будет через {1} {2} (в {3})", "Driver arrives in {1} {2} (at {3})",
     "Водитель в пути • уточняем время", "Driver on the way • checking the time",
     "Водитель прибыл на точку подачи!", "The driver is at the pickup point!",

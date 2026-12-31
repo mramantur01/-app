@@ -157,6 +157,9 @@ data class RidePreferences(
     val secondPhone: String = ""
 )
 
+/** The id of an order until the server answers that it has it. */
+const val ON_ITS_WAY = "pending_"
+
 data class ActiveRideState(
     val tripId: String,
     val serviceType: ServiceType,
