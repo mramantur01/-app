@@ -314,12 +314,8 @@ fun DriverCabinScreen(
             title = {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
                     Text(t("Поездка завершена!", "Сапар аяктады!"), fontWeight = FontWeight.Black)
-                    Text(
-                        text = "+${rateOrder.upfrontNetEarningsSom} ${strings.currencySom}",
-                        fontFamily = JetBrainsMono,
-                        fontSize = 26.sp,
-                        fontWeight = FontWeight.Black,
-                        color = UberGreen
+                    com.example.ui.components.MoneySplit(
+                        gross = rateOrder.grossFareSom, net = rateOrder.upfrontNetEarningsSom, onGreen = false, modifier = Modifier.padding(top = 12.dp)
                     )
                 }
             },
@@ -534,7 +530,7 @@ private fun startOfDay(millis: Long, field: Int? = null): Long = java.util.Calen
     set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0)
 }.timeInMillis
 
-/** Turquoise card on top: net income (after commission) for the chosen period, with a 7-day chart. */
+/** Green card on top: all the money, the commission and what stays for the chosen period; the bars show what stays. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun DriverEarningsHero(state: KgTaxiUiState) {
@@ -584,20 +580,11 @@ private fun DriverEarningsHero(state: KgTaxiUiState) {
             }
             // The picked date is the only period that its button does not name.
             if (period == EarningsPeriod.DATE) Text(title, style = MaterialTheme.typography.bodySmall, color = onHero.copy(alpha = 0.8f))
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("$net ${t("сом", "сом")}", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = onHero, maxLines = 1)
-                Text(
-                    buildList {
-                        add(t("${trips.size} ${tripsWordRu(trips.size)}", "${trips.size} сапар"))
-                        if (period == EarningsPeriod.DAY && state.driverShiftHours > 0) add(t("${state.driverShiftHours} ч на линии", "${state.driverShiftHours} с линияда"))
-                        if (gross > net) add(t("комиссия ${gross - net} сом", "комиссия ${gross - net} сом"))
-                    }.joinToString(" · "),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = onHero.copy(alpha = 0.85f),
-                    textAlign = androidx.compose.ui.text.style.TextAlign.End,
-                    modifier = Modifier.weight(1f)
-                )
-            }
+            com.example.ui.components.MoneySplit(gross = gross, net = net, onGreen = true, trips = trips.size)
+            if (period == EarningsPeriod.DAY && state.driverShiftHours > 0) Text(
+                t("${state.driverShiftHours} ч на линии", "${state.driverShiftHours} с линияда"),
+                style = MaterialTheme.typography.bodySmall, color = onHero.copy(alpha = 0.85f)
+            )
             // Bars for the chosen period: hours of a day, days of the week, days of the month.
             val cal = java.util.Calendar.getInstance()
             fun netOf(r: com.example.data.firebase.SharedRide) =

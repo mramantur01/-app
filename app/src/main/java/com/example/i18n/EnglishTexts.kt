@@ -1840,6 +1840,8 @@ private fun english11() = arrayOf(
     "{1} л · {2} сом", "{1} L · {2} som",
     "Выручка за смену", "Shift revenue",
     "Чистыми", "Net",
+    "Всего, {1} {2}", "Total, {1} {2}",
+    "Всего", "Total",
     "~{1} сом/час", "~{1} som/hour",
     "Водитель KG Taxi", "KG Taxi driver",
     "Водитель · {1}", "Driver · {1}",

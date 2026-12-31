@@ -5828,7 +5828,8 @@ class KgTaxiViewModel(
                 driverBackToBackOffer = null,
                 driverOrderStage = DriverOrderStage.EN_ROUTE_TO_PICKUP,
                 driverOrderWaitingSeconds = 0,
-                driverPendingPassengerRating = order.copy(upfrontNetEarningsSom = if (order.paidToService || order.paymentMethodLabel.contains("карте")) earned else order.grossFareSom + waitBonus + questBonus),
+                // The window after the trip shows both: the whole sum and what stays.
+                driverPendingPassengerRating = order.copy(grossFareSom = order.grossFareSom + waitBonus + questBonus, upfrontNetEarningsSom = earned),
                 driverTodayEarningsSom = it.driverTodayEarningsSom + earned,
                 driverWeeklyEarnings = updatedWeek,
                 driverQuestTripsDone = newDone,
