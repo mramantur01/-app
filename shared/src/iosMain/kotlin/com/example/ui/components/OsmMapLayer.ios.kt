@@ -73,7 +73,8 @@ private fun uiColor(argb: Int): UIColor = UIColor.colorWithRed(
     red = ((argb shr 16) and 0xFF) / 255.0, green = ((argb shr 8) and 0xFF) / 255.0, blue = (argb and 0xFF) / 255.0, alpha = ((argb ushr 24) and 0xFF) / 255.0
 )
 
-private class PinNote(val pin: OsmPin) : MKPointAnnotation()
+/** [above] is the place among the marks, from 0 to 1: of two on one spot the later one lies on top, as on Android. */
+private class PinNote(val pin: OsmPin, val above: Float) : MKPointAnnotation()
 
 /** Apple's map that tells when it has got its size on the screen. */
 private class SizedMap : MKMapView(frame = CGRectMake(0.0, 0.0, 0.0, 0.0)) {
@@ -194,11 +195,12 @@ private class AppleMap : NSObject(), MKMapViewDelegateProtocol {
             route.forEachIndexed { i, p -> points[i].latitude = p.lat; points[i].longitude = p.lng }
             view.addOverlay(MKPolyline.polylineWithCoordinates(points, count = route.size.toULong()))
         }
-        pins.forEach { p -> view.addAnnotation(PinNote(p).apply { setCoordinate(p.point.native()); setTitle(p.title) }) }
+        pins.forEachIndexed { i, p -> view.addAnnotation(PinNote(p, above = i.toFloat() / pins.size).apply { setCoordinate(p.point.native()); setTitle(p.title) }) }
     }
 
     override fun mapView(mapView: MKMapView, viewForAnnotation: MKAnnotationProtocol): MKAnnotationView? {
-        val pin = (viewForAnnotation as? PinNote)?.pin ?: return null
+        val note = viewForAnnotation as? PinNote ?: return null
+        val pin = note.pin
         val mark = if (pin.small) MKAnnotationView(viewForAnnotation, reuseIdentifier = null).apply {
             setFrame(CGRectMake(0.0, 0.0, 22.0, 22.0))
             backgroundColor = uiColor(pin.color)
@@ -211,6 +213,8 @@ private class AppleMap : NSObject(), MKMapViewDelegateProtocol {
             displayPriority = platform.MapKit.MKFeatureDisplayPriorityRequired
             titleVisibility = platform.MapKit.MKFeatureVisibility.MKFeatureVisibilityHidden
         }
+        // Apple's usual mark has 500, a chosen one 1000.
+        mark.zPriority = 500f + 400f * note.above
         mark.canShowCallout = onPin == null
         pin.bubble?.let { mark.addSubview(bubble(it, mark)) }
         return mark

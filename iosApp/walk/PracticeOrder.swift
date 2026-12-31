@@ -44,7 +44,7 @@ final class PracticeOrder: Pages {
         tap("close_driver_chat_button")
 
         see("Водитель прибыл", within: 60, "the app did not say that the driver has arrived"); shot("order_arrived")
-        Thread.sleep(forTimeInterval: 32); shot("order_going"); words("order_going")
+        Thread.sleep(forTimeInterval: 38); shot("order_going"); words("order_going")
         see("Готово", within: 60, "no receipt at the end of the ride"); Thread.sleep(forTimeInterval: 2); shot("order_receipt"); words("order_receipt")
         tap("Готово"); shot("order_after")
         // The offer to add Google or an e-mail comes only when the receipt is closed.
