@@ -718,7 +718,10 @@ fun DriverLineMapCockpit(
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
                             var sosServices by remember { mutableStateOf(false) }
                             if (sosServices) DriverSosDialog(me = state.driverGpsPoint, name = state.profile.displayName, car = state.driverCar, plate = state.driverPlate, city = state.selectedCity.name, onDismiss = { sosServices = false })
-                            Text("SOS", color = UberRed, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(end = 6.dp))
+                            // On its own light plate: red letters straight on the dark map could not be read.
+                            Surface(shape = RoundedCornerShape(12.dp), color = Color.White, modifier = Modifier.padding(end = 6.dp)) {
+                                Text("SOS", color = UberRed, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp))
+                            }
                             DriverRoundHudButton(onClick = { onTriggerSos(); sosServices = true }, modifier = Modifier.testTag("driver_sos_102_button")) {
                                 Icon(Icons.Default.Shield, contentDescription = "SOS 112", tint = UberRed)
                             }

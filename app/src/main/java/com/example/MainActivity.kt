@@ -700,11 +700,15 @@ fun KgTaxiAppRoot() {
                 }
             }
 
+            // A trip is going on, or its receipt, rating or thanks are still open: our own windows wait for their end.
+            val busy = offered || state.activeRide != null || state.driverAcceptedOrder != null ||
+                state.postTripReceipt != null || state.driverPendingPassengerRating != null || showGuestOffer
+
             // A message from the owner. It waits while a trip is going on or another window is open.
             val news = com.example.data.model.Announcement.pick(
                 state.announcements, com.example.util.AppKind.isDriver, state.selectedCity.name, state.announcementSeenMillis, System.currentTimeMillis()
             )
-            if (news != null && !offered && state.activeRide == null && state.driverAcceptedOrder == null && state.updateAvailable == null && !state.registrationOpen) {
+            if (news != null && !busy && state.updateAvailable == null && !state.registrationOpen) {
                 AlertDialog(
                     onDismissRequest = { viewModel.closeAnnouncement(news.createdAtMillis) },
                     title = { Text(if (news.audience == "park") t("Объявление таксопарка", "Таксопарктын жарыясы") else t("Объявление KG Taxi", "KG Taxi жарыясы")) },
@@ -714,7 +718,8 @@ fun KgTaxiAppRoot() {
             }
 
             // New version on the website (installs outside Google Play).
-            state.updateAvailable?.takeIf { !offered }?.let { upd ->
+            // It never covers a trip, unless the person asked for it.
+            state.updateAvailable?.takeIf { !busy || (it.byHand && !offered) }?.let { upd ->
                 val downloading = state.updateProgress in 0..99
                 AlertDialog(
                     onDismissRequest = { if (!downloading) viewModel.dismissUpdate() },

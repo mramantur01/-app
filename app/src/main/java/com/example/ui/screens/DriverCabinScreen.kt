@@ -960,8 +960,6 @@ private fun DriverVehicleAndDocsTabContent(
         }
         DriverDocsCard(state = state, viewModel = viewModel)
 
-        DriverFuelCalculatorCard(strings = strings, state = state, viewModel = viewModel)
-
         var trainingOpen by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
         com.example.ui.components.DriverCard(gap = 0.dp) {
             DriverMenuRow(Icons.Default.School, t("Обучение", "Окутуу"), note = t("Как пользоваться приложением", "Тиркемени кантип колдонуу керек"),
@@ -1149,53 +1147,6 @@ private fun DriverDocPhotoRow(kind: com.example.data.firebase.RegPhoto, title: S
         modifier = Modifier.testTag("doc_photo_${kind.id}"),
         onClick = { if (!busy) choosing = true }
     )
-}
-
-/** Fuel cost and the net profit of the shift; folded by default because it is used rarely. */
-@Composable
-private fun DriverFuelCalculatorCard(strings: KgStrings, state: KgTaxiUiState, viewModel: KgTaxiViewModel) {
-    var open by remember { mutableStateOf(false) }
-    val distVal = state.fuelDistanceKm.toDoubleOrNull() ?: 0.0
-    val consVal = state.fuelConsumptionPer100.toDoubleOrNull() ?: 0.0
-    val priceVal = state.fuelPriceSom.toDoubleOrNull() ?: 0.0
-    val litersNeeded = (distVal / 100.0) * consVal
-    val totalFuelSom = (litersNeeded * priceVal).toInt()
-    val grossShift = state.driverTodayEarningsSom
-    val commissionRate = state.ownerBankConfig.commissionPercent / 100.0
-    val commissionSom = if (state.driverShiftPass != DriverShiftPass.NONE) state.driverShiftPass.costSom else (grossShift * commissionRate).toInt()
-    val netShiftProfit = (grossShift - commissionSom - totalFuelSom).coerceAtLeast(0)
-    val netPerHour = if (state.driverShiftHours > 0) (netShiftProfit / state.driverShiftHours).toInt() else 0
-    DriverCard {
-        Surface(onClick = { open = !open }, color = Color.Transparent, modifier = Modifier.fillMaxWidth().testTag("fuel_calc_toggle")) {
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 2.dp)) {
-                Icon(Icons.Default.LocalGasStation, contentDescription = null, tint = com.example.ui.components.driverAccent())
-                Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(t("Топливо и прибыль", "Күйүүчү май жана пайда"), fontWeight = FontWeight.Bold)
-                    Text(t("Сколько остаётся после бензина", "Бензинден кийин канча калат"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                Icon(if (open) Icons.Default.ExpandLess else Icons.Default.ExpandMore, contentDescription = null)
-            }
-        }
-        if (open) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(state.fuelDistanceKm, { viewModel.updateFuelInputs(it, state.fuelConsumptionPer100, state.fuelPriceSom) }, label = { Text("Км") }, singleLine = true, modifier = Modifier.weight(1f))
-                OutlinedTextField(state.fuelConsumptionPer100, { viewModel.updateFuelInputs(state.fuelDistanceKm, it, state.fuelPriceSom) }, label = { Text(t("Л/100км", "Л/100км")) }, singleLine = true, modifier = Modifier.weight(1f))
-                OutlinedTextField(state.fuelPriceSom, { viewModel.updateFuelInputs(state.fuelDistanceKm, state.fuelConsumptionPer100, it) }, label = { Text(t("Сом/л", "Сом/л")) }, singleLine = true, modifier = Modifier.weight(1f))
-            }
-            BalanceLine(t("Бензин", "Бензин"), t("${String.format(Locale.US, "%.1f", litersNeeded)} л · $totalFuelSom сом", "${String.format(Locale.US, "%.1f", litersNeeded)} л · $totalFuelSom сом"))
-            BalanceLine(t("Выручка за смену", "Нөөмөттүн түшүмү"), "$grossShift сом")
-            BalanceLine(t("Комиссия", "Комиссия"), "−$commissionSom сом")
-            HorizontalDivider()
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(t("Чистыми", "Таза"), fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                Column(horizontalAlignment = Alignment.End) {
-                    Text(t("$netShiftProfit сом", "$netShiftProfit сом"), fontWeight = FontWeight.Bold, color = com.example.ui.components.driverAccent())
-                    if (netPerHour > 0) Text(t("~$netPerHour сом/час", "~$netPerHour сом/саат"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
-        }
-    }
 }
 
 /** Looks only: a press on the page is swallowed before it reaches a button; scrolling still works. */

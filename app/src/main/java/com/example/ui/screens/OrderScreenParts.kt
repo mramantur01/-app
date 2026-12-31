@@ -120,7 +120,12 @@ fun OrderRouteMap(state: KgTaxiUiState, onBack: () -> Unit, onLocate: () -> Unit
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = t("Главная", "Башкы бет"))
             }
         }
-        Box(Modifier.align(Alignment.TopEnd).padding(top = 10.dp, end = if (low) 68.dp else 10.dp)) {
+        // The upper point carries its minutes high up: when it is the right one, the city moves next to the arrow.
+        val cityLeft = hasDestination && (if (dropoff.lat > pickup.lat) dropoff.lng > pickup.lng else pickup.lng > dropoff.lng)
+        Box(
+            if (cityLeft) Modifier.align(Alignment.TopStart).padding(top = 10.dp, start = 60.dp)
+            else Modifier.align(Alignment.TopEnd).padding(top = 10.dp, end = if (low) 68.dp else 10.dp)
+        ) {
             com.example.ui.components.DetectedCityChip(state.selectedCity.name, Modifier.testTag("order_city_picker"), onMap = true)
         }
         Surface(

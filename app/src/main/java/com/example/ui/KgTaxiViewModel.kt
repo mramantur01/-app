@@ -316,9 +316,6 @@ data class KgTaxiUiState(
     val dispatcherActiveOrders: List<DriverIncomingOrder> = emptyList(),
     val sosAlerts: List<EmergencySosAlert> = emptyList(),
     // Fuel Calculator
-    val fuelDistanceKm: String = "120",
-    val fuelConsumptionPer100: String = "8.5",
-    val fuelPriceSom: String = "74",
     // Persisted Lists (Room + Firestore Sync)
     val trips: List<LocalTripEntity> = emptyList(),
     val savedPlaces: List<LocalSavedPlaceEntity> = emptyList(),
@@ -3196,7 +3193,7 @@ class KgTaxiViewModel(
     fun checkForUpdate(manual: Boolean = false) {
         viewModelScope.launch {
             val info = com.example.util.UpdateChecker.check(appContext)
-            if (info != null) _uiState.update { it.copy(updateAvailable = info) }
+            if (info != null) _uiState.update { it.copy(updateAvailable = info.copy(byHand = manual)) }
             else if (manual) _uiState.update { it.copy(statusBanner = t("У вас последняя версия.", "Сизде акыркы версия.")) }
         }
     }
@@ -6063,12 +6060,6 @@ class KgTaxiViewModel(
             it.copy(
                 statusBanner = t("Фотоконтроль авто пройден • +2 к приоритету Яндекс/KG Pro", "Унаанын фотоконтролу өттү • артыкчылыкка +2")
             )
-        }
-    }
-
-    fun updateFuelInputs(distance: String, consumption: String, price: String) {
-        _uiState.update {
-            it.copy(fuelDistanceKm = distance, fuelConsumptionPer100 = consumption, fuelPriceSom = price)
         }
     }
 

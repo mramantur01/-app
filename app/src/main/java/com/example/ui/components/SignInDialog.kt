@@ -437,7 +437,7 @@ fun SignInDialog(
                         onClick = { phoneRegister() },
                         enabled = !busy && regName.isNotBlank(),
                         modifier = Modifier.fillMaxWidth().testTag("register_submit")
-                    ) { Text(if (orderWaiting) t("Зарегистрироваться и заказать", "Катталып буйрутма берүү") else t("Создать аккаунт", "Аккаунт түзүү")) }
+                    ) { Text(if (orderWaiting) t("Зарегистрироваться и заказать", "Катталып буйрутма берүү") else t("Создать аккаунт", "Аккаунт түзүү"), textAlign = androidx.compose.ui.text.style.TextAlign.Center) }
                     TextButton(onClick = { mode = "choice"; error = null }, enabled = !busy) { Text(t("← Назад", "← Артка")) }
                 } else if (verificationId == null && mode == "email") {
                     if (byPhone) Text(
