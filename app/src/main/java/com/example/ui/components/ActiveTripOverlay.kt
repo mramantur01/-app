@@ -901,16 +901,19 @@ fun PostTripReceiptDialog(
         title = {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(strings.electronicReceipt, fontWeight = FontWeight.Bold)
+                Text(strings.electronicReceipt, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
                 Surface(shape = RoundedCornerShape(8.dp), color = UberGreen.copy(alpha = 0.15f)) {
                     Text(
                         text = displayCurrency.formatSom(trip.totalPriceSom + tipSom),
                         fontFamily = JetBrainsMono,
                         color = UberGreen,
                         fontWeight = FontWeight.Bold,
+                        style = MaterialTheme.typography.titleMedium,
+                        maxLines = 1,
+                        softWrap = false,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                     )
                 }
