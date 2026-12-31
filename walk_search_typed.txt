@@ -1,0 +1,184 @@
+Attributes: Application, 0x107f74000, pid: 46622, label: 'KG Taxi'
+Element subtree:
+ →Application, 0x107f74000, pid: 46622, label: 'KG Taxi'
+    Window (Main), 0x107f74140, {{0.0, 0.0}, {402.0, 874.0}}
+      Other, 0x107f76e40, {{0.0, 0.0}, {402.0, 874.0}}
+        Other, 0x107f74280, {{0.0, 0.0}, {402.0, 874.0}}
+          Other, 0x107f743c0, {{0.0, 0.0}, {402.0, 874.0}}
+            Other, 0x107f74500, {{0.0, 0.0}, {402.0, 874.0}}
+              Other, 0x107f74640, {{0.0, 0.0}, {402.0, 874.0}}
+                Other, 0x107f74780, {{0.0, 0.0}, {402.0, 874.0}}
+                Other, 0x107f748c0, {{0.0, 0.0}, {402.0, 874.0}}
+                ScrollView, 0x107f74a00, {{0.0, 0.0}, {402.0, 874.0}}
+                  Other, 0x107f74b40, {{0.0, 0.0}, {402.0, 874.0}}
+                    Other, 0x107f74c80, {{0.0, 0.0}, {402.0, 874.0}}
+                      Other, 0x107f74f00, {{0.0, 158.0}, {402.0, 24.0}}
+                      Other, 0x107f76080, {{0.0, 158.0}, {402.0, 24.0}}
+                      Button, 0x107f761c0, {{7.0, 168.0}, {48.0, 14.0}}, identifier: 'order_back_home'
+                      Button, 0x107f76300, {{289.3, 168.0}, {102.7, 14.0}}, identifier: 'order_city_picker'
+                      Button, 0x107f76440, {{342.0, 170.0}, {48.0, 12.0}}, identifier: 'order_my_location'
+                      Other, 0x107f76580, {{0.0, 0.0}, {402.0, 874.0}}
+                      Other, 0x107f766c0, {{0.0, 0.0}, {402.0, 182.0}}
+                      Other, 0x107f76800, {{5.0, 70.0}, {48.0, 48.0}}
+                      StaticText, 0x107f76940, {{18.7, 83.0}, {20.7, 22.0}}, label: 'KG'
+                      StaticText, 0x107f76a80, {{54.0, 84.7}, {61.3, 19.0}}, label: 'KG Taxi'
+                      Button, 0x107f76bc0, {{250.3, 70.0}, {48.0, 48.0}}, identifier: 'language_switcher', label: 'RU'
+                        StaticText, 0x107f76d00, {{265.3, 87.0}, {17.7, 14.3}}, label: 'RU'
+                      Button, 0x107f74dc0, {{301.0, 70.0}, {46.0, 48.0}}, identifier: 'theme_toggle', label: 'Toggle theme'
+                        Image, 0x107f75180, {{315.0, 84.0}, {20.0, 20.0}}, label: 'Toggle theme'
+                      Button, 0x107f752c0, {{347.0, 70.0}, {48.0, 48.0}}, identifier: 'header_profile_button', label: 'Профиль'
+                        Image, 0x107f75400, {{361.0, 84.0}, {20.0, 20.0}}, label: 'Профиль'
+                      Button, 0x107f75540, {{12.0, 126.0}, {378.0, 48.0}}, identifier: 'header_guest_hint', label: 'Войдите, чтобы сохранить поездки и адреса'
+                        StaticText, 0x107f75680, {{24.0, 143.0}, {336.0, 14.3}}, label: 'Войдите, чтобы сохранить поездки и адреса'
+                      Other, 0x107f757c0, {{0.0, 182.0}, {402.0, 692.0}}
+                      Other, 0x107f75900, {{0.0, 182.0}, {402.0, 526.0}}
+                        Button, 0x107f75a40, {{14.0, 194.0}, {104.7, 48.0}}, identifier: 'order_back_home', label: 'Главная'
+                          StaticText, 0x107f75b80, {{50.0, 209.0}, {56.7, 18.0}}, label: 'Главная'
+                        Button, 0x107f75cc0, {{285.3, 194.0}, {102.7, 48.0}}, identifier: 'order_city_picker', label: 'Бишкек'
+                          StaticText, 0x107f75e00, {{317.3, 209.7}, {54.7, 16.7}}, label: 'Бишкек'
+                        Other, 0x107f76f80, {{14.0, 254.0}, {374.0, 342.0}}
+                        Button, 0x107f770c0, {{50.0, 266.3}, {126.0, 48.0}}, identifier: 'pickup_row', label: 'Где вас ждать, улица Токтогула, 259, Бишкек'
+                          StaticText, 0x107f77200, {{50.0, 275.3}, {77.7, 13.0}}, identifier: 'pickup_pin_hint', label: 'Где вас ждать'
+                          StaticText, 0x107f77340, {{50.0, 288.3}, {126.0, 16.7}}, label: 'улица Токтогула, 259, Бишкек'
+                        Button, 0x107f77480, {{184.0, 266.3}, {89.3, 48.0}}, identifier: 'pickup_pin_button', label: 'Уточнить'
+                          StaticText, 0x107f775c0, {{210.0, 283.0}, {55.3, 14.3}}, label: 'Уточнить'
+                        Button, 0x107f77700, {{281.3, 266.0}, {94.7, 48.0}}, identifier: 'pickup_entrance_chip', label: 'Подъезд'
+                          StaticText, 0x107f77840, {{297.3, 281.7}, {62.7, 16.7}}, label: 'Подъезд'
+                        TextView, 0x107f77980, {{48.0, 331.0}, {272.0, 56.0}}, identifier: 'destination_search_input', value: Манаса 40, Keyboard Focused
+                          Other, 0x107f77ac0, {{48.0, 331.0}, {272.0, 56.0}}
+                          Other, 0x107f77c00, {{64.0, 348.0}, {240.0, 22.0}}
+                        Button, 0x107f77d40, {{328.0, 335.0}, {48.0, 48.0}}, identifier: 'pick_dropoff_on_map', label: 'Указать на карте'
+                          Image, 0x107f77e80, {{340.0, 347.0}, {24.0, 24.0}}, label: 'Указать на карте'
+                        Other, 0x107f60dc0, {{26.0, 395.0}, {350.0, 189.0}}, identifier: 'destination_suggestions'
+                        Button, 0x107f6e1c0, {{26.0, 394.7}, {350.0, 47.0}}, identifier: 'landmark_ph_W49130674', label: 'проспект Манаса 40, проспект Манаса 40, Ленин району, Bishkek'
+                          StaticText, 0x107f6e300, {{78.0, 403.0}, {147.3, 16.7}}, label: 'проспект Манаса 40'
+                          StaticText, 0x107f6e440, {{78.0, 419.7}, {261.3, 14.3}}, label: 'проспект Манаса 40, Ленин району, Bishkek'
+                        Button, 0x107f6e580, {{26.0, 441.7}, {350.0, 47.0}}, identifier: 'landmark_ph_W168113965', label: 'Манаса улица 40, Манаса улица 40, Аламүдүн'
+                          StaticText, 0x107f6e6c0, {{78.0, 450.0}, {123.0, 16.7}}, label: 'Манаса улица 40'
+                          StaticText, 0x107f6e800, {{78.0, 466.7}, {166.3, 14.3}}, label: 'Манаса улица 40, Аламүдүн'
+                        Button, 0x107f6e940, {{26.0, 488.7}, {350.0, 48.0}}, identifier: 'landmark_ph_N3881492485', label: 'Учебный центр адвокатов, Учебный центр адвокатов, проспект Манаса 40 каб 338, Биринчи май району, Бишкек'
+                          StaticText, 0x107f6ed00, {{78.0, 497.0}, {187.3, 16.7}}, label: 'Учебный центр адвокатов'
+                          StaticText, 0x107f6ee40, {{78.0, 513.7}, {298.0, 14.3}}, label: 'Учебный центр адвокатов, проспект Манаса 40 каб 338, Биринчи май району, Бишкек'
+                        Button, 0x107f6ef80, {{44.0, 536.0}, {278.0, 48.0}}, label: 'Нет в списке — указать на карте'
+                          StaticText, 0x107f6fe80, {{78.0, 551.0}, {232.0, 18.0}}, label: 'Нет в списке — указать на карте'
+                        Other, 0x107f6fc00, {{14.0, 608.0}, {374.0, 79.0}}
+                          Button, 0x107f6fd40, {{14.0, 608.0}, {89.0, 79.0}}, identifier: 'tariff_econom', label: 'Эконом, от 90 с'
+                            StaticText, 0x107f6f980, {{35.0, 646.0}, {47.0, 14.3}}, label: 'Эконом'
+                            StaticText, 0x107f6fac0, {{32.7, 662.3}, {52.0, 16.7}}, label: 'от 90 с'
+                          Button, 0x107f6f700, {{109.0, 608.0}, {89.0, 79.0}}, identifier: 'tariff_econom_plus', label: 'Эконом+, от 110 с'
+                            StaticText, 0x107f6f840, {{126.3, 646.0}, {54.7, 14.3}}, label: 'Эконом+'
+                            StaticText, 0x107f6f5c0, {{125.0, 662.3}, {57.0, 16.7}}, label: 'от 110 с'
+                          Button, 0x107f6f480, {{204.0, 608.0}, {89.0, 79.0}}, identifier: 'tariff_comfort', label: 'Комфорт, от 130 с'
+                            StaticText, 0x107f6f340, {{221.3, 646.0}, {54.3, 14.3}}, label: 'Комфорт'
+                            StaticText, 0x107f6f200, {{219.0, 662.3}, {59.0, 16.7}}, label: 'от 130 с'
+                          Button, 0x107f6f0c0, {{299.0, 608.0}, {89.0, 79.0}}, identifier: 'tariff_comfort_plus', label: 'Комфорт+, от 170 с'
+                            StaticText, 0x107f6ebc0, {{312.7, 646.0}, {62.0, 14.3}}, label: 'Комфорт+'
+                            StaticText, 0x107f6ea80, {{314.7, 662.3}, {58.0, 16.7}}, label: 'от 170 с'
+                          Button, 0x107f6e080, {{394.0, 608.0}, {89.0, 79.0}}, identifier: 'tariff_business'
+                          Button, 0x107f70000, {{489.0, 608.0}, {89.0, 79.0}}, identifier: 'tariff_premium'
+                          Button, 0x107f70140, {{584.0, 608.0}, {89.0, 79.0}}, identifier: 'tariff_minivan'
+                          Button, 0x107f70280, {{679.0, 608.0}, {89.0, 79.0}}, identifier: 'tariff_microbus'
+                          Button, 0x107f703c0, {{774.0, 608.0}, {89.0, 79.0}}, identifier: 'tariff_airport'
+                          Button, 0x107f70500, {{869.0, 608.0}, {89.0, 79.0}}, identifier: 'tariff_hourly'
+                          Button, 0x107f70640, {{964.0, 608.0}, {89.0, 79.0}}, identifier: 'tariff_child'
+                          Button, 0x107f70780, {{1059.0, 608.0}, {89.0, 79.0}}, identifier: 'tariff_lady'
+                          Button, 0x107f708c0, {{1154.0, 608.0}, {89.0, 79.0}}, identifier: 'tariff_green_ev'
+                          Button, 0x107f70a00, {{1249.0, 608.0}, {89.0, 79.0}}, identifier: 'tariff_inva'
+                          Button, 0x107f70b40, {{1344.0, 608.0}, {89.0, 79.0}}, identifier: 'tariff_courier'
+                          Button, 0x107f70c80, {{1439.0, 608.0}, {89.0, 79.0}}, identifier: 'tariff_sober_driver'
+                          Button, 0x107f70dc0, {{1534.0, 608.0}, {89.0, 79.0}}, identifier: 'tariff_wedding'
+                          Button, 0x107f70f00, {{1629.0, 608.0}, {89.0, 79.0}}, identifier: 'tariff_tow'
+                          Button, 0x107f71040, {{1724.0, 608.0}, {89.0, 79.0}}, identifier: 'tariff_cargo_15'
+                          Button, 0x107f71180, {{1819.0, 608.0}, {89.0, 79.0}}, identifier: 'tariff_cargo_35'
+                          Button, 0x107f712c0, {{1914.0, 608.0}, {89.0, 79.0}}, identifier: 'tariff_cargo_5'
+                          Button, 0x107f71400, {{2009.0, 608.0}, {89.0, 79.0}}, identifier: 'tariff_cargo_10'
+                          Button, 0x107f71540, {{2104.0, 608.0}, {89.0, 79.0}}, identifier: 'tariff_cargo_loaders'
+                      Other, 0x107f71680, {{0.0, 708.0}, {402.0, 166.0}}
+                      Button, 0x107f717c0, {{14.0, 718.0}, {183.0, 48.0}}, identifier: 'order_options_button', label: 'Пожелания'
+                        StaticText, 0x107f71900, {{78.0, 733.0}, {81.3, 18.0}}, label: 'Пожелания'
+                      Button, 0x107f71a40, {{205.0, 718.0}, {183.0, 48.0}}, identifier: 'payment_row', label: 'Наличные'
+                        StaticText, 0x107f71b80, {{273.0, 733.0}, {73.3, 18.0}}, label: 'Наличные'
+                      Button, 0x107f71cc0, {{14.0, 774.0}, {374.0, 56.0}}, identifier: 'primary_order_ride_button', label: 'Укажите, куда едем'
+                        StaticText, 0x107f71e00, {{114.0, 792.7}, {174.0, 19.0}}, label: 'Укажите, куда едем'
+    Window, 0x107f71f40, {{0.0, 0.0}, {402.0, 874.0}}
+      Other, 0x107f72080, {{0.0, 0.0}, {402.0, 874.0}}
+        Other, 0x107f721c0, {{0.0, 0.0}, {402.0, 874.0}}
+        Other, 0x107f72300, {{0.0, 539.0}, {402.0, 335.0}}
+          Other, 0x107f72440, {{0.0, 539.0}, {402.0, 335.0}}, identifier: 'inputView'
+    Window, 0x107f72580, {{0.0, 0.0}, {402.0, 874.0}}
+      Other, 0x107f726c0, {{0.0, 0.0}, {402.0, 874.0}}
+        Other, 0x107f72800, {{0.0, 539.0}, {402.0, 335.0}}
+          Other, 0x107f72940, {{0.0, 539.0}, {402.0, 44.0}}, identifier: 'SystemInputAssistantView'
+            Other, 0x107f72a80, {{0.0, 539.0}, {402.0, 44.0}}
+              Other, 0x107f72bc0, {{0.0, 539.0}, {402.0, 44.0}}, identifier: 'CenterPageView'
+                Other, 0x107f72d00, {{0.0, -61.0}, {402.0, 1244.0}}
+                  ScrollView, 0x107f72e40, {{0.0, 539.0}, {402.0, 44.0}}
+                Other, 0x107f72f80, {{0.0, 539.0}, {402.0, 44.0}}
+                  Other, 0x107f730c0, {{0.0, 539.0}, {402.0, 44.0}}, label: 'Варианты ввода'
+                    Other, 0x107f73200, {{0.0, 539.0}, {402.0, 44.0}}
+                      Other, 0x107f73340, {{0.0, 539.0}, {402.0, 44.0}}
+                        Other, 0x107f73480, {{0.0, 539.0}, {134.0, 44.0}}, label: '«М»'
+                        Other, 0x107f735c0, {{134.0, 539.0}, {134.0, 44.0}}, label: 'Мне'
+                        Other, 0x107f73700, {{268.0, 539.0}, {134.0, 44.0}}, label: 'Мы'
+          Other, 0x107f73840, {{0.0, 539.0}, {402.0, 335.0}}
+            Other, 0x107f73980, {{0.0, 539.0}, {402.0, 335.0}}
+              Other, 0x107f73ac0, {{0.0, 539.0}, {402.0, 335.0}}
+          Other, 0x107f73c00, {{0.0, 583.0}, {402.0, 233.0}}
+            Keyboard, 0x107f73d40, {{0.0, 583.0}, {402.0, 233.0}}
+              Other, 0x107f73e80, {{0.0, 583.0}, {402.0, 233.0}}
+                Other, 0x107f78000, {{0.0, 583.0}, {402.0, 233.0}}, identifier: 'UIKeyboardLayoutStar Preview'
+                  Key, 0x107f78140, {{0.0, 583.0}, {0.0, 0.0}}, label: 'Padding-Left'
+                  Key, 0x107f78280, {{4.7, 590.0}, {35.7, 54.0}}, label: 'й'
+                  Key, 0x107f783c0, {{40.3, 590.0}, {36.0, 54.0}}, label: 'ц'
+                  Key, 0x107f78500, {{76.3, 590.0}, {36.0, 54.0}}, label: 'у'
+                  Key, 0x107f78640, {{112.3, 590.0}, {35.7, 54.0}}, label: 'к'
+                  Key, 0x107f78780, {{148.0, 590.0}, {36.0, 54.0}}, label: 'е'
+                  Key, 0x107f788c0, {{184.0, 590.0}, {36.0, 54.0}}, label: 'н'
+                  Key, 0x107f78a00, {{220.0, 590.0}, {36.0, 54.0}}, label: 'г'
+                  Key, 0x107f78b40, {{256.0, 590.0}, {35.7, 54.0}}, label: 'ш'
+                  Key, 0x107f78c80, {{291.7, 590.0}, {36.0, 54.0}}, label: 'щ'
+                  Key, 0x107f78dc0, {{327.7, 590.0}, {36.0, 54.0}}, label: 'з'
+                  Key, 0x107f78f00, {{363.7, 590.0}, {36.0, 54.0}}, label: 'х'
+                  Key, 0x107f79040, {{0.0, 583.0}, {0.0, 0.0}}, label: 'Padding-Right'
+                  Key, 0x107f79180, {{0.0, 583.0}, {0.0, 0.0}}, label: 'Padding-Left'
+                  Key, 0x107f792c0, {{4.7, 644.0}, {35.7, 54.0}}, label: 'ф'
+                  Key, 0x107f79400, {{40.3, 644.0}, {36.0, 54.0}}, label: 'ы'
+                  Key, 0x107f79540, {{76.3, 644.0}, {36.0, 54.0}}, label: 'в'
+                  Key, 0x107f79680, {{112.3, 644.0}, {35.7, 54.0}}, label: 'а'
+                  Key, 0x107f797c0, {{148.0, 644.0}, {36.0, 54.0}}, label: 'п'
+                  Key, 0x107f79900, {{184.0, 644.0}, {36.0, 54.0}}, label: 'р'
+                  Key, 0x107f79a40, {{220.0, 644.0}, {36.0, 54.0}}, label: 'о'
+                  Key, 0x107f79b80, {{256.0, 644.0}, {35.7, 54.0}}, label: 'л'
+                  Key, 0x107f79cc0, {{291.7, 644.0}, {36.0, 54.0}}, label: 'д'
+                  Key, 0x107f79e00, {{327.7, 644.0}, {36.0, 54.0}}, label: 'ж'
+                  Key, 0x107f79f40, {{363.7, 644.0}, {36.0, 54.0}}, label: 'э'
+                  Key, 0x107f7a080, {{0.0, 583.0}, {0.0, 0.0}}, label: 'Padding-Right'
+                  Button, 0x107f7a1c0, {{4.7, 698.0}, {35.7, 54.0}}, identifier: 'shift', label: 'сдвиг'
+                  Key, 0x107f7a300, {{40.3, 698.0}, {36.0, 54.0}}, label: 'я'
+                  Key, 0x107f7a440, {{76.3, 698.0}, {36.0, 54.0}}, label: 'ч'
+                  Key, 0x107f7a580, {{112.3, 698.0}, {35.7, 54.0}}, label: 'с'
+                  Key, 0x107f7a6c0, {{148.0, 698.0}, {36.0, 54.0}}, label: 'м'
+                  Key, 0x107f7a800, {{184.0, 698.0}, {36.0, 54.0}}, label: 'и'
+                  Key, 0x107f7a940, {{220.0, 698.0}, {36.0, 54.0}}, label: 'т'
+                  Key, 0x107f7aa80, {{256.0, 698.0}, {35.7, 54.0}}, label: 'ь'
+                  Key, 0x107f7abc0, {{291.7, 698.0}, {36.0, 54.0}}, label: 'б'
+                  Key, 0x107f7ad00, {{327.7, 698.0}, {36.0, 54.0}}, label: 'ю'
+                  Key, 0x107f7ae40, {{363.7, 698.0}, {36.0, 54.0}}, identifier: 'delete', label: 'Удалить'
+                  Key, 0x107f7af80, {{4.7, 752.0}, {49.3, 54.0}}, identifier: 'more', label: 'цифры'
+                  Button, 0x107f7b0c0, {{54.0, 752.0}, {49.3, 54.0}}, identifier: 'emoji', label: 'Эмодзи'
+                  Key, 0x107f7b200, {{103.3, 752.0}, {197.3, 54.0}}, identifier: 'space', label: ' '
+                  Button, 0x107f7b340, {{300.7, 752.0}, {99.0, 54.0}}, identifier: 'Return', label: 'Ввод'
+          Other, 0x107f7b480, {{0.0, 583.0}, {402.0, 291.0}}
+            Button, 0x107f7b5c0, {{8.5, 805.7}, {68.1, 68.7}}, label: 'Следующая клавиатура', value: English (UK)
+              StaticText, 0x107f7b700, {{8.5, 805.7}, {0.0, 0.0}}
+            Button, 0x107f7b840, {{325.4, 805.4}, {68.1, 68.7}}, identifier: 'dictation', label: 'Диктовать'
+              StaticText, 0x107f7b980, {{325.4, 805.4}, {0.0, 0.0}}
+            Button, 0x107f7bac0, {{325.4, 805.4}, {68.1, 68.7}}, identifier: 'dictation', label: 'Диктовать'
+              StaticText, 0x107f7bc00, {{325.4, 805.4}, {0.0, 0.0}}
+Path to element:
+ →Application, 0x107f74000, pid: 46622, label: 'KG Taxi'
+Query chain:
+ →Find: Target Application 'com.kgtaxi.app'
+  Output: {
+    Application, 0x107f7bd40, pid: 46622, label: 'KG Taxi'
+  }

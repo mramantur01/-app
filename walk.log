@@ -1,0 +1,26 @@
+Test Case '-[KGTaxiWalk.Walk test1Home]' started.
+Test Case '-[KGTaxiWalk.Walk test1Home]' passed (72.164 seconds).
+Test Case '-[KGTaxiWalk.Walk test2Food]' started.
+Test Case '-[KGTaxiWalk.Walk test2Food]' passed (54.634 seconds).
+Test Case '-[KGTaxiWalk.Walk test3Preorder]' started.
+Test Case '-[KGTaxiWalk.Walk test3Preorder]' passed (38.189 seconds).
+Test Case '-[KGTaxiWalk.Walk test4Intercity]' started.
+Test Case '-[KGTaxiWalk.Walk test4Intercity]' passed (54.687 seconds).
+Test Case '-[KGTaxiWalk.Walk test5Search]' started.
+Test Case '-[KGTaxiWalk.Walk test5Search]' passed (76.492 seconds).
+Test Case '-[KGTaxiWalk.Walk test6Trips]' started.
+Test Case '-[KGTaxiWalk.Walk test6Trips]' passed (45.212 seconds).
+Test Case '-[KGTaxiWalk.Walk test7Account]' started.
+Test Case '-[KGTaxiWalk.Walk test7Account]' passed (79.777 seconds).
+Test Case '-[KGTaxiWalk.Walk test7Apple]' started.
+Test Case '-[KGTaxiWalk.Walk test7Apple]' passed (54.406 seconds).
+Test Case '-[KGTaxiWalk.Walk test8Pin]' started.
+Test Case '-[KGTaxiWalk.Walk test8Pin]' passed (89.545 seconds).
+Test Case '-[KGTaxiWalk.Walk test9SavedHome]' started.
+Test Case '-[KGTaxiWalk.Walk test9SavedHome]' passed (101.427 seconds).
+Test Case '-[KGTaxiWalk.Walk test9UnknownWork]' started.
+Test Case '-[KGTaxiWalk.Walk test9UnknownWork]' passed (73.855 seconds).
+	 Executed 11 tests, with 0 failures (0 unexpected) in 740.386 (740.430) seconds
+	 Executed 11 tests, with 0 failures (0 unexpected) in 740.386 (740.431) seconds
+	 Executed 11 tests, with 0 failures (0 unexpected) in 740.386 (740.433) seconds
+** TEST EXECUTE SUCCEEDED **

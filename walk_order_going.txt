@@ -1,0 +1,78 @@
+Attributes: Application, 0x1188bfd40, pid: 73649, label: 'KG Taxi'
+Element subtree:
+ →Application, 0x1188bfd40, pid: 73649, label: 'KG Taxi'
+    Window (Main), 0x1188bfe80, {{0.0, 0.0}, {402.0, 874.0}}
+      Other, 0x1188bee40, {{0.0, 0.0}, {402.0, 874.0}}
+        Other, 0x1188bef80, {{0.0, 0.0}, {402.0, 874.0}}
+          Other, 0x1188bf0c0, {{0.0, 0.0}, {402.0, 874.0}}
+            Other, 0x1188bf200, {{0.0, 0.0}, {402.0, 874.0}}
+              Other, 0x1188bf340, {{0.0, 0.0}, {402.0, 874.0}}
+                Other, 0x1188bf480, {{0.0, 0.0}, {402.0, 874.0}}
+                Other, 0x1188bf5c0, {{0.0, 0.0}, {402.0, 874.0}}
+                ScrollView, 0x1188bf700, {{0.0, 0.0}, {402.0, 874.0}}
+                  Other, 0x1188bf840, {{0.0, 0.0}, {402.0, 874.0}}
+                    Other, 0x1188bf980, {{0.0, 0.0}, {402.0, 874.0}}
+                      Other, 0x1188bfc00, {{0.0, 0.0}, {402.0, 874.0}}
+                      Other, 0x1188bfac0, {{0.0, 0.0}, {402.0, 126.0}}
+                      Other, 0x1188c4000, {{5.0, 70.0}, {48.0, 48.0}}
+                      StaticText, 0x1188c4140, {{18.7, 83.0}, {20.7, 22.0}}, label: 'KG'
+                      StaticText, 0x1188c4280, {{54.0, 84.7}, {61.3, 19.0}}, label: 'KG Taxi'
+                      Button, 0x1188c43c0, {{250.3, 70.0}, {48.0, 48.0}}, identifier: 'language_switcher', label: 'RU'
+                        StaticText, 0x1188c4500, {{265.3, 87.0}, {17.7, 14.3}}, label: 'RU'
+                      Button, 0x1188c4640, {{301.0, 70.0}, {46.0, 48.0}}, identifier: 'theme_toggle', label: 'Toggle theme'
+                        Image, 0x1188c4780, {{315.0, 84.0}, {20.0, 20.0}}, label: 'Toggle theme'
+                      Button, 0x1188c48c0, {{347.0, 70.0}, {48.0, 48.0}}, identifier: 'header_profile_button', label: 'Т'
+                        StaticText, 0x1188c4a00, {{366.3, 85.7}, {9.7, 16.7}}, label: 'Т'
+                      Other, 0x1188c4b40, {{0.0, 126.0}, {402.0, 255.0}}
+                      Other, 0x1188c4c80, {{0.0, 126.0}, {402.0, 748.0}}
+                      Other, 0x1188c4dc0, {{0.0, 126.0}, {402.0, 255.0}}
+                      Other, 0x1188c4f00, {{12.0, 331.0}, {166.3, 38.0}}
+                      Image, 0x1188c5040, {{24.0, 341.0}, {18.0, 18.0}}, label: 'Route'
+                      StaticText, 0x1188c5180, {{52.0, 341.7}, {45.3, 16.7}}, label: '0.8 км'
+                      StaticText, 0x1188c52c0, {{107.3, 339.0}, {7.3, 22.0}}, label: '•'
+                      StaticText, 0x1188c5400, {{124.7, 341.7}, {41.7, 16.7}}, label: '3 мин'
+                      Button, 0x1188c5540, {{342.0, 321.0}, {48.0, 48.0}}, identifier: 'gps_locate_button', label: 'Моё местоположение'
+                        Image, 0x1188c5680, {{356.0, 335.0}, {20.0, 20.0}}, label: 'Моё местоположение'
+                      Other, 0x1188c57c0, {{0.0, 381.0}, {402.0, 493.0}}
+                        Other, 0x1188c5900, {{14.0, 393.0}, {374.0, 481.0}}
+                        Button, 0x1188c5a40, {{30.0, 408.7}, {342.0, 48.0}}, identifier: 'trip_card_header', label: 'В поездке • 38%, PIN, 9305, Комфорт • 151 сом'
+                          StaticText, 0x1188c5b80, {{30.0, 416.0}, {138.7, 19.0}}, label: 'В поездке • 38%'
+                          Other, 0x1188c5cc0, {{297.7, 409.0}, {74.3, 47.0}}
+                            StaticText, 0x1188c5e00, {{325.7, 415.0}, {18.7, 13.0}}, label: 'PIN'
+                            StaticText, 0x1188c5f40, {{309.7, 428.0}, {50.3, 22.0}}, identifier: 'safety_pin_value', label: '9305'
+                          StaticText, 0x1188c6080, {{30.0, 435.0}, {110.3, 14.3}}, label: 'Комфорт • 151 сом'
+                        Other, 0x1188c61c0, {{30.0, 468.0}, {342.0, 6.0}}, value: 54%
+                        Other, 0x1188c6300, {{42.0, 498.0}, {52.0, 52.0}}, identifier: 'driver_photo'
+                        Other, 0x1188c6440, {{42.0, 498.0}, {318.0, 52.0}}
+                        Image, 0x1188c6580, {{42.0, 498.0}, {52.0, 52.0}}, label: 'Водитель'
+                        StaticText, 0x1188c66c0, {{104.0, 498.7}, {256.0, 36.7}}, label: 'Учебный водитель ★ 4.9 • 120 поездок'
+                        StaticText, 0x1188c6800, {{104.0, 535.3}, {164.0, 14.3}}, label: 'Toyota Camry • 01KG777AAA'
+                        StaticText, 0x1188c6940, {{30.0, 582.7}, {181.0, 14.3}}, label: 'A: улица Токтогула, 259, Бишкек'
+                        Button, 0x1188c6a80, {{211.0, 574.0}, {161.0, 48.0}}, identifier: 'edit_destination_in_trip_button', label: 'Изменить маршрут'
+                          StaticText, 0x1188c6bc0, {{243.0, 591.0}, {117.0, 14.3}}, label: 'Изменить маршрут'
+                        StaticText, 0x1188c6d00, {{30.0, 597.0}, {181.0, 16.7}}, label: 'B: Иманалы Айдарбеков көчөсү, Бишкек'
+                        Button, 0x1188c6e40, {{30.0, 633.0}, {342.0, 48.0}}, identifier: 'open_driver_chat_button', label: 'Чат с водителем'
+                          StaticText, 0x1188c6f80, {{153.3, 648.0}, {121.7, 18.0}}, label: 'Чат с водителем'
+                        Other, 0x1188c70c0, {{30.0, 692.0}, {342.0, 120.3}}, identifier: 'driver_payment_card'
+                        StaticText, 0x1188c7200, {{42.0, 704.0}, {137.7, 22.0}}, label: 'К оплате: 151 сом'
+                        Button, 0x1188c7340, {{42.0, 732.0}, {105.3, 48.0}}, identifier: 'trip_pay_cash', label: 'Наличные', Selected
+                          StaticText, 0x1188c7480, {{58.0, 747.7}, {73.3, 16.7}}, label: 'Наличные'
+                        Button, 0x1188c75c0, {{155.3, 732.0}, {83.0, 48.0}}, identifier: 'trip_pay_transfer', label: 'Картой'
+                          StaticText, 0x1188c7700, {{171.3, 747.7}, {51.0, 16.7}}, label: 'Картой'
+                        StaticText, 0x1188c7840, {{42.0, 786.0}, {268.3, 14.3}}, label: 'Оплата наличными водителю после поездки.'
+                        Button, 0x1188c7980, {{30.0, 824.3}, {139.0, 48.0}}, identifier: 'sos_102_button', label: 'SOS 112'
+                          StaticText, 0x1188c7ac0, {{82.0, 839.3}, {57.0, 18.0}}, label: 'SOS 112'
+                        Button, 0x1188c7c00, {{177.0, 824.3}, {48.0, 48.0}}, identifier: 'trigger_ridecheck_button', label: 'RideCheck safety check'
+                          Image, 0x1188c7d40, {{189.0, 836.3}, {24.0, 24.0}}, label: 'RideCheck safety check'
+                        Button, 0x1188c7e80, {{233.0, 824.3}, {139.0, 48.0}}, identifier: 'share_route_button', label: 'Поделиться'
+                          StaticText, 0x1188fc000, {{271.0, 839.3}, {85.3, 18.0}}, label: 'Поделиться'
+    Window, 0x1188fc140, {{0.0, 0.0}, {402.0, 874.0}}
+      Other, 0x1188fc280, {{0.0, 0.0}, {402.0, 874.0}}
+        Other, 0x1188fc3c0, {{0.0, 0.0}, {402.0, 874.0}}
+Path to element:
+ →Application, 0x1188bfd40, pid: 73649, label: 'KG Taxi'
+Query chain:
+ →Find: Target Application 'com.kgtaxi.app'
+  Output: {
+    Application, 0x1188fc500, pid: 73649, label: 'KG Taxi'
+  }

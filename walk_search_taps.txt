@@ -1,0 +1,5 @@
+-[Walk test5Search] 1: before (16.0, 418.0, 370.0, 56.0), opened
+-[Walk test8Pin] 1: before (16.0, 418.0, 370.0, 56.0), opened
+-[PracticeOrder test1Ride] 1: before (16.0, 418.0, 370.0, 56.0), opened
+-[PracticeOrder test2Cancel] 1: before (16.0, 362.0, 370.0, 56.0), opened
+-[PracticeOrder test3NoInternet] 1: before (16.0, 362.0, 370.0, 56.0), opened

@@ -1,0 +1,110 @@
+Attributes: Application, 0x107d33840, pid: 40028, label: 'KG Taxi'
+Element subtree:
+ →Application, 0x107d33840, pid: 40028, label: 'KG Taxi'
+    Window (Main), 0x107d33980, {{0.0, 0.0}, {402.0, 874.0}}
+      Other, 0x107d33ac0, {{0.0, 0.0}, {402.0, 874.0}}
+        Other, 0x107d33c00, {{0.0, 0.0}, {402.0, 874.0}}
+          Other, 0x107d33d40, {{0.0, 0.0}, {402.0, 874.0}}
+            Other, 0x107d33e80, {{0.0, 0.0}, {402.0, 874.0}}
+              Other, 0x107c87340, {{0.0, 0.0}, {402.0, 874.0}}
+                Other, 0x115165680, {{0.0, 0.0}, {402.0, 874.0}}
+                Other, 0x107d34000, {{0.0, 0.0}, {402.0, 874.0}}
+                ScrollView, 0x107d34140, {{0.0, 0.0}, {402.0, 874.0}}
+                  Other, 0x107d34280, {{0.0, 0.0}, {402.0, 874.0}}
+                    Other, 0x107d343c0, {{0.0, 0.0}, {402.0, 874.0}}
+                      Other, 0x107d34500, {{0.0, 0.0}, {402.0, 874.0}}
+                      Other, 0x107d34640, {{0.0, 0.0}, {402.0, 182.0}}
+                      Other, 0x107d34780, {{5.0, 70.0}, {48.0, 48.0}}
+                      StaticText, 0x107d348c0, {{18.7, 83.0}, {20.7, 22.0}}, label: 'KG'
+                      StaticText, 0x107d34a00, {{54.0, 84.7}, {61.3, 19.0}}, label: 'KG Taxi'
+                      Button, 0x107d34b40, {{250.3, 70.0}, {48.0, 48.0}}, identifier: 'language_switcher', label: 'RU'
+                        StaticText, 0x107d34c80, {{265.3, 87.0}, {17.7, 14.3}}, label: 'RU'
+                      Button, 0x107d34dc0, {{301.0, 70.0}, {46.0, 48.0}}, identifier: 'theme_toggle', label: 'Toggle theme'
+                        Image, 0x107d34f00, {{315.0, 84.0}, {20.0, 20.0}}, label: 'Toggle theme'
+                      Button, 0x107d35040, {{347.0, 70.0}, {48.0, 48.0}}, identifier: 'header_profile_button', label: 'Профиль'
+                        Image, 0x107d35180, {{361.0, 84.0}, {20.0, 20.0}}, label: 'Профиль'
+                      Button, 0x107d352c0, {{12.0, 126.0}, {378.0, 48.0}}, identifier: 'header_guest_hint', label: 'Войдите, чтобы сохранить поездки и адреса'
+                        StaticText, 0x107d35400, {{24.0, 143.0}, {336.0, 14.3}}, label: 'Войдите, чтобы сохранить поездки и адреса'
+                      Other, 0x107d35540, {{0.0, 182.0}, {402.0, 692.0}}
+                      Other, 0x107d35680, {{0.0, 182.0}, {402.0, 692.0}}, identifier: 'food_screen'
+                      Button, 0x107d357c0, {{8.0, 188.0}, {48.0, 48.0}}, label: 'Назад'
+                        Image, 0x107d35900, {{20.0, 200.0}, {24.0, 24.0}}, label: 'Назад'
+                      StaticText, 0x107d35a40, {{56.0, 201.3}, {147.7, 21.3}}, label: 'Еда и продукты'
+                      Other, 0x107d35b80, {{0.0, 242.0}, {402.0, 632.0}}
+                        TextView, 0x107d35cc0, {{16.0, 242.0}, {370.0, 56.0}}, identifier: 'shop_search', label: 'Блюдо, кафе или магазин'
+                          Other, 0x107d35e00, {{16.0, 242.0}, {370.0, 56.0}}
+                          Other, 0x107d35f40, {{68.0, 246.0}, {302.0, 48.0}}
+                          StaticText, 0x107d36080, {{68.0, 259.0}, {189.0, 22.0}}, label: 'Блюдо, кафе или магазин'
+                        Button, 0x107d361c0, {{16.0, 310.0}, {118.0, 70.7}}, identifier: 'food_kind_Из кафе', label: 'Из кафе'
+                          StaticText, 0x107d36300, {{46.0, 352.0}, {58.0, 16.7}}, label: 'Из кафе'
+                        Button, 0x107d36440, {{142.0, 310.0}, {118.0, 70.7}}, identifier: 'food_kind_Продукты', label: 'Продукты'
+                          StaticText, 0x107d36580, {{165.0, 352.0}, {72.0, 16.7}}, label: 'Продукты'
+                        Button, 0x107d366c0, {{268.0, 310.0}, {118.0, 70.7}}, identifier: 'food_kind_Аптека', label: 'Аптека'
+                          StaticText, 0x107d36800, {{301.7, 352.0}, {50.7, 16.7}}, label: 'Аптека'
+                        Button, 0x107d36940, {{16.0, 392.7}, {58.3, 48.0}}, identifier: 'places_all', label: 'Все', Selected
+                          StaticText, 0x107d36a80, {{32.0, 408.3}, {26.3, 16.7}}, label: 'Все'
+                        Button, 0x107d36bc0, {{82.3, 392.7}, {148.7, 48.0}}, label: 'Открыто сейчас'
+                          StaticText, 0x107d36d00, {{98.3, 408.3}, {116.7, 16.7}}, label: 'Открыто сейчас'
+                        Button, 0x107d36e40, {{239.0, 392.7}, {87.0, 48.0}}, label: '24 часа'
+                          StaticText, 0x107d36f80, {{255.0, 408.3}, {55.0, 16.7}}, label: '24 часа'
+                        Button, 0x107d370c0, {{16.0, 444.7}, {114.3, 48.0}}, identifier: 'places_filters', label: 'Фильтры'
+                          StaticText, 0x107d37200, {{50.0, 460.3}, {64.3, 16.7}}, label: 'Фильтры'
+                        Button, 0x107d37340, {{138.3, 444.7}, {91.7, 48.0}}, identifier: 'places_view_map', label: 'Карта'
+                          Other, 0x107d37480, {{131.3, 444.7}, {48.0, 48.0}}
+                          StaticText, 0x107d375c0, {{172.3, 460.3}, {41.7, 16.7}}, label: 'Карта'
+                        Button, 0x107d37700, {{16.0, 504.7}, {370.0, 60.3}}, identifier: 'shop_row', label: 'Пример: кафе «Ала-Тоо», ул. Ленина · 09:00–22:00'
+                          StaticText, 0x107d37840, {{28.0, 516.7}, {199.3, 22.0}}, label: 'Пример: кафе «Ала-Тоо»'
+                          StaticText, 0x107d37980, {{28.0, 538.7}, {148.7, 14.3}}, label: 'ул. Ленина · 09:00–22:00'
+                        Button, 0x107d37ac0, {{16.0, 577.0}, {180.0, 174.7}}, identifier: 'shop_tile', label: 'Аль Барака, 100 м, часы не указаны'
+                          Other, 0x107d37c00, {{16.0, 577.0}, {180.0, 104.0}}
+                          StaticText, 0x107d37d40, {{26.0, 691.0}, {89.0, 22.0}}, label: 'Аль Барака'
+                          StaticText, 0x107d37e80, {{26.0, 713.0}, {33.3, 14.3}}, label: '100 м'
+                          StaticText, 0x107d3c000, {{26.0, 727.3}, {99.0, 14.3}}, label: 'часы не указаны'
+                        Button, 0x107d3c140, {{206.0, 577.0}, {180.0, 174.7}}, identifier: 'shop_tile', label: 'Нур-Райка, 100 м, часы не указаны'
+                          Other, 0x107d3c280, {{206.0, 577.0}, {180.0, 104.0}}
+                          StaticText, 0x107d3c3c0, {{216.0, 691.0}, {84.7, 22.0}}, label: 'Нур-Райка'
+                          StaticText, 0x107d3c500, {{216.0, 713.0}, {33.3, 14.3}}, label: '100 м'
+                          StaticText, 0x107d3c640, {{216.0, 727.3}, {99.0, 14.3}}, label: 'часы не указаны'
+                        Button, 0x107d3c780, {{16.0, 763.7}, {180.0, 110.3}}, identifier: 'shop_tile'
+                          Other, 0x107d3c8c0, {{16.0, 763.7}, {180.0, 104.0}}
+                        Button, 0x107d3ca00, {{206.0, 763.7}, {180.0, 110.3}}, identifier: 'shop_tile'
+                          Other, 0x107d3cb40, {{206.0, 763.7}, {180.0, 104.0}}
+                        Button, 0x107d3cc80, {{16.0, 950.3}, {180.0, 174.7}}, identifier: 'shop_tile'
+                        Button, 0x107d3cdc0, {{206.0, 950.3}, {180.0, 174.7}}, identifier: 'shop_tile'
+                        Button, 0x107d3cf00, {{16.0, 1137.0}, {180.0, 174.7}}, identifier: 'shop_tile'
+                        Button, 0x107d3d040, {{206.0, 1137.0}, {180.0, 174.7}}, identifier: 'shop_tile'
+                        Button, 0x107d3d180, {{16.0, 1323.7}, {180.0, 174.7}}, identifier: 'shop_tile'
+                        Button, 0x107d3d2c0, {{206.0, 1323.7}, {180.0, 174.7}}, identifier: 'shop_tile'
+                        Button, 0x107d3d400, {{16.0, 1510.3}, {180.0, 174.7}}, identifier: 'shop_tile'
+                        Button, 0x107d3d540, {{206.0, 1510.3}, {180.0, 174.7}}, identifier: 'shop_tile'
+                        Button, 0x107d3d680, {{16.0, 1697.0}, {180.0, 174.7}}, identifier: 'shop_tile'
+                        Button, 0x107d3d7c0, {{206.0, 1697.0}, {180.0, 174.7}}, identifier: 'shop_tile'
+                        Button, 0x107d3d900, {{16.0, 1883.7}, {180.0, 174.7}}, identifier: 'shop_tile'
+                        Button, 0x107d3da40, {{206.0, 1883.7}, {180.0, 174.7}}, identifier: 'shop_tile'
+                        Button, 0x107d3db80, {{16.0, 2070.3}, {180.0, 174.7}}, identifier: 'shop_tile'
+                        Button, 0x107d3dcc0, {{206.0, 2070.3}, {180.0, 174.7}}, identifier: 'shop_tile'
+                        Button, 0x107d3de00, {{16.0, 2257.0}, {180.0, 174.7}}, identifier: 'shop_tile'
+                        Button, 0x107d3df40, {{206.0, 2257.0}, {180.0, 174.7}}, identifier: 'shop_tile'
+                        Button, 0x107d3e080, {{16.0, 2443.7}, {180.0, 174.7}}, identifier: 'shop_tile'
+                        Button, 0x107d3e1c0, {{206.0, 2443.7}, {180.0, 174.7}}, identifier: 'shop_tile'
+                        Button, 0x107d3e300, {{16.0, 2630.3}, {180.0, 174.7}}, identifier: 'shop_tile'
+                        Button, 0x107d3e440, {{206.0, 2630.3}, {180.0, 174.7}}, identifier: 'shop_tile'
+                        Button, 0x107d3e580, {{16.0, 2817.0}, {180.0, 174.7}}, identifier: 'shop_tile'
+                        Button, 0x107d3e6c0, {{206.0, 2817.0}, {180.0, 174.7}}, identifier: 'shop_tile'
+                        Button, 0x107d3e800, {{16.0, 3003.7}, {180.0, 174.7}}, identifier: 'shop_tile'
+                        Button, 0x107d3e940, {{206.0, 3003.7}, {180.0, 174.7}}, identifier: 'shop_tile'
+                        Button, 0x107d3ea80, {{16.0, 3190.3}, {180.0, 174.7}}, identifier: 'shop_tile'
+                        Button, 0x107d3ebc0, {{206.0, 3190.3}, {180.0, 174.7}}, identifier: 'shop_tile'
+                        StaticText, 0x107d3ed00, {{16.0, 3377.0}, {336.0, 14.3}}, label: 'Показаны ближайшие. Остальные найдите по названию.'
+                        Button, 0x107d3ee40, {{16.0, 3403.3}, {370.0, 50.0}}, identifier: 'buy_by_list'
+                        StaticText, 0x107d3ef80, {{16.0, 3465.3}, {165.3, 13.0}}, label: '© OpenStreetMap contributors'
+    Window, 0x107d3f0c0, {{0.0, 0.0}, {402.0, 874.0}}
+      Other, 0x107d3f200, {{0.0, 0.0}, {402.0, 874.0}}
+        Other, 0x107d3f340, {{0.0, 0.0}, {402.0, 874.0}}
+Path to element:
+ →Application, 0x107d33840, pid: 40028, label: 'KG Taxi'
+Query chain:
+ →Find: Target Application 'com.kgtaxi.app'
+  Output: {
+    Application, 0x107d3f480, pid: 40028, label: 'KG Taxi'
+  }

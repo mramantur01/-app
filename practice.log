@@ -1,0 +1,10 @@
+Test Case '-[KGTaxiWalk.PracticeOrder test1Ride]' started.
+Test Case '-[KGTaxiWalk.PracticeOrder test1Ride]' passed (327.096 seconds).
+Test Case '-[KGTaxiWalk.PracticeOrder test2Cancel]' started.
+Test Case '-[KGTaxiWalk.PracticeOrder test2Cancel]' passed (165.024 seconds).
+Test Case '-[KGTaxiWalk.PracticeOrder test3NoInternet]' started.
+Test Case '-[KGTaxiWalk.PracticeOrder test3NoInternet]' passed (138.632 seconds).
+	 Executed 3 tests, with 0 failures (0 unexpected) in 630.753 (630.765) seconds
+	 Executed 3 tests, with 0 failures (0 unexpected) in 630.753 (630.766) seconds
+	 Executed 3 tests, with 0 failures (0 unexpected) in 630.753 (630.769) seconds
+** TEST EXECUTE SUCCEEDED **

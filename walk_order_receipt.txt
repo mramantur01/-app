@@ -1,0 +1,79 @@
+Attributes: Application, 0x116c72d00, pid: 73649, label: 'KG Taxi'
+Element subtree:
+ →Application, 0x116c72d00, pid: 73649, label: 'KG Taxi'
+    Window (Main), 0x116c72300, {{0.0, 0.0}, {402.0, 874.0}}
+      Other, 0x116c71680, {{0.0, 0.0}, {402.0, 874.0}}
+        Other, 0x116c70dc0, {{0.0, 0.0}, {402.0, 874.0}}
+          Other, 0x116c70f00, {{0.0, 0.0}, {402.0, 874.0}}
+            Other, 0x116c730c0, {{0.0, 0.0}, {402.0, 874.0}}
+              Other, 0x116c70c80, {{0.0, 0.0}, {402.0, 874.0}}
+                Other, 0x116c73200, {{0.0, 0.0}, {402.0, 874.0}}
+                Other, 0x116c72080, {{0.0, 0.0}, {402.0, 874.0}}
+                ScrollView, 0x116c72940, {{0.0, 0.0}, {402.0, 874.0}}
+                  Other, 0x116c73840, {{0.0, 0.0}, {402.0, 874.0}}
+        Other, 0x116c71400, {{0.0, 0.0}, {402.0, 874.0}}
+          Other, 0x116c71540, {{0.0, 0.0}, {402.0, 874.0}}
+            Other, 0x116c735c0, {{0.0, 0.0}, {402.0, 874.0}}
+              Other, 0x116c71cc0, {{0.0, 0.0}, {402.0, 874.0}}
+            Other, 0x116c717c0, {{0.0, 0.0}, {402.0, 874.0}}
+            ScrollView, 0x116c71f40, {{0.0, 0.0}, {402.0, 874.0}}
+              Other, 0x116c721c0, {{0.0, 0.0}, {402.0, 874.0}}
+                Other, 0x116c71e00, {{0.0, 0.0}, {402.0, 874.0}}
+                  Other, 0x10762f200, {{0.0, 0.0}, {402.0, 874.0}}
+                  Other, 0x116d3e080, {{41.0, 116.7}, {320.0, 669.0}}
+                  Other, 0x116d3e6c0, {{41.0, 116.7}, {320.0, 669.0}}
+                  StaticText, 0x116d3f980, {{65.0, 143.7}, {184.3, 21.3}}, label: 'Электронный чек'
+                  Other, 0x116d3f200, {{257.3, 140.7}, {79.7, 27.0}}
+                  StaticText, 0x116d3f340, {{265.3, 144.7}, {63.7, 19.0}}, label: '151 сом'
+                  Other, 0x116d3f5c0, {{65.0, 183.7}, {272.0, 506.0}}
+                    Other, 0x116d3ef80, {{65.0, 183.7}, {272.0, 148.0}}
+                    StaticText, 0x116d3fc00, {{77.0, 195.7}, {136.3, 20.0}}, label: 'Комфорт • Бишкек'
+                    StaticText, 0x116d3d180, {{77.0, 219.7}, {226.7, 14.3}}, label: 'Откуда: улица Токтогула, 259, Бишкек'
+                    StaticText, 0x116d3e580, {{77.0, 238.0}, {248.0, 30.3}}, label: 'Куда: Иманалы Айдарбеков көчөсү, Бишкек'
+                    StaticText, 0x116d3e800, {{77.0, 272.3}, {248.0, 30.3}}, label: 'Водитель: Учебный водитель (Toyota Camry • 01KG777AAA)'
+                    StaticText, 0x116d3f480, {{77.0, 306.7}, {208.0, 13.0}}, label: 'Оплата: наличные или QR • PIN: 9305'
+                    StaticText, 0x116d3cb40, {{65.0, 343.7}, {124.0, 16.7}}, label: 'Оцените поездку'
+                    Button, 0x116d3e300, {{81.0, 372.3}, {48.0, 48.0}}, label: 'Star 1'
+                      Image, 0x116d3db80, {{89.0, 380.3}, {32.0, 32.0}}, label: 'Star 1'
+                    Button, 0x116d3da40, {{129.0, 372.3}, {48.0, 48.0}}, label: 'Star 2'
+                      Image, 0x116d3d7c0, {{137.0, 380.3}, {32.0, 32.0}}, label: 'Star 2'
+                    Button, 0x116d3d2c0, {{177.0, 372.3}, {48.0, 48.0}}, label: 'Star 3'
+                      Image, 0x116d3cf00, {{185.0, 380.3}, {32.0, 32.0}}, label: 'Star 3'
+                    Button, 0x116d3d540, {{225.0, 372.3}, {48.0, 48.0}}, label: 'Star 4'
+                      Image, 0x116d3ea80, {{233.0, 380.3}, {32.0, 32.0}}, label: 'Star 4'
+                    Button, 0x116d3c000, {{273.0, 372.3}, {48.0, 48.0}}, label: 'Star 5'
+                      Image, 0x116d3e1c0, {{281.0, 380.3}, {32.0, 32.0}}, label: 'Star 5'
+                    StaticText, 0x116d3ebc0, {{65.0, 444.3}, {128.3, 16.7}}, label: 'Чаевые водителю'
+                    Button, 0x116d3e440, {{65.0, 473.0}, {48.0, 48.0}}, label: '0', Selected
+                      StaticText, 0x116d3c140, {{84.3, 488.7}, {9.3, 16.7}}, label: '0'
+                    Button, 0x116d3d680, {{119.0, 473.0}, {59.7, 48.0}}, label: '+50'
+                      StaticText, 0x116d3c280, {{135.0, 488.7}, {27.7, 16.7}}, label: '+50'
+                    Button, 0x116d3c3c0, {{184.7, 473.0}, {67.0, 48.0}}, label: '+100'
+                      StaticText, 0x116d3c640, {{200.7, 488.7}, {35.0, 16.7}}, label: '+100'
+                    Button, 0x116d3c500, {{257.7, 473.0}, {68.7, 48.0}}, label: '+200'
+                      StaticText, 0x116d3de00, {{273.7, 488.7}, {36.7, 16.7}}, label: '+200'
+                    Button, 0x116d3c780, {{65.0, 533.0}, {132.0, 48.0}}, identifier: 'receipt_favorite_driver_chip', label: 'В избранные'
+                      Other, 0x116d3c8c0, {{56.7, 533.3}, {48.0, 48.0}}
+                      StaticText, 0x116d3fac0, {{96.0, 550.7}, {72.0, 13.0}}, label: 'В избранные'
+                    Button, 0x116d3d040, {{205.0, 533.0}, {132.0, 48.0}}, identifier: 'receipt_block_driver_chip', label: 'Не назначать'
+                      Other, 0x116d3dcc0, {{196.7, 533.3}, {48.0, 48.0}}
+                      StaticText, 0x116d3cdc0, {{236.0, 550.7}, {74.7, 13.0}}, label: 'Не назначать'
+                    StaticText, 0x116d3f0c0, {{65.0, 593.0}, {272.0, 36.7}}, label: 'Оплата наличными водителю: 151 сом'
+                    Button, 0x116d3f840, {{65.0, 641.7}, {86.7, 48.0}}, identifier: 'export_receipt_pdf_button', label: 'PDF'
+                      StaticText, 0x116d3cc80, {{106.7, 659.3}, {21.7, 13.0}}, label: 'PDF'
+                    Button, 0x116d3d400, {{157.7, 641.7}, {86.7, 48.0}}, identifier: 'share_b2b_receipt_button', label: 'Чек'
+                      StaticText, 0x116d3ed00, {{199.7, 659.3}, {20.7, 13.0}}, label: 'Чек'
+                    Button, 0x116d3ee40, {{250.3, 641.7}, {86.7, 48.0}}, identifier: 'lost_item_toggle_button', label: 'Вещь'
+                      StaticText, 0x116d3df40, {{288.0, 659.3}, {29.7, 13.0}}, label: 'Вещь'
+                  Button, 0x116d3fd40, {{241.0, 713.7}, {96.0, 48.0}}, identifier: 'submit_trip_review_button', label: 'Готово'
+                    StaticText, 0x116d3fe80, {{265.0, 728.7}, {48.0, 18.0}}, label: 'Готово'
+    Window, 0x116d3e940, {{0.0, 0.0}, {402.0, 874.0}}
+      Other, 0x1188be580, {{0.0, 0.0}, {402.0, 874.0}}
+        Other, 0x1188bebc0, {{0.0, 0.0}, {402.0, 874.0}}
+Path to element:
+ →Application, 0x116c72d00, pid: 73649, label: 'KG Taxi'
+Query chain:
+ →Find: Target Application 'com.kgtaxi.app'
+  Output: {
+    Application, 0x1188bfd40, pid: 73649, label: 'KG Taxi'
+  }

@@ -1,0 +1,154 @@
+2026-12-31 18:48:21.764 Df KGTaxi[73649:31787] [com.apple.CFNetwork:Summary] Task <AE510957-447E-4066-8DF7-5411394A7B41>.<1> summary for task success {transaction_duration_ms=245, response_status=200, connection=7, protocol="http/1.1", domain_lookup_duration_ms=0, connect_duration_ms=1, secure_connection_duration_ms=0, private_relay=false, request_start_ms=3, request_duration_ms=0, response_start_ms=244, response_dur
+2026-12-31 18:48:26.500 Df KGTaxi[73649:3396a] [com.apple.CFNetwork:Summary] Task <60E98C67-EB19-4AA2-8D14-D2768F763C0A>.<10> summary for task success {transaction_duration_ms=159, response_status=200, connection=5, reused=1, reused_after_ms=57317, request_start_ms=4, request_duration_ms=0, response_start_ms=159, response_duration_ms=0, request_bytes=109, request_throughput_kbps=1133, response_bytes=808, response_thr
+2026-12-31 18:48:51.262 Df KGTaxi[73649:33b30] [com.apple.CFNetwork:Summary] Task <80988309-4329-4A90-B1F2-0838EDF74B36>.<11> summary for task success {transaction_duration_ms=161, response_status=200, connection=5, reused=1, reused_after_ms=24602, request_start_ms=2, request_duration_ms=0, response_start_ms=158, response_duration_ms=2, request_bytes=115, request_throughput_kbps=6052, response_bytes=1456, response_th
+2026-12-31 18:48:56.149 Df KGTaxi[73649:33b36] [com.apple.CFNetwork:Summary] Task <C67F4FC3-0F63-4D81-A961-09A9A1F98FCC>.<12> summary for task success {transaction_duration_ms=202, response_status=200, connection=5, reused=1, reused_after_ms=4692, request_start_ms=11, request_duration_ms=4, response_start_ms=201, response_duration_ms=0, request_bytes=115, request_throughput_kbps=192, response_bytes=1378, response_thr
+2026-12-31 18:49:01.465 Df KGTaxi[73649:34634] [com.apple.CFNetwork:Summary] Task <8243C626-8385-405D-8E26-D9F40027E325>.<13> summary for task success {transaction_duration_ms=185, response_status=200, connection=5, reused=1, reused_after_ms=5134, request_start_ms=4, request_duration_ms=1, response_start_ms=169, response_duration_ms=15, request_bytes=116, request_throughput_kbps=852, response_bytes=1315, response_thr
+2026-12-31 18:49:06.784 Df KGTaxi[73649:34750] [com.apple.CFNetwork:Summary] Task <4B8BD7A0-AEE9-49B7-B4D8-70A01BE1258C>.<14> summary for task success {transaction_duration_ms=184, response_status=200, connection=5, reused=1, reused_after_ms=5154, request_start_ms=18, request_duration_ms=0, response_start_ms=182, response_duration_ms=1, request_bytes=115, request_throughput_kbps=2584, response_bytes=1242, response_th
+2026-12-31 18:49:10.602 Df KGTaxi[73649:34750] [com.apple.CFNetwork:Summary] Task <E57D83D1-28E0-4F83-819F-1F6AA9A013ED>.<15> summary for task success {transaction_duration_ms=161, response_status=200, connection=5, reused=1, reused_after_ms=3657, request_start_ms=5, request_duration_ms=0, response_start_ms=160, response_duration_ms=1, request_bytes=116, request_throughput_kbps=7083, response_bytes=690, response_thro
+2026-12-31 18:50:25.604 Df KGTaxi[73649:34ace] [com.apple.network:connection] [C5 6711B0AE-8FBF-4F4C-96C8-861F54645749 router.project-osrm.org:443 quic-connection, url: https://router.project-osrm.org/route/v1/driving/74.5698,42.8746;74.57476387481937,42.87063713770759, definite, attribution: developer] cancel
+2026-12-31 18:50:25.604 Df KGTaxi[73649:34ace] [com.apple.network:connection] [C5 6711B0AE-8FBF-4F4C-96C8-861F54645749 router.project-osrm.org:443 quic-connection, url: https://router.project-osrm.org/route/v1/driving/74.5698,42.8746;74.57476387481937,42.87063713770759, definite, attribution: developer] cancelled
+	[C5.1.1.1 219AEB58-D4A8-4D0D-AC35-3138C8A36AB7 192.168.64.3:63152<->5.148.170.168:443]
+	Connected Path: satisfied (Path is satisfied), interface: en0
+	Privacy Stance: Not Eligible
+	Duration: 198.934s, DNS @0.007s took 0.007s, TCP @0.034s took 0.167s, TLS 1.3 took 0.321s
+	bytes in/out: 14380/2881, packets in/out: 12/13, rtt: 0.158s, retransmitted bytes: 0, out-of-order bytes: 0
+	ecn packets sent/acked/marked/lost: 13/12/0/0
+2026-12-31 18:51:24.816 Df KGTaxi[87527:383da] [com.apple.network:connection] [C1 49E4FA7D-1F30-416A-B752-7B57F7095AF0 api.open-meteo.com:443 quic-connection, url: https://api.open-meteo.com/v1/forecast, definite, attribution: developer, context: com.apple.CFNetwork.NSURLSession.{8F34B4C7-9715-4FFD-AF47-AE2786774742}{(null)}{Y}{2}{0x0} (private), proc: 6FD7AF0B-B971-3E2B-B632-FABC6A9CA579, delegated upid: 0] start
+2026-12-31 18:51:25.563 Df KGTaxi[87527:3840d] [com.apple.CFNetwork:Summary] Task <62555190-FE27-488B-9CBE-1ADF75AFAEAC>.<1> summary for task success {transaction_duration_ms=1319, response_status=200, connection=1, protocol="http/1.1", domain_lookup_duration_ms=33, connect_duration_ms=142, secure_connection_duration_ms=82, private_relay=false, request_start_ms=907, request_duration_ms=2, response_start_ms=1318, resp
+2026-12-31 18:51:25.578 Df KGTaxi[87527:38412] [com.apple.network:connection] [C2 87DAE2B9-0C5D-407B-8F2E-0F6C3DA272DE air-quality-api.open-meteo.com:443 quic-connection, url: https://air-quality-api.open-meteo.com/v1/air-quality, definite, attribution: developer, context: com.apple.CFNetwork.NSURLSession.{8F34B4C7-9715-4FFD-AF47-AE2786774742}{(null)}{Y}{2}{0x0} (private), proc: 6FD7AF0B-B971-3E2B-B632-FABC6A9CA579, 
+2026-12-31 18:51:26.392 Df KGTaxi[87527:3840f] [com.apple.CFNetwork:Summary] Task <B1AC7B06-DD9B-43B1-BE89-55CB8B0307DC>.<2> summary for task success {transaction_duration_ms=817, response_status=200, connection=2, protocol="http/1.1", domain_lookup_duration_ms=2, connect_duration_ms=633, secure_connection_duration_ms=339, private_relay=false, request_start_ms=649, request_duration_ms=0, response_start_ms=813, respon
+2026-12-31 18:51:26.823 Df KGTaxi[87527:3840a] [com.apple.network:path] nw_path_evaluator_start [AEAAEAC5-1FF9-4530-858F-06FA9A4C95DB configuration.ls.apple.com:443 generic, url: https://configuration.ls.apple.com/config/defaults, attribution: developer]
+	path: satisfied (Path is satisfied), interface: en0
+2026-12-31 18:51:35.849 Df KGTaxi[87527:38402] [com.apple.CFNetwork:Summary] Task <787772E4-D563-4BC3-B367-30097448D079>.<3> summary for task success {transaction_duration_ms=0, response_status=200, cache_hit=true}
+2026-12-31 18:51:52.044 Df KGTaxi[87527:3895e] [com.apple.network:connection] [C4 399517D8-1831-48DE-861D-0010597AD5AC firebaselogging-pa.googleapis.com:443 quic-connection, url: https://firebaselogging-pa.googleapis.com/v1/firelog/legacy/batchlog, definite, attribution: developer, context: com.apple.CFNetwork.NSURLSession.{64A6B179-40BE-4052-90F8-A642C1B55A73}{(null)}{Y}{2}{0x0} (private), proc: 6FD7AF0B-B971-3E2B-B
+2026-12-31 18:51:52.071 Df KGTaxi[87527:38959] [com.apple.network:connection] [C5 717DD789-3E15-4968-952B-149C1A8156DB 172.217.118.4:443 quic-connection, url: https://firebaselogging-pa.googleapis.com/v1/firelog/legacy/batchlog, tls, definite, attribution: developer, context: com.apple.CFNetwork.NSURLSession.{64A6B179-40BE-4052-90F8-A642C1B55A73}{(null)}{Y}{2}{0x0} (private), proc: 6FD7AF0B-B971-3E2B-B632-FABC6A9CA57
+2026-12-31 18:51:53.856 Df KGTaxi[87527:38409] [com.apple.CFNetwork:Summary] Task <D127981A-D44D-45D9-9C80-A1CBE1A99F78>.<1> summary for task success {transaction_duration_ms=1816, response_status=200, connection=4, protocol="h3", domain_lookup_duration_ms=7, connect_duration_ms=52, secure_connection_duration_ms=50, private_relay=false, request_start_ms=112, request_duration_ms=4, response_start_ms=1810, response_dur
+2026-12-31 18:51:53.857 Df KGTaxi[87527:38959] [com.apple.network:connection] [C5 717DD789-3E15-4968-952B-149C1A8156DB 172.217.118.4:443 quic-connection, url: https://firebaselogging-pa.googleapis.com/v1/firelog/legacy/batchlog, tls, definite, attribution: developer] cancel
+2026-12-31 18:51:53.857 Df KGTaxi[87527:38959] [com.apple.network:connection] [C5 717DD789-3E15-4968-952B-149C1A8156DB 172.217.118.4:443 quic-connection, url: https://firebaselogging-pa.googleapis.com/v1/firelog/legacy/batchlog, tls, definite, attribution: developer] cancelled
+	[C5 AEC8C0A7-CBE7-44A0-8FAB-052A55E38914 192.168.64.3:50397<->172.217.118.4:443]
+	Connected Path: satisfied (Path is satisfied), interface: en0
+	Duration: 1.785s, QUIC @0.000s took 0.001s, TLS 1.3 took 0.045s
+	bytes in/out: 10853/6140, packets in/out: 16/16, rtt: 0.014s, retransmitted bytes: 0, out-of-order bytes: 1236
+	ecn packets sent/acked/marked/lost: 6/5/0/0
+2026-12-31 18:51:53.860 Df KGTaxi[87527:38959] [com.apple.network:connection] [C4 399517D8-1831-48DE-861D-0010597AD5AC firebaselogging-pa.googleapis.com:443 quic-connection, url: https://firebaselogging-pa.googleapis.com/v1/firelog/legacy/batchlog, definite, attribution: developer] cancel
+2026-12-31 18:51:53.866 Df KGTaxi[87527:38959] [com.apple.network:connection] [C4 399517D8-1831-48DE-861D-0010597AD5AC firebaselogging-pa.googleapis.com:443 quic-connection, url: https://firebaselogging-pa.googleapis.com/v1/firelog/legacy/batchlog, definite, attribution: developer] cancelled
+	[C4.1.1.1 AEC8C0A7-CBE7-44A0-8FAB-052A55E38914 <NULL><->172.217.118.4:443]
+	Connected Path: satisfied (Path is satisfied), interface: en0
+	Privacy Stance: Not Eligible
+	Duration: 1.822s, DNS @0.004s took 0.007s, QUIC @0.024s took 0.051s
+	bytes in/out: 10853/6140, packets in/out: 16/16, rtt: 0.014s, retransmitted bytes: 0, out-of-order bytes: 1236
+	ecn packets sent/acked/marked/lost: 6/5/0/0
+2026-12-31 18:51:56.320 Df KGTaxi[87527:3895e] [com.apple.network:connection] [C1 49E4FA7D-1F30-416A-B752-7B57F7095AF0 api.open-meteo.com:443 quic-connection, url: https://api.open-meteo.com/v1/forecast, definite, attribution: developer] cancel
+2026-12-31 18:51:56.320 Df KGTaxi[87527:3895e] [com.apple.network:connection] [C1 49E4FA7D-1F30-416A-B752-7B57F7095AF0 api.open-meteo.com:443 quic-connection, url: https://api.open-meteo.com/v1/forecast, definite, attribution: developer] cancelled
+	[C1.1.1.1 4475B06B-B5C0-4EDA-A2B4-AF17A8459B4E 192.168.64.3:50755<->51.81.167.44:443]
+	Connected Path: satisfied (Path is satisfied), interface: en0
+	Privacy Stance: Not Eligible
+	Duration: 31.504s, DNS @0.125s took 0.033s, TCP @0.165s took 0.028s, TLS 1.3 took 0.082s
+	bytes in/out: 5488/1918, packets in/out: 4/4, rtt: 0.021s, retransmitted bytes: 0, out-of-order bytes: 0
+	ecn packets sent/acked/marked/lost: 0/0/0/0
+2026-12-31 18:51:57.423 Df KGTaxi[87527:3895e] [com.apple.network:connection] [C2 87DAE2B9-0C5D-407B-8F2E-0F6C3DA272DE air-quality-api.open-meteo.com:443 quic-connection, url: https://air-quality-api.open-meteo.com/v1/air-quality, definite, attribution: developer] cancel
+2026-12-31 18:51:57.423 Df KGTaxi[87527:3895e] [com.apple.network:connection] [C2 87DAE2B9-0C5D-407B-8F2E-0F6C3DA272DE air-quality-api.open-meteo.com:443 quic-connection, url: https://air-quality-api.open-meteo.com/v1/air-quality, definite, attribution: developer] cancelled
+	[C2.1.1.1 73588B48-B49A-4515-B8B9-D1AA441DB9F5 192.168.64.3:50759<->152.53.84.73:443]
+	Connected Path: satisfied (Path is satisfied), interface: en0
+	Privacy Stance: Not Eligible
+	Duration: 31.845s, DNS @0.003s took 0.002s, TCP @0.008s took 0.231s, TLS 1.3 took 0.339s
+	bytes in/out: 6548/1891, packets in/out: 6/4, rtt: 0.149s, retransmitted bytes: 0, out-of-order bytes: 0
+	ecn packets sent/acked/marked/lost: 0/0/0/0
+2026-12-31 18:52:12.696 Df KGTaxi[88868:393ce] [com.apple.network:connection] [C1 15BF416E-D89B-45BD-A5A1-3DDFDE910ACF api.open-meteo.com:443 quic-connection, url: https://api.open-meteo.com/v1/forecast, definite, attribution: developer, context: com.apple.CFNetwork.NSURLSession.{43914732-D106-4653-91E5-44051965C5CF}{(null)}{Y}{2}{0x0} (private), proc: 6FD7AF0B-B971-3E2B-B632-FABC6A9CA579, delegated upid: 0] start
+2026-12-31 18:52:13.646 Df KGTaxi[88868:394cf] [com.apple.CFNetwork:Summary] Task <CB330AB3-670F-4EB5-89B8-47A0AFD287E1>.<1> summary for task success {transaction_duration_ms=1018, response_status=200, connection=1, protocol="http/1.1", domain_lookup_duration_ms=69, connect_duration_ms=757, secure_connection_duration_ms=297, private_relay=false, request_start_ms=936, request_duration_ms=0, response_start_ms=981, resp
+2026-12-31 18:52:13.659 Df KGTaxi[88868:39380] [com.apple.network:connection] [C2 D9D4E887-3561-4215-8CEE-DE0402A57E4A air-quality-api.open-meteo.com:443 quic-connection, url: https://air-quality-api.open-meteo.com/v1/air-quality, definite, attribution: developer, context: com.apple.CFNetwork.NSURLSession.{43914732-D106-4653-91E5-44051965C5CF}{(null)}{Y}{2}{0x0} (private), proc: 6FD7AF0B-B971-3E2B-B632-FABC6A9CA579, 
+2026-12-31 18:52:14.434 Df KGTaxi[88868:39448] [com.apple.CFNetwork:Summary] Task <F434D86C-1F58-43A5-B6AA-26471963B00C>.<2> summary for task success {transaction_duration_ms=779, response_status=200, connection=2, protocol="http/1.1", domain_lookup_duration_ms=29, connect_duration_ms=526, secure_connection_duration_ms=358, private_relay=false, request_start_ms=616, request_duration_ms=0, response_start_ms=777, respo
+2026-12-31 18:52:16.282 Df KGTaxi[88868:3943e] [com.apple.network:path] nw_path_evaluator_start [16A8E164-1FBB-4680-9A00-29D5B6801F1A configuration.ls.apple.com:443 generic, url: https://configuration.ls.apple.com/config/defaults, attribution: developer]
+	path: satisfied (Path is satisfied), interface: en0
+2026-12-31 18:52:24.995 Df KGTaxi[88868:39562] [com.apple.CFNetwork:Summary] Task <DA284282-F6DD-4AFE-8383-2475BFD29591>.<3> summary for task success {transaction_duration_ms=1, response_status=200, cache_hit=true}
+2026-12-31 18:52:38.299 Df KGTaxi[88868:393d2] [com.apple.CFNetwork:Summary] Task <9CC4E54E-4A7B-40B1-81A2-9B303736F103>.<4> summary for task success {transaction_duration_ms=3, response_status=200, cache_hit=true}
+2026-12-31 18:52:43.857 Df KGTaxi[88868:394cf] [com.apple.network:connection] [C1 15BF416E-D89B-45BD-A5A1-3DDFDE910ACF api.open-meteo.com:443 quic-connection, url: https://api.open-meteo.com/v1/forecast, definite, attribution: developer] cancel
+2026-12-31 18:52:43.857 Df KGTaxi[88868:394cf] [com.apple.network:connection] [C1 15BF416E-D89B-45BD-A5A1-3DDFDE910ACF api.open-meteo.com:443 quic-connection, url: https://api.open-meteo.com/v1/forecast, definite, attribution: developer] cancelled
+	[C1.1.1.1 DBCB8668-7787-48DA-AFC8-49C1C9ECE7C5 192.168.64.3:51668<->51.81.167.44:443]
+	Connected Path: satisfied (Path is satisfied), interface: en0
+	Privacy Stance: Not Eligible
+	Duration: 31.160s, DNS @0.027s took 0.069s, TCP @0.106s took 0.105s, TLS 1.3 took 0.297s
+	bytes in/out: 6130/1918, packets in/out: 5/4, rtt: 0.027s, retransmitted bytes: 0, out-of-order bytes: 0
+	ecn packets sent/acked/marked/lost: 0/0/0/0
+2026-12-31 18:52:45.156 Df KGTaxi[88868:393d2] [com.apple.network:connection] [C2 D9D4E887-3561-4215-8CEE-DE0402A57E4A air-quality-api.open-meteo.com:443 quic-connection, url: https://air-quality-api.open-meteo.com/v1/air-quality, definite, attribution: developer] cancel
+2026-12-31 18:52:45.156 Df KGTaxi[88868:393d2] [com.apple.network:connection] [C2 D9D4E887-3561-4215-8CEE-DE0402A57E4A air-quality-api.open-meteo.com:443 quic-connection, url: https://air-quality-api.open-meteo.com/v1/air-quality, definite, attribution: developer] cancelled
+	[C2.1.1.1 A45B470F-3652-4A0C-9679-F18782EA2EAF 192.168.64.3:51674<->152.53.84.73:443]
+	Connected Path: satisfied (Path is satisfied), interface: en0
+	Privacy Stance: Not Eligible
+	Duration: 31.497s, DNS @0.012s took 0.029s, TCP @0.085s took 0.160s, TLS 1.3 took 0.358s
+	bytes in/out: 6546/1891, packets in/out: 5/4, rtt: 0.154s, retransmitted bytes: 0, out-of-order bytes: 0
+	ecn packets sent/acked/marked/lost: 0/0/0/0
+2026-12-31 18:52:45.376 Df KGTaxi[88868:393d0] [com.apple.network:connection] [C4 114D013F-530E-4D8A-A475-979F59C47425 firebaselogging-pa.googleapis.com:443 quic-connection, url: https://firebaselogging-pa.googleapis.com/v1/firelog/legacy/batchlog, definite, attribution: developer, context: com.apple.CFNetwork.NSURLSession.{0C92524C-7EBF-48C2-9312-B6A559817DDE}{(null)}{Y}{2}{0x0} (private), proc: 6FD7AF0B-B971-3E2B-B
+2026-12-31 18:52:45.431 Df KGTaxi[88868:393d0] [com.apple.network:connection] [C5 0BBE8F1D-F390-4B90-AC62-4230D5C767B4 172.217.112.4:443 quic-connection, url: https://firebaselogging-pa.googleapis.com/v1/firelog/legacy/batchlog, tls, definite, attribution: developer, context: com.apple.CFNetwork.NSURLSession.{0C92524C-7EBF-48C2-9312-B6A559817DDE}{(null)}{Y}{2}{0x0} (private), proc: 6FD7AF0B-B971-3E2B-B632-FABC6A9CA57
+2026-12-31 18:52:47.593 Df KGTaxi[88868:393d0] [com.apple.CFNetwork:Summary] Task <8216DD6C-4637-4725-A076-9FF9AA57D13B>.<1> summary for task success {transaction_duration_ms=2224, response_status=200, connection=4, protocol="h3", domain_lookup_duration_ms=9, connect_duration_ms=83, secure_connection_duration_ms=77, private_relay=false, request_start_ms=160, request_duration_ms=5, response_start_ms=2209, response_dur
+2026-12-31 18:52:47.594 Df KGTaxi[88868:39ec3] [com.apple.network:connection] [C5 0BBE8F1D-F390-4B90-AC62-4230D5C767B4 172.217.112.4:443 quic-connection, url: https://firebaselogging-pa.googleapis.com/v1/firelog/legacy/batchlog, tls, definite, attribution: developer] cancel
+2026-12-31 18:52:47.594 Df KGTaxi[88868:39ec3] [com.apple.network:connection] [C5 0BBE8F1D-F390-4B90-AC62-4230D5C767B4 172.217.112.4:443 quic-connection, url: https://firebaselogging-pa.googleapis.com/v1/firelog/legacy/batchlog, tls, definite, attribution: developer] cancelled
+	[C5 BDAF4207-B541-4B1D-B1F8-4F54AB7680CB 192.168.64.3:63931<->172.217.112.4:443]
+	Connected Path: satisfied (Path is satisfied), interface: en0
+	Duration: 2.163s, QUIC @0.000s took 0.002s, TLS 1.3 took 0.066s
+	bytes in/out: 10660/6125, packets in/out: 16/16, rtt: 0.008s, retransmitted bytes: 0, out-of-order bytes: 1235
+	ecn packets sent/acked/marked/lost: 6/5/0/0
+2026-12-31 18:52:47.595 Df KGTaxi[88868:39ec3] [com.apple.network:connection] [C4 114D013F-530E-4D8A-A475-979F59C47425 firebaselogging-pa.googleapis.com:443 quic-connection, url: https://firebaselogging-pa.googleapis.com/v1/firelog/legacy/batchlog, definite, attribution: developer] cancel
+2026-12-31 18:52:47.595 Df KGTaxi[88868:39ec3] [com.apple.network:connection] [C4 114D013F-530E-4D8A-A475-979F59C47425 firebaselogging-pa.googleapis.com:443 quic-connection, url: https://firebaselogging-pa.googleapis.com/v1/firelog/legacy/batchlog, definite, attribution: developer] cancelled
+	[C4.1.1.1 BDAF4207-B541-4B1D-B1F8-4F54AB7680CB <NULL><->172.217.112.4:443]
+	Connected Path: satisfied (Path is satisfied), interface: en0
+	Privacy Stance: Not Eligible
+	Duration: 2.218s, DNS @0.004s took 0.009s, QUIC @0.044s took 0.082s
+	bytes in/out: 10660/6125, packets in/out: 16/16, rtt: 0.008s, retransmitted bytes: 0, out-of-order bytes: 1235
+	ecn packets sent/acked/marked/lost: 6/5/0/0
+2026-12-31 18:52:58.580 Df KGTaxi[88868:3a120] [com.apple.CFNetwork:Summary] Task <3C869592-0D6D-4F9E-AC87-3FC17D151786>.<5> summary for task success {transaction_duration_ms=4, response_status=200, cache_hit=true}
+2026-12-31 18:52:58.592 Df KGTaxi[88868:39ec3] [com.apple.network:connection] [C6 D8D10F60-9046-4F10-BEC9-C8C6622C3AAF router.project-osrm.org:443 quic-connection, url: https://router.project-osrm.org/route/v1/driving/74.5698,42.8746;74.57476387481937,42.87063713770759, definite, attribution: developer, context: com.apple.CFNetwork.NSURLSession.{43914732-D106-4653-91E5-44051965C5CF}{(null)}{Y}{2}{0x0} (private), proc
+2026-12-31 18:52:59.279 Df KGTaxi[88868:39ea9] [com.apple.CFNetwork:Summary] Task <09C2122D-9062-4DAE-9D09-A9D982E34260>.<7> summary for task success {transaction_duration_ms=1, response_status=200, cache_hit=true}
+2026-12-31 18:52:59.500 Df KGTaxi[88868:39ea9] [com.apple.CFNetwork:Summary] Task <4270B2EB-B652-45FD-AC94-47D15541977F>.<6> summary for task success {transaction_duration_ms=923, response_status=200, connection=6, protocol="h2", domain_lookup_duration_ms=1, connect_duration_ms=663, secure_connection_duration_ms=498, private_relay=false, request_start_ms=769, request_duration_ms=2, response_start_ms=923, response_dur
+2026-12-31 18:53:19.932 Df KGTaxi[88868:3b03d] [com.apple.CFNetwork:Summary] Task <30D5EC00-BF7F-4EE7-B4FE-1A95EB747DE1>.<8> summary for task success {transaction_duration_ms=182, response_status=200, connection=6, reused=1, reused_after_ms=20273, request_start_ms=25, request_duration_ms=1, response_start_ms=181, response_duration_ms=1, request_bytes=109, request_throughput_kbps=785, response_bytes=808, response_thro
+2026-12-31 18:54:10.406 Df KGTaxi[94484:3c4c4] [com.apple.network:connection] [C1 99FF45CA-4009-43F5-BB3C-990E9DE176DF api.open-meteo.com:443 quic-connection, url: https://api.open-meteo.com/v1/forecast, definite, attribution: developer, context: com.apple.CFNetwork.NSURLSession.{E7FCEE29-4E6C-4113-BE74-F90311137E06}{(null)}{Y}{2}{0x0} (private), proc: 6FD7AF0B-B971-3E2B-B632-FABC6A9CA579, delegated upid: 0] start
+2026-12-31 18:54:11.796 Df KGTaxi[94484:3c4c4] [com.apple.CFNetwork:Summary] Task <5D127ADC-50E7-4D50-9034-780F6C64FE6B>.<1> summary for task success {transaction_duration_ms=2065, response_status=200, connection=1, protocol="http/1.1", domain_lookup_duration_ms=151, connect_duration_ms=410, secure_connection_duration_ms=271, private_relay=false, request_start_ms=1866, request_duration_ms=0, response_start_ms=2038, r
+2026-12-31 18:54:11.805 Df KGTaxi[94484:3c560] [com.apple.network:connection] [C3 DC38AF8A-5323-43B5-B263-C7C631B87877 air-quality-api.open-meteo.com:443 quic-connection, url: https://air-quality-api.open-meteo.com/v1/air-quality, definite, attribution: developer, context: com.apple.CFNetwork.NSURLSession.{E7FCEE29-4E6C-4113-BE74-F90311137E06}{(null)}{Y}{2}{0x0} (private), proc: 6FD7AF0B-B971-3E2B-B632-FABC6A9CA579, 
+2026-12-31 18:54:12.125 Df KGTaxi[94484:3c4d9] [com.apple.network:path] nw_path_evaluator_start [519DCCF4-025F-4D29-AA11-795087F90524 configuration.ls.apple.com:443 generic, url: https://configuration.ls.apple.com/config/defaults, attribution: developer]
+	path: satisfied (Path is satisfied), interface: en0
+2026-12-31 18:54:12.813 Df KGTaxi[94484:3c55f] [com.apple.CFNetwork:Summary] Task <BE1ECF6A-F6F3-4D22-BD9E-20BBD1D17A17>.<2> summary for task success {transaction_duration_ms=1009, response_status=200, connection=3, protocol="http/1.1", domain_lookup_duration_ms=2, connect_duration_ms=747, secure_connection_duration_ms=535, private_relay=false, request_start_ms=802, request_duration_ms=0, response_start_ms=1002, resp
+2026-12-31 18:54:20.575 Df KGTaxi[94484:3c4da] [com.apple.CFNetwork:Summary] Task <DC5F009D-6B75-4977-A84E-5EBC294E18A3>.<3> summary for task success {transaction_duration_ms=1, response_status=200, cache_hit=true}
+2026-12-31 18:54:37.948 Df KGTaxi[94484:3c4d9] [com.apple.network:connection] [C4 B0A9588D-61B5-425F-A91C-0A1CA48F5514 firebaselogging-pa.googleapis.com:443 quic-connection, url: https://firebaselogging-pa.googleapis.com/v1/firelog/legacy/batchlog, definite, attribution: developer, context: com.apple.CFNetwork.NSURLSession.{7A032DA4-A54E-4881-B667-D85E784D229C}{(null)}{Y}{2}{0x0} (private), proc: 6FD7AF0B-B971-3E2B-B
+2026-12-31 18:54:38.001 Df KGTaxi[94484:3c4d9] [com.apple.network:connection] [C5 EC4F4261-7362-4F11-918F-0FF278EF249A 172.217.112.4:443 quic-connection, url: https://firebaselogging-pa.googleapis.com/v1/firelog/legacy/batchlog, tls, definite, attribution: developer, context: com.apple.CFNetwork.NSURLSession.{7A032DA4-A54E-4881-B667-D85E784D229C}{(null)}{Y}{2}{0x0} (private), proc: 6FD7AF0B-B971-3E2B-B632-FABC6A9CA57
+2026-12-31 18:54:40.038 Df KGTaxi[94484:3c4da] [com.apple.CFNetwork:Summary] Task <05828DA8-C756-496D-A541-E4744CC585AF>.<1> summary for task success {transaction_duration_ms=2093, response_status=200, connection=4, protocol="h3", domain_lookup_duration_ms=13, connect_duration_ms=64, secure_connection_duration_ms=57, private_relay=false, request_start_ms=139, request_duration_ms=5, response_start_ms=2087, response_du
+2026-12-31 18:54:40.041 Df KGTaxi[94484:3c5bb] [com.apple.network:connection] [C5 EC4F4261-7362-4F11-918F-0FF278EF249A 172.217.112.4:443 quic-connection, url: https://firebaselogging-pa.googleapis.com/v1/firelog/legacy/batchlog, tls, definite, attribution: developer] cancel
+2026-12-31 18:54:40.042 Df KGTaxi[94484:3c5bb] [com.apple.network:connection] [C5 EC4F4261-7362-4F11-918F-0FF278EF249A 172.217.112.4:443 quic-connection, url: https://firebaselogging-pa.googleapis.com/v1/firelog/legacy/batchlog, tls, definite, attribution: developer] cancelled
+	[C5 A72C89CC-EDAF-44AC-B03C-9CD207EBDBE4 192.168.64.3:57731<->172.217.112.4:443]
+	Connected Path: satisfied (Path is satisfied), interface: en0
+	Duration: 2.039s, QUIC @0.000s took 0.001s, TLS 1.3 took 0.043s
+	bytes in/out: 12043/7474, packets in/out: 20/19, rtt: 0.006s, retransmitted bytes: 0, out-of-order bytes: 1283
+	ecn packets sent/acked/marked/lost: 10/8/0/0
+2026-12-31 18:54:40.044 Df KGTaxi[94484:3c5bb] [com.apple.network:connection] [C4 B0A9588D-61B5-425F-A91C-0A1CA48F5514 firebaselogging-pa.googleapis.com:443 quic-connection, url: https://firebaselogging-pa.googleapis.com/v1/firelog/legacy/batchlog, definite, attribution: developer] cancel
+2026-12-31 18:54:40.045 Df KGTaxi[94484:3c5bb] [com.apple.network:connection] [C4 B0A9588D-61B5-425F-A91C-0A1CA48F5514 firebaselogging-pa.googleapis.com:443 quic-connection, url: https://firebaselogging-pa.googleapis.com/v1/firelog/legacy/batchlog, definite, attribution: developer] cancelled
+	[C4.1.1.1 A72C89CC-EDAF-44AC-B03C-9CD207EBDBE4 <NULL><->172.217.112.4:443]
+	Connected Path: satisfied (Path is satisfied), interface: en0
+	Privacy Stance: Not Eligible
+	Duration: 2.096s, DNS @0.002s took 0.013s, QUIC @0.040s took 0.064s
+	bytes in/out: 12043/7474, packets in/out: 20/19, rtt: 0.006s, retransmitted bytes: 0, out-of-order bytes: 1283
+	ecn packets sent/acked/marked/lost: 10/8/0/0
+2026-12-31 18:54:42.603 Df KGTaxi[94484:3cd67] [com.apple.network:connection] [C1 99FF45CA-4009-43F5-BB3C-990E9DE176DF api.open-meteo.com:443 quic-connection, url: https://api.open-meteo.com/v1/forecast, definite, attribution: developer] cancel
+2026-12-31 18:54:42.603 Df KGTaxi[94484:3cd67] [com.apple.network:connection] [C1 99FF45CA-4009-43F5-BB3C-990E9DE176DF api.open-meteo.com:443 quic-connection, url: https://api.open-meteo.com/v1/forecast, definite, attribution: developer] cancelled
+	[C1.1.1.1 63F0F01D-2696-448B-8F56-4AD5D04D7E77 192.168.64.3:52960<->51.81.167.44:443]
+	Connected Path: satisfied (Path is satisfied), interface: en0
+	Privacy Stance: Not Eligible
+	Duration: 32.196s, DNS @0.580s took 0.151s, TCP @0.780s took 0.066s, TLS 1.3 took 0.271s
+	bytes in/out: 5569/2229, packets in/out: 5/5, rtt: 0.024s, retransmitted bytes: 311, out-of-order bytes: 0
+	ecn packets sent/acked/marked/lost: 0/0/0/0
+2026-12-31 18:54:43.702 Df KGTaxi[94484:3cd73] [com.apple.network:connection] [C3 DC38AF8A-5323-43B5-B263-C7C631B87877 air-quality-api.open-meteo.com:443 quic-connection, url: https://air-quality-api.open-meteo.com/v1/air-quality, definite, attribution: developer] cancel
+2026-12-31 18:54:43.704 Df KGTaxi[94484:3cd73] [com.apple.network:connection] [C3 DC38AF8A-5323-43B5-B263-C7C631B87877 air-quality-api.open-meteo.com:443 quic-connection, url: https://air-quality-api.open-meteo.com/v1/air-quality, definite, attribution: developer] cancelled
+	[C3.1.1.1 A835018E-9E2F-4777-95DB-D480D024F5F9 192.168.64.3:52967<->152.53.84.73:443]
+	Connected Path: satisfied (Path is satisfied), interface: en0
+	Privacy Stance: Not Eligible
+	Duration: 31.896s, DNS @0.032s took 0.002s, TCP @0.046s took 0.192s, TLS 1.3 took 0.535s
+	bytes in/out: 6538/1891, packets in/out: 6/4, rtt: 0.157s, retransmitted bytes: 0, out-of-order bytes: 0
+	ecn packets sent/acked/marked/lost: 0/0/0/0
+2026-12-31 18:54:49.088 Df KGTaxi[94484:3d111] [com.apple.CFNetwork:Summary] Task <FAF263BF-0360-4B26-9710-EF9110465555>.<4> summary for task success {transaction_duration_ms=6, response_status=200, cache_hit=true}
+2026-12-31 18:55:07.727 Df KGTaxi[94484:3d492] [com.apple.CFNetwork:Summary] Task <6861BDFF-1701-463F-BF41-7B4FE73B1423>.<5> summary for task success {transaction_duration_ms=0, response_status=200, cache_hit=true}
+2026-12-31 18:55:07.772 Df KGTaxi[94484:3da95] [com.apple.network:connection] [C6 DC22550F-8024-484E-9EF0-8E6CFF89834D router.project-osrm.org:443 quic-connection, url: https://router.project-osrm.org/route/v1/driving/74.5698,42.8746;74.57476387481937,42.87063713770759, definite, attribution: developer, context: com.apple.CFNetwork.NSURLSession.{E7FCEE29-4E6C-4113-BE74-F90311137E06}{(null)}{Y}{2}{0x0} (private), proc
+2026-12-31 18:55:08.260 Df KGTaxi[94484:3c4da] [com.apple.CFNetwork:Summary] Task <DE63C2CC-EF9F-4BA1-81DF-DD381C8D751F>.<7> summary for task success {transaction_duration_ms=1, response_status=200, cache_hit=true}
+2026-12-31 18:55:08.502 Df KGTaxi[94484:3d492] [com.apple.CFNetwork:Summary] Task <7EF7A996-16F2-4FB1-A179-19674E9BC06C>.<6> summary for task success {transaction_duration_ms=773, response_status=200, connection=6, protocol="h2", domain_lookup_duration_ms=1, connect_duration_ms=559, secure_connection_duration_ms=402, private_relay=false, request_start_ms=614, request_duration_ms=0, response_start_ms=771, response_dur
+2026-12-31 18:55:32.196 Df KGTaxi[94484:3e60b] [com.apple.CFNetwork:Summary] Task <59D6F4E2-131E-42EF-AE30-108889351953>.<8> summary for task success {transaction_duration_ms=275, response_status=200, connection=6, reused=1, reused_after_ms=23433, request_start_ms=14, request_duration_ms=1, response_start_ms=260, response_duration_ms=14, request_bytes=109, request_throughput_kbps=633, response_bytes=808, response_thr
+{"type":"FeatureCollection","features":[{"type":"Feature","properties":{"osm_type":"W","osm_id":49130674,"osm_key":"building","osm_value":"yes","type":"house","housenumber":"40","street":"проспект Манаса","district":"Ленин району","city":"Bishkek","country":"Кыргызстан","postcode":"720222","countryc
+200 0.679363s
+{"type":"FeatureCollection","features":[{"type":"Feature","properties":{"osm_type":"W","osm_id":188629342,"osm_key":"building","osm_value":"yes","type":"house","housenumber":"259","street":"улица Токтогула","district":"Биринчи май району","city":"Bishkek","country":"Кыргызстан","postcode":"720040","
+200 0.651494s

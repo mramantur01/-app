@@ -1,0 +1,103 @@
+Attributes: Application, 0x115967840, pid: 59533, label: 'KG Taxi'
+Element subtree:
+ →Application, 0x115967840, pid: 59533, label: 'KG Taxi'
+    Window (Main), 0x115967700, {{0.0, 0.0}, {402.0, 874.0}}
+      Other, 0x115964dc0, {{0.0, 0.0}, {402.0, 874.0}}
+        Other, 0x115964f00, {{0.0, 0.0}, {402.0, 874.0}}
+          Other, 0x1159652c0, {{0.0, 0.0}, {402.0, 874.0}}
+            Other, 0x115965400, {{0.0, 0.0}, {402.0, 874.0}}
+              Other, 0x115965540, {{0.0, 0.0}, {402.0, 874.0}}
+                Other, 0x115966800, {{0.0, 0.0}, {402.0, 874.0}}
+                Other, 0x115967c00, {{0.0, 0.0}, {402.0, 874.0}}
+                ScrollView, 0x115967d40, {{0.0, 0.0}, {402.0, 874.0}}
+                  Other, 0x115964780, {{0.0, 0.0}, {402.0, 874.0}}
+                    Other, 0x1159648c0, {{0.0, 0.0}, {402.0, 874.0}}
+                      Other, 0x115964a00, {{0.0, 0.0}, {402.0, 874.0}}
+                      Other, 0x115964b40, {{0.0, 0.0}, {402.0, 182.0}}
+                      Other, 0x115964c80, {{5.0, 70.0}, {48.0, 48.0}}
+                      StaticText, 0x115967ac0, {{18.7, 83.0}, {20.7, 22.0}}, label: 'KG'
+                      StaticText, 0x115967980, {{54.0, 84.7}, {61.3, 19.0}}, label: 'KG Taxi'
+                      Button, 0x115967480, {{250.3, 70.0}, {48.0, 48.0}}, identifier: 'language_switcher', label: 'RU'
+                        StaticText, 0x115967e80, {{265.3, 87.0}, {17.7, 14.3}}, label: 'RU'
+                      Button, 0x1159675c0, {{301.0, 70.0}, {46.0, 48.0}}, identifier: 'theme_toggle', label: 'Toggle theme'
+                        Image, 0x115967200, {{315.0, 84.0}, {20.0, 20.0}}, label: 'Toggle theme'
+                      Button, 0x115967340, {{347.0, 70.0}, {48.0, 48.0}}, identifier: 'header_profile_button', label: 'Профиль'
+                        Image, 0x115966f80, {{361.0, 84.0}, {20.0, 20.0}}, label: 'Профиль'
+                      Button, 0x1159670c0, {{12.0, 126.0}, {378.0, 48.0}}, identifier: 'header_guest_hint', label: 'Войдите, чтобы сохранить поездки и адреса'
+                        StaticText, 0x115966e40, {{24.0, 143.0}, {336.0, 14.3}}, label: 'Войдите, чтобы сохранить поездки и адреса'
+                      Other, 0x115966d00, {{0.0, 182.0}, {402.0, 692.0}}
+                      Other, 0x115966bc0, {{0.0, 182.0}, {402.0, 226.0}}
+                      Button, 0x115966a80, {{7.0, 189.0}, {48.0, 48.0}}, identifier: 'order_back_home', label: 'Главная'
+                        Image, 0x115966940, {{19.0, 201.0}, {24.0, 24.0}}, label: 'Главная'
+                      Button, 0x1159666c0, {{60.0, 192.0}, {102.7, 48.0}}, identifier: 'order_city_picker', label: 'Бишкек'
+                        StaticText, 0x115966440, {{92.0, 207.7}, {54.7, 16.7}}, label: 'Бишкек'
+                      Button, 0x115966580, {{342.0, 352.0}, {48.0, 48.0}}, identifier: 'order_my_location', label: 'Моё местоположение'
+                        Image, 0x1159661c0, {{354.0, 364.0}, {24.0, 24.0}}, label: 'Моё местоположение'
+                      Button, 0x115966300, {{0.0, 408.0}, {402.0, 44.0}}, identifier: 'order_panel_handle'
+                        Other, 0x115965f40, {{177.0, 408.3}, {48.0, 43.7}}
+                      Other, 0x115966080, {{0.0, 452.0}, {402.0, 256.0}}
+                        Other, 0x115965cc0, {{14.0, 464.0}, {374.0, 145.0}}
+                        Button, 0x115965e00, {{50.0, 476.3}, {126.0, 48.0}}, identifier: 'pickup_row', label: '✓ Место подачи отмечено, улица Токтогула, 259, Бишкек'
+                          StaticText, 0x115965b80, {{50.0, 485.3}, {126.0, 13.0}}, identifier: 'pickup_pin_hint', label: '✓ Место подачи отмечено'
+                          StaticText, 0x115965a40, {{50.0, 498.3}, {126.0, 16.7}}, label: 'улица Токтогула, 259, Бишкек'
+                        Button, 0x115965900, {{184.0, 476.3}, {89.3, 48.0}}, identifier: 'pickup_pin_button', label: 'Уточнить'
+                          StaticText, 0x1159657c0, {{210.0, 493.0}, {55.3, 14.3}}, label: 'Уточнить'
+                        Button, 0x115965680, {{281.3, 476.0}, {94.7, 48.0}}, identifier: 'pickup_entrance_chip', label: 'Подъезд'
+                          StaticText, 0x115965180, {{297.3, 491.7}, {62.7, 16.7}}, label: 'Подъезд'
+                        TextView, 0x115965040, {{48.0, 541.0}, {216.0, 56.0}}, identifier: 'destination_search_input', label: 'Дом: Манаса 40'
+                          Other, 0x115964640, {{48.0, 541.0}, {216.0, 56.0}}
+                          Other, 0x1158ae080, {{64.0, 545.0}, {184.0, 48.0}}
+                          StaticText, 0x11596b0c0, {{64.0, 558.0}, {119.7, 22.0}}, label: 'Дом: Манаса 40'
+                        Button, 0x11596be80, {{272.0, 545.0}, {48.0, 48.0}}, identifier: 'pick_dropoff_on_map', label: 'Указать на карте'
+                          Image, 0x115969a40, {{284.0, 557.0}, {24.0, 24.0}}, label: 'Указать на карте'
+                        Button, 0x11596b480, {{328.0, 545.0}, {48.0, 48.0}}, identifier: 'add_stop_button', label: 'Добавить остановку по пути'
+                          Image, 0x11596a800, {{340.0, 557.0}, {24.0, 24.0}}, label: 'Добавить остановку по пути'
+                        Other, 0x11596a940, {{14.0, 621.0}, {374.0, 79.0}}
+                          Button, 0x11596aa80, {{14.0, 621.0}, {89.0, 79.0}}, identifier: 'tariff_econom', label: 'Эконом, 126 с'
+                            StaticText, 0x11596abc0, {{35.0, 659.0}, {47.0, 14.3}}, label: 'Эконом'
+                            StaticText, 0x11596ad00, {{39.0, 675.3}, {39.0, 16.7}}, label: '126 с'
+                          Button, 0x11596ae40, {{109.0, 621.0}, {89.0, 79.0}}, identifier: 'tariff_econom_plus', label: 'Эконом+, 151 с'
+                            StaticText, 0x11596af80, {{126.3, 659.0}, {54.7, 14.3}}, label: 'Эконом+'
+                            StaticText, 0x11596c000, {{135.3, 675.3}, {36.7, 16.7}}, label: '151 с'
+                          Button, 0x11596c140, {{204.0, 621.0}, {89.0, 79.0}}, identifier: 'tariff_comfort', label: 'Комфорт, 177 с'
+                            StaticText, 0x11596c280, {{221.3, 659.0}, {54.3, 14.3}}, label: 'Комфорт'
+                            StaticText, 0x11596c3c0, {{230.0, 675.3}, {37.3, 16.7}}, label: '177 с'
+                          Button, 0x11596c500, {{299.0, 621.0}, {89.0, 79.0}}, identifier: 'tariff_comfort_plus', label: 'Комфорт+, 228 с'
+                            StaticText, 0x11596c640, {{312.7, 659.0}, {62.0, 14.3}}, label: 'Комфорт+'
+                            StaticText, 0x11596c780, {{323.0, 675.3}, {41.0, 16.7}}, label: '228 с'
+                          Button, 0x11596c8c0, {{394.0, 621.0}, {89.0, 79.0}}, identifier: 'tariff_business'
+                          Button, 0x11596ca00, {{489.0, 621.0}, {89.0, 79.0}}, identifier: 'tariff_premium'
+                          Button, 0x11596cb40, {{584.0, 621.0}, {89.0, 79.0}}, identifier: 'tariff_minivan'
+                          Button, 0x11596cc80, {{679.0, 621.0}, {89.0, 79.0}}, identifier: 'tariff_microbus'
+                          Button, 0x11596cdc0, {{774.0, 621.0}, {89.0, 79.0}}, identifier: 'tariff_airport'
+                          Button, 0x11596cf00, {{869.0, 621.0}, {89.0, 79.0}}, identifier: 'tariff_hourly'
+                          Button, 0x11596d040, {{964.0, 621.0}, {89.0, 79.0}}, identifier: 'tariff_child'
+                          Button, 0x11596d180, {{1059.0, 621.0}, {89.0, 79.0}}, identifier: 'tariff_lady'
+                          Button, 0x11596d2c0, {{1154.0, 621.0}, {89.0, 79.0}}, identifier: 'tariff_green_ev'
+                          Button, 0x11596d400, {{1249.0, 621.0}, {89.0, 79.0}}, identifier: 'tariff_inva'
+                          Button, 0x11596d540, {{1344.0, 621.0}, {89.0, 79.0}}, identifier: 'tariff_courier'
+                          Button, 0x11596d680, {{1439.0, 621.0}, {89.0, 79.0}}, identifier: 'tariff_sober_driver'
+                          Button, 0x11596d7c0, {{1534.0, 621.0}, {89.0, 79.0}}, identifier: 'tariff_wedding'
+                          Button, 0x11596d900, {{1629.0, 621.0}, {89.0, 79.0}}, identifier: 'tariff_tow'
+                          Button, 0x11596da40, {{1724.0, 621.0}, {89.0, 79.0}}, identifier: 'tariff_cargo_15'
+                          Button, 0x11596db80, {{1819.0, 621.0}, {89.0, 79.0}}, identifier: 'tariff_cargo_35'
+                          Button, 0x11596dcc0, {{1914.0, 621.0}, {89.0, 79.0}}, identifier: 'tariff_cargo_5'
+                          Button, 0x11596de00, {{2009.0, 621.0}, {89.0, 79.0}}, identifier: 'tariff_cargo_10'
+                          Button, 0x11596df40, {{2104.0, 621.0}, {89.0, 79.0}}, identifier: 'tariff_cargo_loaders'
+                      Other, 0x11596e080, {{0.0, 708.0}, {402.0, 166.0}}
+                      Button, 0x11596e1c0, {{14.0, 718.0}, {183.0, 48.0}}, identifier: 'order_options_button', label: 'Пожелания'
+                        StaticText, 0x11596e300, {{78.0, 733.0}, {81.3, 18.0}}, label: 'Пожелания'
+                      Button, 0x11596e440, {{205.0, 718.0}, {183.0, 48.0}}, identifier: 'payment_row', label: 'Наличные'
+                        StaticText, 0x11596e580, {{273.0, 733.0}, {73.3, 18.0}}, label: 'Наличные'
+                      Button, 0x11596e6c0, {{14.0, 774.0}, {374.0, 56.0}}, identifier: 'primary_order_ride_button', label: 'Заказать комфорт • 177 сом'
+                        StaticText, 0x11596e800, {{80.3, 792.7}, {241.7, 19.0}}, label: 'Заказать комфорт • 177 сом'
+    Window, 0x11596e940, {{0.0, 0.0}, {402.0, 874.0}}
+      Other, 0x11596ea80, {{0.0, 0.0}, {402.0, 874.0}}
+        Other, 0x11596ebc0, {{0.0, 0.0}, {402.0, 874.0}}
+Path to element:
+ →Application, 0x115967840, pid: 59533, label: 'KG Taxi'
+Query chain:
+ →Find: Target Application 'com.kgtaxi.app'
+  Output: {
+    Application, 0x11596ed00, pid: 59533, label: 'KG Taxi'
+  }
