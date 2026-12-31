@@ -42,7 +42,6 @@ import com.example.data.model.ServiceType
 import com.example.data.model.TripStatus
 import com.example.i18n.KgStrings
 import com.example.ui.theme.*
-import com.example.util.ExternalMapNavigator
 
 @Composable
 fun ActiveTripCard(
@@ -559,7 +558,7 @@ fun ActiveTripCard(
                 }
             }
 
-            // Nobody to write to and nothing to navigate to while the driver is still being searched.
+            // Nobody to write to while the driver is still being searched.
             if (ride.status != TripStatus.SEARCHING) FilledTonalButton(
                 onClick = onOpenDriverChat,
                 shape = RoundedCornerShape(12.dp),
@@ -571,30 +570,6 @@ fun ActiveTripCard(
                 if (unreadMessages > 0) {
                     Spacer(Modifier.width(6.dp))
                     Badge(containerColor = Color(0xFFD32F2F), contentColor = Color.White, modifier = Modifier.testTag("passenger_chat_badge")) { Text("$unreadMessages") }
-                }
-            }
-
-            // Turn-by-Turn External Navigation Strip (Google Maps, 2GIS, Yandex)
-            if (ride.status != TripStatus.SEARCHING) Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                listOf("GOOGLE" to "Google", "2GIS" to "2GIS", "YANDEX" to "Яндекс").forEach { (provider, title) ->
-                    AssistChip(
-                        onClick = {
-                            ExternalMapNavigator.openTurnByTurnNavigation(
-                                context = context,
-                                destination = ride.dropoffPoint,
-                                label = ride.dropoffAddress,
-                                preferredProvider = provider
-                            )
-                        },
-                        label = { Text(title, style = MaterialTheme.typography.labelSmall) },
-                        leadingIcon = {
-                            Icon(Icons.Default.Navigation, contentDescription = null, modifier = Modifier.size(14.dp), tint = UberBlue)
-                        },
-                        modifier = Modifier.weight(1f).testTag("nav_${provider.lowercase()}_chip")
-                    )
                 }
             }
 
