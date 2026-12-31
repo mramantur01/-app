@@ -67,11 +67,13 @@ class RegistrationShotTest {
         RegistrationDraft.account = { "test" }
     }
 
-    private fun shot(name: String) = rule.runOnIdle {
+    /** The picture itself is given back: the tests of both apps write the same file at the same time, so it is not read again. */
+    private fun shot(name: String): Bitmap = rule.runOnIdle {
         val view = rule.activity.window.decorView
         val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
         view.draw(Canvas(bitmap))
         File("build/$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        bitmap
     }
 
     private val told = mutableListOf<Pair<String, String>>()
@@ -114,8 +116,8 @@ class RegistrationShotTest {
     @Test fun readableAtNight() {
         if (com.example.util.AppKind.isDriver) return
         open(asDriver = false, night = true)
-        rule.waitForIdle(); shot("registration_night")
-        val picture = android.graphics.BitmapFactory.decodeFile("build/registration_night.png")
+        rule.waitForIdle()
+        val picture = shot("registration_night")
         for (tag in listOf("reg_full_name", "reg_phone")) {
             val field = rule.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
             // Inside the frame: only the letters.
@@ -161,8 +163,8 @@ class RegistrationShotTest {
     /** A document often lies on white paper: the white outline must be seen there too. */
     @Test fun outlineIsSeenOnWhitePaper() {
         rule.setContent { Box(Modifier.fillMaxSize().background(Color.White)) { FrameOverlay(PhotoFrame.CARD) } }
-        rule.waitForIdle(); shot("outline_on_white")
-        val picture = android.graphics.BitmapFactory.decodeFile("build/outline_on_white.png")
+        rule.waitForIdle()
+        val picture = shot("outline_on_white")
         val dark = (0 until picture.height).count { y -> android.graphics.Color.red(picture.getPixel(picture.width / 2, y)) < 200 }
         assertTrue("the outline is lost on white", dark in 2..80)
     }

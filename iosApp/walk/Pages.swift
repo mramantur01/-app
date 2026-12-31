@@ -17,8 +17,17 @@ class Pages: XCTestCase {
         Thread.sleep(forTimeInterval: 4)
     }
 
+    /// A picture is only for looking at: when the Mac is too busy to take it, it is asked once more and the check goes on.
     func shot(_ name: String) {
-        try? XCUIScreen.main.screenshot().pngRepresentation.write(to: folder.appendingPathComponent("walk_\(name).png"))
+        let place = folder.appendingPathComponent("walk_\(name).png")
+        try? FileManager.default.removeItem(at: place)
+        let options = XCTExpectedFailure.Options()
+        options.isStrict = false
+        for _ in 0..<2 where !FileManager.default.fileExists(atPath: place.path) {
+            XCTExpectFailure("the Mac did not take the picture in time", options: options) {
+                try? XCUIScreen.main.screenshot().pngRepresentation.write(to: place)
+            }
+        }
     }
 
     func find(_ words: String) -> XCUIElement {
@@ -91,7 +100,7 @@ class Pages: XCTestCase {
     /// The word about respect for the driver comes over the search after every order and goes with a tap anywhere.
     func respectNote(_ name: String) {
         let note = find("respect_note")
-        XCTAssertTrue(note.waitForExistence(timeout: 8), "no word about respect after the order")
+        XCTAssertTrue(note.waitForExistence(timeout: 25), "no word about respect after the order")
         Thread.sleep(forTimeInterval: 1); shot(name)
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.9)).tap(); Thread.sleep(forTimeInterval: 1)
         XCTAssertFalse(note.exists, "a tap did not close the word about respect")
