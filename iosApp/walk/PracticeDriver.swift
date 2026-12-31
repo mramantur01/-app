@@ -24,7 +24,7 @@ final class PracticeDriver: Pages {
     }
 
     func test1SignIn() {
-        tap("driver_gate_button"); tap("sign_in_email", pause: 1)
+        tap("driver_gate_button", opens: "sign_in_email"); tap("sign_in_email", opens: "email_input")
         write(asked["DRIVER_MAIL"] ?? "", into: "email_input"); write(asked["DRIVER_WORD"] ?? "", into: "password_input")
         shot("driver_mail")
         tap("email_sign_in", pause: 6)
