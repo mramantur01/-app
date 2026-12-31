@@ -146,7 +146,8 @@ fun InteractiveKgMap(
             !BuildConfig.MAPS_API_KEY.contains("YOUR_GOOGLE_MAPS_API_KEY")
     }
     var forceVectorMap by remember { mutableStateOf(!hasValidMapsKey) }
-    val useGoogleMaps = hasValidMapsKey && !offlineMode && !forceVectorMap
+    val noRealMap = com.example.util.RealMap.shown.missing(offlineMode)
+    val useGoogleMaps = hasValidMapsKey && !noRealMap && !forceVectorMap
 
     Box(
         modifier = modifier
@@ -167,7 +168,7 @@ fun InteractiveKgMap(
                 mapLayerStyle = mapLayerStyle,
                 onTapMapPoint = onTapMapPoint
             )
-        } else if (!offlineMode) {
+        } else if (!noRealMap) {
             // Free real street map (OpenStreetMap) when there is no Google Maps key.
             OsmMapLayer(
                 recenterTick = locateTaps,

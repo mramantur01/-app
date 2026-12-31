@@ -1712,13 +1712,14 @@ private fun DriverNavigationMapSurface(
         BuildConfig.MAPS_API_KEY.isNotBlank() &&
             !BuildConfig.MAPS_API_KEY.contains("YOUR_GOOGLE_MAPS_API_KEY")
     }
-    if (hasValidMapsKey && !offlineMode) {
+    val noRealMap = com.example.util.RealMap.shown.missing(offlineMode)
+    if (hasValidMapsKey && !noRealMap) {
         GoogleDriverLayer(
             city = city, pins = pins, line = line, lineColor = lineColor, fitTo = fitTo, me = me, follow = follow,
             showSurgeHeatmap = showSurgeHeatmap, darkTheme = darkTheme, heat = heat, locateTick = placeTick, locateZoom = locateZoom,
             coveredTop = coveredTop, creditBottom = creditBottom, modifier = modifier
         )
-    } else if (!offlineMode) {
+    } else if (!noRealMap) {
         // Free real street map (OpenStreetMap) when there is no Google Maps key.
         OsmMapLayer(
             center = city.center,

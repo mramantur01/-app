@@ -580,6 +580,7 @@ class KgTaxiViewModel(
     private var sendingRideId: String? = null
     private var passengerRideJob: Job? = null
     private var driverRideId: String? = null
+    private val driverSteps = com.example.util.DriverSteps(viewModelScope)
     private var driverOpenRidesJob: Job? = null
     private var driverLocationJob: Job? = null
     private var driverRideWatchJob: Job? = null
@@ -1331,6 +1332,11 @@ class KgTaxiViewModel(
         from: com.example.data.model.KgPlace, to: com.example.data.model.KgPlace,
         priceSom: Int, note: String, onDone: (Boolean) -> Unit
     ) {
+        if (_uiState.value.offlineMode) {
+            _uiState.update { it.copy(statusBanner = t("Заказ не отправлен: нет связи.", "Буйрутма жөнөтүлгөн жок: байланыш жок.")) }
+            onDone(false)
+            return
+        }
         val pin = (1000..9999).random()
         val comment = listOfNotNull(
             PHONE_MARK,
@@ -1376,7 +1382,7 @@ class KgTaxiViewModel(
     fun editPreorder(r: com.example.data.firebase.SharedRide, change: com.example.ui.screens.PreorderChange) {
         val s = _uiState.value
         viewModelScope.launch {
-            val done = if (change.onlyRaises(r)) rides.raisePrice(r.id, change.priceSom).isSuccess else {
+            val done = if (s.offlineMode) false else if (change.onlyRaises(r)) rides.raisePrice(r.id, change.priceSom).isSuccess else {
                 val created = rides.createRide(
                     blockedDrivers = com.example.data.model.DriverMarks.ids(s.blockedDrivers),
                     favoriteDrivers = com.example.data.model.DriverMarks.ids(s.favoriteDrivers),
@@ -2378,8 +2384,13 @@ class KgTaxiViewModel(
         com.example.util.Busy.launch(viewModelScope, "trip") {
             // No city orders while the car is on its way to another town.
             if (_uiState.value.driverOnline) toggleDriverOnline()
-            val failed = members.filter { it.status == RideStatus.BOOKED }
-                .count { rides.setStatusAsDriver(it.id, RideStatus.ASSIGNED).isFailure }
+            // All at once: without a connection the first one would hold back the others.
+            var failed = 0
+            val sending = members.filter { it.status == RideStatus.BOOKED }.map { m ->
+                launch { if (rides.setStatusAsDriver(m.id, RideStatus.ASSIGNED).isFailure) failed++ }
+            }
+            val answered = kotlinx.coroutines.withTimeoutOrNull(15_000L) { sending.forEach { it.join() }; true } == true
+            if (!answered) _uiState.update { it.copy(statusBanner = t("Нет связи. Отправим сами, когда появится интернет.", "Байланыш жок. Интернет пайда болгондо өзүбүз жөнөтөбүз.")) }
             if (failed > 0) _uiState.update { it.copy(statusBanner = t("Нет связи с сервером. Попробуйте ещё раз.", "Сервер менен байланыш жок. Кайра аракет кылыңыз.")) }
             shareTripLocation()
         }
@@ -5464,7 +5475,8 @@ class KgTaxiViewModel(
                         _uiState.update { it.copy(driverAcceptedOrder = order.copy(paymentMethodLabel = label), statusBanner = text) }
                     }
                 }
-                if (shared?.status == RideStatus.CANCELLED && driverRideId == rideId) {
+                // The driver's own cancel is seen here first: it is not the passenger's.
+                if (shared?.status == RideStatus.CANCELLED && driverRideId == rideId && !driverSteps.waits(rideId, RideStatus.CANCELLED)) {
                     finishDriverRealRide()
                     applyDriverCancel()
                     SoundAndNotificationManager.postNotification(appContext, t("Пассажир отменил заказ", "Жүргүнчү буйрутманы жокко чыгарды"), shared.pickupAddress)
@@ -5484,14 +5496,20 @@ class KgTaxiViewModel(
         driverLocationJob = null
     }
 
-    /** Pushes the driver's stage change to Firestore. Returns false if it failed (stage must not move). */
-    private suspend fun pushDriverStatus(newStatus: String, cancelReason: String? = null): Boolean {
-        val id = driverRideId ?: return true
-        val res = rides.setStatusAsDriver(id, newStatus, cancelReason)
-        if (res.isFailure) {
-            _uiState.update { it.copy(statusBanner = t("Нет связи с сервером. Попробуйте ещё раз.", "Сервер менен байланыш жок. Кайра аракет кылыңыз.")) }
+    /** Sends a step of the driver's trip. The page moves ([done]) only when the server has it, even if that is much later. */
+    private fun sendDriverStep(status: String, button: String, send: suspend () -> Result<Int>, done: (Int) -> Unit) {
+        val id = driverRideId ?: return
+        com.example.util.Busy.launch(viewModelScope, button) {
+            val answered = driverSteps.send(id, status) {
+                val res = send()
+                if (driverRideId == id) res.fold(done) {
+                    // Refused: the order may have changed meanwhile, so it is read afresh.
+                    watchDriverRide(id)
+                    _uiState.update { it.copy(statusBanner = t("Нет связи с сервером. Попробуйте ещё раз.", "Сервер менен байланыш жок. Кайра аракет кылыңыз.")) }
+                }
+            }
+            if (!answered) _uiState.update { it.copy(statusBanner = t("Нет связи. Отправим сами, когда появится интернет.", "Байланыш жок. Интернет пайда болгондо өзүбүз жөнөтөбүз.")) }
         }
-        return res.isSuccess
     }
 
     fun acceptDriverOrder(order: DriverIncomingOrder) {
@@ -5649,22 +5667,13 @@ class KgTaxiViewModel(
             return
         }
         val id = driverRideId ?: return
-        com.example.util.Busy.launch(viewModelScope, "stage") {
-            var added = 0
-            val ok = kotlinx.coroutines.withTimeoutOrNull(15_000L) {
-                if (stage == DriverOrderStage.EN_ROUTE_TO_PICKUP) {
-                    rides.setArrived(id).isSuccess
-                } else {
-                    rides.startTripWithWaiting(id, paidWaitingFeeSom()).onSuccess { added = it }.isSuccess
-                }
-            } == true
-            if (!ok) {
-                _uiState.update { it.copy(statusBanner = t("Нет связи с сервером. Попробуйте ещё раз.", "Сервер менен байланыш жок. Кайра аракет кылыңыз.")) }
-                return@launch
+        val arrives = stage == DriverOrderStage.EN_ROUTE_TO_PICKUP
+        sendDriverStep(if (arrives) RideStatus.ARRIVED else RideStatus.IN_PROGRESS, "stage", { if (arrives) rides.setArrived(id).map { 0 } else rides.startTripWithWaiting(id, paidWaitingFeeSom()) }) { added ->
+            if (_uiState.value.driverOrderStage == stage) {
+                if (!arrives && _uiState.value.driverAcceptedOrder?.serviceType == ServiceType.FOOD) shopRepo.onTheWay(id, _uiState.value.driverAcceptedOrder?.extraShops.orEmpty())
+                applyDriverStageAdvance()
+                if (added > 0) addWaitingFee(added)
             }
-            if (stage != DriverOrderStage.EN_ROUTE_TO_PICKUP && _uiState.value.driverAcceptedOrder?.serviceType == ServiceType.FOOD) shopRepo.onTheWay(id, _uiState.value.driverAcceptedOrder?.extraShops.orEmpty())
-            applyDriverStageAdvance()
-            if (added > 0) addWaitingFee(added)
         }
     }
 
@@ -5766,11 +5775,10 @@ class KgTaxiViewModel(
 
     fun cancelDriverAcceptedOrderWithReason(reason: String?) {
         if (driverRideId != null) {
-            com.example.util.Busy.launch(viewModelScope, "cancel") {
-                if (pushDriverStatus(RideStatus.CANCELLED, reason)) {
-                    finishDriverRealRide()
-                    applyDriverCancel()
-                }
+            val id = driverRideId ?: return
+            sendDriverStep(RideStatus.CANCELLED, "cancel", { rides.setStatusAsDriver(id, RideStatus.CANCELLED, reason).map { 0 } }) {
+                finishDriverRealRide()
+                applyDriverCancel()
             }
             return
         }
@@ -5811,12 +5819,11 @@ class KgTaxiViewModel(
 
     fun completeDriverOrder() {
         if (driverRideId != null) {
-            viewModelScope.launch {
-                if (pushDriverStatus(RideStatus.COMPLETED)) {
-                    finishDriverRealRide()
-                    applyDriverComplete()
-                    promoteQueuedRide()
-                }
+            val id = driverRideId ?: return
+            sendDriverStep(RideStatus.COMPLETED, "stage", { rides.setStatusAsDriver(id, RideStatus.COMPLETED).map { 0 } }) {
+                finishDriverRealRide()
+                applyDriverComplete()
+                promoteQueuedRide()
             }
             return
         }

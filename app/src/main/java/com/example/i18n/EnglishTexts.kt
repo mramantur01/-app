@@ -83,6 +83,7 @@ private fun english0() = arrayOf(
     "После этой поездки вы уйдёте с линии", "You'll go off the line after this trip",
     "Продолжаете работать после поездки", "You keep working after the trip",
     "Нет связи с сервером. Попробуйте ещё раз.", "No connection to the server. Try again.",
+    "Нет связи. Отправим сами, когда появится интернет.", "No connection. We will send it once the internet is back.",
     "Маршрут изменён. Новая цена {1} сом", "Route changed. New price {1} som",
     "Вы отказались менять маршрут", "You declined the route change",
     "Адрес изменён. Новая цена {1} сом", "Address changed. New price {1} som",
