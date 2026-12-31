@@ -247,7 +247,7 @@ fun DriverCabinScreen(
                     onSignOut = onSignOut
                 )
             }
-            if (viewOnly) Surface(
+            if (viewOnly && state.driverPagesKnown) Surface(
                 shape = RoundedCornerShape(16.dp),
                 color = Color(0xFF1F2D30).copy(alpha = 0.92f),
                 modifier = Modifier.align(Alignment.BottomCenter).padding(12.dp).testTag("driver_view_only_note")
@@ -507,18 +507,24 @@ private fun DriverEarningsTabContent(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         DriverPageTitle(t("Деньги", "Акча"))
-        if (com.example.data.model.DemoExamples.ON && state.driverHistory.isEmpty()) Text(
+        if (!state.driverPagesKnown) Text(
+            t("Загружаем ваши поездки…", "Сапарларыңыз жүктөлүүдө…"),
+            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.testTag("driver_money_loading")
+        )
+        else if (com.example.data.model.DemoExamples.ON && state.driverHistory.isEmpty()) Text(
             t("Это пример: ваших поездок пока нет. Здесь будет ваш заработок.", "Бул мисал: сапарларыңыз азырынча жок. Бул жерде кирешеңиз болот."),
             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.testTag("driver_money_example")
         )
-        DriverEarningsHero(state)
+        if (state.driverPagesKnown) DriverEarningsHero(state)
         DriverAccountCard(state = state, onSupport = onSupport, onTopupQr = onTopupQr, onCloseQr = onCloseQr, onPayout = onPayout, onLoadAccountNo = onLoadAccountNo)
         DriverGoalCard(state = state)
-        com.example.ui.components.DriverSummaryCard(state)
-        com.example.ui.components.DriverBestTimesCard(state)
-        com.example.ui.components.DriverExpensesCard(state)
+        if (state.driverPagesKnown) {
+            com.example.ui.components.DriverSummaryCard(state)
+            com.example.ui.components.DriverBestTimesCard(state)
+            com.example.ui.components.DriverExpensesCard(state)
+        }
         com.example.ui.components.DriverCarRemindersCard()
-        DriverHistorySection(state = state, onReport = onReport, onRate = onRate)
+        if (state.driverPagesKnown) DriverHistorySection(state = state, onReport = onReport, onRate = onRate)
 
         // Commission-free shift purchase (needs real payments)
         if (com.example.FeatureFlags.DRIVER_SHIFT_PASSES) DriverShiftPassCard(

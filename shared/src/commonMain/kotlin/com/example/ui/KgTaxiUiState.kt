@@ -24,6 +24,8 @@ data class KgTaxiUiState(
     val role: AppRole = AppRole.PASSENGER,
     /** Roles this account may open. Comes from roles/{uid} in Firestore; everyone is a passenger. */
     val allowedRoles: Set<AppRole> = setOf(AppRole.PASSENGER),
+    /** The server has said who this is, and an approved driver's trips are here: before that no page says «пример» or «после регистрации». */
+    val driverPagesKnown: Boolean = false,
     /** Driver application dialog is open. */
     val driverApplicationOpen: Boolean = false,
     /** "pending" / "approved" / "rejected" / null — the signed-in user's driver application. */

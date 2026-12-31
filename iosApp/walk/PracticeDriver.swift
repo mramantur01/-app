@@ -130,6 +130,8 @@ final class PracticeDriver: Pages {
     func test6Money() {
         XCTAssertFalse(find("driver_gate_button").exists, "the app forgot who is signed in")
         tap("driver_tab_earnings", pause: 4); shot("driver_money"); words("driver_money")
+        // The page once went back to the map when the server had answered.
+        see("Лицевой счёт", within: 5, "the money page did not stay open")
         tap("driver_tab_line"); shot("driver_line_after"); words("driver_line_after")
     }
 }
