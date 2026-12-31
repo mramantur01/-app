@@ -277,7 +277,7 @@ fun InteractiveKgMap(
                 Icon(
                     imageVector = Icons.Default.Route,
                     contentDescription = "Route",
-                    tint = UberBlue,
+                    tint = if (com.example.ui.theme.isAppDark()) UberBlue else MaterialTheme.colorScheme.onPrimary,
                     modifier = Modifier.size(18.dp)
                 )
                 Text(
