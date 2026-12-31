@@ -808,6 +808,7 @@ fun DriverLineMapCockpit(
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         if (state.driverRadarOrders.isNotEmpty()) DriverRadarChip(t("Все заказы (${state.driverRadarOrders.size})", "Бардык буйрутмалар (${state.driverRadarOrders.size})")) { showRadar = true }
+                        if (runningTrip != null) DriverRunPill(runningTrip) { tripRideId = runningTrip.id }
                         DriverSearchingPill(homeMode = state.driverHomeModeOn, onlineMinutes = state.driverOnlineMinutes24h, areaOn = state.driverArea != null, outsideArea = state.driverArea != null && state.driverOutsideArea)
                         DriverFilterPanel(state, onSetRadius, onSetMinTripKm, onSetMinRating, mapTouches) { panelHeightPx = it }
                     }
@@ -815,7 +816,9 @@ fun DriverLineMapCockpit(
 
                 // STATE A: OFFLINE — ICONIC BIG ROUND UBER "НА ЛИНИЮ" (GO) BUTTON + DEMAND CARD
                 else -> {
-                    DriverOfflineGo(state = state, onGoOnline = onToggleOnline)
+                    DriverOfflineGo(state = state, onGoOnline = onToggleOnline) {
+                        if (runningTrip != null) DriverRunPill(runningTrip) { tripRideId = runningTrip.id }
+                    }
                 }
             }
         }
@@ -1770,9 +1773,29 @@ private fun DriverRoundHudButton(onClick: () -> Unit, modifier: Modifier = Modif
     }
 }
 
+/** The way back to «Мой рейс» while passengers of an intercity run are being carried. */
+@Composable
+private fun DriverRunPill(run: com.example.data.firebase.SharedRide, onOpen: () -> Unit) {
+    Surface(onClick = onOpen, shape = RoundedCornerShape(22.dp), color = Color.White, shadowElevation = 4.dp, modifier = Modifier.padding(horizontal = 24.dp).testTag("driver_run_pill")) {
+        Row(
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Icon(Icons.Default.Route, contentDescription = null, tint = KgTurquoiseDark, modifier = Modifier.size(20.dp))
+            Text(
+                t("Мой рейс", "Менин рейсим") + " • " + com.example.data.model.SharedTrip.title(run),
+                style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = Color(0xFF263238),
+                maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false)
+            )
+            Icon(Icons.Default.ChevronRight, contentDescription = null, tint = Color(0xFF263238), modifier = Modifier.size(20.dp))
+        }
+    }
+}
+
 /** Offline: just the big round GO over the map and a small status line under it. */
 @Composable
-private fun DriverOfflineGo(state: KgTaxiUiState, onGoOnline: () -> Unit) {
+private fun DriverOfflineGo(state: KgTaxiUiState, onGoOnline: () -> Unit, underGo: @Composable () -> Unit = {}) {
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Surface(
             onClick = onGoOnline,
@@ -1786,6 +1809,7 @@ private fun DriverOfflineGo(state: KgTaxiUiState, onGoOnline: () -> Unit) {
                 Text(t("В путь", "Жолго"), color = Color.White, style = MaterialTheme.typography.labelLarge)
             }
         }
+        underGo()
         Surface(shape = RoundedCornerShape(20.dp), color = Color.White, shadowElevation = 4.dp, modifier = Modifier.testTag("driver_offline_card")) {
             Row(
                 modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),

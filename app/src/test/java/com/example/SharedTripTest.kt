@@ -29,6 +29,12 @@ class SharedTripTest {
     }
 
     @Test
+    fun runIsNamedByItsTowns() {
+        assertEquals("Бишкек → Чолпон-Ата", SharedTrip.title(ride("1").copy(dropoffAddress = "Чолпон-Ата, улица Советская, 5")))
+        assertEquals("Бишкек → b", SharedTrip.title(ride("1")))
+    }
+
+    @Test
     fun onlyOrdersThatFitAreOffered() {
         val anchor = ride("1", seats = 5)
         val open = listOf(ride("small", status = RideStatus.SEARCHING, seats = 2), ride("big", status = RideStatus.SEARCHING, seats = 3))
