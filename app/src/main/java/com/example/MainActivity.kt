@@ -384,19 +384,19 @@ fun KgTaxiAppRoot() {
                 }
 
                 Box(modifier = Modifier.weight(1f).fillMaxWidth().clipToBounds()) {
-                    when (state.role) {
-                        // A signed-in driver who is not approved yet sees the app too; GO takes them through registration.
-                        AppRole.PASSENGER -> if (com.example.util.AppKind.isDriver && state.isSignedIn && authUser?.isAnonymous != true) {
-                            DriverCabinScreen(
-                                strings = strings,
-                                state = state,
-                                viewModel = viewModel,
-                                onRequestVoiceCommand = launchVoice,
-                                openProfile = openDriverProfile,
-                                onProfileOpened = { openDriverProfile = false },
-                                onSignOut = signOut
-                            )
-                        } else if (com.example.util.AppKind.isDriver) {
+                    // The driver's pages stand in one place, before and after the server has said who this is: in two places
+                    // they were drawn anew at that moment, and an open tab went back to the map.
+                    if (showsDriverPages(state.role, com.example.util.AppKind.isDriver, state.isSignedIn, authUser?.isAnonymous == true)) DriverCabinScreen(
+                        strings = strings,
+                        state = state,
+                        viewModel = viewModel,
+                        onRequestVoiceCommand = launchVoice,
+                        openProfile = openDriverProfile,
+                        onProfileOpened = { openDriverProfile = false },
+                        onSignOut = signOut
+                    )
+                    else when (state.role) {
+                        AppRole.PASSENGER -> if (com.example.util.AppKind.isDriver) {
                             // Nobody signed in. Once the owner has switched the SMS code on (config/phoneCode), the phone code
                             // is the sign-in itself; until then the old Google sign-in screen stays.
                             val appCtx = androidx.compose.ui.platform.LocalContext.current.applicationContext
@@ -437,15 +437,7 @@ fun KgTaxiAppRoot() {
                             onOpenDriverChat = { showDriverChat = true },
                             onOpenMyRides = { showProfile = true }
                         )
-                        AppRole.DRIVER -> DriverCabinScreen(
-                            strings = strings,
-                            state = state,
-                            viewModel = viewModel,
-                            onRequestVoiceCommand = launchVoice,
-                            openProfile = openDriverProfile,
-                            onProfileOpened = { openDriverProfile = false },
-                            onSignOut = signOut
-                        )
+                        AppRole.DRIVER -> Unit // above
                         AppRole.DISPATCHER -> DispatcherDashboardScreen(
                             strings = strings,
                             state = state,
@@ -789,3 +781,7 @@ fun KgTaxiAppRoot() {
         }
     }
 }
+
+/** A signed-in driver who is not approved yet sees the driver's pages too; GO takes them through registration. */
+internal fun showsDriverPages(role: AppRole, driverApp: Boolean, signedIn: Boolean, guest: Boolean): Boolean =
+    role == AppRole.DRIVER || (role == AppRole.PASSENGER && driverApp && signedIn && !guest)

@@ -61,6 +61,8 @@ data class KgTaxiUiState(
     val role: AppRole = AppRole.PASSENGER,
     /** Roles this account may open. Comes from roles/{uid} in Firestore; everyone is a passenger. */
     val allowedRoles: Set<AppRole> = setOf(AppRole.PASSENGER),
+    /** The server has said who this is, and an approved driver's trips are here: before that no page says «пример» or «после регистрации». */
+    val driverPagesKnown: Boolean = false,
     /** Driver application dialog is open. */
     val driverApplicationOpen: Boolean = false,
     /** "pending" / "approved" / "rejected" / null — the signed-in user's driver application. */
@@ -1003,6 +1005,7 @@ class KgTaxiViewModel(
                 signedInUid = null,
                 role = AppRole.PASSENGER,
                 allowedRoles = setOf(AppRole.PASSENGER),
+                driverPagesKnown = false,
                 // On start Firebase has not restored the session yet: say nothing unless the user really was signed in.
                 statusBanner = if (it.isSignedIn) t("Вы вышли из аккаунта. Локальные данные сохранены.", "Аккаунттан чыктыңыз. Телефондогу маалымат сакталды.") else it.statusBanner
             )
@@ -1075,6 +1078,7 @@ class KgTaxiViewModel(
             _uiState.update {
                 it.copy(
                     allowedRoles = allowed,
+                    driverPagesKnown = it.driverPagesKnown || AppRole.DRIVER !in allowed,
                     registrationOpen = it.registrationOpen && !(AppKind.isDriver && AppRole.DRIVER in allowed && it.registration?.type == null && !it.registrationStartAsDriver),
                     role = when {
                         AppKind.isDriver && AppRole.DRIVER in allowed -> AppRole.DRIVER
@@ -1145,6 +1149,7 @@ class KgTaxiViewModel(
                     it.copy(
                         driverRatingAvg = if (rated.isEmpty()) null else rated.average(),
                         driverHistory = list,
+                        driverPagesKnown = true,
                         driverBookedPreorders = list.filter { r -> r.status == RideStatus.BOOKED }
                             .sortedBy { r -> r.scheduledAtMillis ?: 0L },
                         driverTodayEarningsSom = today.sumOf { r -> net(r) },

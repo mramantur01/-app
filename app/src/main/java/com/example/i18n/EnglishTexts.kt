@@ -296,6 +296,7 @@ private fun english1() = arrayOf(
     "Отправим сами, когда появится интернет", "We will send it once the internet is back",
     "Водитель будет через {1} {2} (в {3})", "Driver arrives in {1} {2} (at {3})",
     "Водитель в пути • уточняем время", "Driver on the way • checking the time",
+    "Загружаем ваши поездки…", "Loading your trips…",
     "Водитель прибыл на точку подачи!", "The driver is at the pickup point!",
     "В поездке • {1}%", "On the trip • {1}%",
     "Поездка завершена", "Trip finished",
